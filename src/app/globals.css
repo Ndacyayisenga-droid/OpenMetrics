@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Desktop windows tall enough to show the whole dashboard without scrolling. */
+@custom-variant fit (@media (width >= 80rem) and (height >= 700px));
+/* Fit-to-screen on shorter windows (laptops): tighter spacing so everything still fits. */
+@custom-variant compact (@media (width >= 80rem) and (height >= 700px) and (height < 1000px));
+
+@theme inline {
+  --font-weight-medium: 450;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 560;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-success: var(--success);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #f6f7fb;
+  --foreground: #2b3142;
+  --card: #ffffff;
+  --card-foreground: #2b3142;
+  --popover: #ffffff;
+  --popover-foreground: #2b3142;
+  --primary: #8b5cf6;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f2f7;
+  --secondary-foreground: #1f2937;
+  --muted: #eef0f5;
+  --muted-foreground: #7a8092;
+  --accent: #f1f0fe;
+  --accent-foreground: #4c1d95;
+  --destructive: #dc2626;
+  --border: #eceef3;
+  --input: #e2e5ee;
+  --ring: #8b5cf6;
+  --success: #16a34a;
+  --chart-1: #4f6ef7;
+  --chart-2: #a35cf0;
+  --chart-3: #22c55e;
+  --chart-4: #f59e0b;
+  --chart-5: #94a3b8;
+  --radius: 0.75rem;
+  --sidebar: #252a3e;
+  --sidebar-foreground: #c9cdda;
+  --sidebar-primary: #7c3aed;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #363c57;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2c3147;
+  --sidebar-ring: #8b5cf6;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

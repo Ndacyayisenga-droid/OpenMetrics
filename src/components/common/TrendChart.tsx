@@ -1,0 +1,159 @@
+"use client";
+
+import { useId } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { formatShortDate } from "@/lib/messages";
+import { cn } from "@/lib/utils";
+
+export interface TrendSeries {
+  key: string;
+  label: string;
+  color: string;
+  type?: "area" | "line";
+  axis?: "left" | "right";
+  format?: (value: number) => string;
+}
+
+interface TrendChartProps<T extends { date: string }> {
+  data: readonly T[];
+  series: TrendSeries[];
+  yTicks: number[];
+  yFormat: (value: number) => string;
+  rightTicks?: number[];
+  rightFormat?: (value: number) => string;
+  defaultIndex?: number;
+  className?: string;
+}
+
+const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
+
+export function TrendLegend({ series }: { series: Pick<TrendSeries, "key" | "label" | "color">[] }) {
+  return (
+    <ul className="flex items-center gap-4 text-[13px] text-muted-foreground">
+      {series.map((s) => (
+        <li key={s.key} className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+          {s.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Daily time-series chart (areas and/or lines) with a light, consistent style. */
+export function TrendChart<T extends { date: string }>({
+  data,
+  series,
+  yTicks,
+  yFormat,
+  rightTicks,
+  rightFormat,
+  defaultIndex,
+  className,
+}: TrendChartProps<T>) {
+  const uid = useId().replace(/:/g, "");
+  const config = Object.fromEntries(series.map((s) => [s.key, { label: s.label, color: s.color }])) as ChartConfig;
+  const first = data[0]?.date;
+  const last = data[data.length - 1]?.date;
+  const ticks = data.filter((_, i) => i % 7 === 1).map((d) => d.date);
+  const hasRight = series.some((s) => s.axis === "right");
+
+  return (
+    <ChartContainer config={config} className={cn("aspect-auto h-60 w-full", className)}>
+      <ComposedChart data={data as T[]} margin={{ top: 10, right: hasRight ? 0 : 12, bottom: 0, left: 0 }}>
+        <defs>
+          {series.map((s) => (
+            <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={s.color} stopOpacity={0.1} />
+              <stop offset="100%" stopColor={s.color} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} />
+        <XAxis
+          dataKey="date"
+          ticks={ticks.length ? ticks : [first, last].filter(Boolean) as string[]}
+          tickFormatter={formatShortDate}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={12}
+          tick={axisTick}
+        />
+        <YAxis
+          yAxisId="left"
+          domain={[yTicks[0], yTicks[yTicks.length - 1]]}
+          ticks={yTicks}
+          tickFormatter={yFormat}
+          tickLine={false}
+          axisLine={false}
+          width={44}
+          tick={axisTick}
+        />
+        {hasRight && rightTicks && (
+          <YAxis
+            yAxisId="right"
+            orientation="right"
+            domain={[rightTicks[0], rightTicks[rightTicks.length - 1]]}
+            ticks={rightTicks}
+            tickFormatter={rightFormat}
+            tickLine={false}
+            axisLine={false}
+            width={40}
+            tick={axisTick}
+          />
+        )}
+        <ChartTooltip
+          cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
+          defaultIndex={defaultIndex}
+          content={({ active, payload }) => {
+            const point = payload?.[0]?.payload as Record<string, number | string> | undefined;
+            if (!active || !point) return null;
+            return (
+              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
+                <p className="mb-1 text-muted-foreground">{formatShortDate(String(point.date))}</p>
+                {series.map((s) => (
+                  <p key={s.key} className="flex items-center gap-2">
+                    <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+                    {s.label}:{" "}
+                    <span className="font-medium tabular-nums">
+                      {(s.format ?? ((v: number) => v.toLocaleString("en-US")))(Number(point[s.key]))}
+                    </span>
+                  </p>
+                ))}
+              </div>
+            );
+          }}
+        />
+        {series.map((s) =>
+          s.type === "line" ? (
+            <Line
+              key={s.key}
+              yAxisId={s.axis ?? "left"}
+              type="monotone"
+              dataKey={s.key}
+              stroke={s.color}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              dot={false}
+              isAnimationActive={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+            />
+          ) : (
+            <Area
+              key={s.key}
+              yAxisId={s.axis ?? "left"}
+              type="monotone"
+              dataKey={s.key}
+              stroke={s.color}
+              strokeWidth={1.75}
+              fill={`url(#${uid}-${s.key})`}
+              isAnimationActive={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+            />
+          ),
+        )}
+      </ComposedChart>
+    </ChartContainer>
+  );
+}

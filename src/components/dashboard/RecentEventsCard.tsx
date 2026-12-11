@@ -1,0 +1,40 @@
+import { Check, Code, Play } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Panel, ViewAllLink } from "@/components/common/Panel";
+import { recentEvents, type EventKind } from "@/lib/dashboard-data";
+import { t } from "@/lib/messages";
+import { cn } from "@/lib/utils";
+
+const kindStyle: Record<EventKind, { icon: LucideIcon; className: string }> = {
+  conversion: { icon: Check, className: "bg-emerald-100 text-emerald-600" },
+  pageview: { icon: Play, className: "bg-blue-100 text-chart-1 [&>svg]:fill-current" },
+  custom: { icon: Code, className: "bg-violet-100 text-violet-600" },
+};
+
+export function RecentEventsCard() {
+  return (
+    <Panel
+      title={t("events.title")}
+      action={<ViewAllLink href="/events" />}
+      className="fit:min-h-0"
+      contentClassName="fit:min-h-0 fit:flex-1"
+    >
+      <ul className="flex flex-col gap-3.5 fit:h-full fit:justify-around fit:gap-1">
+        {recentEvents.map((event) => {
+          const { icon: Icon, className } = kindStyle[event.kind];
+          return (
+            <li key={event.id} className="flex items-center gap-3.5">
+              <span className={cn("grid size-6 place-items-center rounded-full", className)}>
+                <Icon className="size-3" strokeWidth={2.5} aria-hidden />
+              </span>
+              <span className="flex-1 text-sm">{event.name}</span>
+              <span className="text-[13px] text-muted-foreground">
+                {t("time.minutesAgo", { count: event.minutesAgo })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
