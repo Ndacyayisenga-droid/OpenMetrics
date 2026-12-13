@@ -4,7 +4,7 @@ import { getCurrentSite, getWebsites } from "@/lib/data/sites";
 import { getDashboardData } from "@/lib/data/stats";
 import { getUsageSummary } from "@/lib/data/usage";
 
-// The data functions against the in-memory mock source. The prototype showed these values
+// The data functions against the mock API (src/mocks). The prototype showed these values
 // before the data layer existed; the pages must keep showing them.
 describe("data functions on the mock source", () => {
   it("load the dashboard of the current site", async () => {

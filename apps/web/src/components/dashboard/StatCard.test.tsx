@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { getDashboardData } from "@/lib/data/stats";
 import type { StatMetric } from "@/lib/data/types";
@@ -47,10 +47,13 @@ describe("StatCard", () => {
   });
 });
 
-// The cards as the dashboard builds them, from the mock data source.
-const { stats } = await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01");
-
 describe("dashboard stat cards", () => {
+  // The cards as the dashboard builds them, from the mock API.
+  let stats: StatMetric[] = [];
+  beforeAll(async () => {
+    ({ stats } = await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"));
+  });
+
   // ARCHITECTURE.md section 4.3: the cards must match the Phase 1 metric definitions.
   it("use the Phase 1 metric labels", () => {
     for (const metric of stats) render(<StatCard metric={metric} />);

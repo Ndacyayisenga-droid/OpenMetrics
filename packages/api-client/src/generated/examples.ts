@@ -1,0 +1,516 @@
+// This file is generated from contracts/openapi.yaml by packages/api-client/scripts/generate.mjs.
+// Do not edit it by hand. Run `pnpm --filter @openmetrics/api-client generate` after changing the contract.
+
+import type { operations } from "./schema";
+
+/** The JSON body of an operation's response with the given status. */
+export type JsonBody<Op extends keyof operations, Status extends keyof operations[Op]["responses"]> =
+  operations[Op]["responses"][Status] extends { content: { "application/json": infer Body } } ? Body : never;
+
+/**
+ * Every operation of the contract with its method, path (OpenAPI template, for example
+ * `/api/v1/sites/{site_id}`), success status and the example bodies of that response, keyed by
+ * example name. Operations without a response body (for example `204`) have no `examples`.
+ */
+export const operationExamples = {
+  getMe: {
+    method: "get",
+    path: "/api/v1/me",
+    status: 200,
+    examples: {
+      "user": {
+        "id": "0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a",
+        "email": "ada@example.com",
+        "display_name": "Ada Lovelace",
+        "locale": "en",
+        "account_management_url": "https://auth.open-metrics.com/ui/console/users/me",
+        "created_at": "2026-12-13T09:00:00Z"
+      } satisfies JsonBody<"getMe", 200>,
+    },
+  },
+  deleteMe: {
+    method: "delete",
+    path: "/api/v1/me",
+    status: 202,
+    examples: {
+      "account": {
+        "id": "0193ba10-7e8f-7a90-8b1c-2d3e4f5a6b70",
+        "scope": "account",
+        "site_id": null,
+        "status": "requested",
+        "requested_at": "2026-12-13T12:00:00Z",
+        "delete_by": "2026-12-20T12:00:00Z",
+        "completed_at": null
+      } satisfies JsonBody<"deleteMe", 202>,
+    },
+  },
+  listOrganizations: {
+    method: "get",
+    path: "/api/v1/organizations",
+    status: 200,
+    examples: {
+      "organizations": {
+        "data": [
+          {
+            "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+            "name": "Example Ltd",
+            "role": "owner",
+            "created_at": "2026-12-13T09:00:00Z"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listOrganizations", 200>,
+    },
+  },
+  getOrganization: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}",
+    status: 200,
+    examples: {
+      "organization": {
+        "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "name": "Example Ltd",
+        "role": "owner",
+        "created_at": "2026-12-13T09:00:00Z"
+      } satisfies JsonBody<"getOrganization", 200>,
+    },
+  },
+  listSites: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/sites",
+    status: 200,
+    examples: {
+      "sites": {
+        "data": [
+          {
+            "id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+            "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+            "name": "Blog",
+            "timezone": "UTC",
+            "hostnames": [
+              "blog.example.com"
+            ],
+            "created_at": "2026-12-13T09:35:00Z",
+            "updated_at": "2026-12-13T09:35:00Z"
+          },
+          {
+            "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+            "name": "Shop",
+            "timezone": "Europe/Berlin",
+            "hostnames": [
+              "shop.example.com",
+              "www.shop.example.com"
+            ],
+            "created_at": "2026-12-13T09:30:00Z",
+            "updated_at": "2026-12-13T09:40:00Z"
+          }
+        ],
+        "next_cursor": "eyJuIjoic2hvcCIsImlkIjoiMDE5M2I5ZjAifQ"
+      } satisfies JsonBody<"listSites", 200>,
+    },
+  },
+  createSite: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/sites",
+    status: 201,
+    examples: {
+      "shop": {
+        "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "name": "Shop",
+        "timezone": "Europe/Berlin",
+        "hostnames": [
+          "shop.example.com"
+        ],
+        "created_at": "2026-12-13T09:30:00Z",
+        "updated_at": "2026-12-13T09:30:00Z"
+      } satisfies JsonBody<"createSite", 201>,
+    },
+  },
+  getSite: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}",
+    status: 200,
+    examples: {
+      "shop": {
+        "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "name": "Shop",
+        "timezone": "Europe/Berlin",
+        "hostnames": [
+          "shop.example.com"
+        ],
+        "created_at": "2026-12-13T09:30:00Z",
+        "updated_at": "2026-12-13T09:30:00Z"
+      } satisfies JsonBody<"getSite", 200>,
+    },
+  },
+  updateSite: {
+    method: "patch",
+    path: "/api/v1/sites/{site_id}",
+    status: 200,
+    examples: {
+      "timezone": {
+        "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "name": "Shop",
+        "timezone": "Europe/Lisbon",
+        "hostnames": [
+          "shop.example.com",
+          "www.shop.example.com"
+        ],
+        "created_at": "2026-12-13T09:30:00Z",
+        "updated_at": "2026-12-13T10:05:00Z"
+      } satisfies JsonBody<"updateSite", 200>,
+    },
+  },
+  deleteSite: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}",
+    status: 202,
+    examples: {
+      "site": {
+        "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
+        "scope": "site",
+        "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+        "status": "requested",
+        "requested_at": "2026-12-13T12:05:00Z",
+        "delete_by": "2026-12-20T12:05:00Z",
+        "completed_at": null
+      } satisfies JsonBody<"deleteSite", 202>,
+    },
+  },
+  listHostnames: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/hostnames",
+    status: 200,
+    examples: {
+      "hostnames": {
+        "data": [
+          {
+            "hostname": "shop.example.com",
+            "created_at": "2026-12-13T09:30:00Z"
+          },
+          {
+            "hostname": "www.shop.example.com",
+            "created_at": "2026-12-13T09:40:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listHostnames", 200>,
+    },
+  },
+  addHostname: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/hostnames",
+    status: 201,
+    examples: {
+      "www": {
+        "hostname": "www.shop.example.com",
+        "created_at": "2026-12-13T09:40:00Z"
+      } satisfies JsonBody<"addHostname", 201>,
+    },
+  },
+  removeHostname: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/hostnames/{hostname}",
+    status: 204,
+  },
+  listTrackingKeys: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/tracking-keys",
+    status: 200,
+    examples: {
+      "production": {
+        "data": [
+          {
+            "environment": "production",
+            "key": "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd",
+            "created_at": "2026-12-13T09:30:00Z",
+            "previous_key": null
+          }
+        ]
+      } satisfies JsonBody<"listTrackingKeys", 200>,
+    },
+  },
+  rotateTrackingKey: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate",
+    status: 200,
+    examples: {
+      "rotated": {
+        "environment": "production",
+        "key": "om_pk_Bz5Kp1Yf6Gt0Xa2Ue9Qr",
+        "created_at": "2026-12-14T08:00:00Z",
+        "previous_key": {
+          "key": "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd",
+          "expires_at": "2026-12-15T08:00:00Z"
+        }
+      } satisfies JsonBody<"rotateTrackingKey", 200>,
+    },
+  },
+  getInstallation: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/installation",
+    status: 200,
+    examples: {
+      "waiting": {
+        "status": "waiting_for_events",
+        "first_event_at": null,
+        "last_event_at": null,
+        "events_last_24_hours": 0,
+        "checked_at": "2026-12-13T09:31:00Z"
+      } satisfies JsonBody<"getInstallation", 200>,
+      "receiving": {
+        "status": "receiving",
+        "first_event_at": "2026-12-13T09:33:12Z",
+        "last_event_at": "2026-12-13T11:02:47Z",
+        "events_last_24_hours": 412,
+        "checked_at": "2026-12-13T11:03:00Z"
+      } satisfies JsonBody<"getInstallation", 200>,
+    },
+  },
+  getStatsAggregate: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/aggregate",
+    status: 200,
+    examples: {
+      "last30": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "30d",
+          "from": "2026-11-14",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 30
+        },
+        "results": {
+          "pageviews": {
+            "value": 128430
+          },
+          "visitors": {
+            "value": 48750
+          },
+          "average_daily_visitors": {
+            "value": 1625
+          },
+          "custom_events": {
+            "value": 9120
+          }
+        }
+      } satisfies JsonBody<"getStatsAggregate", 200>,
+    },
+  },
+  getStatsTimeseries: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/timeseries",
+    status: 200,
+    examples: {
+      "days": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "custom",
+          "from": "2026-12-11",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 3
+        },
+        "interval": "day",
+        "points": [
+          {
+            "start": "2026-12-11T00:00:00+01:00",
+            "pageviews": 4310,
+            "visitors": 1702,
+            "custom_events": 301
+          },
+          {
+            "start": "2026-12-12T00:00:00+01:00",
+            "pageviews": 3988,
+            "visitors": 1588,
+            "custom_events": 276
+          },
+          {
+            "start": "2026-12-13T00:00:00+01:00",
+            "pageviews": 1204,
+            "visitors": 611,
+            "custom_events": 88
+          }
+        ]
+      } satisfies JsonBody<"getStatsTimeseries", 200>,
+    },
+  },
+  getStatsBreakdown: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/breakdown",
+    status: 200,
+    examples: {
+      "pages": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "7d",
+          "from": "2026-12-07",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 7
+        },
+        "dimension": "page",
+        "rows": [
+          {
+            "value": "/",
+            "visitors": 6120,
+            "pageviews": 9840
+          },
+          {
+            "value": "/pricing",
+            "visitors": 2210,
+            "pageviews": 2731
+          }
+        ],
+        "next_cursor": "eyJyIjoyLCJ2IjoiL3ByaWNpbmcifQ"
+      } satisfies JsonBody<"getStatsBreakdown", 200>,
+      "countries": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "today",
+          "from": "2026-12-13",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 1
+        },
+        "dimension": "country",
+        "rows": [
+          {
+            "value": "DE",
+            "visitors": 402,
+            "pageviews": 811
+          },
+          {
+            "value": "KE",
+            "visitors": 133,
+            "pageviews": 240
+          },
+          {
+            "value": null,
+            "visitors": 12,
+            "pageviews": 15
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"getStatsBreakdown", 200>,
+    },
+  },
+  getStatsRealtime: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/realtime",
+    status: 200,
+    examples: {
+      "now": {
+        "visitors_now": 7,
+        "window_minutes": 5,
+        "as_of": "2026-12-13T11:02:50Z"
+      } satisfies JsonBody<"getStatsRealtime", 200>,
+    },
+  },
+  getUsage: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/usage",
+    status: 200,
+    examples: {
+      "december": {
+        "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "from": "2026-12-01",
+        "to": "2026-12-31",
+        "ledger_complete_through": "2026-12-02",
+        "totals": {
+          "billable_events": 20110,
+          "duplicate_events": 31,
+          "rejected_events": 112
+        },
+        "days": [
+          {
+            "date": "2026-12-01",
+            "billable_events": 9870,
+            "duplicate_events": 14,
+            "rejected_events": 60
+          },
+          {
+            "date": "2026-12-02",
+            "billable_events": 10240,
+            "duplicate_events": 17,
+            "rejected_events": 52
+          }
+        ],
+        "sites": [
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "site_name": "Shop",
+            "billable_events": 17600,
+            "duplicate_events": 29,
+            "rejected_events": 100
+          },
+          {
+            "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+            "site_name": null,
+            "billable_events": 2510,
+            "duplicate_events": 2,
+            "rejected_events": 12
+          }
+        ]
+      } satisfies JsonBody<"getUsage", 200>,
+    },
+  },
+  getDeletionRequest: {
+    method: "get",
+    path: "/api/v1/deletion-requests/{deletion_request_id}",
+    status: 200,
+    examples: {
+      "running": {
+        "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
+        "scope": "site",
+        "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+        "status": "running",
+        "requested_at": "2026-12-13T12:05:00Z",
+        "delete_by": "2026-12-20T12:05:00Z",
+        "completed_at": null
+      } satisfies JsonBody<"getDeletionRequest", 200>,
+      "completed": {
+        "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
+        "scope": "site",
+        "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+        "status": "completed",
+        "requested_at": "2026-12-13T12:05:00Z",
+        "delete_by": "2026-12-20T12:05:00Z",
+        "completed_at": "2026-12-14T03:12:40Z"
+      } satisfies JsonBody<"getDeletionRequest", 200>,
+    },
+  },
+} as const;
+
+/** The success body of every operation; `never` for operations without a body. */
+export type OperationSuccessBody = {
+  getMe: JsonBody<"getMe", 200>;
+  deleteMe: JsonBody<"deleteMe", 202>;
+  listOrganizations: JsonBody<"listOrganizations", 200>;
+  getOrganization: JsonBody<"getOrganization", 200>;
+  listSites: JsonBody<"listSites", 200>;
+  createSite: JsonBody<"createSite", 201>;
+  getSite: JsonBody<"getSite", 200>;
+  updateSite: JsonBody<"updateSite", 200>;
+  deleteSite: JsonBody<"deleteSite", 202>;
+  listHostnames: JsonBody<"listHostnames", 200>;
+  addHostname: JsonBody<"addHostname", 201>;
+  removeHostname: never;
+  listTrackingKeys: JsonBody<"listTrackingKeys", 200>;
+  rotateTrackingKey: JsonBody<"rotateTrackingKey", 200>;
+  getInstallation: JsonBody<"getInstallation", 200>;
+  getStatsAggregate: JsonBody<"getStatsAggregate", 200>;
+  getStatsTimeseries: JsonBody<"getStatsTimeseries", 200>;
+  getStatsBreakdown: JsonBody<"getStatsBreakdown", 200>;
+  getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
+  getUsage: JsonBody<"getUsage", 200>;
+  getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
+};

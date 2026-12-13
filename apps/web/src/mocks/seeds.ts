@@ -1,20 +1,30 @@
 import type { Schemas } from "@openmetrics/api-client";
-import { pageviewSeries, visitorSeries } from "@/lib/dashboard-data";
-import type { DataSource } from "@/lib/data/source";
+import type { SeedResolvers } from "@/mocks/handlers";
 
 /**
- * In-memory data in the shapes of contracts/openapi.yaml, so pages render without a backend.
- * It returns fixed data for December 2026 and ignores most parameters; a `custom` range on the
- * aggregate is treated as the previous period, for the cards' change values.
- *
- * TODO(P0-18, #18): replace with MSW handlers and fixtures generated from the contract.
+ * Seeds for the mock API: the prototype's data, in the shapes of contracts/openapi.yaml. They
+ * replace the contract's example responses for the operations the Phase 1 pages show, so the
+ * prototype stays rich (30 days of traffic, several countries). Every other operation answers
+ * with the contract's example. The data is fixed in December 2026.
  */
+
+/** Daily unique visitors and pageviews for 1 to 31 December. The Reports page uses them too. */
+export const visitorSeries = [
+  5200, 6800, 7600, 7900, 7400, 7000, 7200, 8800, 10900, 12400, 11800, 10400,
+  9800, 9600, 10900, 13600, 15600, 15300, 14700, 15800, 15400, 17900, 21800,
+  23600, 23900, 24800, 27600, 31200, 34284, 32600, 27500,
+];
+export const pageviewSeries = [
+  9400, 11200, 12100, 11300, 10800, 11900, 13400, 16300, 18200, 17900, 16100,
+  15600, 15800, 17200, 20400, 23100, 23600, 22400, 23800, 23300, 24100, 27800,
+  29900, 30200, 31100, 32400, 34600, 37100, 38300, 36400, 32800,
+];
 
 const organizationId = "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80";
 const siteId = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
 const timezone = "Europe/Berlin";
 
-export const mockUser: Schemas["User"] = {
+const user: Schemas["User"] = {
   id: "0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a",
   email: "noah@example.com",
   display_name: "Noah Tayebwa",
@@ -160,20 +170,27 @@ function usage({ from = "2026-12-01", to = "2026-12-31" }: { from?: string; to?:
   };
 }
 
-export const mockSource: DataSource = {
-  getMe: async () => mockUser,
-  listOrganizations: async () => [organization],
-  listSites: async (id) => (id === organizationId ? [site] : []),
-  getInstallation: async () => installation,
-  getAggregate: async (_siteId, query) => (query.range === "custom" ? previousAggregate : currentAggregate),
-  getTimeseries: async () => timeseries,
-  getBreakdown: async (_siteId, query) => ({
-    site_id: siteId,
-    environment: "production",
-    range: currentRange,
-    dimension: query.dimension,
-    rows: breakdownRows[query.dimension],
-    next_cursor: null,
-  }),
-  getUsage: async (_organizationId, query) => usage(query),
+/** Per operation, a response built from the request; see SeedResolvers. */
+export const seeds: SeedResolvers = {
+  getMe: () => user,
+  listOrganizations: () => ({ data: [organization], next_cursor: null }),
+  getOrganization: ({ params }) => (params.organization_id === organizationId ? organization : undefined),
+  listSites: ({ params }) => ({ data: params.organization_id === organizationId ? [site] : [], next_cursor: null }),
+  getSite: ({ params }) => (params.site_id === siteId ? site : undefined),
+  getInstallation: ({ params }) => (params.site_id === siteId ? installation : undefined),
+  // A custom range is the previous period, which the dashboard asks for to compute the change values.
+  getStatsAggregate: ({ query }) => (query.get("range") === "custom" ? previousAggregate : currentAggregate),
+  getStatsTimeseries: () => timeseries,
+  getStatsBreakdown: ({ query }) => {
+    const dimension = query.get("dimension") as Schemas["Dimension"];
+    return {
+      site_id: siteId,
+      environment: "production",
+      range: currentRange,
+      dimension,
+      rows: breakdownRows[dimension] ?? [],
+      next_cursor: null,
+    };
+  },
+  getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),
 };

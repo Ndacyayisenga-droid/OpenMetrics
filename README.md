@@ -48,11 +48,14 @@ To run a command in one package only, use a filter, for example `pnpm --filter @
 
 ## Data in the web app
 
-Pages read their data through `apps/web/src/lib/data`, which returns the types generated from `contracts/openapi.yaml` and maps them to component props. By default the data comes from an in-memory mock in the same shapes, so the app runs without a backend. To use a backend instead:
+Pages load their data on the server through `apps/web/src/lib/data`, which calls the backend with the client generated from `contracts/openapi.yaml` and maps the responses to component props.
 
-```sh
-DATA_SOURCE=api BACKEND_URL=http://localhost:8080 pnpm dev
-```
+Until the backend exists, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and `src/instrumentation.ts` then starts the handlers in `src/mocks`:
+
+- every operation of the contract has a handler that returns the contract's example response (generated into `@openmetrics/api-client`);
+- `src/mocks/seeds.ts` replaces the examples the Phase 1 pages show with richer prototype data, in the same contract types.
+
+Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use a real backend, start the web app without `API_MOCKING` and with `BACKEND_URL`, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev`.
 
 Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 
