@@ -50,7 +50,13 @@ The Management and Stats API is implemented against interfaces generated from [`
 - The interfaces carry the contract's Bean Validation constraints. `ApiExceptionHandler` answers violations with `422 validation_failed` and unreadable bodies with `400 bad_request`, as `application/problem+json` with a reason code from `contracts/reason-codes.yaml`. The per-field `errors` array is not filled yet.
 - `api` is an open Spring Modulith module: every module may use its types.
 
-A controller lives in the module that owns the operations and is package-private, for example `identity/MeController implements MeApi`. It is a stub for now: both `/api/v1/me` operations return `501 Not Implemented`.
+A controller lives in the module that owns the operations and is package-private, for example `identity/MeController implements MeApi`. `GET /api/v1/me` returns the signed-in user's profile; `DELETE /api/v1/me` is still a stub that returns `501 Not Implemented`.
+
+## Authentication
+
+`/api/**` needs an access token from the identity provider (OIDC resource server, `identity/IdentitySecurityConfiguration`); requests without a valid token get `401 unauthenticated` as problem details. Everything else (health, the tracking endpoint) stays open, and in the `ingest` and `worker` roles `/api/**` does not exist (`404`). Set `OPENMETRICS_IDENTITY_AUDIENCE` to the Zitadel project ID, or every token is refused; `pnpm dev:all` does this from `apps/web/.env.local`. Configuration, profile mapping and email verification: [docs/identity.md](../../docs/identity.md#backend).
+
+The integration tests sign their own tokens with a fake identity provider (`TestIdentityProvider`: JWKS and userinfo on a local port), so they need no Zitadel.
 
 ## Roles
 
@@ -106,7 +112,7 @@ Only the health endpoint is exposed:
 
 The multi-stage [`Dockerfile`](Dockerfile) builds the jar on a JDK image and runs it on a JRE (Alpine) image as an unprivileged user, with the jar split into layers so dependency layers are reused between builds. The build context is the repository root, because the build generates the API interfaces from `contracts/` and packages the migrations from `db/`; `Dockerfile.dockerignore` keeps the context to the files the build needs.
 
-The container needs PostgreSQL and ClickHouse (`SPRING_DATASOURCE_URL`, `OPENMETRICS_CLICKHOUSE_URL` and the credentials). `scripts/smoke-test.sh` starts both from the local stack, runs the image on the stack's network and waits until it reports UP with the migrations applied.
+The container needs PostgreSQL and ClickHouse (`SPRING_DATASOURCE_URL`, `OPENMETRICS_CLICKHOUSE_URL` and the credentials), and in the `app` and `all` roles the identity provider (`OPENMETRICS_IDENTITY_ISSUER`, `OPENMETRICS_IDENTITY_AUDIENCE`). `scripts/smoke-test.sh` starts both from the local stack, runs the image on the stack's network and waits until it reports UP with the migrations applied.
 
 ```bash
 docker build -f Dockerfile -t openmetrics-backend ../..

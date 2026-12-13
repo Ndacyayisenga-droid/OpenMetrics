@@ -30,7 +30,24 @@ The script writes these values to `apps/web/.env.local` (git-ignored, mode `600`
 | `AUTH_ZITADEL_PROJECT_ID` | Backend: the expected audience |
 | `AUTH_SECRET` | Web app: encrypts the Auth.js session cookie; generated once |
 
-The web app and backend start using them when sign-in is implemented (Phase 1 identity issues).
+The web app starts using them when sign-in is implemented. `pnpm dev:all` passes `AUTH_ZITADEL_PROJECT_ID` to the backend as `OPENMETRICS_IDENTITY_AUDIENCE`.
+
+## Backend
+
+The backend is an OIDC resource server for `/api/**` (`identity/IdentitySecurityConfiguration`). It accepts a request only with a JWT access token that is signed by a key from the provider's JWKS, has the configured issuer and contains the configured audience in `aud`, and has not expired. ID tokens are refused as well: Zitadel signs them with the same key and puts the project ID in their `aud` too, so the backend recognizes them by the claims only ID tokens carry (`azp`, `at_hash`, `c_hash`, `nonce`). Anything else, including a public tracking key sent as a bearer token, gets `401 unauthenticated` as problem details with `WWW-Authenticate: Bearer`. The signing keys are fetched on the first request, so the backend starts while Zitadel is still unreachable.
+
+| Property (environment variable) | Default | Meaning |
+| --- | --- | --- |
+| `openmetrics.identity.issuer` (`OPENMETRICS_IDENTITY_ISSUER`) | `http://localhost:8081` | Expected `iss`; the keys are discovered from its OpenID configuration |
+| `openmetrics.identity.audience` (`OPENMETRICS_IDENTITY_AUDIENCE`) | empty | Expected `aud`: the project ID. While it is empty, every token is refused and a warning is logged |
+| `openmetrics.identity.jwk-set-uri` | discovered | Skips discovery, for example in tests |
+| `openmetrics.identity.userinfo-uri` | `<issuer>/oidc/v1/userinfo` | Where email, name and locale come from (Zitadel access tokens do not carry them) |
+| `openmetrics.identity.account-management-url` | `<issuer>/ui/console/users/me` | Returned as `account_management_url` by `GET /api/v1/me` |
+| `openmetrics.identity.profile-refresh-interval` | `1h` | How long a stored profile is used before email and name are refreshed from userinfo |
+
+The user is identified by the token's `iss` and `sub` (`users.idp_issuer`, `users.idp_subject`). On the first request the backend calls userinfo with the token and creates the profile; the locale is taken from the provider only then, because users choose the dashboard language in Open Metrics later. If userinfo fails when a stored profile exists, the stored profile is used; without one, the request gets `503 service_unavailable`.
+
+**Email verification is enforced by the backend too:** if userinfo does not report `email_verified: true`, the request gets `403 forbidden`. The hosted login already requires verification; the backend check covers a login configuration that does not.
 
 ## Local setup
 
@@ -72,7 +89,7 @@ One-off steps in the Zitadel Cloud console:
 
 1. Create the instance in an **EU region**. Note its domain (later a custom domain such as `auth.open-metrics.com`, with the DNS records Zitadel asks for).
 2. **SMTP:** configure the production email provider (sender `noreply@` on our domain), so verification and reset emails come from Open Metrics.
-3. **Email verification:** confirm that the hosted login requires email verification before sign-in completes (the local stack sets `EMAIL_VERIFICATION=true` on the self-hosted login UI). If the managed login offers no such setting, the backend must refuse tokens without `email_verified` (to be handled in the backend's OIDC issue).
+3. **Email verification:** confirm that the hosted login requires email verification before sign-in completes (the local stack sets `EMAIL_VERIFICATION=true` on the self-hosted login UI). The backend refuses accounts without `email_verified` in any case (see [Backend](#backend)).
 4. **Setup user:** create a service user, grant it **IAM Owner**, and create a personal access token with a short expiry. Treat the token as a secret.
 5. Run the script against the instance, writing the values outside the repository:
 
@@ -84,7 +101,7 @@ One-off steps in the Zitadel Cloud console:
    node deploy/zitadel/setup.mjs
    ```
 
-6. Copy `AUTH_ZITADEL_*` and `AUTH_SECRET` from that file into the deployment's secret store (the private `infrastructure` repository holds environment files **without** secrets; secrets live in the server's environment or the CI environment's secrets), then delete the file and revoke the setup token.
+6. Copy `AUTH_ZITADEL_*` and `AUTH_SECRET` from that file into the deployment's secret store, and set the backend's `OPENMETRICS_IDENTITY_ISSUER` and `OPENMETRICS_IDENTITY_AUDIENCE` (the project ID) to match (the private `infrastructure` repository holds environment files **without** secrets; secrets live in the server's environment or the CI environment's secrets), then delete the file and revoke the setup token.
 7. Upload the logo and icon in the console (Branding), and check the login pages.
 8. Check the acceptance criteria: a test user can sign up, verify the email and sign in on the hosted page of the cloud instance.
 

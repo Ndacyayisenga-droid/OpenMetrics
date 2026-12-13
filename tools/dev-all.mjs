@@ -6,7 +6,8 @@
 // 2. Starts the Compose stack, waits until every service is healthy and configures the identity
 //    provider (deploy/zitadel/setup.mjs).
 // 3. Runs the backend (services/backend, `mvnw spring-boot:run`) and the web app (`next dev`) side by
-//    side with prefixed output, and prints the URLs once both answer.
+//    side with prefixed output, and prints the URLs once both answer. The backend gets the project ID
+//    of the identity provider as its token audience.
 // 4. Ctrl+C stops the backend and the web app; the stack keeps running (`pnpm stack:down` stops it).
 //
 // The web app keeps answering from the contract fixtures (Mock Service Worker) until the backend
@@ -138,6 +139,16 @@ function stop(exitCode = 0) {
   setTimeout(() => process.exit(exitCode), 500);
 }
 
+// The backend accepts only access tokens issued for the OpenMetrics project, whose ID the identity setup
+// writes to the web app's env file next to the client credentials.
+function identityAudience() {
+  if (process.env.OPENMETRICS_IDENTITY_AUDIENCE) return process.env.OPENMETRICS_IDENTITY_AUDIENCE;
+  const env = readFileSync(join(root, "apps", "web", ".env.local"), "utf8");
+  const projectId = env.match(/^AUTH_ZITADEL_PROJECT_ID=(.*)$/m)?.[1]?.trim().replace(/^"(.*)"$/, "$1");
+  if (!projectId) fail("AUTH_ZITADEL_PROJECT_ID is missing in apps/web/.env.local.", "Run `pnpm identity:setup`.");
+  return projectId;
+}
+
 async function waitUntilReady() {
   const pending = new Set(Object.keys(services));
   const deadline = Date.now() + 5 * 60_000;
@@ -178,7 +189,7 @@ process.on("SIGTERM", () => stop(0));
 console.log(bold("Starting the backend and the web app…"));
 run("backend", windows ? "mvnw.cmd" : "./mvnw", ["-q", "spring-boot:run"], {
   cwd: join(root, "services", "backend"),
-  env: { ...process.env, SERVER_PORT: String(backendPort) },
+  env: { ...process.env, SERVER_PORT: String(backendPort), OPENMETRICS_IDENTITY_AUDIENCE: identityAudience() },
 });
 run("web", "pnpm", ["--filter", "@openmetrics/web", "dev"], { cwd: root, env: { ...process.env, PORT: String(webPort) } });
 await waitUntilReady();

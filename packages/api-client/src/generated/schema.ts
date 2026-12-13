@@ -12,7 +12,8 @@ export interface paths {
         /**
          * Get the signed-in user
          * @description Returns the profile of the signed-in user. On the first call after sign-up, the profile
-         *     is created from the identity provider's claims.
+         *     is created from the identity provider's userinfo claims; email and name are refreshed from
+         *     the provider periodically. Accounts whose email address is not verified are refused.
          */
         get: operations["getMe"];
         put?: never;
@@ -1031,7 +1032,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetails"];
             };
         };
-        /** @description `service_unavailable`: a database is temporarily unavailable. Retry after `Retry-After` seconds. */
+        /** @description `service_unavailable`: a database or the identity provider is temporarily unavailable. Retry after `Retry-After` seconds. */
         ServiceUnavailable: {
             headers: {
                 "X-Request-Id": components["headers"]["X-Request-Id"];
@@ -1135,6 +1136,16 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            /** @description `forbidden`: the email address of the account is not verified yet. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
