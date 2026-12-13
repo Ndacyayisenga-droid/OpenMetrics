@@ -47,7 +47,7 @@ pnpm install
 pnpm dev:all
 ```
 
-`pnpm dev:all` ([tools/dev-all.mjs](tools/dev-all.mjs)) checks the prerequisites and the ports, starts the local services in Docker and waits until they are healthy, then runs the backend and the web app side by side with prefixed output (`[backend]`, `[web]`). Once both answer it prints:
+`pnpm dev:all` ([tools/dev-all.mjs](tools/dev-all.mjs)) checks the prerequisites and the ports, starts the local services in Docker and waits until they are healthy, configures the identity provider ([docs/identity.md](docs/identity.md)), then runs the backend and the web app side by side with prefixed output (`[backend]`, `[web]`). Once both answer it prints:
 
 | What | Where |
 | --- | --- |
@@ -83,6 +83,7 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 | `pnpm dev` | Start the web app's development server, on the contract fixtures |
 | `pnpm dev:all` | Start the local services, the backend and the web app (see [Full stack](#full-stack-one-command)) |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local services (Docker Compose) |
+| `pnpm identity:setup` | Configure the local Zitadel (project, OIDC client, login policy, branding) and write the client credentials to `apps/web/.env.local` ([docs/identity.md](docs/identity.md)) |
 | `pnpm build` | Create a production build (standalone output). Also regenerates `packages/api-client` if `contracts/openapi.yaml` changed |
 | `pnpm start` | Serve the production build |
 | `pnpm lint` | Run ESLint, and Redocly on the OpenAPI contract |
