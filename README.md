@@ -59,6 +59,22 @@ Tests use the same handlers (`vitest.setup.ts`); override them per test with `se
 
 Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 
+## Backend
+
+`services/backend` is the Spring Boot modular monolith (Java 25, Spring Boot 4), built with Maven (wrapper `services/backend/mvnw`). It requires JDK 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`).
+
+Run these from `services/backend`:
+
+| Command | Description |
+| --- | --- |
+| `./mvnw verify` | Compile, run the tests and build the executable jar (`target/backend.jar`) |
+| `./mvnw test` | Run the tests only |
+| `./mvnw spring-boot:run` | Start the backend on http://localhost:8080 |
+| `docker build -t openmetrics-backend .` | Build the container image |
+| `scripts/smoke-test.sh openmetrics-backend all` | Start the image and wait until `/actuator/health` reports UP |
+
+See [services/backend/README.md](services/backend/README.md) for configuration and roles.
+
 ## Repository layout
 
 The repository is a pnpm + Turborepo monorepo. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 19.2, for the full target layout.
@@ -66,7 +82,8 @@ The repository is a pnpm + Turborepo monorepo. See [docs/ARCHITECTURE.md](docs/A
 ```
 apps/
   web/            Next.js dashboard (@openmetrics/web)
-services/         Backend services (Spring Boot backend from Phase 0)
+services/
+  backend/        Spring Boot modular monolith (Maven project)
 packages/
   api-client/     Types and client generated from the OpenAPI contract (@openmetrics/api-client)
 contracts/        OpenAPI contract and tracking protocol schema
