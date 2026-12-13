@@ -59,14 +59,14 @@ info:
       `422 validation_failed`, so typing mistakes do not pass silently. Clients must ignore
       unknown members in responses, because new members can be added in a minor version.
     - **Timestamps** are RFC 3339 in UTC. **IDs** are UUIDs.
+    - **Local development:** the backend started with `deploy/docker-compose.yml` serves
+      this API at `http://localhost:8080`.
   license:
     name: EPL-2.0
     identifier: EPL-2.0
 servers:
   - url: https://api.open-metrics.com
     description: Cloud (the domain is not final)
-  - url: http://localhost:8080
-    description: Local development backend (deploy/docker-compose.yml)
 security:
   - userSession: []
 tags:
@@ -1593,13 +1593,7 @@ components:
         9.2). Statuses: `requested`, `scheduled`, `running`, `verifying`, then `completed`;
         or `failed` (retried, then handled by the operator) or `cancelled`.
       type: object
-      required: [id, scope, status, requested_at, delete_by, completed_at]
-      if:
-        properties:
-          scope:
-            const: site
-      then:
-        required: [site_id]
+      required: [id, scope, site_id, status, requested_at, delete_by, completed_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -1608,8 +1602,9 @@ components:
           type: string
           enum: [account, site]
         site_id:
-          description: The deleted site, when `scope` is `site`.
-          $ref: "#/components/schemas/Id"
+          description: The deleted site when `scope` is `site`; null for an account deletion.
+          type: [string, "null"]
+          format: uuid
         status:
           type: string
           enum: [requested, scheduled, running, verifying, completed, failed, cancelled]
@@ -1632,11 +1627,6 @@ components:
       description: A metric of docs/metrics.md that can be shown per day or hour.
       type: string
       enum: [pageviews, visitors, custom_events]
-
-    BreakdownMetric:
-      description: A metric of docs/metrics.md shown in breakdown rows.
-      type: string
-      enum: [visitors, pageviews]
 
     RangePreset:
       type: string
@@ -2235,6 +2225,7 @@ components:
       value:
         id: 0193ba10-7e8f-7a90-8b1c-2d3e4f5a6b70
         scope: account
+        site_id: null
         status: requested
         requested_at: "2026-12-13T12:00:00Z"
         delete_by: "2026-12-20T12:00:00Z"
