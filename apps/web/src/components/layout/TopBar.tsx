@@ -42,10 +42,11 @@ export function TopBar() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button variant="outline" className={`${pillClass} min-w-0 shrink sm:w-64 sm:justify-between`} />}
-            aria-label={t("topbar.selectSite")}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <Globe className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
+              {/* The accessible name keeps the visible site name (WCAG 2.5.3, label in name). */}
+              <span className="sr-only">{t("topbar.selectSite")}: </span>
               <span className="truncate">{selected}</span>
             </span>
             <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
@@ -67,7 +68,8 @@ export function TopBar() {
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" className={pillClass} />}>
               <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
-              <span className="hidden sm:inline">{t(rangeLabel)}</span>
+              {/* sr-only below sm so the icon-only button still has a name. */}
+              <span className="sr-only sm:not-sr-only">{t(rangeLabel)}</span>
               <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">

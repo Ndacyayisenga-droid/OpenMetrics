@@ -11,7 +11,7 @@ import { formatCompact, formatCurrency, formatLongDate, t } from "@/lib/messages
 
 export const metadata: Metadata = { title: t("billingPage.title") };
 
-const primaryBtn = "h-9 bg-violet-500 px-3 font-normal text-white hover:bg-violet-400";
+const primaryBtn = "h-9 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700";
 
 function UsageStat({ label, used, total }: { label: string; used: string; total: string }) {
   return (
@@ -101,7 +101,7 @@ export default function BillingPage() {
           <div className="mt-auto rounded-lg bg-muted/50 px-4 py-3">
             <p className="text-sm">{t("billingPage.needMore")}</p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">{t("billingPage.needMoreText")}</p>
-            <Link href="/billing" className="mt-2 inline-flex items-center gap-1 text-[13px] text-chart-1 hover:underline">
+            <Link href="/billing" className="mt-2 inline-flex items-center gap-1 text-[13px] text-link hover:underline">
               {t("billingPage.viewPlans")}
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>

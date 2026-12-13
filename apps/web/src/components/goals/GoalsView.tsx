@@ -58,7 +58,7 @@ const series: TrendSeries[] = [
   },
 ];
 
-const primaryBtn = "h-9 bg-violet-500 px-3 font-normal text-white hover:bg-violet-400";
+const primaryBtn = "h-9 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700";
 
 function NewGoalDialog({ onCreate }: { onCreate: (name: string, kind: GoalKind) => void }) {
   const [open, setOpen] = useState(false);

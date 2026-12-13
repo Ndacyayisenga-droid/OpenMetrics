@@ -7,6 +7,8 @@ export type StatTone = "violet" | "blue" | "green" | "orange";
 export interface StatMetric {
   id: string;
   labelKey: MessageKey;
+  /** Short glossary definition shown in the card's info popover (docs/metrics.md). */
+  definitionKey: MessageKey;
   value: number;
   change: number;
   tone: StatTone;
@@ -15,17 +17,19 @@ export interface StatMetric {
 
 export const stats: StatMetric[] = [
   {
-    id: "totalVisitors",
-    labelKey: "stats.totalVisitors",
+    id: "visitors",
+    labelKey: "stats.visitors",
+    definitionKey: "stats.visitors.definition",
     value: 48750,
     change: 12.5,
     tone: "violet",
     trend: [12, 14, 11, 13, 15, 12, 14, 17, 15, 16, 14, 18, 16, 19, 17, 21, 19, 24],
   },
   {
-    id: "uniqueVisitors",
-    labelKey: "stats.uniqueVisitors",
-    value: 37210,
+    id: "avgDailyVisitors",
+    labelKey: "stats.avgDailyVisitors",
+    definitionKey: "stats.avgDailyVisitors.definition",
+    value: 1625,
     change: 14.3,
     tone: "blue",
     trend: [10, 12, 10, 11, 13, 11, 12, 14, 13, 15, 13, 16, 14, 17, 15, 18, 17, 21],
@@ -33,14 +37,16 @@ export const stats: StatMetric[] = [
   {
     id: "pageviews",
     labelKey: "stats.pageviews",
+    definitionKey: "stats.pageviews.definition",
     value: 142320,
     change: 16.8,
     tone: "green",
     trend: [14, 13, 15, 14, 16, 15, 14, 16, 18, 16, 17, 19, 17, 20, 18, 21, 23, 20],
   },
   {
-    id: "conversions",
-    labelKey: "stats.conversions",
+    id: "customEvents",
+    labelKey: "stats.customEvents",
+    definitionKey: "stats.customEvents.definition",
     value: 4892,
     change: 20.1,
     tone: "orange",

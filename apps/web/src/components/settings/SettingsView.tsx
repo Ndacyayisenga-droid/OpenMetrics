@@ -90,7 +90,7 @@ function PrivacyCard({ extended = false }: { extended?: boolean }) {
               </SelectContent>
             </Select>
           </div>
-          <a href="/docs" className="mt-2 flex items-center gap-1 text-[13px] text-chart-1 hover:underline">
+          <a href="/docs" className="mt-2 flex items-center gap-1 text-[13px] text-link hover:underline">
             {t("settingsPage.privacyLink")}
             <ArrowRight className="size-3.5" aria-hidden />
           </a>

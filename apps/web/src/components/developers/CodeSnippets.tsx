@@ -27,6 +27,8 @@ export function CodeSnippets() {
             <pre
               className="min-h-40 overflow-x-auto rounded-lg bg-muted/60 p-4 pb-12 font-mono text-[12.5px] leading-relaxed text-foreground/85"
               aria-label={`${t("devPage.snippetLabel")}: ${s.label}`}
+              // Focusable so keyboard users can scroll long lines (WCAG 2.1.1).
+              tabIndex={0}
             >
               <code>{s.code}</code>
             </pre>

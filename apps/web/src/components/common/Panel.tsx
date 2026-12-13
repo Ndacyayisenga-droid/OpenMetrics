@@ -30,7 +30,7 @@ export function ViewAllLink({ href, label = t("common.viewAll") }: { href: strin
   return (
     <Link
       href={href}
-      className="flex items-center gap-1 text-[13px] text-chart-1 hover:underline"
+      className="flex items-center gap-1 text-[13px] text-link hover:underline"
     >
       {label}
       <ArrowRight className="size-3.5" aria-hidden />

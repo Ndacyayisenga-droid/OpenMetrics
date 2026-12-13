@@ -63,10 +63,19 @@ export const messages = {
   "dashboard.welcome": "Welcome back, {name}!",
   "dashboard.subtitle": "Here’s what’s happening with your website.",
   "dashboard.status": "All systems operational",
-  "stats.totalVisitors": "Total Visitors",
-  "stats.uniqueVisitors": "Unique Visitors",
+  "stats.visitors": "Visitors",
+  "stats.visitors.definition":
+    "Sum of daily unique visitors over the selected range. A person who visits on three different days counts three times.",
+  "stats.avgDailyVisitors": "Average daily visitors",
+  "stats.avgDailyVisitors.definition":
+    "Visitors divided by the number of days in the selected range.",
   "stats.pageviews": "Pageviews",
+  "stats.pageviews.definition": "Number of pages viewed in the selected range. Bots are excluded.",
+  "stats.customEvents": "Custom events",
+  "stats.customEvents.definition":
+    "Number of events other than pageviews, such as sign-ups or button clicks, in the selected range.",
   "stats.conversions": "Conversions",
+  "stats.about": "About {metric}",
   "stats.changeLabel": "{change} compared to previous period",
   "traffic.title": "Traffic Overview",
   "traffic.visitors": "Visitors",
