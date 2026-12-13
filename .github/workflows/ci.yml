@@ -58,6 +58,10 @@ jobs:
               # The API interfaces are generated from the contract.
               - 'contracts/openapi.yaml'
               - 'contracts/problem-details.schema.json'
+              # Flyway migrations, and the stack the smoke test runs the image against.
+              - 'db/**'
+              - 'deploy/docker-compose.yml'
+              - 'deploy/postgres/**'
               - '.github/workflows/ci.yml'
             stack:
               - 'deploy/**'
@@ -131,8 +135,9 @@ jobs:
       - name: Build
         run: pnpm build
 
-  # Builds and tests the Spring Boot backend, then builds its image and checks that the
-  # container reports UP on /actuator/health.
+  # Builds and tests the Spring Boot backend (integration tests use Testcontainers), then builds its
+  # image and checks that the container, run against PostgreSQL and ClickHouse of the local stack,
+  # applies the migrations and reports UP on /actuator/health.
   backend:
     name: Backend (build, test, image)
     needs: changes
@@ -161,6 +166,10 @@ jobs:
 
       - name: Smoke-test image
         run: scripts/smoke-test.sh openmetrics-backend all
+
+      - name: Stop the local stack
+        if: always()
+        run: docker compose -f ../../deploy/docker-compose.yml down -v
 
   # Starts the local development stack (deploy/docker-compose.yml) and checks that every service
   # becomes healthy and the Zitadel and Mailpit endpoints answer.
