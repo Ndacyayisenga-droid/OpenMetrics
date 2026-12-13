@@ -26,6 +26,14 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 
 Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. Tables that must outlive the data they describe (`usage_daily`, `deletion_requests`, `audit_log`) hold plain IDs instead of foreign keys. `CoreSchemaIntegrationTests` and `SupportingSchemaIntegrationTests` insert and read every table and check its constraints.
 
+## ClickHouse schema
+
+| Table | Contents | Migration |
+| --- | --- | --- |
+| `events` | One row per accepted event, with the columns of ARCHITECTURE.md section 8.2: typed property maps, revenue in the original currency, `validation_status`, `is_bot`, `ingest_version`. `PARTITION BY toYYYYMM(local_date)`, `ORDER BY (site_id, environment, local_date, name, timestamp)` (the hypothesis until the benchmark, ADR 019). Retention: `TTL local_date + INTERVAL 24 MONTH` with `ttl_only_drop_parts`, so whole monthly partitions are dropped; the query layer hides older rows at once | V2 |
+
+`site_id` is the UUID from PostgreSQL. `EventsTableIntegrationTests` checks the keys and the TTL, stores and reads an event with every property type, and shows that an expired partition is dropped.
+
 ## Writing a migration
 
 - File name: `V<version>__<description>.sql`, for example `V2__create_sites.sql`. Versions are whole numbers, one higher than the last one in the folder; the description uses underscores.
