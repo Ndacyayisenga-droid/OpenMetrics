@@ -82,6 +82,12 @@ services:
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Automatically Initialized IAM_LOGIN_CLIENT
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+      # Machine user (instance owner) whose token deploy/zitadel/setup.mjs uses to create the
+      # project, the OIDC application and the login and branding policies (docs/identity.md).
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel/bootstrap/setup.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: openmetrics-setup
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: OpenMetrics local setup
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
 
       ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
       ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:${ZITADEL_PORT:-8081}/ui/v2/login/
@@ -120,6 +126,9 @@ services:
       ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
       ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_LOGIN_COOKIE_SECRET:-SessionCookieSecretNeedsAtLeast32Chars}
       CUSTOM_REQUEST_HEADERS: Host:localhost,X-Forwarded-Proto:http
+      # Users must verify their email address (code sent by email, caught by Mailpit) before
+      # sign-in completes (docs/identity.md).
+      EMAIL_VERIFICATION: "true"
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
     depends_on:

@@ -3,7 +3,8 @@
 //
 // 1. Checks the prerequisites (Node.js 24, Java 25, Docker) and that the ports are free (3000 and 8080;
 //    WEB_PORT and BACKEND_PORT change them).
-// 2. Starts the Compose stack and waits until every service is healthy.
+// 2. Starts the Compose stack, waits until every service is healthy and configures the identity
+//    provider (deploy/zitadel/setup.mjs).
 // 3. Runs the backend (services/backend, `mvnw spring-boot:run`) and the web app (`next dev`) side by
 //    side with prefixed output, and prints the URLs once both answer.
 // 4. Ctrl+C stops the backend and the web app; the stack keeps running (`pnpm stack:down` stops it).
@@ -86,6 +87,16 @@ function startStack() {
   }
 }
 
+// Idempotent and fast when nothing changed (deploy/zitadel/setup.mjs, docs/identity.md).
+function configureIdentityProvider() {
+  console.log(bold("Configuring the identity provider…"));
+  try {
+    execFileSync(process.execPath, [join(root, "deploy", "zitadel", "setup.mjs")], { stdio: ["ignore", "ignore", "inherit"] });
+  } catch {
+    console.error(`${red("!")} The identity provider could not be configured; sign-in will not work. See docs/identity.md.`);
+  }
+}
+
 const children = new Map();
 let stopping = false;
 
@@ -159,6 +170,7 @@ ${green("✔")} ${bold("Everything is running.")}
 checkPrerequisites();
 await checkPorts();
 startStack();
+configureIdentityProvider();
 
 process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
