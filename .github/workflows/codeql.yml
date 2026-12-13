@@ -1,0 +1,87 @@
+name: CodeQL
+
+# Static security analysis of the backend (Java) and the web app and tooling (JavaScript/TypeScript).
+#
+# Code scanning is not available for this private repository, so results are not uploaded to GitHub.
+# Instead, each analysis writes a SARIF file, prints every finding in the job log and fails when
+# there is one. The SARIF files are kept as an artifact. To upload to code scanning once it is
+# enabled, set `upload: always` and grant `security-events: write`.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly, to catch findings from new CodeQL queries in unchanged code.
+    - cron: '27 4 * * 1'
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Built with Maven, so the API interfaces generated from the contract are analysed too.
+          - language: java-kotlin
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/backend/pom.xml
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - if: matrix.build-mode == 'manual'
+        name: Build the backend
+        working-directory: services/backend
+        run: ./mvnw -B -q compile -DskipTests
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
+          output: sarif
+
+      - name: Fail on findings
+        run: |
+          count=0
+          for file in sarif/*.sarif; do
+            jq -r '.runs[].results[]
+              | "\(.ruleId)\t\(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)\t\(.message.text)"' "$file"
+            count=$((count + $(jq '[.runs[].results[]] | length' "$file")))
+          done
+          echo "CodeQL findings: $count"
+          if [ "$count" -gt 0 ]; then
+            echo "::error::CodeQL reported $count finding(s); see the list above and the SARIF artifact."
+            exit 1
+          fi
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: sarif
+          if-no-files-found: ignore
+          retention-days: 14

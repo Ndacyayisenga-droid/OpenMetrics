@@ -20,8 +20,10 @@
 
     <properties>
         <java.version>25</java.version>
-        <!-- Extended by the Surefire argLine below. -->
+        <!-- Extended by the Surefire and Failsafe argLine below. -->
         <argLine/>
+        <test.argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off --enable-native-access=ALL-UNNAMED</test.argLine>
+        <skipUnitTests>false</skipUnitTests>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <openapi-generator.version>7.28.0</openapi-generator.version>
         <!-- Not managed by Spring Boot. -->
@@ -250,11 +252,31 @@
                     </execution>
                 </executions>
             </plugin>
+            <!--
+                Unit and boundary tests (Surefire, phase test) run without Docker. Integration tests are
+                tagged "integration" (AbstractIntegrationTest) and run in Testcontainers (Failsafe, phase
+                integration-test). ./mvnw verify runs both; -DskipITs skips the integration tests and
+                -DskipUnitTests the others.
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off --enable-native-access=ALL-UNNAMED</argLine>
+                    <argLine>${test.argLine}</argLine>
+                    <excludedGroups>integration</excludedGroups>
+                    <skipTests>${skipUnitTests}</skipTests>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <argLine>${test.argLine}</argLine>
+                    <groups>integration</groups>
+                    <includes>
+                        <include>**/*Tests.java</include>
+                        <include>**/*Test.java</include>
+                    </includes>
                 </configuration>
             </plugin>
             <!-- Generates the SBOM (META-INF/sbom/application.cdx.json in the jar). -->

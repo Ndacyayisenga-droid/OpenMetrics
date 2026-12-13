@@ -1,5 +1,6 @@
 package com.openelements.openmetrics;
 
+import org.junit.jupiter.api.Tag;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.clickhouse.ClickHouseContainer;
@@ -14,8 +15,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * context); Testcontainers removes them when the JVM exits. The images are the ones of the local
  * stack in {@code deploy/docker-compose.yml}: keep them in sync. Requires Docker.
  *
- * <p>Subclasses add {@code @SpringBootTest} with the web environment they need.
+ * <p>Subclasses add {@code @SpringBootTest} with the web environment they need. The inherited
+ * {@code integration} tag makes them run with Failsafe ({@code ./mvnw verify}), not with the unit
+ * tests ({@code ./mvnw test}).
  */
+@Tag("integration")
 public abstract class AbstractIntegrationTest {
 
     /** The PostgreSQL container (database {@code openmetrics}). */
