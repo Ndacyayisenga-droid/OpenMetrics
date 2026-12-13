@@ -30,6 +30,16 @@ pnpm dev
 
 Open http://localhost:3000.
 
+### Local services
+
+PostgreSQL, ClickHouse, the identity provider (Zitadel) and a mail catcher (Mailpit) run in Docker:
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d --wait
+```
+
+Ports, default credentials and troubleshooting: [deploy/README.md](deploy/README.md).
+
 ## Scripts
 
 Run these from the repository root. [Turborepo](https://turborepo.com) runs each task in every workspace package that defines it.

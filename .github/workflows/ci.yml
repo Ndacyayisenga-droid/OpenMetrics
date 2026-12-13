@@ -26,6 +26,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       contracts: ${{ steps.filter.outputs.contracts }}
       backend: ${{ steps.filter.outputs.backend }}
+      stack: ${{ steps.filter.outputs.stack }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -57,6 +58,9 @@ jobs:
               # The API interfaces are generated from the contract.
               - 'contracts/openapi.yaml'
               - 'contracts/problem-details.schema.json'
+              - '.github/workflows/ci.yml'
+            stack:
+              - 'deploy/**'
               - '.github/workflows/ci.yml'
 
   # Lints openapi.yaml with Redocly (contracts/redocly.yaml) and validates the schemas,
@@ -157,3 +161,34 @@ jobs:
 
       - name: Smoke-test image
         run: scripts/smoke-test.sh openmetrics-backend all
+
+  # Starts the local development stack (deploy/docker-compose.yml) and checks that every service
+  # becomes healthy and the Zitadel and Mailpit endpoints answer.
+  stack:
+    name: Local stack (compose up)
+    needs: changes
+    if: needs.changes.outputs.stack == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start the stack
+        run: docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 300
+
+      - name: Check the endpoints
+        run: |
+          curl -fsS http://localhost:8081/.well-known/openid-configuration | grep -q '"issuer":"http://localhost:8081"'
+          curl -fsS -o /dev/null http://localhost:8081/ui/console/
+          curl -fsS -o /dev/null http://localhost:8081/ui/v2/login/healthy
+          curl -fsS -o /dev/null http://localhost:8025/
+          curl -fsS -u openmetrics:openmetrics 'http://localhost:8123/?query=SELECT%201'
+          docker compose -f deploy/docker-compose.yml exec -T postgres psql -U openmetrics -d openmetrics -c 'SELECT 1'
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml down -v
