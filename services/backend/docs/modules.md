@@ -3,10 +3,11 @@
 
 # Backend modules
 
-Each module is a direct subpackage of `com.openelements.openmetrics`. Its public types are its published interface; subpackages are internal unless they are a named interface. Every module also runs in the role `all`.
+Each module is a direct subpackage of `com.openelements.openmetrics`. Its public types are its published interface; subpackages are internal unless they are a named interface. Every module also runs in the role `all`. An open module (`shared`) has no components and no role: every module may use all of its types.
 
 | Module | Package | Roles | Allowed dependencies | Named interfaces |
 | --- | --- | --- | --- | --- |
+| API contract | `api` | shared | any | none |
 | Audit | `audit` | app, worker | any | none |
 | Identity | `identity` | app | any | none |
 | Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts` | none |
@@ -20,6 +21,7 @@ Solid arrows are dependencies in the code; dotted arrows are the only dependenci
 
 ```mermaid
 flowchart LR
+    api["API contract"]
     audit["Audit"]
     identity["Identity"]
     ingest["Ingest"]
@@ -28,6 +30,7 @@ flowchart LR
     sites["Sites"]
     stats["Stats"]
     usage["Usage"]
+    identity --> api
     ingest -. tracking-keys .-> sites
     ingest -. salts .-> privacy
 ```

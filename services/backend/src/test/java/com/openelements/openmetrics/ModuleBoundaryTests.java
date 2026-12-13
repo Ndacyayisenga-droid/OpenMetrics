@@ -37,7 +37,16 @@ class ModuleBoundaryTests {
 
             // THEN
             assertThat(names).as("module names").containsExactly(
-                    "audit", "identity", "ingest", "organizations", "privacy", "sites", "stats", "usage");
+                    "api", "audit", "identity", "ingest", "organizations", "privacy", "sites", "stats", "usage");
+        }
+
+        @Test
+        void shouldShareTheGeneratedApiContractWithEveryModule() {
+            // WHEN
+            final ApplicationModule api = modules.getModuleByName("api").orElseThrow();
+
+            // THEN
+            assertThat(api.isOpen()).as("the api module is open").isTrue();
         }
 
         @Test

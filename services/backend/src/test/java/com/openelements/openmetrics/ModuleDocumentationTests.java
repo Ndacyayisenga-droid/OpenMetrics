@@ -79,7 +79,8 @@ class ModuleDocumentationTests {
                 .append("# Backend modules\n\n")
                 .append("Each module is a direct subpackage of `com.openelements.openmetrics`. Its public types are its ")
                 .append("published interface; subpackages are internal unless they are a named interface. ")
-                .append("Every module also runs in the role `all`.\n\n")
+                .append("Every module also runs in the role `all`. An open module (`shared`) has no components ")
+                .append("and no role: every module may use all of its types.\n\n")
                 .append("| Module | Package | Roles | Allowed dependencies | Named interfaces |\n")
                 .append("| --- | --- | --- | --- | --- |\n");
         for (final ApplicationModule module : sorted) {
@@ -121,6 +122,9 @@ class ModuleDocumentationTests {
                 .filter(type -> type.getPackageName().equals(basePackage)
                         || type.getPackageName().startsWith(basePackage + "."))
                 .toList();
+        if (module.isOpen() && own.isEmpty()) {
+            return "shared";
+        }
         assertThat(own).as("@EnabledForRoles configurations of module %s", module.getIdentifier()).hasSize(1);
         return Arrays.stream(own.getFirst().reflect().getAnnotation(EnabledForRoles.class).value())
                 .map(role -> role.name().toLowerCase(Locale.ROOT))

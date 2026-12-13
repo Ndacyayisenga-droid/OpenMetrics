@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 #
-# Backend image. Build from services/backend:
-#   docker build -t openmetrics-backend services/backend
+# Backend image. Build from the repository root, because the API interfaces are generated from
+# contracts/openapi.yaml:
+#   docker build -f services/backend/Dockerfile -t openmetrics-backend .
 # Run in a role (all, app, ingest, worker; default all):
 #   docker run -p 8080:8080 -e OPENMETRICS_ROLE=all openmetrics-backend
 
@@ -15,9 +16,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends unzip \
  && rm -rf /var/lib/apt/lists/*
 
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
-COPY src src
+# The same layout as the repository, so pom.xml finds ../../contracts/openapi.yaml.
+COPY contracts/openapi.yaml contracts/problem-details.schema.json contracts/
+WORKDIR /workspace/services/backend
+COPY services/backend/.mvn .mvn
+COPY services/backend/mvnw services/backend/pom.xml ./
+COPY services/backend/src src
 
 # Tests run in CI (./mvnw verify), not in the image build. The cache mount keeps the
 # Maven repository between builds.

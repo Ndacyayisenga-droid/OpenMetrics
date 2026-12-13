@@ -14,6 +14,18 @@ Requires JDK 25 (see `.sdkmanrc` at the repository root). Run from `services/bac
 curl http://localhost:8080/actuator/health
 ```
 
+## API interfaces from the contract
+
+The Management and Stats API is implemented against interfaces generated from [`contracts/openapi.yaml`](../../contracts/openapi.yaml) (docs/ARCHITECTURE.md, sections 1.1 and 10.3), so the backend cannot drift from the contract.
+
+- The [OpenAPI Generator](https://openapi-generator.tech) Maven plugin (`spring`, interface only, Spring Boot 4, Jackson 3, Jakarta) writes them to `target/generated-sources/openapi` on every build; they are not committed. Change the contract and the next build changes the interfaces.
+- One interface per contract tag in `com.openelements.openmetrics.api` (for example `MeApi`, `SitesApi`), DTOs as records in `com.openelements.openmetrics.api.model`. Error responses use Spring's `ProblemDetail`.
+- The interfaces have no default methods. A controller implements the whole interface of its tag, so a contract change that it does not follow (a renamed operation, a changed parameter or response type) fails the build.
+- The interfaces carry the contract's Bean Validation constraints. `ApiExceptionHandler` answers violations with `422 validation_failed` and unreadable bodies with `400 bad_request`, as `application/problem+json` with a reason code from `contracts/reason-codes.yaml`. The per-field `errors` array is not filled yet.
+- `api` is an open Spring Modulith module: every module may use its types.
+
+A controller lives in the module that owns the operations and is package-private, for example `identity/MeController implements MeApi`. It is a stub for now: both `/api/v1/me` operations return `501 Not Implemented`.
+
 ## Roles
 
 The same application and image run in one of four roles, set with `openmetrics.role` (environment variable `OPENMETRICS_ROLE`):
@@ -27,7 +39,7 @@ The same application and image run in one of four roles, set with `openmetrics.r
 
 An unknown value stops the application at startup. The role is logged once the application is ready.
 
-Each module has one Spring configuration annotated with `@EnabledForRoles(...)`, which loads it (and, as the module grows, its beans) only in those roles. The mapping is a stub until the modules have content; `RoleWiringTests` pins it.
+Each module has one Spring configuration annotated with `@EnabledForRoles(...)` and `@ComponentScan`. The application's own component scan skips module packages (`ModuleComponentsExcludeFilter`), so a module's components (controllers, services) load only through that configuration, in the roles that enable the module. In the `ingest` role, for example, `/api/v1/me` does not exist. The mapping is a stub until the modules have content; `RoleWiringTests` pins it.
 
 ## Modules
 
@@ -55,7 +67,7 @@ Rules, verified by [Spring Modulith](https://spring.io/projects/spring-modulith)
 
 The generated module overview (table and Mermaid diagram) is [docs/modules.md](docs/modules.md). `ModuleDocumentationTests` rewrites it when the modules change, and fails on CI when the committed file is out of date. The same test writes the Spring Modulith PlantUML diagrams and module canvases to `target/spring-modulith-docs`.
 
-To add a module: create the package with a `package-info.java` (`@ApplicationModule`, `@NullMarked`), add a package-private `<Name>Configuration` annotated with `@EnabledForRoles`, add it to the module lists in `ModuleBoundaryTests` and `RoleWiringTests`, and run `./mvnw test` to regenerate `docs/modules.md`.
+To add a module: create the package with a `package-info.java` (`@ApplicationModule`, `@NullMarked`), add a package-private `<Name>Configuration` annotated with `@EnabledForRoles` and `@ComponentScan`, add it to the module lists in `ModuleBoundaryTests` and `RoleWiringTests`, and run `./mvnw test` to regenerate `docs/modules.md`.
 
 ## Health
 
@@ -66,10 +78,10 @@ Only the health endpoint is exposed:
 
 ## Container image
 
-The multi-stage [`Dockerfile`](Dockerfile) builds the jar on a JDK image and runs it on a JRE (Alpine) image as an unprivileged user, with the jar split into layers so dependency layers are reused between builds. `.dockerignore` keeps the build context to the files the build needs.
+The multi-stage [`Dockerfile`](Dockerfile) builds the jar on a JDK image and runs it on a JRE (Alpine) image as an unprivileged user, with the jar split into layers so dependency layers are reused between builds. The build context is the repository root, because the build generates the API interfaces from `contracts/`; `Dockerfile.dockerignore` keeps the context to the files the build needs.
 
 ```bash
-docker build -t openmetrics-backend .
+docker build -f Dockerfile -t openmetrics-backend ../..
 docker run -p 8080:8080 -e OPENMETRICS_ROLE=all openmetrics-backend
 scripts/smoke-test.sh openmetrics-backend all   # waits for UP, as CI does
 ```

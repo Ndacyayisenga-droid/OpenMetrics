@@ -67,10 +67,10 @@ Run these from `services/backend`:
 
 | Command | Description |
 | --- | --- |
-| `./mvnw verify` | Compile, run the tests and build the executable jar (`target/backend.jar`) |
+| `./mvnw verify` | Generate the API interfaces from `contracts/openapi.yaml`, compile, run the tests and build the executable jar (`target/backend.jar`) |
 | `./mvnw test` | Run the tests only |
 | `./mvnw spring-boot:run` | Start the backend on http://localhost:8080 |
-| `docker build -t openmetrics-backend .` | Build the container image |
+| `docker build -f Dockerfile -t openmetrics-backend ../..` | Build the container image (the context is the repository root, for `contracts/`) |
 | `scripts/smoke-test.sh openmetrics-backend all` | Start the image and wait until `/actuator/health` reports UP |
 
 See [services/backend/README.md](services/backend/README.md) for configuration and roles.

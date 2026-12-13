@@ -44,6 +44,19 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"all, true", "app, true", "ingest, false", "worker, false"})
+    void shouldLoadModuleComponentsOnlyWithTheirModule(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: MeController belongs to the identity module.
+            if (expected) {
+                assertThat(context).as("identity's MeController in role %s", role).hasBean("meController");
+            } else {
+                assertThat(context).as("identity's MeController in role %s", role).doesNotHaveBean("meController");
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "all    | audit identity ingest organizations privacy sites stats usage",
         "app    | audit identity organizations privacy sites stats usage",
