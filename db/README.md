@@ -18,8 +18,13 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 | `site_hostnames` | Allowed hostnames, lowercase, unique per organization | V3 |
 | `environments` | One `production` row per site in Phase 1 | V3 |
 | `tracking_keys` | Public keys (`om_pk_...`). Current key: `expires_at` null; previous key during rotation: `expires_at` in the future; at most one current key per environment | V3 |
+| `daily_salts` | One random 32-byte salt per site and local date for visitor hashing; deleted after two days (ADR 008) | V4 |
+| `usage_daily` | The usage ledger: one `metered` row per UTC day, site and environment, plus `adjustment` rows with a reason. Rows cannot be updated or deleted; no foreign keys, so the ledger outlives deleted sites (ADR 016) | V5 |
+| `deletion_requests`, `deletion_tasks` | Deletion lifecycle: request states, 7-day deadline, one task per store with attempts and verification (ADR 015) | V6 |
+| `audit_log` | Append-only audit records: actor, dotted action, target, JSON details without personal data | V7 |
+| `observed_properties` | Property paths and types seen per environment and event name, with first and last seen (ADR 009) | V8 |
 
-Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. `CoreSchemaIntegrationTests` inserts and reads every table and checks its constraints.
+Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. Tables that must outlive the data they describe (`usage_daily`, `deletion_requests`, `audit_log`) hold plain IDs instead of foreign keys. `CoreSchemaIntegrationTests` and `SupportingSchemaIntegrationTests` insert and read every table and check its constraints.
 
 ## Writing a migration
 

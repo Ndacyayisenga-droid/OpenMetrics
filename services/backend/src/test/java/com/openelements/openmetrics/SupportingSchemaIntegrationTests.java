@@ -1,0 +1,531 @@
+package com.openelements.openmetrics;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Inserts and reads every table of the Phase 1 supporting schema ({@code db/postgres/V4} to
+ * {@code V8}: salts, usage ledger, deletion lifecycle, audit log, observed properties) and checks
+ * the constraints the application relies on.
+ *
+ * <p>Every test runs in a transaction that is rolled back. PostgreSQL aborts a transaction after a
+ * failed statement, so a statement expected to fail is always the last one of its test.
+ */
+@SpringBootTest
+@Transactional
+class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 13);
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Nested
+    class DailySalts {
+
+        @Test
+        void shouldStoreOneSaltPerSiteAndLocalDate() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            final byte[] salt = salt((byte) 1);
+
+            // WHEN
+            insertSalt(site, TODAY, salt);
+
+            // THEN
+            assertThat(jdbc.queryForObject(
+                    "SELECT salt FROM daily_salts WHERE site_id = ? AND local_date = ?", byte[].class, site, TODAY))
+                    .as("stored salt").isEqualTo(salt);
+        }
+
+        @Test
+        void shouldRejectASecondSaltForTheSameDay() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertSalt(site, TODAY, salt((byte) 1));
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertSalt(site, TODAY, salt((byte) 2)))
+                    .as("one salt per site and local date")
+                    .isInstanceOf(DuplicateKeyException.class);
+        }
+
+        @Test
+        void shouldRejectASaltThatIsNot32BytesLong() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertSalt(site, TODAY, new byte[16]))
+                    .as("16-byte salt")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("daily_salts_salt_length_check");
+        }
+
+        @Test
+        void shouldKeepOnlyTheCurrentAndPreviousDayAfterCleanup() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertSalt(site, TODAY.minusDays(2), salt((byte) 1));
+            insertSalt(site, TODAY.minusDays(1), salt((byte) 2));
+            insertSalt(site, TODAY, salt((byte) 3));
+
+            // WHEN: the cleanup task's statement
+            jdbc.update("DELETE FROM daily_salts WHERE local_date < ?", TODAY.minusDays(1));
+
+            // THEN
+            assertThat(jdbc.queryForList(
+                    "SELECT local_date FROM daily_salts WHERE site_id = ? ORDER BY local_date", LocalDate.class, site))
+                    .as("remaining salts").containsExactly(TODAY.minusDays(1), TODAY);
+        }
+
+        @Test
+        void shouldDeleteSaltsWithTheSite() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertSalt(site, TODAY, salt((byte) 1));
+
+            // WHEN
+            jdbc.update("DELETE FROM sites WHERE id = ?", site);
+
+            // THEN
+            assertThat(count("daily_salts")).as("salts after deleting the site").isZero();
+        }
+    }
+
+    @Nested
+    class UsageLedger {
+
+        @Test
+        void shouldSumMeteredAndAdjustmentRowsOfADay() {
+            // GIVEN
+            final UUID organization = UUID.randomUUID();
+            final UUID site = UUID.randomUUID();
+            insertMetered(organization, site, TODAY, 1_000);
+
+            // WHEN
+            jdbc.update("""
+                    INSERT INTO usage_daily (organization_id, site_id, environment, day, kind,
+                        billable_events, duplicate_events, rejected_events, reason)
+                    VALUES (?, ?, 'production', ?, 'adjustment', -40, 0, 0, ?)
+                    """, organization, site, TODAY, "Bot traffic identified after metering");
+
+            // THEN
+            assertThat(jdbc.queryForObject(
+                    "SELECT sum(billable_events) FROM usage_daily WHERE site_id = ? AND day = ?", Long.class, site, TODAY))
+                    .as("billable events of the day").isEqualTo(960L);
+        }
+
+        @Test
+        void shouldRejectASecondMeteredRowForTheSameDay() {
+            // GIVEN
+            final UUID organization = UUID.randomUUID();
+            final UUID site = UUID.randomUUID();
+            insertMetered(organization, site, TODAY, 1_000);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertMetered(organization, site, TODAY, 1_000))
+                    .as("metering the same day twice")
+                    .isInstanceOf(DuplicateKeyException.class)
+                    .hasMessageContaining("usage_daily_one_metered_row_idx");
+        }
+
+        @Test
+        void shouldRejectAnAdjustmentWithoutReason() {
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO usage_daily (organization_id, site_id, environment, day, kind,
+                        billable_events, duplicate_events, rejected_events)
+                    VALUES (?, ?, 'production', ?, 'adjustment', 5, 0, 0)
+                    """, UUID.randomUUID(), UUID.randomUUID(), TODAY))
+                    .as("adjustment without reason")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("usage_daily_adjustment_check");
+        }
+
+        @Test
+        void shouldRejectNegativeMeteredCounts() {
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertMetered(UUID.randomUUID(), UUID.randomUUID(), TODAY, -1))
+                    .as("negative metered count")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("usage_daily_metered_check");
+        }
+
+        @Test
+        void shouldRejectUpdates() {
+            // GIVEN
+            final UUID site = UUID.randomUUID();
+            insertMetered(UUID.randomUUID(), site, TODAY, 1_000);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update("UPDATE usage_daily SET billable_events = 1 WHERE site_id = ?", site))
+                    .as("changing a ledger row")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("immutable");
+        }
+
+        @Test
+        void shouldRejectDeletes() {
+            // GIVEN
+            final UUID site = UUID.randomUUID();
+            insertMetered(UUID.randomUUID(), site, TODAY, 1_000);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update("DELETE FROM usage_daily WHERE site_id = ?", site))
+                    .as("deleting a ledger row")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("immutable");
+        }
+
+        @Test
+        void shouldKeepTheLedgerWhenTheSiteIsDeleted() {
+            // GIVEN
+            final UUID organization = insertOrganization();
+            final UUID site = insertSite(organization);
+            insertMetered(organization, site, TODAY, 1_000);
+
+            // WHEN
+            jdbc.update("DELETE FROM organizations WHERE id = ?", organization);
+
+            // THEN
+            assertThat(count("sites")).as("sites").isZero();
+            assertThat(count("usage_daily")).as("ledger rows").isEqualTo(1);
+        }
+    }
+
+    @Nested
+    class DeletionLifecycle {
+
+        @Test
+        void shouldStoreASiteDeletionWithOneTaskPerStore() {
+            // GIVEN
+            final UUID request = insertSiteDeletion();
+
+            // WHEN
+            for (final String store : new String[] {"postgresql", "clickhouse", "query_cache", "object_storage"}) {
+                jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, ?)", request, store);
+            }
+
+            // THEN
+            final Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT status, requested_at, delete_by, completed_at FROM deletion_requests WHERE id = ?", request);
+            assertThat(row).as("new request")
+                    .containsEntry("status", "requested")
+                    .containsEntry("completed_at", null);
+            assertThat(Duration.between(
+                    ((Timestamp) row.get("requested_at")).toInstant(), ((Timestamp) row.get("delete_by")).toInstant()))
+                    .as("deadline for deletion from live systems").isEqualTo(Duration.ofDays(7));
+            assertThat(jdbc.queryForList(
+                    "SELECT status FROM deletion_tasks WHERE request_id = ?", String.class, request))
+                    .as("task statuses").hasSize(4).containsOnly("pending");
+        }
+
+        @Test
+        void shouldCompleteARequestAfterItsTasksAreVerified() {
+            // GIVEN
+            final UUID request = insertSiteDeletion();
+            jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, 'postgresql')", request);
+
+            // WHEN
+            jdbc.update("""
+                    UPDATE deletion_tasks SET status = 'completed', attempts = 1, started_at = now(),
+                        verified_at = now(), completed_at = now()
+                    WHERE request_id = ?
+                    """, request);
+            jdbc.update("UPDATE deletion_requests SET status = 'completed', completed_at = now() WHERE id = ?", request);
+
+            // THEN
+            assertThat(jdbc.queryForObject("SELECT status FROM deletion_requests WHERE id = ?", String.class, request))
+                    .as("request status").isEqualTo("completed");
+            assertThat(jdbc.queryForList("""
+                    SELECT id FROM deletion_requests
+                    WHERE status IN ('requested', 'scheduled', 'running', 'verifying', 'failed')
+                    """, UUID.class))
+                    .as("open requests").doesNotContain(request);
+        }
+
+        @Test
+        void shouldRejectACompletedRequestWithoutCompletionTime() {
+            // GIVEN
+            final UUID request = insertSiteDeletion();
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update("UPDATE deletion_requests SET status = 'completed' WHERE id = ?", request))
+                    .as("completed without completed_at")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("deletion_requests_completed_check");
+        }
+
+        @Test
+        void shouldRejectACompletedTaskWithoutVerification() {
+            // GIVEN
+            final UUID request = insertSiteDeletion();
+            jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, 'clickhouse')", request);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update(
+                    "UPDATE deletion_tasks SET status = 'completed', completed_at = now() WHERE request_id = ?", request))
+                    .as("completed without verified_at")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("deletion_tasks_completed_check");
+        }
+
+        @Test
+        void shouldRejectASiteDeletionWithoutSite() {
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO deletion_requests (scope, requested_by) VALUES ('site', ?)", UUID.randomUUID()))
+                    .as("site scope without site_id")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("deletion_requests_scope_target_check");
+        }
+
+        @Test
+        void shouldStoreAnAccountDeletion() {
+            // GIVEN
+            final UUID user = UUID.randomUUID();
+
+            // WHEN
+            jdbc.update("INSERT INTO deletion_requests (scope, requested_by) VALUES ('account', ?)", user);
+
+            // THEN
+            assertThat(jdbc.queryForObject(
+                    "SELECT scope FROM deletion_requests WHERE requested_by = ?", String.class, user))
+                    .as("scope").isEqualTo("account");
+        }
+
+        @Test
+        void shouldRejectASecondTaskForTheSameStore() {
+            // GIVEN
+            final UUID request = insertSiteDeletion();
+            jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, 'clickhouse')", request);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO deletion_tasks (request_id, store) VALUES (?, 'clickhouse')", request))
+                    .as("one task per store")
+                    .isInstanceOf(DuplicateKeyException.class);
+        }
+
+        @Test
+        void shouldRejectAnUnknownStore() {
+            // GIVEN
+            final UUID request = insertSiteDeletion();
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO deletion_tasks (request_id, store) VALUES (?, 'valkey')", request))
+                    .as("store not introduced yet")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("deletion_tasks_store_check");
+        }
+    }
+
+    @Nested
+    class AuditLog {
+
+        @Test
+        void shouldStoreAnAuditRecord() {
+            // GIVEN
+            final UUID organization = UUID.randomUUID();
+            final UUID actor = UUID.randomUUID();
+            final UUID site = UUID.randomUUID();
+
+            // WHEN
+            jdbc.update("""
+                    INSERT INTO audit_log (organization_id, actor_type, actor_id, action, target_type, target_id, details, request_id)
+                    VALUES (?, 'user', ?, 'tracking_key.rotated', 'site', ?, ?::jsonb, ?)
+                    """, organization, actor, site, "{\"environment\": \"production\", \"grace_hours\": 24}", "req-1");
+
+            // THEN
+            final Map<String, Object> row = jdbc.queryForMap("""
+                    SELECT action, actor_id, details ->> 'environment' AS environment, (details ->> 'grace_hours')::int AS grace_hours
+                    FROM audit_log WHERE organization_id = ? ORDER BY occurred_at DESC
+                    """, organization);
+            assertThat(row).as("audit record")
+                    .containsEntry("action", "tracking_key.rotated")
+                    .containsEntry("actor_id", actor)
+                    .containsEntry("environment", "production")
+                    .containsEntry("grace_hours", 24);
+        }
+
+        @Test
+        void shouldRejectUpdates() {
+            // GIVEN
+            final UUID id = jdbc.queryForObject(
+                    "INSERT INTO audit_log (actor_type, action, target_type) VALUES ('system', 'salts.rotated', 'site') RETURNING id",
+                    UUID.class);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update("UPDATE audit_log SET action = 'salts.deleted' WHERE id = ?", id))
+                    .as("changing an audit record")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("append-only");
+        }
+
+        @Test
+        void shouldRejectASystemRecordWithAnActor() {
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO audit_log (actor_type, actor_id, action, target_type) VALUES ('system', ?, 'salts.rotated', 'site')",
+                    UUID.randomUUID()))
+                    .as("system action with actor_id")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("audit_log_actor_check");
+        }
+
+        @Test
+        void shouldRejectAnActionThatIsNotDotted() {
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO audit_log (actor_type, action, target_type) VALUES ('system', 'Rotated Salts', 'site')"))
+                    .as("free-text action")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    @Nested
+    class ObservedProperties {
+
+        @Test
+        void shouldRecordFirstAndLastSeenWithAnUpsert() {
+            // GIVEN
+            final UUID environment = insertEnvironment(insertSite(insertOrganization()));
+            final Instant first = Instant.parse("2026-12-01T10:00:00Z");
+            final Instant later = Instant.parse("2026-12-13T09:30:00Z");
+            observe(environment, "purchase", "cart.value", "decimal", first);
+
+            // WHEN
+            observe(environment, "purchase", "cart.value", "decimal", later);
+
+            // THEN
+            final Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT first_seen_at, last_seen_at FROM observed_properties WHERE environment_id = ?", environment);
+            assertThat(((Timestamp) row.get("first_seen_at")).toInstant()).as("first seen").isEqualTo(first);
+            assertThat(((Timestamp) row.get("last_seen_at")).toInstant()).as("last seen").isEqualTo(later);
+        }
+
+        @Test
+        void shouldKeepOneRowPerTypeOfAPath() {
+            // GIVEN
+            final UUID environment = insertEnvironment(insertSite(insertOrganization()));
+            final Instant now = Instant.parse("2026-12-13T09:30:00Z");
+
+            // WHEN
+            observe(environment, "purchase", "items", "integer", now);
+            observe(environment, "purchase", "items", "string[]", now);
+
+            // THEN
+            assertThat(jdbc.queryForList(
+                    "SELECT type FROM observed_properties WHERE environment_id = ? AND path = 'items' ORDER BY type",
+                    String.class, environment))
+                    .as("types seen for the path").containsExactly("integer", "string[]");
+        }
+
+        @Test
+        void shouldRejectAPathDeeperThanThreeLevels() {
+            // GIVEN
+            final UUID environment = insertEnvironment(insertSite(insertOrganization()));
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> observe(environment, "purchase", "a.b.c.d", "string", Instant.now()))
+                    .as("four-level path")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldRejectAnUnknownType() {
+            // GIVEN
+            final UUID environment = insertEnvironment(insertSite(insertOrganization()));
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> observe(environment, "purchase", "cart", "object", Instant.now()))
+                    .as("objects are flattened, never stored as a type")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("observed_properties_type_check");
+        }
+
+        @Test
+        void shouldDeleteTheCatalogueWithTheSite() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            observe(insertEnvironment(site), "signup", "plan", "string", Instant.now());
+
+            // WHEN
+            jdbc.update("DELETE FROM sites WHERE id = ?", site);
+
+            // THEN
+            assertThat(count("observed_properties")).as("catalogue after deleting the site").isZero();
+        }
+    }
+
+    private UUID insertOrganization() {
+        return jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Acme') RETURNING id", UUID.class);
+    }
+
+    private UUID insertSite(final UUID organization) {
+        return jdbc.queryForObject(
+                "INSERT INTO sites (organization_id, name, timezone) VALUES (?, 'Shop', 'Europe/Berlin') RETURNING id",
+                UUID.class, organization);
+    }
+
+    private UUID insertEnvironment(final UUID site) {
+        return jdbc.queryForObject(
+                "INSERT INTO environments (site_id, name) VALUES (?, 'production') RETURNING id", UUID.class, site);
+    }
+
+    private void insertSalt(final UUID site, final LocalDate localDate, final byte[] salt) {
+        jdbc.update("INSERT INTO daily_salts (site_id, local_date, salt) VALUES (?, ?, ?)", site, localDate, salt);
+    }
+
+    private void insertMetered(final UUID organization, final UUID site, final LocalDate day, final long billable) {
+        jdbc.update("""
+                INSERT INTO usage_daily (organization_id, site_id, environment, day, kind,
+                    billable_events, duplicate_events, rejected_events, job_run_id)
+                VALUES (?, ?, 'production', ?, 'metered', ?, 3, 7, ?)
+                """, organization, site, day, billable, UUID.randomUUID());
+    }
+
+    private UUID insertSiteDeletion() {
+        return jdbc.queryForObject("""
+                INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id)
+                VALUES ('site', ?, ?, ?) RETURNING id
+                """, UUID.class, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+    }
+
+    private void observe(final UUID environment, final String event, final String path, final String type, final Instant seenAt) {
+        jdbc.update("""
+                INSERT INTO observed_properties (environment_id, event_name, path, type, first_seen_at, last_seen_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (environment_id, event_name, path, type)
+                DO UPDATE SET last_seen_at = greatest(observed_properties.last_seen_at, excluded.last_seen_at)
+                """, environment, event, path, type, Timestamp.from(seenAt), Timestamp.from(seenAt));
+    }
+
+    private static byte[] salt(final byte fill) {
+        final byte[] salt = new byte[32];
+        Arrays.fill(salt, fill);
+        return salt;
+    }
+
+    private int count(final String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+}
