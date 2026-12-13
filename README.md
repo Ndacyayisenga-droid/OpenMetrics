@@ -52,9 +52,28 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 | `pnpm lint` | Run ESLint, and Redocly on the OpenAPI contract |
 | `pnpm typecheck` | Generate route types and type-check |
 | `pnpm test` | Run unit and component tests (Vitest + Testing Library) and the contract checks; use `pnpm --filter @openmetrics/web test:watch` for watch mode |
+| `pnpm test:e2e` | Run the Playwright smoke tests with axe accessibility checks against the production build (run `pnpm build` first) |
 | `pnpm generate` | Regenerate code from the contracts (the API client types) |
 
 To run a command in one package only, use a filter, for example `pnpm --filter @openmetrics/web dev`.
+
+## End-to-end tests
+
+`apps/web/e2e` holds Playwright smoke tests: for every page (Dashboard, Websites, Events, Explorer, Goals, Reports, Developers, Billing, Settings, Docs, Community and the 404 page), at desktop (1280 px) and mobile (Pixel 7) widths, they check that
+
+- the page answers with the expected status and shows its heading (from `messages.ts`) in the `main` landmark,
+- there are no browser errors and no horizontal overflow,
+- [axe](https://github.com/dequelabs/axe-core) reports no serious or critical WCAG 2.2 A/AA violations.
+
+They run against `next start` with the Mock Service Worker handlers, so build first:
+
+```bash
+pnpm build
+pnpm --filter @openmetrics/web exec playwright install chromium   # once
+pnpm test:e2e
+```
+
+Playwright starts the server on port 3100 (`E2E_PORT` to change it) or reuses one already running there. On failure, open the report with `pnpm --filter @openmetrics/web exec playwright show-report`; in CI it is uploaded as the `playwright-report` artifact.
 
 ## Data in the web app
 

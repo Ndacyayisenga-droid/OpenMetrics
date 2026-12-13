@@ -1,0 +1,34 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * End-to-end smoke tests (e2e/): every page renders and has no serious or critical axe violations.
+ * They run against the production build (`next start`) with the Mock Service Worker handlers
+ * (API_MOCKING=enabled), so run `pnpm build` first. See README.md, "Scripts".
+ */
+const port = Number(process.env.E2E_PORT ?? 3100);
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: process.env.CI
+    ? [["github"], ["list"], ["html", { open: "never" }]]
+    : [["list"], ["html", { open: "never" }]],
+  use: {
+    baseURL: `http://localhost:${port}`,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },
+    { name: "mobile", use: { ...devices["Pixel 7"] } },
+  ],
+  webServer: {
+    command: `pnpm exec next start --port ${port}`,
+    url: `http://localhost:${port}`,
+    env: { API_MOCKING: "enabled" },
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
+});
