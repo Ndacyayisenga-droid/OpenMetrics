@@ -34,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+// TODO(P2-14, #99): goals and conversions from the API (Phase 2).
 import { goalStats, goalTrend, initialGoals, type Goal, type GoalKind } from "@/lib/app-data";
 import { formatNumber, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";

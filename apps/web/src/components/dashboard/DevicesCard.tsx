@@ -5,7 +5,7 @@ import { Cell, Pie, PieChart } from "recharts";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import { devices, type DeviceShare } from "@/lib/dashboard-data";
+import type { DeviceShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
 const chartConfig = {
@@ -14,7 +14,7 @@ const chartConfig = {
   tablet: { label: t("devices.tablet"), color: "var(--chart-4)" },
 } satisfies ChartConfig;
 
-export function DevicesCard({ items = devices }: { items?: readonly DeviceShare[] }) {
+export function DevicesCard({ items }: { items: readonly DeviceShare[] }) {
   return (
     <Panel title={t("devices.title")} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
       {items.length === 0 ? (

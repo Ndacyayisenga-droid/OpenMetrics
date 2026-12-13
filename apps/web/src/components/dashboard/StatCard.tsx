@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import { tones } from "@/components/dashboard/tones";
-import type { StatMetric } from "@/lib/dashboard-data";
+import type { StatMetric } from "@/lib/data/types";
 import { formatNumber, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 

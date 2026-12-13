@@ -2,7 +2,7 @@ import { Activity, Check, Code, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
-import { recentEvents, type EventKind, type RecentEvent } from "@/lib/dashboard-data";
+import type { EventKind, RecentEvent } from "@/lib/data/types";
 import { t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,7 @@ const kindStyle: Record<EventKind, { icon: LucideIcon; className: string }> = {
   custom: { icon: Code, className: "bg-violet-100 text-violet-600" },
 };
 
-export function RecentEventsCard({ events = recentEvents }: { events?: readonly RecentEvent[] }) {
+export function RecentEventsCard({ events }: { events: readonly RecentEvent[] }) {
   return (
     <Panel
       title={t("events.title")}

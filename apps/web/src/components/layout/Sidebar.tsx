@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/layout/Logo";
-import { plan } from "@/lib/dashboard-data";
+import { trialPlan } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -117,7 +117,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <div className="rounded-xl bg-white/5 p-3.5 ring-1 ring-white/5">
           <p className="text-sm font-medium text-white">{t("plan.name")}</p>
           <p className="mb-3 text-[13px] text-sidebar-foreground/80">
-            {t("plan.daysLeft", { days: plan.daysLeft })}
+            {t("plan.daysLeft", { days: trialPlan.daysLeft })}
           </p>
           <Button className="h-9 w-full bg-linear-to-r from-violet-500 to-indigo-400 font-normal hover:from-violet-400 hover:to-indigo-300">
             {t("plan.upgrade")}

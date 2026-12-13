@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+// TODO(P3-12, #119): events from the Event Explorer API and feed (Phase 3).
 import type { TrackedEvent } from "@/lib/app-data";
 import { formatDateTime, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";

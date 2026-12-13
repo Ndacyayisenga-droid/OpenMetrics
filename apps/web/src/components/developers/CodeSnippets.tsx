@@ -4,6 +4,7 @@ import { CircleCheck } from "lucide-react";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Panel } from "@/components/common/Panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+// TODO(P1-35, #65): build the snippets from the site's tracking key.
 import { codeSnippets } from "@/lib/app-data";
 import { t } from "@/lib/messages";
 

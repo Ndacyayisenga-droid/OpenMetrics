@@ -15,7 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Website } from "@/lib/app-data";
+import type { Website } from "@/lib/data/types";
 import { formatCompact, formatLongDate, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 

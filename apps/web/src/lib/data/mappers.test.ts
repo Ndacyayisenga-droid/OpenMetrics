@@ -1,0 +1,197 @@
+import type { Schemas } from "@openmetrics/api-client";
+import { describe, expect, it } from "vitest";
+import {
+  percentChange,
+  toCountryShares,
+  toCurrentUser,
+  toDeviceShares,
+  toPageShares,
+  toStatMetrics,
+  toTrafficPoints,
+  toUsageSummary,
+  toWebsite,
+} from "@/lib/data/mappers";
+
+const siteId = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
+const range: Schemas["ResolvedRange"] = { preset: "7d", from: "2026-12-07", to: "2026-12-13", timezone: "UTC", days: 7 };
+
+const aggregate = (visitors: number, pageviews: number): Schemas["StatsAggregate"] => ({
+  site_id: siteId,
+  environment: "production",
+  range,
+  results: {
+    visitors: { value: visitors },
+    average_daily_visitors: { value: visitors / 7 },
+    pageviews: { value: pageviews },
+    custom_events: { value: 0 },
+  },
+});
+
+const breakdown = (dimension: Schemas["Dimension"], rows: [string | null, number, number][]): Schemas["StatsBreakdown"] => ({
+  site_id: siteId,
+  environment: "production",
+  range,
+  dimension,
+  rows: rows.map(([value, visitors, pageviews]) => ({ value, visitors, pageviews })),
+  next_cursor: null,
+});
+
+const series: Schemas["StatsTimeseries"] = {
+  site_id: siteId,
+  environment: "production",
+  range,
+  interval: "day",
+  points: [
+    { start: "2026-12-12T00:00:00+01:00", visitors: 10, pageviews: 30, custom_events: 2 },
+    { start: "2026-12-13T00:00:00+01:00", visitors: 20, pageviews: 50 },
+  ],
+};
+
+describe("toCurrentUser", () => {
+  const user: Schemas["User"] = {
+    id: "u",
+    email: "ada@example.com",
+    display_name: "Ada Lovelace",
+    locale: "en",
+    account_management_url: "https://idp.example/account",
+    created_at: "2026-12-13T09:00:00Z",
+  };
+
+  it("uses the first name for greetings", () => {
+    expect(toCurrentUser(user)).toEqual({ name: "Ada", fullName: "Ada Lovelace", email: "ada@example.com", initial: "A" });
+  });
+
+  it("falls back to the email address without a display name", () => {
+    expect(toCurrentUser({ ...user, display_name: null })).toMatchObject({ name: "ada", fullName: "ada", initial: "A" });
+  });
+});
+
+describe("percentChange", () => {
+  it("rounds to one decimal and is 0 without a previous value", () => {
+    expect(percentChange(48_750, 43_333)).toBe(12.5);
+    expect(percentChange(90, 100)).toBe(-10);
+    expect(percentChange(5, 0)).toBe(0);
+    expect(percentChange(5, undefined)).toBe(0);
+  });
+});
+
+describe("toStatMetrics", () => {
+  it("builds the four cards in order with change and daily trend", () => {
+    const cards = toStatMetrics(aggregate(210, 400), aggregate(200, 500), series);
+
+    expect(cards.map((c) => c.id)).toEqual(["visitors", "avgDailyVisitors", "pageviews", "customEvents"]);
+    expect(cards[0]).toMatchObject({ value: 210, change: 5, labelKey: "stats.visitors", trend: [10, 20] });
+    expect(cards[1]).toMatchObject({ value: 30, trend: [10, 20] });
+    expect(cards[2]).toMatchObject({ value: 400, change: -20, trend: [30, 50] });
+    expect(cards[3]).toMatchObject({ value: 0, change: 0, trend: [2, 0] });
+  });
+
+  it("shows no change without a previous period", () => {
+    expect(toStatMetrics(aggregate(1, 1), null, series).every((c) => c.change === 0)).toBe(true);
+  });
+});
+
+describe("toTrafficPoints", () => {
+  it("uses the local date of each point", () => {
+    expect(toTrafficPoints(series)).toEqual([
+      { date: "2026-12-12", visitors: 10, pageviews: 30 },
+      { date: "2026-12-13", visitors: 20, pageviews: 50 },
+    ]);
+  });
+});
+
+describe("toCountryShares", () => {
+  it("lists the top countries by visitors and puts the rest and unknown locations in Others", () => {
+    const rows = breakdown("country", [
+      ["US", 500, 0],
+      [null, 100, 0],
+      ["DE", 200, 0],
+      ["GB", 100, 0],
+      ["KE", 100, 0],
+    ]);
+
+    expect(toCountryShares(rows, 2)).toEqual([
+      { isoNumeric: "840", name: "United States", share: 50 },
+      { isoNumeric: "276", name: "Germany", share: 20 },
+      { isoNumeric: null, name: "Others", share: 30 },
+    ]);
+  });
+
+  it("is empty without data", () => {
+    expect(toCountryShares(breakdown("country", []))).toEqual([]);
+  });
+});
+
+describe("toPageShares and toDeviceShares", () => {
+  it("compute shares of pageviews for pages", () => {
+    expect(toPageShares(breakdown("page", [["/", 0, 75], ["/docs", 0, 25]]))).toEqual([
+      { path: "/", share: 75 },
+      { path: "/docs", share: 25 },
+    ]);
+  });
+
+  it("compute shares of visitors for known device types only", () => {
+    expect(toDeviceShares(breakdown("device", [["desktop", 60, 0], [null, 50, 0], ["mobile", 40, 0]]))).toEqual([
+      { key: "desktop", labelKey: "devices.desktop", share: 60 },
+      { key: "mobile", labelKey: "devices.mobile", share: 40 },
+    ]);
+  });
+});
+
+const usage: Schemas["Usage"] = {
+  organization_id: "o",
+  from: "2026-11-01",
+  to: "2026-12-13",
+  ledger_complete_through: "2026-12-12",
+  totals: { billable_events: 60, duplicate_events: 0, rejected_events: 0 },
+  days: [
+    { date: "2026-11-30", billable_events: 10, duplicate_events: 0, rejected_events: 0 },
+    { date: "2026-12-01", billable_events: 20, duplicate_events: 0, rejected_events: 0 },
+    { date: "2026-12-12", billable_events: 30, duplicate_events: 0, rejected_events: 0 },
+  ],
+  sites: [{ site_id: siteId, site_name: "Shop", billable_events: 60, duplicate_events: 0, rejected_events: 0 }],
+};
+
+describe("toUsageSummary", () => {
+  it("sums days per month and reports the month of the range end as used", () => {
+    expect(toUsageSummary(usage)).toEqual({
+      eventsUsed: 50,
+      history: [
+        { month: "2026-11-01", events: 10 },
+        { month: "2026-12-01", events: 50 },
+      ],
+    });
+  });
+});
+
+describe("toWebsite", () => {
+  const site: Schemas["Site"] = {
+    id: siteId,
+    organization_id: "o",
+    name: "Shop",
+    timezone: "UTC",
+    hostnames: ["shop.example.com"],
+    created_at: "2026-12-10T09:00:00Z",
+    updated_at: "2026-12-10T09:00:00Z",
+  };
+  const installation = (status: Schemas["Installation"]["status"]): Schemas["Installation"] => ({
+    status,
+    first_event_at: null,
+    last_event_at: null,
+    events_last_24_hours: 0,
+    checked_at: "2026-12-13T09:00:00Z",
+  });
+
+  it("shows the first hostname, its usage and whether events arrive", () => {
+    expect(toWebsite(site, installation("receiving"), usage)).toEqual({
+      domain: "shop.example.com",
+      addedOn: "2026-12-10",
+      events: 60,
+      active: true,
+    });
+    expect(toWebsite(site, installation("waiting_for_events"), { ...usage, sites: [] })).toMatchObject({
+      events: 0,
+      active: false,
+    });
+  });
+});

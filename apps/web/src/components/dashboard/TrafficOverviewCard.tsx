@@ -5,7 +5,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
-import { traffic, type TrafficPoint } from "@/lib/dashboard-data";
+import type { TrafficPoint } from "@/lib/data/types";
 import { formatCompact, formatNumber, formatShortDate, t } from "@/lib/messages";
 
 const chartConfig = {
@@ -52,7 +52,7 @@ function Legend() {
   );
 }
 
-export function TrafficOverviewCard({ data = traffic }: { data?: readonly TrafficPoint[] }) {
+export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] }) {
   const ticks = data.filter((p) => tickDates.has(p.date)).map((p) => p.date);
 
   return (

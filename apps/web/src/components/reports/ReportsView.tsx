@@ -11,6 +11,7 @@ import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/T
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+// TODO(P2-06 #91, P2-07 #92, P2-19 #104): Reports tabs from the stats API (Phase 2).
 import { engagementStats, initialGoals, reportStats, topReferrers, trafficSources } from "@/lib/app-data";
 import { topPages, traffic } from "@/lib/dashboard-data";
 import { formatCompact, formatDuration, formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";

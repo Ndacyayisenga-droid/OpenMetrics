@@ -11,14 +11,14 @@ vi.mock("@/components/common/SitesProvider", () => ({
 describe("TopBar", () => {
   // WCAG 2.5.3: the accessible name must contain the visible text.
   it("names the site picker with the visible site name", () => {
-    render(<TopBar />);
+    render(<TopBar user={{ initial: "N" }} />);
 
     expect(screen.getByRole("button", { name: /^Select website:\s*example\.com$/ })).toBeInTheDocument();
   });
 
   // Below the sm breakpoint only the calendar icon is visible.
   it("gives the date range button a name even when its text is visually hidden", () => {
-    render(<TopBar />);
+    render(<TopBar user={{ initial: "N" }} />);
 
     expect(screen.getByRole("button", { name: "Last 30 days" })).toBeInTheDocument();
   });

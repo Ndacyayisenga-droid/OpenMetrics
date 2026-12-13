@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WebsitesView } from "@/components/websites/WebsitesView";
-import type { Website } from "@/lib/app-data";
+import type { Website } from "@/lib/data/types";
 
 const state = vi.hoisted(() => ({ sites: [] as Website[] }));
 

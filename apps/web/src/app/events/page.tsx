@@ -6,6 +6,7 @@ import { EventBreakdown } from "@/components/events/EventBreakdown";
 import { EventExplorer } from "@/components/events/EventExplorer";
 import { EventsTrendCard } from "@/components/events/EventsTrendCard";
 import { SendTestEventButton } from "@/components/events/SendTestEventButton";
+// TODO(P1-33, #63): event counts from the stats API; property analysis in Phase 3.
 import { eventStats } from "@/lib/app-data";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
 

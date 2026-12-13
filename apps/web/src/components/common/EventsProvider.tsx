@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+// TODO(P3-11, #118): replaced by the Event Explorer feed (Phase 3).
 import { trackedEvents, type TrackedEvent } from "@/lib/app-data";
 
 interface EventsContextValue {

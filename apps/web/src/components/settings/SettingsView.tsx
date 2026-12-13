@@ -9,8 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { account, integrations, notificationSettings, retentionOptions, teamMembers } from "@/lib/app-data";
+import type { CurrentUser } from "@/lib/data/types";
+import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
+
+// Only the account card is backed by the API so far; see the TODOs in src/lib/data/mock-only.ts.
+const { retentionOptions, teamMembers, integrations, notificationSettings } = settingsMocks;
 
 const tabs: { value: string; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
@@ -38,7 +42,7 @@ function ToggleRow({ id, label, defaultChecked }: { id: string; label: string; d
   );
 }
 
-function AccountCard() {
+function AccountCard({ account }: { account: CurrentUser }) {
   return (
     <Panel title={t("settingsPage.account")}>
       <div className="flex flex-col items-start gap-5 py-2 sm:flex-row sm:items-center">
@@ -48,7 +52,7 @@ function AccountCard() {
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col gap-0.5">
-          <p className="text-[15px] font-medium">{account.name}</p>
+          <p className="text-[15px] font-medium">{account.fullName}</p>
           <p className="text-[13px] text-muted-foreground">{account.email}</p>
         </div>
       </div>
@@ -169,7 +173,7 @@ function NotificationsCard() {
   );
 }
 
-export function SettingsView() {
+export function SettingsView({ account }: { account: CurrentUser }) {
   return (
     <Tabs defaultValue="general" className="gap-6">
       <TabsList variant="line" className="h-10 w-full justify-start gap-8 overflow-x-auto border-b border-border px-0">
@@ -184,7 +188,7 @@ export function SettingsView() {
         ))}
       </TabsList>
       <TabsContent value="general" className="grid gap-5 xl:grid-cols-2">
-        <AccountCard />
+        <AccountCard account={account} />
         <PrivacyCard />
       </TabsContent>
       <TabsContent value="privacy" className="grid gap-5 xl:grid-cols-2">

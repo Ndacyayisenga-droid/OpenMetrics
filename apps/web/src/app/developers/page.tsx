@@ -5,6 +5,7 @@ import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { CodeSnippets } from "@/components/developers/CodeSnippets";
 import { buttonVariants } from "@/components/ui/button";
+// TODO(P1-35, #65): snippet per site; API keys in Phase 3 (P3-08, #115).
 import { apiEndpoints } from "@/lib/app-data";
 import { t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";

@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+// TODO(P1-33, #63): breakdowns from the stats API.
 import { eventBreakdown, type Share } from "@/lib/app-data";
 import { formatPercent, t, type MessageKey } from "@/lib/messages";
 

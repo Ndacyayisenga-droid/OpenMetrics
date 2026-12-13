@@ -1,4 +1,7 @@
-/** Mock data for the secondary pages. Replace with API calls once a backend exists. */
+/**
+ * Mock data for pages that are not built on the API yet. Phase 1 pages read their data through
+ * src/lib/data; each remaining page carries a TODO naming the phase that replaces its mocks.
+ */
 
 // ── Events ────────────────────────────────────────────────────────────────
 export const eventStats = {
@@ -75,21 +78,7 @@ export const eventBreakdown: Record<"events" | "pages" | "sources", Share[]> = {
   ],
 };
 
-// ── Websites ──────────────────────────────────────────────────────────────
-export interface Website {
-  domain: string;
-  addedOn: string;
-  events: number;
-  active: boolean;
-}
-
-export const initialWebsites: Website[] = [
-  { domain: "open-metrics.com", addedOn: "2026-12-10", events: 2_400_000, active: true },
-];
-
 // ── Settings ──────────────────────────────────────────────────────────────
-export const account = { name: "Noah Tayebwa", email: "noah@example.com", initial: "N" };
-
 export const retentionOptions = [6, 14, 26, 38] as const;
 
 export const teamMembers = [
