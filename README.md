@@ -37,11 +37,12 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 | Command | Description |
 | --- | --- |
 | `pnpm dev` | Start the development server |
-| `pnpm build` | Create a production build (standalone output) |
+| `pnpm build` | Create a production build (standalone output). Also regenerates `packages/api-client` if `contracts/openapi.yaml` changed |
 | `pnpm start` | Serve the production build |
-| `pnpm lint` | Run ESLint |
+| `pnpm lint` | Run ESLint, and Redocly on the OpenAPI contract |
 | `pnpm typecheck` | Generate route types and type-check |
-| `pnpm test` | Run unit and component tests (Vitest + Testing Library); use `pnpm --filter @openmetrics/web test:watch` for watch mode |
+| `pnpm test` | Run unit and component tests (Vitest + Testing Library) and the contract checks; use `pnpm --filter @openmetrics/web test:watch` for watch mode |
+| `pnpm generate` | Regenerate code from the contracts (the API client types) |
 
 To run a command in one package only, use a filter, for example `pnpm --filter @openmetrics/web dev`.
 
@@ -53,7 +54,8 @@ The repository is a pnpm + Turborepo monorepo. See [docs/ARCHITECTURE.md](docs/A
 apps/
   web/            Next.js dashboard (@openmetrics/web)
 services/         Backend services (Spring Boot backend from Phase 0)
-packages/         Shared packages: generated API client, tracker, SDKs
+packages/
+  api-client/     Types and client generated from the OpenAPI contract (@openmetrics/api-client)
 contracts/        OpenAPI contract and tracking protocol schema
 db/               Flyway migrations for PostgreSQL and ClickHouse
 deploy/           Docker Compose files

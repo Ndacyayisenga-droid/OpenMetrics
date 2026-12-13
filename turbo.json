@@ -38,6 +38,9 @@
         "^build"
       ],
       "outputs": []
+    },
+    "generate": {
+      "cache": false
     }
   }
 }
