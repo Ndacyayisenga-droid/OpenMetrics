@@ -2,10 +2,10 @@ import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
-import { topPages, type PageShare } from "@/lib/dashboard-data";
+import type { PageShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
-export function TopPagesCard({ pages = topPages }: { pages?: readonly PageShare[] }) {
+export function TopPagesCard({ pages }: { pages: readonly PageShare[] }) {
   return (
     <Panel
       title={t("topPages.title")}

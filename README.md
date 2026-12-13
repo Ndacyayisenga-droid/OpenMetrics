@@ -46,6 +46,16 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 
 To run a command in one package only, use a filter, for example `pnpm --filter @openmetrics/web dev`.
 
+## Data in the web app
+
+Pages read their data through `apps/web/src/lib/data`, which returns the types generated from `contracts/openapi.yaml` and maps them to component props. By default the data comes from an in-memory mock in the same shapes, so the app runs without a backend. To use a backend instead:
+
+```sh
+DATA_SOURCE=api BACKEND_URL=http://localhost:8080 pnpm dev
+```
+
+Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
+
 ## Repository layout
 
 The repository is a pnpm + Turborepo monorepo. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 19.2, for the full target layout.

@@ -3,10 +3,10 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { WorldMap } from "@/components/dashboard/WorldMap";
-import { countries, type CountryShare } from "@/lib/dashboard-data";
+import type { CountryShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
-export function CountryCard({ items = countries }: { items?: readonly CountryShare[] }) {
+export function CountryCard({ items }: { items: readonly CountryShare[] }) {
   const shares = Object.fromEntries(
     items.filter((c) => c.isoNumeric).map((c) => [c.isoNumeric as string, c.share]),
   );

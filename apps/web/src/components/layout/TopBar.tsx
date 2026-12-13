@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSites } from "@/components/common/SitesProvider";
 import { MobileNav } from "@/components/layout/MobileNav";
-import { currentUser } from "@/lib/dashboard-data";
+import type { CurrentUser } from "@/lib/data/types";
 import { t, type MessageKey } from "@/lib/messages";
 
 const ranges: { value: string; labelKey: MessageKey }[] = [
@@ -29,7 +29,7 @@ const RANGE_PAGES = ["/", "/events", "/goals", "/reports"];
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
 
-export function TopBar() {
+export function TopBar({ user }: { user: Pick<CurrentUser, "initial"> }) {
   const pathname = usePathname();
   const { sites, selected, select } = useSites();
   const [range, setRange] = useState("30");
@@ -90,7 +90,7 @@ export function TopBar() {
 
         <Avatar className="size-8" aria-label={t("topbar.account")}>
           <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-sm text-white">
-            {currentUser.initial}
+            {user.initial}
           </AvatarFallback>
         </Avatar>
       </div>

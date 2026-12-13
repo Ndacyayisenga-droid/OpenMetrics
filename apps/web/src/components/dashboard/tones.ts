@@ -1,4 +1,4 @@
-import type { StatTone } from "@/lib/dashboard-data";
+import type { StatTone } from "@/lib/data/types";
 
 /** Per-metric accent colours. Stroke values reference theme chart tokens. */
 export const tones: Record<StatTone, { stroke: string; iconBg: string; iconFg: string }> = {

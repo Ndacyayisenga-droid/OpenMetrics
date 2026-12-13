@@ -2,6 +2,7 @@
 
 import { Panel } from "@/components/common/Panel";
 import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
+// TODO(P1-33, #63): event counts per day from the stats API.
 import { eventTrend } from "@/lib/app-data";
 import { formatCompact, t } from "@/lib/messages";
 

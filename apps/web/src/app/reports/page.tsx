@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ExportMenu } from "@/components/common/ExportMenu";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { ReportsView } from "@/components/reports/ReportsView";
+// TODO(P2-19, #104): Reports tabs from the stats API (Phase 2).
 import { traffic } from "@/lib/dashboard-data";
 import { t } from "@/lib/messages";
 
