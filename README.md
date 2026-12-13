@@ -20,7 +20,16 @@ All data is currently mock data from `apps/web/src/lib/dashboard-data.ts` and `a
 
 ## Getting started
 
-Requires Node.js 24 (see `.nvmrc`) and pnpm (version pinned in `package.json`).
+### Prerequisites
+
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| [Node.js](https://nodejs.org) | 24 (see `.nvmrc`) | Everything |
+| [pnpm](https://pnpm.io) | pinned in `package.json`; `corepack enable` installs it | Everything |
+| JDK | 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`) | `pnpm dev:all`, the backend |
+| [Docker](https://docs.docker.com/get-docker/) with Compose v2 | Docker Desktop or Docker Engine | `pnpm dev:all`, the local services, backend integration tests |
+
+### Quick path: web app only
 
 ```bash
 corepack enable
@@ -28,17 +37,42 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The web app answers from the contract fixtures (see [Data in the web app](#data-in-the-web-app)); no Java or Docker needed.
 
-### Local services
-
-PostgreSQL, ClickHouse, the identity provider (Zitadel) and a mail catcher (Mailpit) run in Docker:
+### Full stack: one command
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d --wait
+corepack enable
+pnpm install
+pnpm dev:all
 ```
 
-Ports, default credentials and troubleshooting: [deploy/README.md](deploy/README.md).
+`pnpm dev:all` ([tools/dev-all.mjs](tools/dev-all.mjs)) checks the prerequisites and the ports, starts the local services in Docker and waits until they are healthy, then runs the backend and the web app side by side with prefixed output (`[backend]`, `[web]`). Once both answer it prints:
+
+| What | Where |
+| --- | --- |
+| Web app | http://localhost:3000 |
+| Backend health | http://localhost:8080/actuator/health |
+| Zitadel console (identity provider) | http://localhost:8081/ui/console, `admin@openmetrics.localhost` / `Password1!` |
+| Mailpit (mail catcher) | http://localhost:8025 |
+| PostgreSQL | `localhost:5432`, `openmetrics` / `openmetrics` |
+| ClickHouse | `localhost:8123` (HTTP), `localhost:9000` (native), `openmetrics` / `openmetrics` |
+
+The web app still answers from the contract fixtures until the backend implements the API; the backend applies the database migrations on startup.
+
+Ctrl+C stops the backend and the web app. The local services keep running, so the next start is fast; stop them with `pnpm stack:down` (add `-v` to the Compose command to also delete their data). `pnpm stack:up` starts only the local services. Ports, credentials and more: [deploy/README.md](deploy/README.md).
+
+### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `Port 3000 (web)` or `Port 8080 (backend) is already in use` | Another process listens there. Find it with `lsof -nP -iTCP:3000 -sTCP:LISTEN` and stop it, or use other ports: `WEB_PORT=3001 BACKEND_PORT=8090 pnpm dev:all`. The local services need 5432, 8123, 9000, 8081, 8025 and 1025; see [deploy/README.md](deploy/README.md) |
+| `Docker is not running` | Start Docker Desktop (or the Docker daemon) and run the command again |
+| `JDK 25 is required` | Install it (`sdk env install`), or point `JAVA_HOME` and `PATH` at a JDK 25 |
+| `pnpm: command not found` or a pnpm version warning | Run `corepack enable` (once per Node.js installation) |
+| The first run takes several minutes | Expected: Docker pulls the images and Maven downloads itself and the dependencies. Later starts take seconds |
+| `The local stack did not become healthy` | Look at the logs with `docker compose -f deploy/docker-compose.yml logs`; to start from scratch, `docker compose -f deploy/docker-compose.yml down -v` |
+| The backend exits during startup | Read the `[backend]` lines above the exit; usually a database that was reset while the backend ran, or a port clash |
 
 ## Scripts
 
@@ -46,7 +80,9 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 
 | Command | Description |
 | --- | --- |
-| `pnpm dev` | Start the development server |
+| `pnpm dev` | Start the web app's development server, on the contract fixtures |
+| `pnpm dev:all` | Start the local services, the backend and the web app (see [Full stack](#full-stack-one-command)) |
+| `pnpm stack:up` / `pnpm stack:down` | Start or stop the local services (Docker Compose) |
 | `pnpm build` | Create a production build (standalone output). Also regenerates `packages/api-client` if `contracts/openapi.yaml` changed |
 | `pnpm start` | Serve the production build |
 | `pnpm lint` | Run ESLint, and Redocly on the OpenAPI contract |
@@ -90,7 +126,7 @@ Data the contract does not cover yet (recent events, plan, team, integrations) l
 
 ## Backend
 
-`services/backend` is the Spring Boot modular monolith (Java 25, Spring Boot 4), built with Maven (wrapper `services/backend/mvnw`). It needs PostgreSQL and ClickHouse (the local services above) to start, and Docker for its integration tests. It requires JDK 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`).
+`services/backend` is the Spring Boot modular monolith (Java 25, Spring Boot 4), built with Maven (wrapper `services/backend/mvnw`). It needs PostgreSQL and ClickHouse (the local services above; `pnpm dev:all` starts them and the backend) to start, and Docker for its integration tests. It requires JDK 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`).
 
 Run these from `services/backend`:
 
