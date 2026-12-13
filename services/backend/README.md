@@ -28,8 +28,17 @@ Inject the ClickHouse beans with the `@ClickHouse` qualifier; unqualified `DataS
 
 ## Tests
 
-- Unit tests run without Docker.
-- Tests that start the application extend `AbstractIntegrationTest`: it starts PostgreSQL and ClickHouse once per test run in Testcontainers (the images of the local stack) and points the application at them, so every such test runs the migrations. `MigrationsIntegrationTests` checks both schema histories.
+| Command | Runs | Needs Docker |
+| --- | --- | --- |
+| `./mvnw test` | Unit and module boundary tests (Surefire) | No |
+| `./mvnw verify -DskipITs` | The same, plus packaging | No |
+| `./mvnw verify` | Unit, boundary and integration tests (Failsafe) | Yes |
+| `./mvnw verify -DskipUnitTests` | Integration tests only | Yes |
+
+- Tests that start the application extend `AbstractIntegrationTest`: it starts PostgreSQL and ClickHouse once per test run in Testcontainers (the images of the local stack) and points the application at them, so every such test runs the migrations. Its inherited `integration` tag sends them to Failsafe. `MigrationsIntegrationTests` checks both schema histories.
+- All other tests are unit tests and must not need Docker.
+
+CI runs three backend jobs in parallel when `services/`, `db/` or `contracts/` change: **build, unit and boundary tests** (`verify -DskipITs`), **integration tests** (`verify -DskipUnitTests`) and **image, smoke test** (the image against the local stack). The CodeQL workflow (`.github/workflows/codeql.yml`) analyses the backend on every pull request and fails on findings.
 
 ## API interfaces from the contract
 

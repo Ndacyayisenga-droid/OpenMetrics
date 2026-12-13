@@ -77,8 +77,8 @@ Run these from `services/backend`:
 
 | Command | Description |
 | --- | --- |
-| `./mvnw verify` | Generate the API interfaces from `contracts/openapi.yaml`, compile, run the tests and build the executable jar (`target/backend.jar`) |
-| `./mvnw test` | Run the tests only |
+| `./mvnw verify` | Generate the API interfaces from `contracts/openapi.yaml`, compile, run the unit and integration tests (Docker) and build the executable jar (`target/backend.jar`) |
+| `./mvnw test` | Run the unit and module boundary tests only (no Docker) |
 | `./mvnw spring-boot:run` | Start the backend on http://localhost:8080 |
 | `docker build -f Dockerfile -t openmetrics-backend ../..` | Build the container image (the context is the repository root, for `contracts/`) |
 | `scripts/smoke-test.sh openmetrics-backend all` | Run the image against the local PostgreSQL and ClickHouse and wait until it reports UP with the migrations applied |
