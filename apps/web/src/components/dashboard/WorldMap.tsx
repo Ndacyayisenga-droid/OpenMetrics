@@ -48,13 +48,16 @@ export function WorldMap({ shares, label }: WorldMapProps) {
   return (
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto max-h-full w-full" role="img" aria-label={label}>
       {countries.map((country) => {
-        const id = String(country.id);
-        const share = shares[id];
+        // A few disputed regions (for example Kosovo) have no ISO 3166-1 numeric code in the
+        // map data, so they are keyed by name and never matched against shares.
+        const id = country.id === undefined ? undefined : String(country.id);
+        const key = id ?? country.properties.name;
+        const share = id === undefined ? undefined : shares[id];
         const opacity =
-          share !== undefined ? 0.55 + 0.45 * (share / max) : 0.18 + 0.32 * hashShade(id);
+          share !== undefined ? 0.55 + 0.45 * (share / max) : 0.18 + 0.32 * hashShade(key);
         return (
           <path
-            key={id}
+            key={key}
             d={pathFor(country) ?? undefined}
             fill="var(--chart-1)"
             fillOpacity={opacity}

@@ -7,7 +7,8 @@
 //   - the reason-code catalogue is consistent, and the example responses validate and use
 //     known codes with the catalogue's type, title and status;
 //   - every example in openapi.yaml validates against its schema, error examples match the
-//     catalogue, and every operation documents auth, error responses and examples.
+//     catalogue, and every operation documents auth, error responses and examples;
+//   - metric names in openapi.yaml are metrics of docs/metrics.md.
 // Exits with status 1 and lists every problem when anything fails.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -287,6 +288,35 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
     }
   }
 }
+// Metric names in the contract are the snake_case names of the glossary in docs/metrics.md,
+// and the aggregate result has exactly one member per aggregate metric.
+const glossary = readFileSync(join(root, "..", "docs", "metrics.md"), "utf8");
+const glossaryMetrics = new Set(
+  [...glossary.matchAll(/^\| \*\*([^*]+)\*\* \|/gm)].map((m) => m[1].toLowerCase().replaceAll(" ", "_")),
+);
+const apiSchemas = api.components?.schemas ?? {};
+for (const [name, schema] of Object.entries(apiSchemas)) {
+  if (!name.endsWith("Metric")) continue;
+  for (const metric of schema.enum ?? []) {
+    checks++;
+    if (!glossaryMetrics.has(metric)) fail(`openapi.yaml ${name}: ${metric} is not a metric in docs/metrics.md`);
+  }
+}
+for (const metric of Object.keys(apiSchemas.StatsRealtime?.properties ?? {}).filter((k) => k.startsWith("visitors"))) {
+  checks++;
+  if (!glossaryMetrics.has(metric)) fail(`openapi.yaml StatsRealtime: ${metric} is not a metric in docs/metrics.md`);
+}
+checks++;
+const aggregateMembers = Object.keys(apiSchemas.StatsAggregate?.properties?.results?.properties ?? {}).sort();
+if (JSON.stringify(aggregateMembers) !== JSON.stringify([...(apiSchemas.AggregateMetric?.enum ?? [])].sort())) {
+  fail("openapi.yaml: StatsAggregate results must have one member per AggregateMetric");
+}
+checks++;
+const pointMetrics = Object.keys(apiSchemas.TimeseriesPoint?.properties ?? {}).filter((k) => k !== "start").sort();
+if (JSON.stringify(pointMetrics) !== JSON.stringify([...(apiSchemas.TimeseriesMetric?.enum ?? [])].sort())) {
+  fail("openapi.yaml: TimeseriesPoint must have one member per TimeseriesMetric");
+}
+
 // Component examples that no operation uses are probably stale.
 const used = JSON.stringify(api.paths);
 for (const name of Object.keys(api.components?.examples ?? {})) {
