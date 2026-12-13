@@ -24,6 +24,16 @@ openmetrics:
     url: jdbc:clickhouse://localhost:8123/openmetrics
     username: openmetrics
     password: openmetrics
+  # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
+  # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
+  # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as
+  # AUTH_ZITADEL_PROJECT_ID, and `pnpm dev:all` passes it on. Without it every token is refused.
+  identity:
+    issuer: http://localhost:8081
+    audience: ""
+    userinfo-uri: ${openmetrics.identity.issuer}/oidc/v1/userinfo
+    account-management-url: ${openmetrics.identity.issuer}/ui/console/users/me
+    profile-refresh-interval: 1h
 
 management:
   endpoints:

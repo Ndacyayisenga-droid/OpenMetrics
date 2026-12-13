@@ -129,7 +129,8 @@ paths:
       summary: Get the signed-in user
       description: |
         Returns the profile of the signed-in user. On the first call after sign-up, the profile
-        is created from the identity provider's claims.
+        is created from the identity provider's userinfo claims; email and name are refreshed from
+        the provider periodically. Accounts whose email address is not verified are refused.
       x-required-role: self
       responses:
         "200":
@@ -146,6 +147,24 @@ paths:
                   $ref: "#/components/examples/User"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: "`forbidden`: the email address of the account is not verified yet."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                email_not_verified:
+                  value:
+                    type: https://docs.open-metrics.com/problems/forbidden
+                    title: Not allowed
+                    status: 403
+                    code: forbidden
+                    detail: Verify the email address of your account before using Open Metrics.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4A
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -2105,7 +2124,7 @@ components:
                 code: internal_error
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X52
     ServiceUnavailable:
-      description: "`service_unavailable`: a database is temporarily unavailable. Retry after `Retry-After` seconds."
+      description: "`service_unavailable`: a database or the identity provider is temporarily unavailable. Retry after `Retry-After` seconds."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"

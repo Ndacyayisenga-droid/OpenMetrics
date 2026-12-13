@@ -1,7 +1,6 @@
 package com.openelements.openmetrics;
 
 import jakarta.validation.ConstraintViolationException;
-import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -23,9 +22,6 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 @RestControllerAdvice
 class ApiExceptionHandler {
 
-    /** {@code type_base} of {@code contracts/reason-codes.yaml}. */
-    static final String TYPE_BASE = "https://docs.open-metrics.com/problems/";
-
     @ExceptionHandler({
         ConstraintViolationException.class,
         HandlerMethodValidationException.class,
@@ -44,10 +40,8 @@ class ApiExceptionHandler {
 
     private static ResponseEntity<ProblemDetail> problem(
             final HttpStatus status, final String code, final String title, final String detail) {
-        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create(TYPE_BASE + code));
-        problem.setTitle(title);
-        problem.setProperty("code", code);
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(Problems.of(status, code, title, detail));
     }
 }

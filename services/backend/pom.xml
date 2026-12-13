@@ -84,6 +84,11 @@
             <version>${clickhouse-jdbc.version}</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- OIDC resource server: validates the access tokens of the identity provider (identity module). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
         <!-- Validates requests against the constraints generated from the contract. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

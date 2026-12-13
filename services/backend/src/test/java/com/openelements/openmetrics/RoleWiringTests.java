@@ -2,14 +2,21 @@ package com.openelements.openmetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.openelements.openmetrics.identity.IdentityProperties;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Verifies that each role loads only its modules (stub mapping, docs/ARCHITECTURE.md section 5.3). */
 class RoleWiringTests {
@@ -17,8 +24,12 @@ class RoleWiringTests {
     private static final List<String> ALL_MODULES =
             List.of("audit", "identity", "ingest", "organizations", "privacy", "sites", "stats", "usage");
 
-    private final ApplicationContextRunner runner =
-            new ApplicationContextRunner().withUserConfiguration(ModuleConfigurations.class);
+    private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
+            .withUserConfiguration(ModuleConfigurations.class, Infrastructure.class)
+            .withPropertyValues(
+                    "openmetrics.identity.issuer=https://issuer.test",
+                    "openmetrics.identity.userinfo-uri=https://issuer.test/oidc/v1/userinfo",
+                    "openmetrics.identity.account-management-url=https://issuer.test/ui/console/users/me");
 
     /** Scans only the module configurations, so the role decides which of them are loaded. */
     @Configuration(proxyBeanMethods = false)
@@ -27,6 +38,23 @@ class RoleWiringTests {
             useDefaultFilters = false,
             includeFilters = @ComponentScan.Filter(EnabledForRoles.class))
     static class ModuleConfigurations {
+    }
+
+    /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
+    @Configuration(proxyBeanMethods = false)
+    @EnableWebSecurity
+    @EnableConfigurationProperties(IdentityProperties.class)
+    static class Infrastructure {
+
+        @Bean
+        JdbcTemplate jdbcTemplate() {
+            return new JdbcTemplate(new SimpleDriverDataSource());
+        }
+
+        @Bean
+        JsonMapper jsonMapper() {
+            return JsonMapper.builder().build();
+        }
     }
 
     private static String beanName(final String module) {
