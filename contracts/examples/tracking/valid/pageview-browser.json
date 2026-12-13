@@ -1,0 +1,10 @@
+{
+  "events": [
+    {
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e",
+      "name": "pageview",
+      "url": "https://shop.example.com/pricing?utm_source=newsletter",
+      "referrer": "https://www.example.org/blog/post"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "events": [
+    {
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e",
+      "name": "signup",
+      "properties": {
+        "items": [
+          {
+            "sku": "A-1"
+          }
+        ]
+      }
+    }
+  ]
+}

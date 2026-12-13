@@ -80,9 +80,11 @@ codes:
     outcome: reject_request
     status: 413
     retry: false
-    phase: 3
+    phase: 1
     title: Too many events in one request
-    meaning: A server batch contains more than 100 events. Split it. Nothing was stored.
+    meaning: >-
+      The request contains more than 100 events. Split it into several requests.
+      Nothing was stored.
 
   - code: missing_key
     scopes: [request]
