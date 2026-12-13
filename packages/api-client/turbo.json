@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/contracts/openapi.yaml",
+        "$TURBO_ROOT$/contracts/problem-details.schema.json"
+      ],
+      "outputs": ["src/generated/**"],
+      "env": ["CI"]
+    }
+  }
+}

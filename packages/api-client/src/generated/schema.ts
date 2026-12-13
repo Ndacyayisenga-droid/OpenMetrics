@@ -1,0 +1,1984 @@
+// This file is generated from contracts/openapi.yaml by packages/api-client/scripts/generate.mjs.
+// Do not edit it by hand. Run `pnpm --filter @openmetrics/api-client generate` after changing the contract.
+
+export interface paths {
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the signed-in user
+         * @description Returns the profile of the signed-in user. On the first call after sign-up, the profile
+         *     is created from the identity provider's claims.
+         */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the signed-in user's account
+         * @description Starts the deletion of the caller's account through a deletion request
+         *     (docs/ARCHITECTURE.md, section 9.2).
+         *
+         *     - Immediately: the user can no longer sign in, and their sessions end.
+         *     - The user's profile, memberships and identity-provider account are deleted.
+         *     - Every organization in which the user is the only member is deleted with all of its
+         *       sites and their data, as part of the same request.
+         *     - Data is invisible at once, deleted from live systems within 7 days and gone from
+         *       backups when the backup retention period ends. Aggregated usage records without
+         *       personal data are kept for billing.
+         *
+         *     The account cannot be deleted while the user is the only owner of an organization that
+         *     has other members (`409 conflict`): another member must be made owner first, or the
+         *     organization must be deleted. This only becomes possible with teams in Phase 5.
+         */
+        delete: operations["deleteMe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the user's organizations
+         * @description Lists the organizations the caller is a member of, with the caller's role in each,
+         *     sorted by name. In Phase 1 every user has exactly one organization, created at sign-up.
+         */
+        get: operations["listOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** Get an organization */
+        get: operations["getOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List an organization's sites
+         * @description Sorted by name, case-insensitively. Sites being deleted are not listed.
+         */
+        get: operations["listSites"];
+        put?: never;
+        /**
+         * Create a site
+         * @description Creates a site with its `production` environment and tracking key. Get the key with
+         *     `listTrackingKeys` to build the tracker snippet.
+         */
+        post: operations["createSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /** Get a site */
+        get: operations["getSite"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a site and its data
+         * @description Starts the deletion of the site through a deletion request (section 9.2).
+         *
+         *     - Immediately: the site disappears from the API (`404` from now on) and its tracking
+         *       keys stop working, so the tracker receives `invalid_key`.
+         *     - Its events, rollups and settings are deleted from live systems within 7 days and are
+         *       gone from backups when the backup retention period ends. Aggregated usage records
+         *       without personal data are kept for billing.
+         *
+         *     This cannot be undone.
+         */
+        delete: operations["deleteSite"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a site's name or timezone
+         * @description Changes only the members sent. A new timezone applies to events received from now on.
+         *     Events already stored keep their local date, so past daily numbers do not change, and
+         *     the day of the change can be shorter or longer than 24 hours (section 6.3).
+         */
+        patch: operations["updateSite"];
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/hostnames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's allowed hostnames
+         * @description Sorted alphabetically. A site has between 1 and 20 hostnames, so the list is not paged.
+         */
+        get: operations["listHostnames"];
+        put?: never;
+        /**
+         * Allow another hostname
+         * @description Adds a hostname to the site. Returns `409 conflict` if the hostname is already allowed
+         *     for this site or another site of the organization, or if the site already has 20.
+         */
+        post: operations["addHostname"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/hostnames/{hostname}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The hostname to remove, matched case-insensitively.
+                 * @example www.shop.example.com
+                 */
+                hostname: components["schemas"]["HostnameValue"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop allowing a hostname
+         * @description Browser events from this hostname are rejected from now on. A site needs at least one
+         *     hostname, so removing the last one returns `409 conflict`.
+         */
+        delete: operations["removeHostname"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/tracking-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's tracking keys
+         * @description One key per environment. In Phase 1 the list has exactly one entry, for `production`.
+         *     Each environment gets its own key from Phase 3, which is why this is a list.
+         */
+        get: operations["listTrackingKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The environment whose key is replaced. In Phase 1 only `production` exists; other names return `404`.
+                 * @example production
+                 */
+                environment: components["schemas"]["EnvironmentName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a tracking key
+         * @description Issues a new key for the environment. Use it when someone else sends events with the
+         *     site's key. The previous key keeps working for `previous_key_grace_hours` (default 24),
+         *     so the site can deploy the new snippet without losing events; `0` disables it at once.
+         *
+         *     Only one previous key is kept: rotating again while a previous key is still in its
+         *     grace period disables that older key immediately.
+         */
+        post: operations["rotateTrackingKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/installation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Check whether the site sends events
+         * @description Reports whether accepted events arrive for the site's `production` environment. An
+         *     accepted event is stored before the Tracking API answers (section 7.3), so it shows up
+         *     here within seconds. The onboarding page polls this endpoint while it waits for the
+         *     first event; poll at most every 5 seconds.
+         *
+         *     | `status` | Meaning |
+         *     | --- | --- |
+         *     | `waiting_for_events` | No event has ever been accepted for the site |
+         *     | `receiving` | At least one event was accepted in the last 24 hours |
+         *     | `no_recent_events` | Events were accepted before, but none in the last 24 hours |
+         *
+         *     Rejected events are not counted. If the tracker is installed but this stays
+         *     `waiting_for_events`, check the hostnames and the browser console.
+         */
+        get: operations["getInstallation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/stats/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get totals for a range
+         * @description The numbers on the dashboard cards: Pageviews, Visitors, Average daily visitors and
+         *     Custom events over the range. Use `metrics` to ask for fewer.
+         */
+        get: operations["getStatsAggregate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/stats/timeseries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a metric over time
+         * @description The traffic chart: one point per local day or hour in the range, oldest first. Every
+         *     interval in the range up to now is present, with zeros where there were no events.
+         *
+         *     - `day`: Visitors of a point is the daily unique visitors of that date.
+         *     - `hour`: Visitors of a point is the distinct visitors in that hour, so the hours of a
+         *       day do not add up to the day. Allowed for ranges of at most 7 local dates.
+         *
+         *     `start` carries the site's UTC offset at that moment. On a daylight-saving change the
+         *     repeated hour appears twice with different offsets, and the skipped hour is absent.
+         */
+        get: operations["getStatsTimeseries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/stats/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get top values of a dimension
+         * @description The breakdown cards: Pageviews and Visitors grouped by one dimension, counted over
+         *     pageview events. Rows are sorted by Visitors, then Pageviews, both descending, then by
+         *     value. Each row counts on its own: a visitor who used two browsers on one day appears
+         *     in both rows, so rows do not add up to the total.
+         *
+         *     | `dimension` | `value` | `null` means |
+         *     | --- | --- | --- |
+         *     | `page` | URL path without query string, for example `/pricing` | never null |
+         *     | `referrer` | Hostname of the referring page | No referrer (direct) |
+         *     | `source` | `utm_source` if the URL had one, otherwise the referrer hostname | Direct |
+         *     | `country` | ISO 3166-1 alpha-2 code, for example `DE` | Unknown |
+         *     | `device` | `desktop`, `mobile` or `tablet` | Unknown |
+         *     | `browser` | Browser name, for example `Firefox` | Unknown |
+         *     | `os` | Operating system name, for example `Android` | Unknown |
+         *
+         *     The pageview's own hostname is excluded from `referrer` and `source`, so internal
+         *     navigation does not show up as a source.
+         */
+        get: operations["getStatsBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/stats/realtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get visitors right now
+         * @description Visitors now: distinct visitors with at least one event in the last 5 minutes. The
+         *     result is cached for up to 10 seconds; poll at most every 10 seconds.
+         */
+        get: operations["getStatsRealtime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get event usage
+         * @description Billable, duplicate and rejected events per UTC day and per site, from the usage
+         *     ledger. Days count by the time Open Metrics received each event, not by event time,
+         *     and use UTC, not the sites' timezones.
+         *
+         *     The ledger is written by a daily job after each UTC day closes (with a grace period
+         *     of a few hours), so the current day and possibly the previous day are not included
+         *     yet; `ledger_complete_through` says which days are. Closed days never change; a
+         *     correction is a separate adjustment, already included in the totals. Deleted sites
+         *     stay in the usage of the days on which they sent events.
+         *
+         *     The range is `from` to `to` in UTC dates, both included, at most 366 days. The default
+         *     is the current calendar month.
+         */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deletion-requests/{deletion_request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The deletion request's ID, from the `202` response or its `Location` header.
+                 * @example 0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90
+                 */
+                deletion_request_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a deletion request's status
+         * @description Site deletions are visible to every member of the organization the site belonged to,
+         *     until 90 days after they are completed or cancelled. An account deletion disables the
+         *     account at once, so its request cannot be read through this API afterwards; ask
+         *     support with the request ID instead.
+         *
+         *     Statuses, in order: `requested` → `scheduled` → `running` → `verifying` → `completed`.
+         *     `failed` means a store could not be cleaned; the operator is alerted and retries, and
+         *     the request moves on from there. `cancelled` is only possible before `running`.
+         */
+        get: operations["getDeletionRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /**
+         * Format: uuid
+         * @description A UUID, generated by the server.
+         * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+         */
+        Id: string;
+        /**
+         * Format: date-time
+         * @description RFC 3339 date and time in UTC.
+         * @example 2026-12-13T09:30:00Z
+         */
+        Timestamp: string;
+        /**
+         * @description A member's role in an organization. Phase 5 adds `editor`; clients must accept unknown roles and treat them like `viewer`.
+         * @enum {string}
+         */
+        Role: "owner" | "admin" | "viewer";
+        /** @description The application profile of a user. Passwords, MFA and sign-in methods are managed by the identity provider. */
+        User: {
+            id: components["schemas"]["Id"];
+            /**
+             * Format: email
+             * @description Taken from the identity provider at sign-in. Change it on the identity provider's account page.
+             */
+            email: string;
+            /** @description Taken from the identity provider at sign-in, or null if it has none. */
+            display_name: string | null;
+            /**
+             * @description BCP 47 language tag of the user's preferred language for the dashboard.
+             * @example en
+             * @example de-DE
+             */
+            locale: string;
+            /**
+             * Format: uri
+             * @description The identity provider's account page, where the user changes their password, MFA and email. The dashboard's security section links here.
+             */
+            account_management_url: string;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        /** @description A customer account that owns sites. Members and their roles are managed by Open Metrics. */
+        Organization: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @description The caller's role in this organization. */
+            role: components["schemas"]["Role"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        OrganizationPage: {
+            data: components["schemas"]["Organization"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description Pass as `cursor` to get the next page; null on the last page. */
+        NextCursor: string | null;
+        /**
+         * @description Display name of the site.
+         * @example Shop
+         */
+        SiteName: string;
+        /**
+         * @description IANA timezone name, for example `Europe/Berlin` or `UTC`. Days in reports start at
+         *     midnight in this timezone. The server checks the name against its timezone database and
+         *     returns `invalid_format` for unknown names.
+         * @example Europe/Berlin
+         * @example UTC
+         */
+        Timezone: string;
+        /**
+         * @description A hostname without scheme, port or path, for example `shop.example.com`. Matching is
+         *     exact: `example.com` does not allow `www.example.com`, so add both if the site uses
+         *     both. The port is ignored. Internationalized names are sent in their ASCII form
+         *     (`xn--...`). `localhost` is allowed for testing. Stored in lowercase.
+         * @example shop.example.com
+         */
+        HostnameValue: string;
+        Hostname: {
+            hostname: components["schemas"]["HostnameValue"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        HostnameCreate: {
+            hostname: components["schemas"]["HostnameValue"];
+        };
+        HostnameList: {
+            data: components["schemas"]["Hostname"][];
+        };
+        /** @description A website or app that sends events. */
+        Site: {
+            id: components["schemas"]["Id"];
+            organization_id: components["schemas"]["Id"];
+            name: components["schemas"]["SiteName"];
+            timezone: components["schemas"]["Timezone"];
+            /** @description The allowed hostnames, sorted. Change them with the Hostnames endpoints. */
+            hostnames: components["schemas"]["HostnameValue"][];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        SitePage: {
+            data: components["schemas"]["Site"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        SiteCreate: {
+            name: components["schemas"]["SiteName"];
+            timezone: components["schemas"]["Timezone"];
+            /** @description Between 1 and 20 hostnames, none of them used by another site of the organization. */
+            hostnames: components["schemas"]["HostnameValue"][];
+        };
+        /** @description The members to change; at least one. */
+        SiteUpdate: {
+            name?: components["schemas"]["SiteName"];
+            timezone?: components["schemas"]["Timezone"];
+        };
+        /**
+         * @description Name of an environment of a site. Phase 1 sites have one, `production`.
+         * @example production
+         */
+        EnvironmentName: string;
+        /**
+         * @description A public tracking key. It identifies the site and environment; it is not a secret.
+         * @example om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
+         */
+        TrackingKeyValue: string;
+        TrackingKey: {
+            environment: components["schemas"]["EnvironmentName"];
+            key: components["schemas"]["TrackingKeyValue"];
+            created_at: components["schemas"]["Timestamp"];
+            /** @description The key this one replaced, while it still works after a rotation; otherwise null. */
+            previous_key: null | {
+                key: components["schemas"]["TrackingKeyValue"];
+                /** @description When the previous key stops working. */
+                expires_at: components["schemas"]["Timestamp"];
+            };
+        };
+        TrackingKeyList: {
+            data: components["schemas"]["TrackingKey"][];
+        };
+        TrackingKeyRotate: {
+            /**
+             * @description Hours the previous key keeps working, from 0 (disabled at once) to 168 (7 days).
+             * @default 24
+             */
+            previous_key_grace_hours: number;
+        };
+        Installation: {
+            /** @enum {string} */
+            status: "waiting_for_events" | "receiving" | "no_recent_events";
+            /**
+             * Format: date-time
+             * @description When the first event was accepted, or null.
+             */
+            first_event_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the most recent event was accepted, or null.
+             */
+            last_event_at: string | null;
+            /** @description Events accepted in the last 24 hours, bots excluded. */
+            events_last_24_hours: number;
+            checked_at: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description A request to delete data, processed in the background (docs/ARCHITECTURE.md, section
+         *     9.2). Statuses: `requested`, `scheduled`, `running`, `verifying`, then `completed`;
+         *     or `failed` (retried, then handled by the operator) or `cancelled`.
+         */
+        DeletionRequest: {
+            id: components["schemas"]["Id"];
+            /**
+             * @description What is deleted. Later phases add narrower scopes.
+             * @enum {string}
+             */
+            scope: "account" | "site";
+            /**
+             * Format: uuid
+             * @description The deleted site when `scope` is `site`; null for an account deletion.
+             */
+            site_id: string | null;
+            /** @enum {string} */
+            status: "requested" | "scheduled" | "running" | "verifying" | "completed" | "failed" | "cancelled";
+            requested_at: components["schemas"]["Timestamp"];
+            /** @description The promised deadline for deletion from live systems, 7 days after `requested_at`. */
+            delete_by: components["schemas"]["Timestamp"];
+            /**
+             * Format: date-time
+             * @description When deletion from live systems was verified, or null.
+             */
+            completed_at: string | null;
+        };
+        /**
+         * @description A metric of docs/metrics.md that can be totalled over a range.
+         * @enum {string}
+         */
+        AggregateMetric: "pageviews" | "visitors" | "average_daily_visitors" | "custom_events";
+        /**
+         * @description A metric of docs/metrics.md that can be shown per day or hour.
+         * @enum {string}
+         */
+        TimeseriesMetric: "pageviews" | "visitors" | "custom_events";
+        /**
+         * @default 30d
+         * @enum {string}
+         */
+        RangePreset: "today" | "yesterday" | "7d" | "30d" | "90d" | "month" | "last_month" | "custom";
+        /**
+         * @description A dimension of the breakdown; the values are explained on `getStatsBreakdown`.
+         * @enum {string}
+         */
+        Dimension: "page" | "referrer" | "source" | "country" | "device" | "browser" | "os";
+        /** @description The range the numbers are for, as resolved by the server. */
+        ResolvedRange: {
+            preset: components["schemas"]["RangePreset"];
+            /**
+             * Format: date
+             * @description First local date.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last local date, included.
+             */
+            to: string;
+            /** @description The site's timezone used to resolve the dates. */
+            timezone: components["schemas"]["Timezone"];
+            /** @description Number of local dates in the range. Average daily visitors divides by this. */
+            days: number;
+        };
+        StatsAggregate: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            /** @description One entry per requested metric. Phase 2 adds the previous period's value next to `value`. */
+            results: {
+                pageviews?: components["schemas"]["CountResult"];
+                visitors?: components["schemas"]["CountResult"];
+                /** @description Visitors divided by the number of local dates, rounded to one decimal place. */
+                average_daily_visitors?: {
+                    value: number;
+                };
+                custom_events?: components["schemas"]["CountResult"];
+            };
+        };
+        CountResult: {
+            value: number;
+        };
+        StatsTimeseries: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            /** @enum {string} */
+            interval: "day" | "hour";
+            points: components["schemas"]["TimeseriesPoint"][];
+        };
+        /** @description One day or hour. Only the requested metrics are present. */
+        TimeseriesPoint: {
+            /**
+             * Format: date-time
+             * @description Start of the interval in the site's local time, with its UTC offset.
+             */
+            start: string;
+            pageviews?: number;
+            visitors?: number;
+            custom_events?: number;
+        };
+        StatsBreakdown: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            dimension: components["schemas"]["Dimension"];
+            rows: components["schemas"]["BreakdownRow"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        BreakdownRow: {
+            /** @description The dimension value, or null for none or unknown (see `getStatsBreakdown`). */
+            value: string | null;
+            visitors: number;
+            pageviews: number;
+        };
+        StatsRealtime: {
+            /** @description Distinct visitors with at least one event in the window. */
+            visitors_now: number;
+            /**
+             * @description Length of the window. Always 5 in Phase 1.
+             * @constant
+             */
+            window_minutes: 5;
+            /** @description End of the window. */
+            as_of: components["schemas"]["Timestamp"];
+        };
+        UsageCounts: {
+            /** @description Events accepted and stored, excluding bots and duplicates. */
+            billable_events: number;
+            /** @description Events sent again with an `event_id` that was already counted. Not billed. */
+            duplicate_events: number;
+            /** @description Events the Tracking API rejected. Not billed and not stored. */
+            rejected_events: number;
+        };
+        Usage: {
+            organization_id: components["schemas"]["Id"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /**
+             * Format: date
+             * @description The last UTC day the ledger has closed, or null if none is in the range yet. Later days in the range are not included.
+             */
+            ledger_complete_through: string | null;
+            /** @description Sums over the closed days in the range. */
+            totals: components["schemas"]["UsageCounts"];
+            /** @description One entry per closed UTC day in the range, oldest first. */
+            days: (components["schemas"]["UsageCounts"] & {
+                /** Format: date */
+                date: string;
+            })[];
+            /** @description One entry per site with usage in the range, highest billable events first. */
+            sites: (components["schemas"]["UsageCounts"] & {
+                site_id: components["schemas"]["Id"];
+                /** @description The site's name, or null if the site has been deleted. */
+                site_name: string | null;
+            })[];
+        };
+        /**
+         * @description A code from reason-codes.yaml. Clients must treat unknown codes like the generic code for the HTTP status, because new codes can be added in a minor release.
+         * @example nesting_too_deep
+         * @example quota_exceeded
+         */
+        ReasonCode: string;
+        /** @description One invalid field of a Management, Stats or Admin API request. */
+        FieldError: {
+            /** @description JSON Pointer (RFC 6901) to the field in the request body, or #/query/<name> or #/header/<name> for parameters. */
+            pointer: string;
+            code: components["schemas"]["ReasonCode"];
+            /** @description Human-readable explanation. Never echoes the submitted value. */
+            detail?: string;
+        };
+        /** @description One event of a tracking request that was rejected or accepted with a warning. */
+        EventIssue: {
+            /** @description Zero-based position of the event in the request's events array. Always present, so clients can match issues even when event_id is missing or invalid. */
+            index: number;
+            /**
+             * Format: uuid
+             * @description The event_id of the event, if it was present and a valid UUID.
+             */
+            event_id?: string;
+            code: components["schemas"]["ReasonCode"];
+            /** @description JSON Pointer (RFC 6901) to the offending member, relative to the request body, for example /events/2/properties/cart/items. Names fields only, never values. */
+            pointer?: string;
+            /** @description Human-readable explanation, for example the limit that was exceeded. Never echoes property values. */
+            detail?: string;
+        };
+        /** @description Sent with Content-Type application/problem+json for every 4xx and 5xx response. Unknown members must be ignored (RFC 9457 section 3.2). */
+        ProblemDetails: {
+            /**
+             * Format: uri
+             * @description Stable URI identifying the problem type: type_base from reason-codes.yaml followed by the code. It also links to the documentation page of the code.
+             * @example https://docs.open-metrics.com/problems/quota_exceeded
+             */
+            type: string;
+            /** @description The title of the code in reason-codes.yaml. Constant for a type; never contains request data. */
+            title: string;
+            /** @description The HTTP status code, repeated for convenience. Must equal the response status. */
+            status: number;
+            /** @description Human-readable explanation of this occurrence. Never contains property values, IP addresses, tokens or other submitted data; it may name fields and limits. */
+            detail?: string;
+            /**
+             * Format: uri-reference
+             * @description URI reference of this occurrence, if useful (for example the resource path).
+             */
+            instance?: string;
+            /** @description The reason code. Equals the last path segment of type; provided so clients can switch on it without parsing URIs. */
+            code: components["schemas"]["ReasonCode"];
+            /** @description Identifier of the request in server logs, for support requests. Also sent in the X-Request-Id header. */
+            request_id?: string;
+            /** @description Field-level errors. Present with validation_failed. */
+            errors?: components["schemas"]["FieldError"][];
+            /**
+             * @description Tracking API only, with events_rejected (422): always 0.
+             * @constant
+             */
+            accepted?: 0;
+            /** @description Tracking API only, with events_rejected (422): every event of the request, each with its event-level reason code. */
+            rejected?: components["schemas"]["EventIssue"][];
+            /** @description Tracking API only, with events_rejected (422): always empty, because warnings are only returned for accepted events. */
+            warnings?: unknown[];
+        };
+    };
+    responses: {
+        /** @description `bad_request`: the request could not be parsed, for example invalid JSON or an unknown query parameter. */
+        BadRequest: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `unauthenticated`: no valid access token was sent, or a tracking key was used. */
+        Unauthenticated: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `forbidden`: the caller is a member of the organization, but their role does not allow this action. */
+        Forbidden: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `not_found`: the resource does not exist, or the caller is not a member of its organization. */
+        NotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `conflict`: the request contradicts the current state, as described for the operation, or the same `Idempotency-Key` is still being processed. */
+        Conflict: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /**
+         * @description `validation_failed`: one or more members of the body are invalid; `errors` lists each
+         *     one. Or `idempotency_key_reused`: the `Idempotency-Key` was used with a different body.
+         */
+        InvalidBody: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `validation_failed`: a query parameter is invalid, for example an expired cursor or a limit above 100. */
+        InvalidQuery: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /**
+         * @description `validation_failed`: a query parameter is invalid, for example `from` without
+         *     `range=custom`, a date outside retention, or `interval=hour` on a range longer than 7
+         *     days. Or `query_too_expensive`: the query would read too much data.
+         */
+        InvalidStatsQuery: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `idempotency_key_reused`: the `Idempotency-Key` was already used for a different request. */
+        IdempotencyKeyReused: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `rate_limited`: too many requests from this user. Retry after `Retry-After` seconds. */
+        TooManyRequests: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                "Retry-After": components["headers"]["Retry-After"];
+                "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `internal_error`: an unexpected error. The body has a `request_id` and no internal details. */
+        InternalError: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `service_unavailable`: a database is temporarily unavailable. Retry after `Retry-After` seconds. */
+        ServiceUnavailable: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                "Retry-After": components["headers"]["Retry-After"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+    };
+    parameters: {
+        /**
+         * @description The organization's ID.
+         * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+         */
+        OrganizationId: components["schemas"]["Id"];
+        /**
+         * @description The site's ID.
+         * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+         */
+        SiteId: components["schemas"]["Id"];
+        /** @description Maximum number of items on the page. */
+        Limit: number;
+        /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+        Cursor: string;
+        /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+        Environment: components["schemas"]["EnvironmentName"];
+        /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+        Range: components["schemas"]["RangePreset"];
+        /**
+         * @description First local date of a `custom` range. Not allowed with other ranges.
+         * @example 2026-11-14
+         */
+        From: string;
+        /**
+         * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+         * @example 2026-12-13
+         */
+        To: string;
+        /** @description Maximum number of rows on the page. */
+        BreakdownLimit: number;
+        /**
+         * @description A unique value for this request, for example a UUID. Send the same value when retrying
+         *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+         * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+         */
+        "Idempotency-Key": string;
+    };
+    requestBodies: never;
+    headers: {
+        /**
+         * @description Identifier of the request in the server logs. Quote it in support requests.
+         * @example 01JF3Q8Z5K2M7N9P4R6T8V0X40
+         */
+        "X-Request-Id": string;
+        /** @description Present and `true` when the response is a replay of an earlier request with the same `Idempotency-Key`. */
+        "Idempotency-Replayed": boolean;
+        /**
+         * @description Seconds to wait before retrying.
+         * @example 30
+         */
+        "Retry-After": number;
+        /**
+         * @description Requests allowed in the current window.
+         * @example 600
+         */
+        "RateLimit-Limit": number;
+        /**
+         * @description Requests left in the current window.
+         * @example 0
+         */
+        "RateLimit-Remaining": number;
+        /**
+         * @description Seconds until the window resets.
+         * @example 30
+         */
+        "RateLimit-Reset": number;
+    };
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user's profile. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion request was created. The account is already disabled. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listOrganizations: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of organizations. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization, with the caller's role in it. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSites: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of sites. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createSite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteCreate"];
+            };
+        };
+        responses: {
+            /** @description The site was created. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Path of the new site. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Site"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Site"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteSite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion request was created. The site is already hidden and its keys disabled. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Path of the deletion request, to follow its progress. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateSite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated site. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Site"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listHostnames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's hostnames. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostnameList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    addHostname: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostnameCreate"];
+            };
+        };
+        responses: {
+            /** @description The hostname was added. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hostname"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    removeHostname: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The hostname to remove, matched case-insensitively.
+                 * @example www.shop.example.com
+                 */
+                hostname: components["schemas"]["HostnameValue"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hostname was removed. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listTrackingKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's tracking keys. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingKeyList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    rotateTrackingKey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The environment whose key is replaced. In Phase 1 only `production` exists; other names return `404`.
+                 * @example production
+                 */
+                environment: components["schemas"]["EnvironmentName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TrackingKeyRotate"];
+            };
+        };
+        responses: {
+            /** @description The new key, and the previous key while it still works. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingKey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installation status. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsAggregate: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /**
+                 * @description Comma-separated metrics to return. Default all.
+                 * @example [
+                 *       "visitors",
+                 *       "pageviews"
+                 *     ]
+                 */
+                metrics?: components["schemas"]["AggregateMetric"][];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsAggregate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsTimeseries: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /** @description Length of each point. `hour` is allowed for ranges of at most 7 local dates. */
+                interval?: "day" | "hour";
+                /**
+                 * @description Comma-separated metrics to return. Default all.
+                 * @example [
+                 *       "visitors",
+                 *       "pageviews"
+                 *     ]
+                 */
+                metrics?: components["schemas"]["TimeseriesMetric"][];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The points. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsTimeseries"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsBreakdown: {
+        parameters: {
+            query: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /**
+                 * @description The dimension to group by.
+                 * @example page
+                 */
+                dimension: components["schemas"]["Dimension"];
+                /** @description Maximum number of rows on the page. */
+                limit?: components["parameters"]["BreakdownLimit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rows. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsBreakdown"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsRealtime: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current number. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsRealtime"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: {
+                /**
+                 * @description First UTC date. Default the first day of the current month.
+                 * @example 2026-12-01
+                 */
+                from?: string;
+                /**
+                 * @description Last UTC date, included. Default today.
+                 * @example 2026-12-31
+                 */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usage for the range. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getDeletionRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The deletion request's ID, from the `202` response or its `Location` header.
+                 * @example 0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90
+                 */
+                deletion_request_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion request. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+}
