@@ -17,10 +17,16 @@ Each significant technical decision is recorded here as `NNN-short-title.md`, so
 | [011](011-docker-compose-zero-downtime.md) | Docker Compose with zero-downtime deploys; Kubernetes only when triggered | Accepted |
 | [012](012-scheduled-tasks-with-database-lock.md) | Scheduled tasks with a database lock first; a PostgreSQL-backed job runner in Phase 4 | Accepted |
 | [013](013-problem-details-reason-codes.md) | Problem-details reason codes shared by all APIs and diagnostics | Accepted |
+| [014](014-delivery-guarantees.md) | Delivery guarantees: accepted means stored, no exactly-once claim | Accepted |
+| [015](015-deletion-lifecycle-and-retention.md) | Deletion lifecycle and retention enforcement | Accepted |
+| [016](016-usage-ledger.md) | The usage ledger is the only basis for billing | Accepted |
+| [017](017-api-surfaces-and-credentials.md) | Four API surfaces and separate credential types | Accepted |
+| [018](018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please and a per-phase definition of done | Accepted |
+| 019 | ClickHouse ordering key, decided after the Phase 1 benchmark ([ARCHITECTURE.md](../ARCHITECTURE.md) section 8.3) | Pending benchmark |
 
 ## Writing an ADR
 
-1. Copy [template.md](template.md) to the next free number, for example `014-delivery-guarantees.md`.
+1. Copy [template.md](template.md) to the next free number, for example `020-json-property-storage.md`.
 2. Fill in context, decision and consequences, with status **Proposed**, and open a pull request.
 3. When the pull request is merged, the status is **Accepted**. Add the ADR to the table above and link it in section 20.3 of ARCHITECTURE.md.
 4. ADRs are not rewritten after acceptance. To change a decision, write a new ADR and set the old one to **Superseded by NNN** (with a link to the new ADR).
