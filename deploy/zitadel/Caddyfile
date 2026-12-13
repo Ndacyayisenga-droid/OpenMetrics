@@ -1,0 +1,14 @@
+# One origin for Zitadel v4 (deploy/docker-compose.yml): the login UI under /ui/v2/login, the
+# API (HTTP, gRPC and Connect over h2c) and the console for everything else.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	@root path /
+	rewrite @root /ui/v2/login/
+
+	reverse_proxy /ui/v2/login* zitadel-login:3000
+	reverse_proxy h2c://zitadel-api:8080
+}

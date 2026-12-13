@@ -2,7 +2,61 @@
 
 Deployment configuration:
 
-- `docker-compose.yml`: local development stack (PostgreSQL, ClickHouse, identity provider, Mailpit)
+- `docker-compose.yml`: the local development stack (below)
 - `docker-compose.prod.yml`: single-node cloud deployment (Phase 1)
 
-See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 5.2 and 17.
+See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 5.2, 5.6 and 17.
+
+## Local development stack
+
+PostgreSQL, ClickHouse, the identity provider (Zitadel, section 5.6) and a mail catcher (Mailpit), started with one command from the repository root:
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d --wait   # start, and wait until every service is healthy
+docker compose -f deploy/docker-compose.yml ps             # status
+docker compose -f deploy/docker-compose.yml logs -f zitadel-api
+docker compose -f deploy/docker-compose.yml down           # stop; data is kept in named volumes
+docker compose -f deploy/docker-compose.yml down -v        # stop and delete all data
+```
+
+The first start takes a few minutes for the image downloads; Zitadel then initialises its instance (about 20 seconds). Requires Docker with Compose v2.
+
+### Services, ports and credentials
+
+All ports are bound to `127.0.0.1`. The credentials are local-development defaults, **not secrets**: never use them, or this file, for a deployment.
+
+| Service | Image | Address | Credentials |
+| --- | --- | --- | --- |
+| PostgreSQL (application database) | `postgres:18.7-alpine` | `localhost:5432`, database `openmetrics` | `openmetrics` / `openmetrics` |
+| ClickHouse | `clickhouse/clickhouse-server:26.8.64.6` (LTS) | HTTP `localhost:8123`, native `localhost:9000`, database `openmetrics` | `openmetrics` / `openmetrics` |
+| Zitadel console | `ghcr.io/zitadel/zitadel:v4.22.0` | http://localhost:8081/ui/console | `admin@openmetrics.localhost` / `Password1!` |
+| Zitadel login UI | `ghcr.io/zitadel/zitadel-login:v4.22.0` | http://localhost:8081/ui/v2/login | (users of the instance) |
+| Zitadel OIDC issuer | | `http://localhost:8081` (discovery: `/.well-known/openid-configuration`) | |
+| Mailpit UI | `axllent/mailpit:v1.35.1` | http://localhost:8025 | none |
+| Mailpit SMTP | | `localhost:1025` (any credentials, no TLS) | |
+
+Connection strings:
+
+```text
+PostgreSQL  jdbc:postgresql://localhost:5432/openmetrics   (user openmetrics, password openmetrics)
+ClickHouse  jdbc:clickhouse://localhost:8123/openmetrics   (user openmetrics, password openmetrics)
+```
+
+### How it fits together
+
+- **PostgreSQL** holds the application database `openmetrics` and Zitadel's own database `zitadel` (role `zitadel`), created by [`postgres/initdb/10-zitadel.sh`](postgres/initdb/10-zitadel.sh) on the first start. Changing the PostgreSQL or Zitadel database variables later has no effect until the volume is recreated (`down -v`).
+- **Zitadel v4** runs as two containers, the API (`zitadel-api`) and the login UI (`zitadel-login`), served from one origin by a small Caddy proxy (`zitadel-proxy`, [`zitadel/Caddyfile`](zitadel/Caddyfile)). On the first start, `zitadel-api` creates the instance with the organization `OpenMetrics` and the administrator above, and writes the login UI's access token to the `zitadel-bootstrap` volume.
+- **Emails** that Zitadel sends (verification, password reset) go to Mailpit; open the Mailpit UI to read them. Mailpit keeps them across restarts.
+- Health checks: every service has one, so `up --wait` returns only when the whole stack is usable. Images are pinned to exact versions.
+
+### Changing settings
+
+Every variable has a default in `docker-compose.yml`. To change one, copy [`.env.example`](.env.example) to `deploy/.env` (not committed) and edit it; Compose reads it automatically. For example, set `POSTGRES_PORT=5433` if port 5432 is taken.
+
+`ZITADEL_MASTERKEY` encrypts Zitadel's data: changing it after the first start makes the instance unreadable, so recreate the volumes (`down -v`) when you change it.
+
+### Troubleshooting
+
+- **A port is already in use**: change it in `deploy/.env`.
+- **Zitadel does not become healthy**: `docker compose -f deploy/docker-compose.yml logs zitadel-api`. After changing Zitadel variables, start from scratch with `down -v`.
+- **Login redirects to the wrong port**: `ZITADEL_PORT` is part of Zitadel's external URL; after changing it, recreate the volumes.
