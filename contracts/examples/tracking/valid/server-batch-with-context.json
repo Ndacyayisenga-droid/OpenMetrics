@@ -1,0 +1,41 @@
+{
+  "events": [
+    {
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e",
+      "name": "invoice.paid",
+      "timestamp": "2026-12-11T10:15:30+01:00",
+      "revenue": {
+        "amount": 120,
+        "currency": "USD"
+      },
+      "context": {
+        "ip": "203.0.113.7",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64)"
+      },
+      "properties": {
+        "invoice_id": "INV-2026-0042"
+      }
+    },
+    {
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5f",
+      "name": "invoice.refunded",
+      "timestamp": "2026-12-11T11:00:00Z",
+      "revenue": {
+        "amount": "-20.5",
+        "currency": "USD"
+      },
+      "context": {
+        "ip": "2001:db8::1"
+      }
+    },
+    {
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d60",
+      "name": "report:exported",
+      "properties": {
+        "format": "csv",
+        "rows": 9007199254740991,
+        "filters": null
+      }
+    }
+  ]
+}
