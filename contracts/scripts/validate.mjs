@@ -5,7 +5,9 @@
 //     the reason code a server returns for it ("<reason_code>--<description>.json");
 //   - every reason code named by an x-reason-code annotation has at least one invalid example;
 //   - the reason-code catalogue is consistent, and the example responses validate and use
-//     known codes with the catalogue's type, title and status.
+//     known codes with the catalogue's type, title and status;
+//   - every example in openapi.yaml validates against its schema, error examples match the
+//     catalogue, and every operation documents auth, error responses and examples.
 // Exits with status 1 and lists every problem when anything fails.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -125,23 +127,170 @@ for (const file of listJson("examples/responses")) {
     checkIssues(file, doc.warnings, "warn");
     continue;
   }
-  if (!validateProblem(doc)) fail(`responses/${file}: ${describe(validateProblem.errors)}`);
+  checkProblem(`responses/${file}`, doc);
+  checkIssues(file, doc.rejected, "reject_event");
+}
+
+// A problem-details body must validate and match the catalogue entry of its code.
+function checkProblem(at, doc) {
+  if (!validateProblem(doc)) fail(`${at}: ${describe(validateProblem.errors)}`);
   const entry = codes.get(doc.code);
-  if (!entry) {
-    fail(`responses/${file}: unknown code ${doc.code}`);
-    continue;
-  }
-  if (doc.type !== catalogue.type_base + doc.code) fail(`responses/${file}: type must be type_base + code`);
-  if (doc.title !== entry.title) fail(`responses/${file}: title differs from the catalogue`);
-  if (doc.status !== entry.status) fail(`responses/${file}: status differs from the catalogue`);
-  if (entry.scopes.includes("event")) fail(`responses/${file}: event codes cannot be the top-level code`);
+  if (!entry) return fail(`${at}: unknown code ${doc.code}`);
+  if (doc.type !== catalogue.type_base + doc.code) fail(`${at}: type must be type_base + code`);
+  if (doc.title !== entry.title) fail(`${at}: title differs from the catalogue`);
+  if (doc.status !== entry.status) fail(`${at}: status differs from the catalogue`);
+  if (entry.scopes.includes("event")) fail(`${at}: event codes cannot be the top-level code`);
   for (const error of doc.errors ?? []) {
     const fieldEntry = codes.get(error.code);
     if (!fieldEntry || !fieldEntry.scopes.some((s) => s === "field" || s === "api")) {
-      fail(`responses/${file}: ${error.code} is not a field code`);
+      fail(`${at}: ${error.code} is not a field code`);
     }
   }
-  checkIssues(file, doc.rejected, "reject_event");
+  return entry;
+}
+
+// --- OpenAPI -------------------------------------------------------------------------------
+// OpenAPI 3.1 schemas are JSON Schema 2020-12, so Ajv validates every example against its
+// schema. Component schemas are registered under one $id; refs to the JSON Schema files in
+// this folder resolve against the same base URI as their own $id.
+const api = parse(readFileSync(join(root, "openapi.yaml"), "utf8"));
+const schemaBase = new URL(".", problemSchema.$id).href;
+const componentsId = `${schemaBase}openapi-components.json`;
+const pointer = (doc, ref) =>
+  ref
+    .slice(2)
+    .split("/")
+    .reduce((node, key) => node?.[key.replaceAll("~1", "/").replaceAll("~0", "~")], doc);
+const absolutize = (node) => {
+  if (Array.isArray(node)) return node.map(absolutize);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "$ref" && typeof value === "string") {
+      out.$ref = value.startsWith("#/components/schemas/")
+        ? `${componentsId}#/$defs/${value.slice("#/components/schemas/".length)}`
+        : new URL(value, schemaBase).href;
+    } else out[key] = absolutize(value);
+  }
+  return out;
+};
+// A $ref outside schemas points into this document's components.
+const deref = (node) => (node?.$ref?.startsWith("#/") ? deref(pointer(api, node.$ref)) : node);
+
+checks++;
+if (!/^3\.1\./.test(api.openapi)) fail(`openapi.yaml: expected OpenAPI 3.1, found ${api.openapi}`);
+try {
+  ajv.addSchema({ $id: componentsId, $defs: absolutize(api.components?.schemas ?? {}) });
+} catch (error) {
+  fail(`openapi.yaml: component schemas do not compile: ${error.message}`);
+}
+
+const compiled = new Map();
+const validatorFor = (schema) => {
+  const key = JSON.stringify(schema);
+  if (!compiled.has(key)) compiled.set(key, ajv.compile(absolutize(schema)));
+  return compiled.get(key);
+};
+
+// Checks every example of a parameter, header or media type against its schema.
+function checkExamples(at, holder, { required, problem, status }) {
+  const examples = Object.entries(holder.examples ?? {}).map(([name, ex]) => [name, deref(ex)?.value]);
+  if ("example" in holder) examples.push(["example", holder.example]);
+  if (required && !examples.length) fail(`${at}: no example`);
+  if (!holder.schema) return fail(`${at}: no schema`);
+  let validate;
+  try {
+    validate = validatorFor(holder.schema);
+  } catch (error) {
+    return fail(`${at}: schema does not compile: ${error.message}`);
+  }
+  for (const [name, value] of examples) {
+    checks++;
+    if (value === undefined) fail(`${at} example ${name}: no value`);
+    else if (problem) {
+      const entry = checkProblem(`${at} example ${name}`, value);
+      if (entry && String(entry.status) !== status) fail(`${at} example ${name}: ${value.code} is not a ${status} code`);
+    } else if (!validate(value)) fail(`${at} example ${name}: ${describe(validate.errors)}`);
+  }
+}
+
+const operationIds = new Set();
+const roles = ["self", "viewer", "admin", "owner"];
+for (const [path, item] of Object.entries(api.paths ?? {})) {
+  const pathParams = (item.parameters ?? []).map(deref);
+  for (const method of ["get", "put", "post", "patch", "delete"]) {
+    const op = item[method];
+    if (!op) continue;
+    checks++;
+    const at = `${method.toUpperCase()} ${path}`;
+    if (!op.operationId) fail(`${at}: no operationId`);
+    else if (operationIds.has(op.operationId)) fail(`${at}: duplicate operationId ${op.operationId}`);
+    operationIds.add(op.operationId);
+    if (!op.summary) fail(`${at}: no summary`);
+    if (!op.tags?.length) fail(`${at}: no tag`);
+    for (const tag of op.tags ?? []) if (!api.tags?.some((t) => t.name === tag)) fail(`${at}: tag ${tag} is not declared`);
+
+    // Authentication and authorization are documented on every operation.
+    const security = op.security ?? api.security;
+    if (!security?.length) fail(`${at}: no security requirement`);
+    for (const requirement of security ?? []) {
+      for (const scheme of Object.keys(requirement)) {
+        if (!api.components?.securitySchemes?.[scheme]) fail(`${at}: unknown security scheme ${scheme}`);
+      }
+    }
+    if (!roles.includes(op["x-required-role"])) fail(`${at}: x-required-role must be one of ${roles.join(", ")}`);
+
+    const params = [...pathParams, ...(op.parameters ?? []).map(deref)];
+    for (const name of path.match(/(?<=\{)[^}]+(?=\})/g) ?? []) {
+      if (!params.some((p) => p.in === "path" && p.name === name)) fail(`${at}: path parameter ${name} is not defined`);
+    }
+    for (const param of params) {
+      if (param.in === "path" && !path.includes(`{${param.name}}`)) fail(`${at}: path parameter ${param.name} is not in the path`);
+      checkExamples(`${at} parameter ${param.name}`, param, {});
+    }
+    const isWrite = method !== "get";
+    if (isWrite && !params.some((p) => p.in === "header" && p.name === "Idempotency-Key")) {
+      fail(`${at}: writes must accept Idempotency-Key`);
+    }
+
+    const body = deref(op.requestBody);
+    for (const [type, media] of Object.entries(body?.content ?? {})) {
+      checkExamples(`${at} request ${type}`, media, { required: true });
+    }
+
+    // Every operation documents its success and error responses, with examples.
+    const statuses = Object.keys(op.responses ?? {});
+    if (!statuses.some((s) => s.startsWith("2"))) fail(`${at}: no 2xx response`);
+    const expected = ["401", "429", "500", "503"];
+    if (params.some((p) => p.in === "path")) expected.push("404");
+    if (op["x-required-role"] === "admin" || op["x-required-role"] === "owner") expected.push("403");
+    if (body || params.some((p) => p.in === "query")) expected.push("400", "422");
+    if (isWrite) expected.push("422");
+    for (const status of expected) if (!statuses.includes(status)) fail(`${at}: no ${status} response`);
+    for (const [status, ref] of Object.entries(op.responses ?? {})) {
+      const response = deref(ref);
+      if (!response?.description) fail(`${at} ${status}: no description`);
+      if (!response?.headers?.["X-Request-Id"]) fail(`${at} ${status}: no X-Request-Id header`);
+      if (status === "429" && !response?.headers?.["Retry-After"]) fail(`${at} 429: no Retry-After header`);
+      const isError = status >= "400";
+      const content = Object.entries(response?.content ?? {});
+      if (isError && !content.some(([type]) => type === "application/problem+json")) {
+        fail(`${at} ${status}: errors must use application/problem+json`);
+      }
+      if (status !== "204" && !content.length) fail(`${at} ${status}: no content`);
+      for (const [type, media] of content) {
+        checkExamples(`${at} ${status} ${type}`, media, { required: true, problem: isError, status });
+      }
+      for (const [name, header] of Object.entries(response?.headers ?? {})) {
+        checkExamples(`${at} ${status} header ${name}`, deref(header), {});
+      }
+    }
+  }
+}
+// Component examples that no operation uses are probably stale.
+const used = JSON.stringify(api.paths);
+for (const name of Object.keys(api.components?.examples ?? {})) {
+  if (!used.includes(`"#/components/examples/${name}"`)) fail(`openapi.yaml: example ${name} is not used`);
 }
 
 // --- Result --------------------------------------------------------------------------------

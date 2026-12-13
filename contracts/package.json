@@ -2,7 +2,7 @@
   "name": "@openmetrics/contracts",
   "version": "0.0.0",
   "private": true,
-  "description": "API contracts: tracking protocol, reason codes and problem details (OpenAPI follows).",
+  "description": "API contracts: OpenAPI, tracking protocol, reason codes and problem details.",
   "type": "module",
   "scripts": {
     "test": "node scripts/validate.mjs"
