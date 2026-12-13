@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSites } from "@/components/common/SitesProvider";
+import { MobileNav } from "@/components/layout/MobileNav";
 import { currentUser } from "@/lib/dashboard-data";
 import { t, type MessageKey } from "@/lib/messages";
 
@@ -35,30 +36,33 @@ export function TopBar() {
   const rangeLabel = ranges.find((r) => r.value === range)?.labelKey ?? "topbar.range.30";
 
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-border/70 px-6 py-4 lg:px-10 compact:py-3">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button variant="outline" className={`${pillClass} min-w-0 sm:w-64 sm:justify-between`} />}
-          aria-label={t("topbar.selectSite")}
-        >
-          <span className="flex min-w-0 items-center gap-2.5">
-            <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate">{selected}</span>
-          </span>
-          <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuRadioGroup value={selected} onValueChange={(v: string) => select(v)}>
-            {sites.map((s) => (
-              <DropdownMenuRadioItem key={s.domain} value={s.domain}>
-                {s.domain}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <header className="flex items-center justify-between gap-4 border-b border-border/70 px-4 py-4 sm:px-6 lg:px-10 compact:py-3">
+      <div className="flex min-w-0 items-center gap-2">
+        <MobileNav />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="outline" className={`${pillClass} min-w-0 shrink sm:w-64 sm:justify-between`} />}
+            aria-label={t("topbar.selectSite")}
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Globe className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
+              <span className="truncate">{selected}</span>
+            </span>
+            <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuRadioGroup value={selected} onValueChange={(v: string) => select(v)}>
+              {sites.map((s) => (
+                <DropdownMenuRadioItem key={s.domain} value={s.domain}>
+                  {s.domain}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {RANGE_PAGES.includes(pathname) && (
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" className={pillClass} />}>
