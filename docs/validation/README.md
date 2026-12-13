@@ -1,0 +1,20 @@
+# Product validation
+
+Records of the validation activities in [docs/ARCHITECTURE.md](../ARCHITECTURE.md), section 14: what was checked with real users, what we learned and which decisions it changed. One file per phase (`phase-0.md`, `phase-1.md`, …), plus the material used to run the activities.
+
+| Phase | Activity | Files | Status |
+| --- | --- | --- | --- |
+| 0 | 5–10 interviews with website owners, marketers and developers | [phase-0.md](phase-0.md), [phase-0-interview-guide.md](phase-0-interview-guide.md), [interview-notes-template.md](interview-notes-template.md) | Prepared; interviews not yet conducted |
+
+## Rules for interview records
+
+This repository is public. Interview records follow the same privacy rules as the product:
+
+- **No personal data in the repository.** Participants are referred to by a code (`P01`, `P02`, …) and a role description ("marketer at a 20-person agency"). Names, emails, company names, recordings and raw transcripts stay out of Git.
+- Raw notes and recordings, if any, are kept in a private location with access limited to the interviewer, and deleted when the phase summary is written, at the latest after 6 months. Recording only with explicit consent, asked at the start.
+- Quotes are short, paraphrased where they could identify someone, and attributed only by code.
+- Participants can ask for their notes to be removed at any time; the summary is then updated.
+
+## How a finding becomes a decision
+
+Each phase file ends with a **decisions** table: the finding, the decision it informs (scope, labels, priority), what changed and where (issue, ADR, ARCHITECTURE.md section). A finding that changes an accepted decision needs a new ADR ([docs/adr](../adr/README.md)).

@@ -1178,6 +1178,8 @@ The roadmap is checked against real users throughout, not only at launch.
 | 7 | Self-hosting demand | Waitlist, inbound requests, interviews with privacy-sensitive organizations | Whether and when to build the supported edition; feature parity |
 | 8 | Ecosystem priorities | Public roadmap votes, support requests | Phase 8 order |
 
+Guides, anonymised findings and the decisions they inform are recorded per phase in [docs/validation](validation/README.md).
+
 ### 14.2 Product measures
 
 Measured with Open Metrics itself where possible (our own site and dashboard). Product-usage events from the dashboard follow the same privacy rules as customer data.
