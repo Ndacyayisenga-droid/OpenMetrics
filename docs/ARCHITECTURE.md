@@ -640,7 +640,7 @@ The protocol is defined in `contracts/tracking-protocol.schema.json` (JSON Schem
 | Distinct property paths per site | 2,000 | New paths rejected (`property_limit_site`) and reported |
 | Integers | Signed 64-bit range | Reject event (`number_out_of_range`) |
 
-**Accepted / rejected semantics:** every event in a request is either **accepted** (stored, `validation_status` = `unvalidated`, `valid` or `warned`) or **rejected** (not stored, reason code returned). A batch can be partially accepted. The response lists rejected events by index with reason codes, using the same codes as the API errors and the Phase 3 diagnostics. Phase 3 adds schema validation with the modes off, warn and enforce, using the same mechanism.
+**Accepted / rejected semantics:** every event in a request is either **accepted** (stored, `validation_status` = `unvalidated`, `valid` or `warned`) or **rejected** (not stored, reason code returned). A batch can be partially accepted. The response lists rejected events by index with reason codes, using the same codes as the API errors and the Phase 3 diagnostics. If every event is rejected, the response is `422` (`events_rejected`) with the same list. The codes and response shapes are defined in `contracts/reason-codes.yaml` and `contracts/reason-codes.md`. Phase 3 adds schema validation with the modes off, warn and enforce, using the same mechanism.
 
 The **observed-properties catalogue** records which property paths and types were seen per event name. It is cheap to maintain and lets Phase 3 offer "create a schema from what you already send".
 
@@ -881,7 +881,7 @@ A test suite checks that every Stats and Management endpoint refuses public trac
 | --- | --- |
 | Contracts | `contracts/openapi.yaml` (Management, Stats, Admin) and `contracts/tracking-protocol.schema.json` (Tracking), versioned independently |
 | Generation | TypeScript types and client for web, admin and JS SDKs; Spring interfaces for the backend; MSW handlers and fixtures; API reference for the docs site |
-| Errors | RFC 9457 problem details with stable `type` URIs and reason codes, shared by the Tracking API, other APIs and Phase 3 diagnostics |
+| Errors | RFC 9457 problem details with stable `type` URIs and reason codes, shared by the Tracking API, other APIs and Phase 3 diagnostics. Catalogue and format: `contracts/reason-codes.yaml`, `contracts/problem-details.schema.json`, rules in `contracts/reason-codes.md` |
 | Pagination and filtering | Cursor pagination; filters as allow-listed `dimension operator value` triples |
 | Idempotency | `event_id` on events; `Idempotency-Key` header on Management API writes |
 | Rate limits | Returned in `RateLimit-*` headers; `429` with `Retry-After` |

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.open-metrics.com/schemas/problem-details.schema.json",
+  "title": "Open Metrics error and ingest response formats",
+  "description": "RFC 9457 problem details used by every Open Metrics API, and the 202 response of the Tracking API. Reason codes are listed in reason-codes.yaml; the rules are in reason-codes.md. Referenced from openapi.yaml and tracking-protocol.schema.json with $ref to the $defs below.",
+  "$ref": "#/$defs/ProblemDetails",
+  "$defs": {
+    "ReasonCode": {
+      "description": "A code from reason-codes.yaml. Clients must treat unknown codes like the generic code for the HTTP status, because new codes can be added in a minor release.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+      "maxLength": 64,
+      "examples": ["nesting_too_deep", "quota_exceeded"]
+    },
+    "ProblemDetails": {
+      "description": "Sent with Content-Type application/problem+json for every 4xx and 5xx response. Unknown members must be ignored (RFC 9457 section 3.2).",
+      "type": "object",
+      "required": ["type", "title", "status", "code"],
+      "properties": {
+        "type": {
+          "description": "Stable URI identifying the problem type: type_base from reason-codes.yaml followed by the code. It also links to the documentation page of the code.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://docs\\.open-metrics\\.com/problems/[a-z][a-z0-9_]*$",
+          "examples": ["https://docs.open-metrics.com/problems/quota_exceeded"]
+        },
+        "title": {
+          "description": "The title of the code in reason-codes.yaml. Constant for a type; never contains request data.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "description": "The HTTP status code, repeated for convenience. Must equal the response status.",
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "detail": {
+          "description": "Human-readable explanation of this occurrence. Never contains property values, IP addresses, tokens or other submitted data; it may name fields and limits.",
+          "type": "string",
+          "maxLength": 1000
+        },
+        "instance": {
+          "description": "URI reference of this occurrence, if useful (for example the resource path).",
+          "type": "string",
+          "format": "uri-reference"
+        },
+        "code": {
+          "description": "The reason code. Equals the last path segment of type; provided so clients can switch on it without parsing URIs.",
+          "$ref": "#/$defs/ReasonCode"
+        },
+        "request_id": {
+          "description": "Identifier of the request in server logs, for support requests. Also sent in the X-Request-Id header.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "errors": {
+          "description": "Field-level errors. Present with validation_failed.",
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/FieldError" }
+        },
+        "accepted": {
+          "description": "Tracking API only, with events_rejected (422): always 0.",
+          "type": "integer",
+          "const": 0
+        },
+        "rejected": {
+          "description": "Tracking API only, with events_rejected (422): every event of the request, each with its event-level reason code.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/EventIssue" }
+        },
+        "warnings": {
+          "description": "Tracking API only, with events_rejected (422): always empty, because warnings are only returned for accepted events.",
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    },
+    "FieldError": {
+      "description": "One invalid field of a Management, Stats or Admin API request.",
+      "type": "object",
+      "required": ["pointer", "code"],
+      "properties": {
+        "pointer": {
+          "description": "JSON Pointer (RFC 6901) to the field in the request body, or #/query/<name> or #/header/<name> for parameters.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "code": { "$ref": "#/$defs/ReasonCode" },
+        "detail": {
+          "description": "Human-readable explanation. Never echoes the submitted value.",
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "EventIssue": {
+      "description": "One event of a tracking request that was rejected or accepted with a warning.",
+      "type": "object",
+      "required": ["index", "code"],
+      "properties": {
+        "index": {
+          "description": "Zero-based position of the event in the request's events array. Always present, so clients can match issues even when event_id is missing or invalid.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "event_id": {
+          "description": "The event_id of the event, if it was present and a valid UUID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": { "$ref": "#/$defs/ReasonCode" },
+        "pointer": {
+          "description": "JSON Pointer (RFC 6901) to the offending member, relative to the request body, for example /events/2/properties/cart/items. Names fields only, never values.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "detail": {
+          "description": "Human-readable explanation, for example the limit that was exceeded. Never echoes property values.",
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "TrackingAccepted": {
+      "description": "Body of 202 Accepted from POST /t/v1/events, sent when at least one event was accepted. Accepted means stored as defined in docs/ARCHITECTURE.md section 7.3.",
+      "type": "object",
+      "required": ["accepted", "rejected", "warnings"],
+      "properties": {
+        "accepted": {
+          "description": "Number of events accepted, including retries of events that were already accepted (section 7.4). accepted + rejected.length equals the number of events sent.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "rejected": {
+          "description": "Events that were not stored, by index, each with a reject_event reason code. Empty when all events were accepted.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/EventIssue" }
+        },
+        "warnings": {
+          "description": "Accepted events that were changed or flagged, each with a warn reason code (for example value_truncated). An event can have several warnings.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/EventIssue" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,519 @@
+# Reason-code catalogue, version 1.
+#
+# The single list of machine-readable reason codes shared by the Tracking API
+# (/t/v1), the Management, Stats and Admin APIs (/api/v1) and, from Phase 3, the
+# diagnostics store, the Event Explorer and the tracker debug console.
+# The format and the rules for using these codes are in reason-codes.md.
+#
+# Fields:
+#   code     Stable snake_case identifier. Never renamed or reused once released.
+#   scopes   Where the code is used (one or more):
+#            request: a whole Tracking API request is refused (problem details response).
+#            event:   one event in a tracking request (an entry in rejected[] or warnings[]).
+#            api:     a Management, Stats or Admin API request (problem details response).
+#            field:   one field in the errors[] array of a validation_failed response.
+#   outcome  reject_request | reject_event | warn
+#   status   HTTP status of the response that carries the code.
+#            Event codes are never the top-level code of a response: reject_event codes
+#            appear in rejected[] of a 202 (some events accepted) or of an events_rejected
+#            422 (none accepted), so they list 422; warn codes appear in warnings[] of a 202.
+#   retry    Whether a client may send the same request or event again unchanged.
+#   phase    Roadmap phase in which the code is first returned (docs/ARCHITECTURE.md section 13).
+#   title    Problem details "title": short, constant, never contains request data.
+#   meaning  What happened and what the client should do.
+#
+# The problem details "type" URI of a code is type_base + code.
+
+version: 1
+type_base: https://docs.open-metrics.com/problems/
+
+codes:
+  # ---------------------------------------------------------------------------
+  # Tracking API, whole request (section 7.1, 7.2, 7.3, 7.7)
+  # ---------------------------------------------------------------------------
+  - code: invalid_json
+    scopes: [request]
+    outcome: reject_request
+    status: 400
+    retry: false
+    phase: 1
+    title: Request body is not valid JSON
+    meaning: The body could not be parsed as JSON. Nothing was stored.
+
+  - code: invalid_request
+    scopes: [request]
+    outcome: reject_request
+    status: 400
+    retry: false
+    phase: 1
+    title: Request does not match the tracking protocol
+    meaning: >-
+      The request envelope does not match tracking-protocol.schema.json, for example
+      "events" is missing, is not an array or is empty. Problems inside a single event
+      are reported per event instead. Nothing was stored.
+
+  - code: unsupported_media_type
+    scopes: [request]
+    outcome: reject_request
+    status: 415
+    retry: false
+    phase: 1
+    title: Unsupported content type
+    meaning: >-
+      The Content-Type is not application/json or text/plain (text/plain is accepted
+      because navigator.sendBeacon cannot set application/json without a CORS preflight).
+      Nothing was stored.
+
+  - code: payload_too_large
+    scopes: [request]
+    outcome: reject_request
+    status: 413
+    retry: false
+    phase: 1
+    title: Request body is too large
+    meaning: >-
+      The body exceeds 32 KB for a browser request or 512 KB for a server batch.
+      Send fewer events per request. Nothing was stored.
+
+  - code: batch_too_large
+    scopes: [request]
+    outcome: reject_request
+    status: 413
+    retry: false
+    phase: 3
+    title: Too many events in one request
+    meaning: A server batch contains more than 100 events. Split it. Nothing was stored.
+
+  - code: missing_key
+    scopes: [request]
+    outcome: reject_request
+    status: 401
+    retry: false
+    phase: 1
+    title: Tracking key is missing
+    meaning: >-
+      No public tracking key (key query parameter or header) and no secret API key
+      (Authorization: Bearer) was sent. Nothing was stored.
+
+  - code: invalid_key
+    scopes: [request]
+    outcome: reject_request
+    status: 401
+    retry: false
+    phase: 1
+    title: Tracking key is not valid
+    meaning: >-
+      The key is unknown, was rotated or revoked, or belongs to a deleted site.
+      Copy the current key from the site settings. Nothing was stored.
+
+  - code: insufficient_scope
+    scopes: [request]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 3
+    title: API key lacks the required scope
+    meaning: The secret API key does not have the events:write scope. Nothing was stored.
+
+  - code: origin_not_allowed
+    scopes: [request]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 1
+    title: Origin is not an allowed hostname of the site
+    meaning: >-
+      The Origin or Referer header does not match any allowed hostname of the site.
+      Add the hostname in the site settings. Nothing was stored.
+
+  - code: events_rejected
+    scopes: [request]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: No event was accepted
+    meaning: >-
+      Every event in the request was rejected. The rejected array lists each event by index
+      with its own event-level code. Nothing was stored. When at least one event is accepted
+      the response is 202 instead.
+
+  - code: rate_limited
+    scopes: [request, api]
+    outcome: reject_request
+    status: 429
+    retry: true
+    phase: 1
+    title: Too many requests
+    meaning: >-
+      The rate limit for the key, client or user was exceeded. Retry after the number of
+      seconds in the Retry-After header; API responses also carry RateLimit-* headers.
+      Nothing was stored.
+
+  - code: quota_exceeded
+    scopes: [request]
+    outcome: reject_request
+    status: 429
+    retry: true
+    phase: 1
+    title: Event quota exceeded
+    meaning: >-
+      The site reached the hard event limit of its plan for the current period (section 11).
+      Retry-After says when the period resets. The dashboard shows the same state.
+      Nothing was stored.
+
+  - code: storage_unavailable
+    scopes: [request]
+    outcome: reject_request
+    status: 503
+    retry: true
+    phase: 1
+    title: Event storage is temporarily unavailable
+    meaning: >-
+      Events could not be written, so none was accepted (section 7.3). Retry with the
+      same event_id values after the number of seconds in the Retry-After header.
+
+  # ---------------------------------------------------------------------------
+  # Tracking API, single event (section 7.1, 7.2)
+  # ---------------------------------------------------------------------------
+  - code: invalid_event
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Event does not match the tracking protocol
+    meaning: >-
+      A required field is missing or a field has the wrong type. The pointer names the
+      field. Fields with their own code below use that code instead.
+
+  - code: invalid_event_id
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Event ID is not a valid UUIDv7
+    meaning: event_id must be a UUIDv7, generated once per event and reused on every retry.
+
+  - code: invalid_event_name
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Event name is not valid
+    meaning: >-
+      name must be 1–120 characters from A–Z, a–z, 0–9 and _ . : -
+      The name pageview is reserved for page views and must carry a url.
+
+  - code: hostname_not_allowed
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Event URL is not on an allowed hostname
+    meaning: The hostname of the event url does not match any allowed hostname of the site.
+
+  - code: timestamp_out_of_range
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 3
+    title: Event timestamp is out of range
+    meaning: >-
+      A server SDK sent a timestamp more than 7 days before or more than 5 minutes after
+      the receive time. Browser timestamps are ignored and never cause this code.
+
+  - code: invalid_revenue
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Revenue is not valid
+    meaning: >-
+      revenue.amount must be a decimal with at most 4 decimal places and revenue.currency
+      an ISO 4217 code.
+
+  - code: property_limit_exceeded
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Too many properties
+    meaning: The event has more than 50 properties after flattening nested objects.
+
+  - code: nesting_too_deep
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Properties are nested too deeply
+    meaning: Property objects are nested more than 3 levels deep.
+
+  - code: invalid_property_name
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Property name is not valid
+    meaning: >-
+      Each segment of a property path must be 1–64 characters, start with a letter or _,
+      and contain only letters, digits and _.
+
+  - code: invalid_array
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Property array is not valid
+    meaning: >-
+      Arrays may hold at most 50 items, all scalars (string, number, boolean) of one type.
+      Arrays of objects or arrays are not allowed.
+
+  - code: number_out_of_range
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Number is out of range
+    meaning: An integer property is outside the signed 64-bit range, or a number is not finite.
+
+  - code: event_name_limit
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Too many distinct event names
+    meaning: >-
+      The site already has 500 distinct event names, so events with a new name are refused.
+      Existing names are still accepted. The limit is shown in the dashboard.
+
+  - code: property_limit_site
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 1
+    title: Too many distinct property paths
+    meaning: >-
+      The site already has 2,000 distinct property paths, so events that introduce a new
+      path are refused. Existing paths are still accepted. The limit is shown in the dashboard.
+
+  - code: value_truncated
+    scopes: [event]
+    outcome: warn
+    status: 202
+    retry: false
+    phase: 1
+    title: String value was truncated
+    meaning: >-
+      A string value was longer than 1,024 characters and was cut to 1,024. The event was
+      stored and marked warned.
+
+  - code: schema_violation
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 3
+    title: Event does not match its schema
+    meaning: >-
+      The event breaks its registered schema (missing required property, wrong type,
+      value not in the enum). Rejected when the environment's validation mode is enforce;
+      reported as the warning schema_warning in warn mode.
+
+  - code: schema_warning
+    scopes: [event]
+    outcome: warn
+    status: 202
+    retry: false
+    phase: 3
+    title: Event does not match its schema
+    meaning: >-
+      Same check as schema_violation, in an environment whose validation mode is warn.
+      The event was stored and marked warned.
+
+  - code: unknown_event
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 3
+    title: Event has no schema
+    meaning: >-
+      The environment's validation mode is enforce and no schema is registered for this
+      event name.
+
+  - code: personal_data_suspected
+    scopes: [event]
+    outcome: warn
+    status: 202
+    retry: false
+    phase: 3
+    title: Property looks like personal data
+    meaning: >-
+      The personal-data guard found a value that looks like an email address, phone number
+      or similar. Default mode stores the event and marks it warned; the value is not echoed.
+
+  # ---------------------------------------------------------------------------
+  # Management, Stats and Admin APIs (section 10)
+  # ---------------------------------------------------------------------------
+  - code: bad_request
+    scopes: [api]
+    outcome: reject_request
+    status: 400
+    retry: false
+    phase: 1
+    title: Request is malformed
+    meaning: The request could not be parsed, for example invalid JSON or an unknown query parameter.
+
+  - code: validation_failed
+    scopes: [api]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Request has invalid fields
+    meaning: >-
+      One or more fields are invalid. The errors array lists each field as a JSON Pointer
+      with a reason code from this catalogue or a field-level code (see reason-codes.md).
+
+  - code: unauthenticated
+    scopes: [api]
+    outcome: reject_request
+    status: 401
+    retry: false
+    phase: 1
+    title: Authentication required
+    meaning: >-
+      No valid session or API key was sent. Public tracking keys are always refused here,
+      because they can never read data (section 10.2).
+
+  - code: forbidden
+    scopes: [api]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 1
+    title: Not allowed
+    meaning: The caller is authenticated but its role or key scope does not allow this action.
+
+  - code: not_found
+    scopes: [api]
+    outcome: reject_request
+    status: 404
+    retry: false
+    phase: 1
+    title: Resource not found
+    meaning: >-
+      The resource does not exist or the caller has no access to it. Both cases return 404
+      so that resources of other organizations cannot be discovered.
+
+  - code: conflict
+    scopes: [api]
+    outcome: reject_request
+    status: 409
+    retry: false
+    phase: 1
+    title: Request conflicts with the current state
+    meaning: For example, a site with this hostname already exists in the organization.
+
+  - code: idempotency_key_reused
+    scopes: [api]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Idempotency key was used for a different request
+    meaning: >-
+      The Idempotency-Key header was already used with a different request body. Use a new
+      key for a new request.
+
+  - code: query_too_expensive
+    scopes: [api]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Query exceeds the cost limit
+    meaning: The stats query would read too much data. Narrow the date range or remove dimensions.
+
+  - code: internal_error
+    scopes: [api]
+    outcome: reject_request
+    status: 500
+    retry: true
+    phase: 1
+    title: Internal error
+    meaning: >-
+      An unexpected error occurred. The response carries a request_id to quote in a
+      support request; it never contains a stack trace or internal details.
+
+  - code: service_unavailable
+    scopes: [api]
+    outcome: reject_request
+    status: 503
+    retry: true
+    phase: 1
+    title: Service temporarily unavailable
+    meaning: A dependency such as ClickHouse is unavailable. Retry after the Retry-After header.
+
+  # ---------------------------------------------------------------------------
+  # Field-level codes inside the errors[] array of validation_failed
+  # ---------------------------------------------------------------------------
+  - code: required
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Field is required
+    meaning: The field is missing or null.
+
+  - code: invalid_type
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Field has the wrong type
+    meaning: For example, a string was sent where a number is expected.
+
+  - code: invalid_format
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Field has an invalid format
+    meaning: >-
+      The value does not match the expected format, for example a hostname, an IANA
+      timezone or an email address.
+
+  - code: too_long
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Field is too long
+    meaning: The string or list exceeds its maximum length, documented in openapi.yaml.
+
+  - code: out_of_range
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 1
+    title: Field is out of range
+    meaning: The number or date is outside the allowed range, or the value is not one of the allowed values.

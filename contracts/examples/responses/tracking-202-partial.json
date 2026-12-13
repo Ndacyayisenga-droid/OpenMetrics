@@ -1,0 +1,21 @@
+{
+  "accepted": 2,
+  "rejected": [
+    {
+      "index": 1,
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5f",
+      "code": "nesting_too_deep",
+      "pointer": "/events/1/properties/cart/items/first/sku",
+      "detail": "Properties may be nested at most 3 levels deep."
+    }
+  ],
+  "warnings": [
+    {
+      "index": 2,
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d60",
+      "code": "value_truncated",
+      "pointer": "/events/2/properties/message",
+      "detail": "The value was longer than 1,024 characters and was truncated."
+    }
+  ]
+}
