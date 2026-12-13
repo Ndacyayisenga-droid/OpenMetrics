@@ -1406,12 +1406,12 @@ Path filters keep frontend-only changes from building the backend, and the rever
 | [005](adr/005-eventwriter-boundary.md) | `EventWriter` boundary; direct asynchronous inserts with acknowledgement; Redpanda when triggered | Accepted |
 | [006](adr/006-abstractions-around-real-responsibilities.md) | Abstractions only around real responsibilities (event storage, jobs, modules, identity admin); no speculative infrastructure interfaces | Accepted |
 | [007](adr/007-contract-first.md) | Contract-first: OpenAPI and tracking protocol; generated clients, server interfaces and fixtures | Accepted |
-| 008 | Visitor identification with per-site, per-local-date salts; IPs never stored; metric definitions per section 6 | Proposed (changed in v3) |
-| 009 | Typed property storage in typed maps; `JSON` type benchmarked before Phase 3 | Proposed (new in v3) |
-| 010 | Identity provider: managed Zitadel, Keycloak as fallback; standard OIDC; application profile mapped to issuer and subject | Proposed (changed in v3) |
-| 011 | Docker Compose (optionally Coolify) with zero-downtime deploys; Kubernetes only when triggered | Proposed |
-| 012 | Scheduled tasks with a database lock first; PostgreSQL-backed job runner in Phase 4; no broker for jobs | Proposed |
-| 013 | Problem-details reason codes shared by all APIs and diagnostics | Proposed |
+| [008](adr/008-visitor-identification.md) | Visitor identification with per-site, per-local-date salts; IPs never stored; metric definitions per section 6 | Accepted |
+| [009](adr/009-typed-property-maps.md) | Typed property storage in typed maps; `JSON` type benchmarked before Phase 3 | Accepted |
+| [010](adr/010-identity-provider.md) | Identity provider: managed Zitadel, Keycloak as fallback; standard OIDC; application profile mapped to issuer and subject | Accepted |
+| [011](adr/011-docker-compose-zero-downtime.md) | Docker Compose on Hetzner (no Coolify, decision 7 in section 21.1) with zero-downtime deploys; Kubernetes only when triggered | Accepted |
+| [012](adr/012-scheduled-tasks-with-database-lock.md) | Scheduled tasks with a database lock first; PostgreSQL-backed job runner in Phase 4; no broker for jobs | Accepted |
+| [013](adr/013-problem-details-reason-codes.md) | Problem-details reason codes shared by all APIs and diagnostics | Accepted |
 | 014 | Delivery guarantees as defined in section 7 (accepted = stored; `503` otherwise; no exactly-once claim) | Proposed (new in v3) |
 | 015 | Deletion lifecycle and retention enforcement per section 9 | Proposed (new in v3) |
 | 016 | Usage ledger as the only basis for billing | Proposed (new in v3) |
