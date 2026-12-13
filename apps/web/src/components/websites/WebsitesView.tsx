@@ -72,6 +72,7 @@ function WebsiteCard({ site }: { site: Website }) {
 
 export function WebsitesView() {
   const { sites } = useSites();
+  const isEmpty = sites.length === 0;
 
   return (
     <>
@@ -95,12 +96,22 @@ export function WebsitesView() {
           <WebsiteCard key={site.domain} site={site} />
         ))}
 
-        <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-card/60 p-8 text-center">
+        {/* Doubles as the empty state when no website has been added yet. */}
+        <div
+          className={cn(
+            "flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-card/60 p-8 text-center",
+            isEmpty && "min-h-72 xl:col-span-2",
+          )}
+        >
           <span className="mb-2 grid size-10 place-items-center rounded-full border border-violet-300 text-violet-500">
             <Plus className="size-5" strokeWidth={1.5} aria-hidden />
           </span>
-          <h2 className="text-base font-medium">{t("websitesPage.addAnother")}</h2>
-          <p className="text-[13px] text-muted-foreground">{t("websitesPage.addAnotherText")}</p>
+          <h2 className="text-base font-medium">
+            {isEmpty ? t("empty.noWebsites.title") : t("websitesPage.addAnother")}
+          </h2>
+          <p className="max-w-sm text-[13px] text-muted-foreground">
+            {isEmpty ? t("empty.noWebsites.text") : t("websitesPage.addAnotherText")}
+          </p>
           <AddWebsiteDialog
             trigger={<Button className={cn(primaryBtn, "mt-3 px-4")}>{t("websitesPage.add")}</Button>}
           />

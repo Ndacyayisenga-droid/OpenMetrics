@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartBar } from "lucide-react";
+import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,6 +15,9 @@ const tabs: { value: keyof typeof eventBreakdown; labelKey: MessageKey }[] = [
 ];
 
 function ShareList({ items }: { items: Share[] }) {
+  if (items.length === 0) {
+    return <EmptyState icon={ChartBar} title={t("empty.noData.title")} description={t("empty.noData.text")} />;
+  }
   const max = Math.max(...items.map((i) => i.share));
   return (
     <ul className="flex flex-col gap-5 pt-2">
@@ -27,7 +32,7 @@ function ShareList({ items }: { items: Share[] }) {
   );
 }
 
-export function EventBreakdown() {
+export function EventBreakdown({ data = eventBreakdown }: { data?: typeof eventBreakdown }) {
   return (
     <Panel title={t("eventsPage.breakdown")}>
       <Tabs defaultValue="events" className="gap-4">
@@ -44,7 +49,7 @@ export function EventBreakdown() {
         </TabsList>
         {tabs.map((tab) => (
           <TabsContent key={tab.value} value={tab.value}>
-            <ShareList items={eventBreakdown[tab.value]} />
+            <ShareList items={data[tab.value]} />
           </TabsContent>
         ))}
       </Tabs>

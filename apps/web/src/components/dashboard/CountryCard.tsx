@@ -1,13 +1,23 @@
+import { Globe } from "lucide-react";
+import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { WorldMap } from "@/components/dashboard/WorldMap";
-import { countries } from "@/lib/dashboard-data";
+import { countries, type CountryShare } from "@/lib/dashboard-data";
 import { formatPercent, t } from "@/lib/messages";
 
-export function CountryCard() {
+export function CountryCard({ items = countries }: { items?: readonly CountryShare[] }) {
   const shares = Object.fromEntries(
-    countries.filter((c) => c.isoNumeric).map((c) => [c.isoNumeric as string, c.share]),
+    items.filter((c) => c.isoNumeric).map((c) => [c.isoNumeric as string, c.share]),
   );
+
+  if (items.length === 0) {
+    return (
+      <Panel title={t("countries.title")} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
+        <EmptyState icon={Globe} title={t("empty.noData.title")} description={t("empty.noData.text")} />
+      </Panel>
+    );
+  }
 
   return (
     <Panel
@@ -19,7 +29,7 @@ export function CountryCard() {
         <WorldMap shares={shares} label={t("countries.title")} />
       </div>
       <ul className="flex flex-col gap-4 fit:h-full fit:justify-evenly fit:gap-1.5 compact:gap-1">
-        {countries.map((c) => {
+        {items.map((c) => {
           const name = c.isoNumeric ? c.name : t("countries.others");
           return (
             <li key={name} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 fit:gap-y-1.5 compact:gap-y-1">
