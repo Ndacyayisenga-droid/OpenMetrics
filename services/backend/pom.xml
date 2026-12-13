@@ -24,6 +24,10 @@
         <argLine/>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <openapi-generator.version>7.28.0</openapi-generator.version>
+        <!-- Not managed by Spring Boot. -->
+        <clickhouse-jdbc.version>0.11.3</clickhouse-jdbc.version>
+        <!-- Flyway's community ClickHouse support (github.com/flyway/flyway-community-db-support). -->
+        <flyway-database-clickhouse.version>10.26.5</flyway-database-clickhouse.version>
         <!-- The contract the API interfaces are generated from (docs/ARCHITECTURE.md, section 10.3). -->
         <openapi.contract>${project.basedir}/../../contracts/openapi.yaml</openapi.contract>
     </properties>
@@ -49,6 +53,35 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- PostgreSQL (primary DataSource) and ClickHouse, both migrated by Flyway from db/. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-clickhouse</artifactId>
+            <version>${flyway-database-clickhouse.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.clickhouse</groupId>
+            <artifactId>clickhouse-jdbc</artifactId>
+            <version>${clickhouse-jdbc.version}</version>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Validates requests against the constraints generated from the contract. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -70,6 +103,17 @@
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- PostgreSQL and ClickHouse for the integration tests (AbstractIntegrationTest). -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-clickhouse</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- Module boundary verification (ModulesTests) and the generated module diagrams. -->
         <dependency>
             <groupId>org.springframework.modulith</groupId>
@@ -86,6 +130,21 @@
     <build>
         <!-- The Dockerfile copies target/backend.jar. -->
         <finalName>backend</finalName>
+
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- The Flyway migrations live in the repository's db/ folder (classpath:db/postgres, db/clickhouse). -->
+            <resource>
+                <directory>${project.basedir}/../../db</directory>
+                <targetPath>db</targetPath>
+                <includes>
+                    <include>postgres/**/*.sql</include>
+                    <include>clickhouse/**/*.sql</include>
+                </includes>
+            </resource>
+        </resources>
 
         <plugins>
             <plugin>
@@ -176,7 +235,10 @@
                     </compilerArgs>
                 </configuration>
             </plugin>
-            <!-- Loads Mockito as a Java agent instead of letting it self-attach, which newer JDKs block. -->
+            <!--
+                Loads Mockito as a Java agent instead of letting it self-attach, and allows native access
+                (the ClickHouse driver's LZ4 compression): both are blocked by newer JDKs.
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
@@ -192,7 +254,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off --enable-native-access=ALL-UNNAMED</argLine>
                 </configuration>
             </plugin>
             <!-- Generates the SBOM (META-INF/sbom/application.cdx.json in the jar). -->

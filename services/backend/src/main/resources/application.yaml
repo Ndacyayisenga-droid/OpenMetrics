@@ -3,6 +3,14 @@ spring:
     name: openmetrics-backend
   main:
     banner-mode: off
+  # PostgreSQL: the primary database, migrated from db/postgres on startup. The defaults match the
+  # local stack (deploy/docker-compose.yml); override with SPRING_DATASOURCE_URL, _USERNAME, _PASSWORD.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/openmetrics
+    username: openmetrics
+    password: openmetrics
+  flyway:
+    locations: classpath:db/postgres
 
 server:
   port: 8080
@@ -10,6 +18,12 @@ server:
 # Backend settings (OpenMetricsProperties). The role can also be set with OPENMETRICS_ROLE.
 openmetrics:
   role: all
+  # ClickHouse, migrated from db/clickhouse on startup (ClickHouseProperties). The defaults match the
+  # local stack; override with OPENMETRICS_CLICKHOUSE_URL, _USERNAME, _PASSWORD.
+  clickhouse:
+    url: jdbc:clickhouse://localhost:8123/openmetrics
+    username: openmetrics
+    password: openmetrics
 
 management:
   endpoints:

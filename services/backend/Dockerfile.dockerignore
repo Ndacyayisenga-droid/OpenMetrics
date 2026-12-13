@@ -6,3 +6,5 @@
 !services/backend/src/
 !contracts/openapi.yaml
 !contracts/problem-details.schema.json
+!db/postgres/
+!db/clickhouse/

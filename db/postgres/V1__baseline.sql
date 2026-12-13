@@ -1,0 +1,2 @@
+-- Baseline of the PostgreSQL schema (transactional data, docs/ARCHITECTURE.md section 8.1).
+-- Intentionally empty: the Phase 1 tables follow in later migrations.

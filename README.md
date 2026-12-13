@@ -71,7 +71,7 @@ Data the contract does not cover yet (recent events, plan, team, integrations) l
 
 ## Backend
 
-`services/backend` is the Spring Boot modular monolith (Java 25, Spring Boot 4), built with Maven (wrapper `services/backend/mvnw`). It requires JDK 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`).
+`services/backend` is the Spring Boot modular monolith (Java 25, Spring Boot 4), built with Maven (wrapper `services/backend/mvnw`). It needs PostgreSQL and ClickHouse (the local services above) to start, and Docker for its integration tests. It requires JDK 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`).
 
 Run these from `services/backend`:
 
@@ -81,7 +81,7 @@ Run these from `services/backend`:
 | `./mvnw test` | Run the tests only |
 | `./mvnw spring-boot:run` | Start the backend on http://localhost:8080 |
 | `docker build -f Dockerfile -t openmetrics-backend ../..` | Build the container image (the context is the repository root, for `contracts/`) |
-| `scripts/smoke-test.sh openmetrics-backend all` | Start the image and wait until `/actuator/health` reports UP |
+| `scripts/smoke-test.sh openmetrics-backend all` | Run the image against the local PostgreSQL and ClickHouse and wait until it reports UP with the migrations applied |
 
 See [services/backend/README.md](services/backend/README.md) for configuration and roles.
 
@@ -97,7 +97,7 @@ services/
 packages/
   api-client/     Types and client generated from the OpenAPI contract (@openmetrics/api-client)
 contracts/        OpenAPI contract and tracking protocol schema
-db/               Flyway migrations for PostgreSQL and ClickHouse
+db/               Flyway migrations for PostgreSQL and ClickHouse (see db/README.md)
 deploy/           Docker Compose files
 tools/            Generators, golden datasets, benchmarks, load tests
 docs/             Architecture, metric glossary (metrics.md), ADRs and other documentation

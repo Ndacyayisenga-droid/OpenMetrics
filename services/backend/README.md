@@ -6,13 +6,30 @@ It is a self-contained Maven project with its own wrapper (`mvnw`, Maven 3.10). 
 
 ## Build and run
 
-Requires JDK 25 (see `.sdkmanrc` at the repository root). Run from `services/backend`:
+Requires JDK 25 (see `.sdkmanrc` at the repository root) and Docker: the integration tests start PostgreSQL and ClickHouse in Testcontainers, and the backend needs both databases to start. Run from `services/backend`:
 
 ```bash
-./mvnw verify            # compile, test, build target/backend.jar
-./mvnw spring-boot:run   # start on http://localhost:8080
+./mvnw verify                                                   # compile, test (Docker), build target/backend.jar
+docker compose -f ../../deploy/docker-compose.yml up -d --wait  # local PostgreSQL, ClickHouse, Zitadel, Mailpit
+./mvnw spring-boot:run                                          # start on http://localhost:8080; applies the migrations
 curl http://localhost:8080/actuator/health
 ```
+
+## Databases and migrations
+
+| Database | Configuration | Default (local stack) | Migrations |
+| --- | --- | --- | --- |
+| PostgreSQL (primary `DataSource`) | `spring.datasource.url`, `.username`, `.password` (`SPRING_DATASOURCE_URL`, ...) | `jdbc:postgresql://localhost:5432/openmetrics`, `openmetrics` / `openmetrics` | `db/postgres`, by Spring Boot's Flyway support (`spring.flyway.*`) |
+| ClickHouse (`@ClickHouse DataSource`) | `openmetrics.clickhouse.url`, `.username`, `.password` (`OPENMETRICS_CLICKHOUSE_URL`, ...) | `jdbc:clickhouse://localhost:8123/openmetrics`, `openmetrics` / `openmetrics` | `db/clickhouse`, by a second Flyway instance (`ClickHouseConfiguration`); `openmetrics.clickhouse.migrations.enabled=false` turns it off |
+
+The migrations run on startup, ClickHouse first; a failing migration stops the application. The defaults are the local stack's development credentials; deployments set the environment variables. Writing migrations and the expand → migrate → contract rule: [db/README.md](../../db/README.md).
+
+Inject the ClickHouse beans with the `@ClickHouse` qualifier; unqualified `DataSource`, `JdbcTemplate` and `Flyway` beans are PostgreSQL's.
+
+## Tests
+
+- Unit tests run without Docker.
+- Tests that start the application extend `AbstractIntegrationTest`: it starts PostgreSQL and ClickHouse once per test run in Testcontainers (the images of the local stack) and points the application at them, so every such test runs the migrations. `MigrationsIntegrationTests` checks both schema histories.
 
 ## API interfaces from the contract
 
@@ -78,12 +95,14 @@ Only the health endpoint is exposed:
 
 ## Container image
 
-The multi-stage [`Dockerfile`](Dockerfile) builds the jar on a JDK image and runs it on a JRE (Alpine) image as an unprivileged user, with the jar split into layers so dependency layers are reused between builds. The build context is the repository root, because the build generates the API interfaces from `contracts/`; `Dockerfile.dockerignore` keeps the context to the files the build needs.
+The multi-stage [`Dockerfile`](Dockerfile) builds the jar on a JDK image and runs it on a JRE (Alpine) image as an unprivileged user, with the jar split into layers so dependency layers are reused between builds. The build context is the repository root, because the build generates the API interfaces from `contracts/` and packages the migrations from `db/`; `Dockerfile.dockerignore` keeps the context to the files the build needs.
+
+The container needs PostgreSQL and ClickHouse (`SPRING_DATASOURCE_URL`, `OPENMETRICS_CLICKHOUSE_URL` and the credentials). `scripts/smoke-test.sh` starts both from the local stack, runs the image on the stack's network and waits until it reports UP with the migrations applied.
 
 ```bash
 docker build -f Dockerfile -t openmetrics-backend ../..
 docker run -p 8080:8080 -e OPENMETRICS_ROLE=all openmetrics-backend
-scripts/smoke-test.sh openmetrics-backend all   # waits for UP, as CI does
+scripts/smoke-test.sh openmetrics-backend all   # against the local stack: waits for UP and the migrations, as CI does
 ```
 
 The image has a `HEALTHCHECK` on the liveness probe. Base images are pinned by digest.

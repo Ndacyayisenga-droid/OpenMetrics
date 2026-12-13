@@ -1,0 +1,2 @@
+-- Baseline of the ClickHouse schema (analytics data, docs/ARCHITECTURE.md section 8.2).
+-- Intentionally empty: the events table and rollups follow in later migrations.

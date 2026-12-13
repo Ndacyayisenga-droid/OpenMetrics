@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import com.openelements.openmetrics.AbstractIntegrationTest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,7 +24,7 @@ class MeControllerTests {
 
     @Nested
     @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-    class InRoleAll {
+    class InRoleAll extends AbstractIntegrationTest {
 
         @LocalServerPort
         private int port;
@@ -81,7 +82,7 @@ class MeControllerTests {
 
     @Nested
     @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "openmetrics.role=ingest")
-    class InRoleIngest {
+    class InRoleIngest extends AbstractIntegrationTest {
 
         @LocalServerPort
         private int port;
