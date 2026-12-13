@@ -1,0 +1,1535 @@
+openapi: 3.1.1
+info:
+  title: Open Metrics API
+  version: 0.1.0
+  summary: Management, Stats and Admin APIs of Open Metrics.
+  description: |
+    Version 0 of the contract for the Phase 1 Management API. This file holds the identity,
+    organization and site endpoints; the stats, usage and deletion-status endpoints follow.
+    The Tracking API (`POST /t/v1/events`) is defined separately in
+    `tracking-protocol.schema.json`. See docs/ARCHITECTURE.md, sections 10.1 to 10.3.
+
+    ## Authentication
+
+    In Phase 1 only the web application's backend-for-frontend (BFF) calls this API. It holds
+    the user's OIDC access token in an encrypted HTTP-only session cookie and forwards it as
+    `Authorization: Bearer <token>`. Browsers never see the token. Public tracking keys
+    (`om_pk_...`) are always refused with `401 unauthenticated`, because a tracking key can
+    never read or change anything (section 10.2). Secret API keys with management scopes come
+    in Phase 3 or later.
+
+    ## Authorization
+
+    Roles are held by Open Metrics, not by the identity provider. Each operation names the
+    lowest role it needs in `x-required-role`:
+
+    | Role | Can |
+    | --- | --- |
+    | `viewer` | Read the organization, its sites and their settings |
+    | `admin` | Also create sites and change site settings, hostnames and tracking keys |
+    | `owner` | Also delete sites |
+
+    `self` means the operation acts only on the caller's own account. A caller who is not a
+    member of the organization gets `404 not_found`, never `403`, so that resources of other
+    organizations cannot be discovered. A member whose role is too low gets `403 forbidden`.
+
+    ## Errors
+
+    Every `4xx` and `5xx` response is an RFC 9457 problem details document with the content
+    type `application/problem+json` and a `code` from `reason-codes.yaml`. The format and rules
+    are in `reason-codes.md`. Clients must treat an unknown `code` like the generic code for the
+    HTTP status.
+
+    ## Conventions
+
+    - **Request IDs.** Every response carries `X-Request-Id`; error bodies repeat it as
+      `request_id`.
+    - **Rate limits.** Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and
+      `RateLimit-Reset`. Over the limit, the API returns `429 rate_limited` with `Retry-After`.
+    - **Idempotency.** Every write (`POST`, `PATCH`, `DELETE`) accepts an `Idempotency-Key`
+      header. Repeating a request with the same key and the same body within 24 hours returns
+      the first response again, marked with `Idempotency-Replayed: true`, and changes nothing.
+      The same key with a different body returns `422 idempotency_key_reused`; a repeat while
+      the first request is still running returns `409 conflict`. Keys are scoped to the user.
+    - **Pagination.** Lists that can grow take `limit` and `cursor` and return
+      `{ "data": [...], "next_cursor": ... }`. Pass `next_cursor` as `cursor` to get the next
+      page; it is `null` on the last page. Cursors are opaque and expire after 24 hours. Short,
+      bounded lists (hostnames, tracking keys) return `{ "data": [...] }` without paging.
+    - **Request bodies** are JSON objects. Unknown members are rejected with
+      `422 validation_failed`, so typing mistakes do not pass silently. Clients must ignore
+      unknown members in responses, because new members can be added in a minor version.
+    - **Timestamps** are RFC 3339 in UTC. **IDs** are UUIDs.
+  license:
+    name: EPL-2.0
+    identifier: EPL-2.0
+servers:
+  - url: https://api.open-metrics.com
+    description: Cloud (the domain is not final)
+  - url: http://localhost:8080
+    description: Local development backend (deploy/docker-compose.yml)
+security:
+  - userSession: []
+tags:
+  - name: Me
+    description: The signed-in user's profile and account deletion.
+  - name: Organizations
+    description: Organizations the signed-in user is a member of.
+  - name: Sites
+    description: Websites and apps that send events, with their name and timezone.
+  - name: Hostnames
+    description: |
+      The hostnames a site's browser events may come from. The Tracking API compares the
+      hostname of the `Origin` or `Referer` header and of the event `url` with this list and
+      rejects other events with `origin_not_allowed` or `hostname_not_allowed`. This is an abuse
+      control, not authentication (section 7.7).
+  - name: Tracking keys
+    description: |
+      The public key the tracker sends with every event, one per environment. Phase 1 sites
+      have one environment, `production`. A tracking key is visible in every page source and
+      can only write events, never read them.
+  - name: Installation
+    description: Whether a site's tracker is sending events, for onboarding and the Websites page.
+
+paths:
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags: [Me]
+      summary: Get the signed-in user
+      description: |
+        Returns the profile of the signed-in user. On the first call after sign-up, the profile
+        is created from the identity provider's claims.
+      x-required-role: self
+      responses:
+        "200":
+          description: The user's profile.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              examples:
+                user:
+                  $ref: "#/components/examples/User"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteMe
+      tags: [Me]
+      summary: Delete the signed-in user's account
+      description: |
+        Starts the deletion of the caller's account through a deletion request
+        (docs/ARCHITECTURE.md, section 9.2).
+
+        - Immediately: the user can no longer sign in, and their sessions end.
+        - The user's profile, memberships and identity-provider account are deleted.
+        - Every organization in which the user is the only member is deleted with all of its
+          sites and their data, as part of the same request.
+        - Data is invisible at once, deleted from live systems within 7 days and gone from
+          backups when the backup retention period ends. Aggregated usage records without
+          personal data are kept for billing.
+
+        The account cannot be deleted while the user is the only owner of an organization that
+        has other members (`409 conflict`): another member must be made owner first, or the
+        organization must be deleted. This only becomes possible with teams in Phase 5.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "202":
+          description: The deletion request was created. The account is already disabled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionRequest"
+              examples:
+                account:
+                  $ref: "#/components/examples/AccountDeletionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations:
+    get:
+      operationId: listOrganizations
+      tags: [Organizations]
+      summary: List the user's organizations
+      description: |
+        Lists the organizations the caller is a member of, with the caller's role in each,
+        sorted by name. In Phase 1 every user has exactly one organization, created at sign-up.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of organizations.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationPage"
+              examples:
+                organizations:
+                  $ref: "#/components/examples/OrganizationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: getOrganization
+      tags: [Organizations]
+      summary: Get an organization
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The organization, with the caller's role in it.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+              examples:
+                organization:
+                  $ref: "#/components/examples/Organization"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/sites:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listSites
+      tags: [Sites]
+      summary: List an organization's sites
+      description: Sorted by name, case-insensitively. Sites being deleted are not listed.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of sites.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePage"
+              examples:
+                sites:
+                  $ref: "#/components/examples/SitePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createSite
+      tags: [Sites]
+      summary: Create a site
+      description: |
+        Creates a site with its `production` environment and tracking key. Get the key with
+        `listTrackingKeys` to build the tracker snippet.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteCreate"
+            examples:
+              shop:
+                $ref: "#/components/examples/SiteCreate"
+      responses:
+        "201":
+          description: The site was created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Location:
+              description: Path of the new site.
+              schema:
+                type: string
+                examples: ["/api/v1/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"]
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+              examples:
+                shop:
+                  $ref: "#/components/examples/Site"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getSite
+      tags: [Sites]
+      summary: Get a site
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+              examples:
+                shop:
+                  $ref: "#/components/examples/Site"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateSite
+      tags: [Sites]
+      summary: Update a site's name or timezone
+      description: |
+        Changes only the members sent. A new timezone applies to events received from now on.
+        Events already stored keep their local date, so past daily numbers do not change, and
+        the day of the change can be shorter or longer than 24 hours (section 6.3).
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteUpdate"
+            examples:
+              timezone:
+                summary: Change the timezone
+                value:
+                  timezone: Europe/Lisbon
+      responses:
+        "200":
+          description: The updated site.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+              examples:
+                timezone:
+                  $ref: "#/components/examples/SiteAfterUpdate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteSite
+      tags: [Sites]
+      summary: Delete a site and its data
+      description: |
+        Starts the deletion of the site through a deletion request (section 9.2).
+
+        - Immediately: the site disappears from the API (`404` from now on) and its tracking
+          keys stop working, so the tracker receives `invalid_key`.
+        - Its events, rollups and settings are deleted from live systems within 7 days and are
+          gone from backups when the backup retention period ends. Aggregated usage records
+          without personal data are kept for billing.
+
+        This cannot be undone.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "202":
+          description: The deletion request was created. The site is already hidden and its keys disabled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionRequest"
+              examples:
+                site:
+                  $ref: "#/components/examples/SiteDeletionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/hostnames:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listHostnames
+      tags: [Hostnames]
+      summary: List a site's allowed hostnames
+      description: Sorted alphabetically. A site has between 1 and 20 hostnames, so the list is not paged.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's hostnames.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostnameList"
+              examples:
+                hostnames:
+                  $ref: "#/components/examples/HostnameList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: addHostname
+      tags: [Hostnames]
+      summary: Allow another hostname
+      description: |
+        Adds a hostname to the site. Returns `409 conflict` if the hostname is already allowed
+        for this site or another site of the organization, or if the site already has 20.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HostnameCreate"
+            examples:
+              www:
+                summary: Add the www hostname
+                value:
+                  hostname: www.shop.example.com
+      responses:
+        "201":
+          description: The hostname was added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hostname"
+              examples:
+                www:
+                  summary: The added hostname
+                  value:
+                    hostname: www.shop.example.com
+                    created_at: "2026-12-13T09:40:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/hostnames/{hostname}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: hostname
+        in: path
+        required: true
+        description: The hostname to remove, matched case-insensitively.
+        schema:
+          $ref: "#/components/schemas/HostnameValue"
+        example: www.shop.example.com
+    delete:
+      operationId: removeHostname
+      tags: [Hostnames]
+      summary: Stop allowing a hostname
+      description: |
+        Browser events from this hostname are rejected from now on. A site needs at least one
+        hostname, so removing the last one returns `409 conflict`.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The hostname was removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/tracking-keys:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listTrackingKeys
+      tags: [Tracking keys]
+      summary: List a site's tracking keys
+      description: |
+        One key per environment. In Phase 1 the list has exactly one entry, for `production`.
+        Each environment gets its own key from Phase 3, which is why this is a list.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's tracking keys.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackingKeyList"
+              examples:
+                production:
+                  $ref: "#/components/examples/TrackingKeyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/tracking-keys/{environment}/rotate:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: environment
+        in: path
+        required: true
+        description: The environment whose key is replaced. In Phase 1 only `production` exists; other names return `404`.
+        schema:
+          $ref: "#/components/schemas/EnvironmentName"
+        example: production
+    post:
+      operationId: rotateTrackingKey
+      tags: [Tracking keys]
+      summary: Replace a tracking key
+      description: |
+        Issues a new key for the environment. Use it when someone else sends events with the
+        site's key. The previous key keeps working for `previous_key_grace_hours` (default 24),
+        so the site can deploy the new snippet without losing events; `0` disables it at once.
+
+        Only one previous key is kept: rotating again while a previous key is still in its
+        grace period disables that older key immediately.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackingKeyRotate"
+            examples:
+              default:
+                summary: Keep the previous key for 24 hours
+                value:
+                  previous_key_grace_hours: 24
+              immediately:
+                summary: Disable the previous key at once
+                value:
+                  previous_key_grace_hours: 0
+      responses:
+        "200":
+          description: The new key, and the previous key while it still works.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackingKey"
+              examples:
+                rotated:
+                  $ref: "#/components/examples/TrackingKeyRotated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/installation:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getInstallation
+      tags: [Installation]
+      summary: Check whether the site sends events
+      description: |
+        Reports whether accepted events arrive for the site's `production` environment. An
+        accepted event is stored before the Tracking API answers (section 7.3), so it shows up
+        here within seconds. The onboarding page polls this endpoint while it waits for the
+        first event; poll at most every 5 seconds.
+
+        | `status` | Meaning |
+        | --- | --- |
+        | `waiting_for_events` | No event has ever been accepted for the site |
+        | `receiving` | At least one event was accepted in the last 24 hours |
+        | `no_recent_events` | Events were accepted before, but none in the last 24 hours |
+
+        Rejected events are not counted. If the tracker is installed but this stays
+        `waiting_for_events`, check the hostnames and the browser console.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The installation status.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installation"
+              examples:
+                waiting:
+                  summary: Just created, no events yet
+                  value:
+                    status: waiting_for_events
+                    first_event_at: null
+                    last_event_at: null
+                    events_last_24_hours: 0
+                    checked_at: "2026-12-13T09:31:00Z"
+                receiving:
+                  summary: Installed and sending
+                  value:
+                    status: receiving
+                    first_event_at: "2026-12-13T09:33:12Z"
+                    last_event_at: "2026-12-13T11:02:47Z"
+                    events_last_24_hours: 412
+                    checked_at: "2026-12-13T11:03:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+components:
+  securitySchemes:
+    userSession:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The user's OIDC access token from the identity provider, forwarded by the web BFF. The
+        backend validates its signature, issuer, audience and expiry, and maps `iss` and `sub`
+        to the Open Metrics user. Public tracking keys are refused.
+
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      description: The organization's ID.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+    SiteId:
+      name: site_id
+      in: path
+      required: true
+      description: The site's ID.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of items on the page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `next_cursor` of the previous page. Omit it for the first page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    Idempotency-Key:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        A unique value for this request, for example a UUID. Send the same value when retrying
+        after a timeout or network error, so the change happens only once. Kept for 24 hours.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: "^[\\x21-\\x7E]+$"
+      example: 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+
+  headers:
+    X-Request-Id:
+      description: Identifier of the request in the server logs. Quote it in support requests.
+      schema:
+        type: string
+        maxLength: 64
+      example: 01JF3Q8Z5K2M7N9P4R6T8V0X40
+    Idempotency-Replayed:
+      description: Present and `true` when the response is a replay of an earlier request with the same `Idempotency-Key`.
+      schema:
+        type: boolean
+    Retry-After:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+        minimum: 0
+      example: 30
+    RateLimit-Limit:
+      description: Requests allowed in the current window.
+      schema:
+        type: integer
+        minimum: 0
+      example: 600
+    RateLimit-Remaining:
+      description: Requests left in the current window.
+      schema:
+        type: integer
+        minimum: 0
+      example: 0
+    RateLimit-Reset:
+      description: Seconds until the window resets.
+      schema:
+        type: integer
+        minimum: 0
+      example: 30
+
+  schemas:
+    Id:
+      description: A UUID, generated by the server.
+      type: string
+      format: uuid
+      examples: ["0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"]
+
+    Timestamp:
+      description: RFC 3339 date and time in UTC.
+      type: string
+      format: date-time
+      examples: ["2026-12-13T09:30:00Z"]
+
+    Role:
+      description: A member's role in an organization. Phase 5 adds `editor`; clients must accept unknown roles and treat them like `viewer`.
+      type: string
+      enum: [owner, admin, viewer]
+
+    User:
+      description: The application profile of a user. Passwords, MFA and sign-in methods are managed by the identity provider.
+      type: object
+      required: [id, email, display_name, locale, account_management_url, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        email:
+          description: Taken from the identity provider at sign-in. Change it on the identity provider's account page.
+          type: string
+          format: email
+          maxLength: 320
+        display_name:
+          description: Taken from the identity provider at sign-in, or null if it has none.
+          type: [string, "null"]
+          maxLength: 200
+        locale:
+          description: BCP 47 language tag of the user's preferred language for the dashboard.
+          type: string
+          pattern: "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$"
+          maxLength: 35
+          examples: [en, de-DE]
+        account_management_url:
+          description: The identity provider's account page, where the user changes their password, MFA and email. The dashboard's security section links here.
+          type: string
+          format: uri
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    Organization:
+      description: A customer account that owns sites. Members and their roles are managed by Open Metrics.
+      type: object
+      required: [id, name, role, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          description: The caller's role in this organization.
+          $ref: "#/components/schemas/Role"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    OrganizationPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Organization"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    NextCursor:
+      description: Pass as `cursor` to get the next page; null on the last page.
+      type: [string, "null"]
+      maxLength: 512
+
+    SiteName:
+      description: Display name of the site.
+      type: string
+      minLength: 1
+      maxLength: 100
+      examples: [Shop]
+
+    Timezone:
+      description: |
+        IANA timezone name, for example `Europe/Berlin` or `UTC`. Days in reports start at
+        midnight in this timezone. The server checks the name against its timezone database and
+        returns `invalid_format` for unknown names.
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"
+      examples: [Europe/Berlin, UTC]
+
+    HostnameValue:
+      description: |
+        A hostname without scheme, port or path, for example `shop.example.com`. Matching is
+        exact: `example.com` does not allow `www.example.com`, so add both if the site uses
+        both. The port is ignored. Internationalized names are sent in their ASCII form
+        (`xn--...`). `localhost` is allowed for testing. Stored in lowercase.
+      type: string
+      minLength: 1
+      maxLength: 253
+      pattern: "^(localhost|([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)$"
+      examples: [shop.example.com]
+
+    Hostname:
+      type: object
+      required: [hostname, created_at]
+      properties:
+        hostname:
+          $ref: "#/components/schemas/HostnameValue"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    HostnameCreate:
+      type: object
+      additionalProperties: false
+      required: [hostname]
+      properties:
+        hostname:
+          $ref: "#/components/schemas/HostnameValue"
+
+    HostnameList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/Hostname"
+
+    Site:
+      description: A website or app that sends events.
+      type: object
+      required: [id, organization_id, name, timezone, hostnames, created_at, updated_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        organization_id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/SiteName"
+        timezone:
+          $ref: "#/components/schemas/Timezone"
+        hostnames:
+          description: The allowed hostnames, sorted. Change them with the Hostnames endpoints.
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/HostnameValue"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    SitePage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Site"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    SiteCreate:
+      type: object
+      additionalProperties: false
+      required: [name, timezone, hostnames]
+      properties:
+        name:
+          $ref: "#/components/schemas/SiteName"
+        timezone:
+          $ref: "#/components/schemas/Timezone"
+        hostnames:
+          description: Between 1 and 20 hostnames, none of them used by another site of the organization.
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/HostnameValue"
+
+    SiteUpdate:
+      description: The members to change; at least one.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          $ref: "#/components/schemas/SiteName"
+        timezone:
+          $ref: "#/components/schemas/Timezone"
+
+    EnvironmentName:
+      description: Name of an environment of a site. Phase 1 sites have one, `production`.
+      type: string
+      pattern: "^[a-z][a-z0-9_-]{0,31}$"
+      examples: [production]
+
+    TrackingKeyValue:
+      description: A public tracking key. It identifies the site and environment; it is not a secret.
+      type: string
+      pattern: "^om_pk_[A-Za-z0-9]{16,64}$"
+      examples: [om_pk_7Hq2Lx9RtV4mNc8Ws3Jd]
+
+    TrackingKey:
+      type: object
+      required: [environment, key, created_at, previous_key]
+      properties:
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        key:
+          $ref: "#/components/schemas/TrackingKeyValue"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        previous_key:
+          description: The key this one replaced, while it still works after a rotation; otherwise null.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [key, expires_at]
+              properties:
+                key:
+                  $ref: "#/components/schemas/TrackingKeyValue"
+                expires_at:
+                  description: When the previous key stops working.
+                  $ref: "#/components/schemas/Timestamp"
+
+    TrackingKeyList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/TrackingKey"
+
+    TrackingKeyRotate:
+      type: object
+      additionalProperties: false
+      properties:
+        previous_key_grace_hours:
+          description: Hours the previous key keeps working, from 0 (disabled at once) to 168 (7 days).
+          type: integer
+          minimum: 0
+          maximum: 168
+          default: 24
+
+    Installation:
+      type: object
+      required: [status, first_event_at, last_event_at, events_last_24_hours, checked_at]
+      properties:
+        status:
+          type: string
+          enum: [waiting_for_events, receiving, no_recent_events]
+        first_event_at:
+          description: When the first event was accepted, or null.
+          type: [string, "null"]
+          format: date-time
+        last_event_at:
+          description: When the most recent event was accepted, or null.
+          type: [string, "null"]
+          format: date-time
+        events_last_24_hours:
+          description: Events accepted in the last 24 hours, bots excluded.
+          type: integer
+          minimum: 0
+        checked_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    DeletionRequest:
+      description: |
+        A request to delete data, processed in the background (docs/ARCHITECTURE.md, section
+        9.2). Statuses: `requested`, `scheduled`, `running`, `verifying`, then `completed`;
+        or `failed` (retried, then handled by the operator) or `cancelled`.
+      type: object
+      required: [id, scope, status, requested_at, completed_at]
+      if:
+        properties:
+          scope:
+            const: site
+      then:
+        required: [site_id]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        scope:
+          description: What is deleted. Later phases add narrower scopes.
+          type: string
+          enum: [account, site]
+        site_id:
+          description: The deleted site, when `scope` is `site`.
+          $ref: "#/components/schemas/Id"
+        status:
+          type: string
+          enum: [requested, scheduled, running, verifying, completed, failed, cancelled]
+        requested_at:
+          $ref: "#/components/schemas/Timestamp"
+        completed_at:
+          description: When deletion from live systems was verified, or null.
+          type: [string, "null"]
+          format: date-time
+
+  responses:
+    BadRequest:
+      description: "`bad_request`: the request could not be parsed, for example invalid JSON or an unknown query parameter."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            bad_request:
+              value:
+                type: https://docs.open-metrics.com/problems/bad_request
+                title: Request is malformed
+                status: 400
+                code: bad_request
+                detail: The request body is not valid JSON.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X41
+    Unauthenticated:
+      description: "`unauthenticated`: no valid access token was sent, or a tracking key was used."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            unauthenticated:
+              value:
+                type: https://docs.open-metrics.com/problems/unauthenticated
+                title: Authentication required
+                status: 401
+                code: unauthenticated
+                detail: The access token is missing or expired.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X42
+    Forbidden:
+      description: "`forbidden`: the caller is a member of the organization, but their role does not allow this action."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            forbidden:
+              value:
+                type: https://docs.open-metrics.com/problems/forbidden
+                title: Not allowed
+                status: 403
+                code: forbidden
+                detail: This action needs the admin or owner role.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X43
+    NotFound:
+      description: "`not_found`: the resource does not exist, or the caller is not a member of its organization."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            not_found:
+              value:
+                type: https://docs.open-metrics.com/problems/not_found
+                title: Resource not found
+                status: 404
+                code: not_found
+                detail: No site with this ID.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X44
+    Conflict:
+      description: "`conflict`: the request contradicts the current state, as described for the operation, or the same `Idempotency-Key` is still being processed."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            hostname_taken:
+              summary: Hostname already used in the organization
+              value:
+                type: https://docs.open-metrics.com/problems/conflict
+                title: Request conflicts with the current state
+                status: 409
+                code: conflict
+                detail: shop.example.com is already allowed for another site of this organization.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X45
+            last_hostname:
+              summary: Removing the last hostname
+              value:
+                type: https://docs.open-metrics.com/problems/conflict
+                title: Request conflicts with the current state
+                status: 409
+                code: conflict
+                detail: A site needs at least one hostname.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X46
+    InvalidBody:
+      description: |
+        `validation_failed`: one or more members of the body are invalid; `errors` lists each
+        one. Or `idempotency_key_reused`: the `Idempotency-Key` was used with a different body.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            validation_failed:
+              value:
+                type: https://docs.open-metrics.com/problems/validation_failed
+                title: Request has invalid fields
+                status: 422
+                code: validation_failed
+                detail: 2 fields are invalid.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X47
+                errors:
+                  - pointer: /hostnames/0
+                    code: invalid_format
+                    detail: Must be a hostname without scheme or path, for example shop.example.com.
+                  - pointer: /timezone
+                    code: invalid_format
+                    detail: Must be an IANA timezone name, for example Europe/Berlin.
+            idempotency_key_reused:
+              value:
+                type: https://docs.open-metrics.com/problems/idempotency_key_reused
+                title: Idempotency key was used for a different request
+                status: 422
+                code: idempotency_key_reused
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X48
+    InvalidQuery:
+      description: "`validation_failed`: a query parameter is invalid, for example an expired cursor or a limit above 100."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            validation_failed:
+              value:
+                type: https://docs.open-metrics.com/problems/validation_failed
+                title: Request has invalid fields
+                status: 422
+                code: validation_failed
+                detail: 1 field is invalid.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X49
+                errors:
+                  - pointer: "#/query/cursor"
+                    code: invalid_format
+                    detail: The cursor is unknown or expired. Start again from the first page.
+    IdempotencyKeyReused:
+      description: "`idempotency_key_reused`: the `Idempotency-Key` was already used for a different request."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            idempotency_key_reused:
+              value:
+                type: https://docs.open-metrics.com/problems/idempotency_key_reused
+                title: Idempotency key was used for a different request
+                status: 422
+                code: idempotency_key_reused
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X50
+    TooManyRequests:
+      description: "`rate_limited`: too many requests from this user. Retry after `Retry-After` seconds."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+        RateLimit-Limit:
+          $ref: "#/components/headers/RateLimit-Limit"
+        RateLimit-Remaining:
+          $ref: "#/components/headers/RateLimit-Remaining"
+        RateLimit-Reset:
+          $ref: "#/components/headers/RateLimit-Reset"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            rate_limited:
+              value:
+                type: https://docs.open-metrics.com/problems/rate_limited
+                title: Too many requests
+                status: 429
+                code: rate_limited
+                detail: Retry after 30 seconds.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X51
+    InternalError:
+      description: "`internal_error`: an unexpected error. The body has a `request_id` and no internal details."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            internal_error:
+              value:
+                type: https://docs.open-metrics.com/problems/internal_error
+                title: Internal error
+                status: 500
+                code: internal_error
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X52
+    ServiceUnavailable:
+      description: "`service_unavailable`: a database is temporarily unavailable. Retry after `Retry-After` seconds."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            service_unavailable:
+              value:
+                type: https://docs.open-metrics.com/problems/service_unavailable
+                title: Service temporarily unavailable
+                status: 503
+                code: service_unavailable
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
+
+  examples:
+    User:
+      summary: A signed-in user
+      value:
+        id: 0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a
+        email: ada@example.com
+        display_name: Ada Lovelace
+        locale: en
+        account_management_url: https://auth.open-metrics.com/ui/console/users/me
+        created_at: "2026-12-13T09:00:00Z"
+    Organization:
+      summary: The user's organization
+      value:
+        id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        name: Example Ltd
+        role: owner
+        created_at: "2026-12-13T09:00:00Z"
+    OrganizationPage:
+      summary: The only page of organizations
+      value:
+        data:
+          - id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+            name: Example Ltd
+            role: owner
+            created_at: "2026-12-13T09:00:00Z"
+        next_cursor: null
+    SiteCreate:
+      summary: A shop with one hostname
+      value:
+        name: Shop
+        timezone: Europe/Berlin
+        hostnames: [shop.example.com]
+    Site:
+      summary: A site
+      value:
+        id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        name: Shop
+        timezone: Europe/Berlin
+        hostnames: [shop.example.com]
+        created_at: "2026-12-13T09:30:00Z"
+        updated_at: "2026-12-13T09:30:00Z"
+    SiteAfterUpdate:
+      summary: The site with its new timezone
+      value:
+        id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        name: Shop
+        timezone: Europe/Lisbon
+        hostnames: [shop.example.com, www.shop.example.com]
+        created_at: "2026-12-13T09:30:00Z"
+        updated_at: "2026-12-13T10:05:00Z"
+    SitePage:
+      summary: A page of sites with more to come
+      value:
+        data:
+          - id: 0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02
+            organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+            name: Blog
+            timezone: UTC
+            hostnames: [blog.example.com]
+            created_at: "2026-12-13T09:35:00Z"
+            updated_at: "2026-12-13T09:35:00Z"
+          - id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+            organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+            name: Shop
+            timezone: Europe/Berlin
+            hostnames: [shop.example.com, www.shop.example.com]
+            created_at: "2026-12-13T09:30:00Z"
+            updated_at: "2026-12-13T09:40:00Z"
+        next_cursor: eyJuIjoic2hvcCIsImlkIjoiMDE5M2I5ZjAifQ
+    HostnameList:
+      summary: Two hostnames
+      value:
+        data:
+          - hostname: shop.example.com
+            created_at: "2026-12-13T09:30:00Z"
+          - hostname: www.shop.example.com
+            created_at: "2026-12-13T09:40:00Z"
+    TrackingKeyList:
+      summary: The production key
+      value:
+        data:
+          - environment: production
+            key: om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
+            created_at: "2026-12-13T09:30:00Z"
+            previous_key: null
+    TrackingKeyRotated:
+      summary: A new key, with the previous one working for 24 more hours
+      value:
+        environment: production
+        key: om_pk_Bz5Kp1Yf6Gt0Xa2Ue9Qr
+        created_at: "2026-12-14T08:00:00Z"
+        previous_key:
+          key: om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
+          expires_at: "2026-12-15T08:00:00Z"
+    AccountDeletionRequest:
+      summary: Account deletion requested
+      value:
+        id: 0193ba10-7e8f-7a90-8b1c-2d3e4f5a6b70
+        scope: account
+        status: requested
+        requested_at: "2026-12-13T12:00:00Z"
+        completed_at: null
+    SiteDeletionRequest:
+      summary: Site deletion requested
+      value:
+        id: 0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90
+        scope: site
+        site_id: 0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02
+        status: requested
+        requested_at: "2026-12-13T12:05:00Z"
+        completed_at: null
