@@ -41,7 +41,7 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 | `pnpm start` | Serve the production build |
 | `pnpm lint` | Run ESLint |
 | `pnpm typecheck` | Generate route types and type-check |
-| `pnpm test` | Run tests (none yet) |
+| `pnpm test` | Run unit and component tests (Vitest + Testing Library); use `pnpm --filter @openmetrics/web test:watch` for watch mode |
 
 To run a command in one package only, use a filter, for example `pnpm --filter @openmetrics/web dev`.
 

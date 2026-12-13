@@ -41,7 +41,7 @@ jobs:
               - '.github/workflows/ci.yml'
 
   web:
-    name: Web (lint, typecheck, build)
+    name: Web (lint, typecheck, test, build)
     needs: changes
     if: needs.changes.outputs.web == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -73,6 +73,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
 
       - name: Build
         run: pnpm build
