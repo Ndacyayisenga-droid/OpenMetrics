@@ -712,7 +712,7 @@ Flyway migrations only. Changes follow the **expand → migrate → contract** p
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `site_id` | `UInt64` | |
+| `site_id` | `UUID` | The site's ID in PostgreSQL and the API (UUIDv7) |
 | `environment` | `LowCardinality(String)` | Derived from the key; `production` in Phase 1 |
 | `local_date` | `Date` | Site-local date at receive time; also the salt period |
 | `timestamp` | `DateTime64(3, 'UTC')` | Event time (receive time for browsers) |
