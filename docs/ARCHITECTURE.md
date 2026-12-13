@@ -411,7 +411,7 @@ flowchart LR
 
 ### 5.3 The backend: one application, extractable ingestion
 
-The backend is a Spring Boot **modular monolith**. Module boundaries are enforced with Spring Modulith or ArchUnit tests: modules talk only through their published interfaces.
+The backend is a Spring Boot **modular monolith**. Module boundaries are enforced with Spring Modulith tests: modules talk only through their published interfaces (the module overview is generated into `services/backend/docs/modules.md`).
 
 | Module | Responsibility | Phase |
 | --- | --- | --- |
@@ -432,7 +432,7 @@ The backend is a Spring Boot **modular monolith**. Module boundaries are enforce
 **The ingest module is kept extractable:**
 
 - It has its own HTTP path prefix (`/t/v1`), its own thread pool and request limits (a bulkhead), its own configuration namespace and its own test suite.
-- It depends on other modules only through two narrow interfaces: resolving a tracking key to site and environment (cached), and the **event-storage boundary** (`EventWriter`).
+- It depends on other modules only through two narrow named interfaces: resolving a tracking key to site and environment (cached; `sites :: tracking-keys`) and the current visitor-hashing salt (`privacy :: salts`). Events leave it only through the **event-storage boundary** (`EventWriter`).
 - It holds no dashboard state and shares no transactions with other modules.
 - The application starts with a **role** setting (`app`, `ingest`, `worker`, or `all` in Phase 1). Each role enables only its modules. Extraction is therefore a deployment change: run the same image twice with different roles and route `/t/v1` to the ingest instances.
 
