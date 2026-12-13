@@ -16,7 +16,7 @@ A privacy-friendly website analytics dashboard built with Next.js, React, TypeSc
 | `/billing` | Current plan, monthly usage and usage history |
 | `/settings` | Account, privacy, team, integrations and notification settings |
 
-All data is currently mock data from `src/lib/dashboard-data.ts` and `src/lib/app-data.ts`. Changes made in the UI, such as added websites, goals or test events, are kept in memory and reset on reload.
+All data is currently mock data from `apps/web/src/lib/dashboard-data.ts` and `apps/web/src/lib/app-data.ts`. Changes made in the UI, such as added websites, goals or test events, are kept in memory and reset on reload.
 
 ## Getting started
 
@@ -32,18 +32,39 @@ Open http://localhost:3000.
 
 ## Scripts
 
+Run these from the repository root. [Turborepo](https://turborepo.com) runs each task in every workspace package that defines it.
+
 | Command | Description |
 | --- | --- |
 | `pnpm dev` | Start the development server |
 | `pnpm build` | Create a production build (standalone output) |
 | `pnpm start` | Serve the production build |
 | `pnpm lint` | Run ESLint |
-| `pnpm tsc --noEmit` | Type-check |
+| `pnpm typecheck` | Generate route types and type-check |
+| `pnpm test` | Run tests (none yet) |
 
-## Project structure
+To run a command in one package only, use a filter, for example `pnpm --filter @openmetrics/web dev`.
+
+## Repository layout
+
+The repository is a pnpm + Turborepo monorepo. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 19.2, for the full target layout.
 
 ```
-src/
+apps/
+  web/            Next.js dashboard (@openmetrics/web)
+services/         Backend services (Spring Boot backend from Phase 0)
+packages/         Shared packages: generated API client, tracker, SDKs
+contracts/        OpenAPI contract and tracking protocol schema
+db/               Flyway migrations for PostgreSQL and ClickHouse
+deploy/           Docker Compose files
+tools/            Generators, golden datasets, benchmarks, load tests
+docs/             Architecture, ADRs and other documentation
+```
+
+## Web app structure
+
+```
+apps/web/src/
   app/                 Routes (App Router)
   components/
     common/            Shared building blocks (panels, charts, providers)
@@ -57,4 +78,4 @@ src/
     app-data.ts        Mock data for the other pages
 ```
 
-User-facing text lives in `src/lib/messages.ts`, ready for translation. Theme colours and font weights are defined in `src/app/globals.css`.
+User-facing text lives in `apps/web/src/lib/messages.ts`, ready for translation. Theme colours and font weights are defined in `apps/web/src/app/globals.css`.
