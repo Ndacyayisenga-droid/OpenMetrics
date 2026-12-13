@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDownRight, Eye, FileText, LayoutTemplate, MousePointer2, Timer, Users, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ChartBar, Eye, FileText, LayoutTemplate, MousePointer2, Timer, Users, type LucideIcon } from "lucide-react";
 import { DonutChart } from "@/components/common/DonutChart";
+import { EmptyState } from "@/components/common/EmptyState";
 import { MetricCard } from "@/components/common/MetricCard";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
@@ -44,6 +45,9 @@ function Stat({ icon, tone, label, value, change, invert }: {
 }
 
 function ShareList({ items, max }: { items: { label: string; share: number }[]; max: number }) {
+  if (items.length === 0) {
+    return <EmptyState icon={ChartBar} title={t("empty.noData.title")} description={t("empty.noData.text")} />;
+  }
   return (
     <ul className="flex flex-col gap-5">
       {items.map((i) => (
@@ -118,7 +122,7 @@ export function ReportsView() {
       <TabsContent value="conversions">
         <Panel title={t("goalsPage.yourGoals")} action={<ViewAllLink href="/goals" />}>
           <ShareList
-            items={initialGoals.map((g) => ({ label: `${g.name} · ${formatNumber(g.conversions)}`, share: (g.conversions / goalTotal) * 100 }))}
+            items={initialGoals.map((g) => ({ label: `${g.name} · ${formatNumber(g.conversions)}`, share: goalTotal > 0 ? (g.conversions / goalTotal) * 100 : 0 }))}
             max={70}
           />
         </Panel>

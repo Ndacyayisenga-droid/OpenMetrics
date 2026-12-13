@@ -10,10 +10,12 @@ import {
   Percent,
   Plus,
   ShoppingCart,
+  Target,
   Trophy,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ChangeBadge, MetricCard } from "@/components/common/MetricCard";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
@@ -150,21 +152,17 @@ function GoalRow({ goal }: { goal: Goal }) {
   );
 }
 
-export function GoalsView() {
-  const [goals, setGoals] = useState<Goal[]>(initialGoals);
+export function GoalsView({ initial = initialGoals }: { initial?: Goal[] }) {
+  const [goals, setGoals] = useState<Goal[]>(initial);
+  const addGoal = (name: string, kind: GoalKind) =>
+    setGoals((prev) => [...prev, { id: `g-${Date.now()}`, name, kind, conversions: 0, change: 0 }]);
 
   return (
     <>
       <PageHeader
         title={t("goalsPage.title")}
         subtitle={t("goalsPage.subtitle")}
-        actions={
-          <NewGoalDialog
-            onCreate={(name, kind) =>
-              setGoals((prev) => [...prev, { id: `g-${Date.now()}`, name, kind, conversions: 0, change: 0 }])
-            }
-          />
-        }
+        actions={<NewGoalDialog onCreate={addGoal} />}
       />
 
       <section className="grid gap-5 md:grid-cols-3">
@@ -199,11 +197,20 @@ export function GoalsView() {
           />
         </Panel>
         <Panel title={t("goalsPage.yourGoals")}>
-          <ul className="flex flex-col gap-5">
-            {goals.map((g) => (
-              <GoalRow key={g.id} goal={g} />
-            ))}
-          </ul>
+          {goals.length === 0 ? (
+            <EmptyState
+              icon={Target}
+              title={t("empty.noGoals.title")}
+              description={t("empty.noGoals.text")}
+              action={<NewGoalDialog onCreate={addGoal} />}
+            />
+          ) : (
+            <ul className="flex flex-col gap-5">
+              {goals.map((g) => (
+                <GoalRow key={g.id} goal={g} />
+              ))}
+            </ul>
+          )}
         </Panel>
       </section>
     </>

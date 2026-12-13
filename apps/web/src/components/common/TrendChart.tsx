@@ -1,9 +1,11 @@
 "use client";
 
 import { useId } from "react";
+import { ChartLine } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
-import { formatShortDate } from "@/lib/messages";
+import { formatShortDate, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 export interface TrendSeries {
@@ -53,6 +55,16 @@ export function TrendChart<T extends { date: string }>({
   className,
 }: TrendChartProps<T>) {
   const uid = useId().replace(/:/g, "");
+  if (data.length === 0) {
+    return (
+      <EmptyState
+        icon={ChartLine}
+        title={t("empty.noData.title")}
+        description={t("empty.noData.text")}
+        className={cn("h-60", className)}
+      />
+    );
+  }
   const config = Object.fromEntries(series.map((s) => [s.key, { label: s.label, color: s.color }])) as ChartConfig;
   const first = data[0]?.date;
   const last = data[data.length - 1]?.date;

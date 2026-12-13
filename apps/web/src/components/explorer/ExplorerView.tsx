@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Funnel, Search } from "lucide-react";
+import { Activity, Funnel, MousePointerClick, Search, SearchX } from "lucide-react";
+import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { CopyButton } from "@/components/common/CopyButton";
 import { useEvents } from "@/components/common/EventsProvider";
 import { Panel } from "@/components/common/Panel";
@@ -203,8 +204,17 @@ export function ExplorerView() {
                 })}
                 {rows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
-                      {t("eventsPage.noResults")}
+                    <TableCell colSpan={4} className="p-0">
+                      {events.length === 0 ? (
+                        <EmptyState
+                          icon={Activity}
+                          title={t("empty.noEvents.title")}
+                          description={t("empty.noEvents.text")}
+                          action={<InstallTrackingLink />}
+                        />
+                      ) : (
+                        <EmptyState icon={SearchX} title={t("empty.noMatches.title")} description={t("empty.noMatches.text")} />
+                      )}
                     </TableCell>
                   </TableRow>
                 )}
@@ -233,7 +243,7 @@ export function ExplorerView() {
               })}
             </Tabs>
           ) : (
-            <p className="py-10 text-center text-sm text-muted-foreground">{t("explorerPage.selectHint")}</p>
+            <EmptyState icon={MousePointerClick} title={t("explorerPage.selectHint")} />
           )}
         </Panel>
       </section>

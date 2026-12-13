@@ -1,8 +1,10 @@
 "use client";
 
+import { ChartPie } from "lucide-react";
 import { Cell, Pie, PieChart } from "recharts";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import { formatPercent } from "@/lib/messages";
+import { formatPercent, t } from "@/lib/messages";
 
 export interface DonutSlice {
   key: string;
@@ -13,6 +15,9 @@ export interface DonutSlice {
 
 /** Thin donut with a legend on the right. */
 export function DonutChart({ slices }: { slices: DonutSlice[] }) {
+  if (slices.every((s) => s.share === 0)) {
+    return <EmptyState icon={ChartPie} title={t("empty.noData.title")} description={t("empty.noData.text")} />;
+  }
   const config = Object.fromEntries(slices.map((s) => [s.key, { label: s.label, color: s.color }])) as ChartConfig;
   return (
     <div className="flex items-center gap-8 sm:gap-10">

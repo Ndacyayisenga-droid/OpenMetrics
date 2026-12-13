@@ -1,9 +1,11 @@
 "use client";
 
+import { MonitorSmartphone } from "lucide-react";
 import { Cell, Pie, PieChart } from "recharts";
+import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import { devices } from "@/lib/dashboard-data";
+import { devices, type DeviceShare } from "@/lib/dashboard-data";
 import { formatPercent, t } from "@/lib/messages";
 
 const chartConfig = {
@@ -12,39 +14,43 @@ const chartConfig = {
   tablet: { label: t("devices.tablet"), color: "var(--chart-4)" },
 } satisfies ChartConfig;
 
-export function DevicesCard() {
+export function DevicesCard({ items = devices }: { items?: readonly DeviceShare[] }) {
   return (
     <Panel title={t("devices.title")} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
-      <div className="flex items-center gap-8 sm:gap-12 fit:h-full">
-        <ChartContainer config={chartConfig} className="aspect-square h-36 shrink-0 fit:h-full fit:max-h-52 fit:min-h-28">
-          <PieChart>
-            <Pie
-              data={devices}
-              dataKey="share"
-              nameKey="key"
-              innerRadius="80%"
-              outerRadius="100%"
-              startAngle={90}
-              endAngle={-270}
-              stroke="none"
-              isAnimationActive={false}
-            >
-              {devices.map((d) => (
-                <Cell key={d.key} fill={`var(--color-${d.key})`} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ChartContainer>
-        <ul className="flex flex-1 flex-col gap-5">
-          {devices.map((d) => (
-            <li key={d.key} className="flex items-center gap-3 text-sm">
-              <span className="size-2.5 rounded-full" style={{ backgroundColor: chartConfig[d.key].color }} aria-hidden />
-              <span className="flex-1">{t(d.labelKey)}</span>
-              <span className="text-foreground/80 tabular-nums">{formatPercent(d.share)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {items.length === 0 ? (
+        <EmptyState icon={MonitorSmartphone} title={t("empty.noData.title")} description={t("empty.noData.text")} />
+      ) : (
+        <div className="flex items-center gap-8 sm:gap-12 fit:h-full">
+          <ChartContainer config={chartConfig} className="aspect-square h-36 shrink-0 fit:h-full fit:max-h-52 fit:min-h-28">
+            <PieChart>
+              <Pie
+                data={items as DeviceShare[]}
+                dataKey="share"
+                nameKey="key"
+                innerRadius="80%"
+                outerRadius="100%"
+                startAngle={90}
+                endAngle={-270}
+                stroke="none"
+                isAnimationActive={false}
+              >
+                {items.map((d) => (
+                  <Cell key={d.key} fill={`var(--color-${d.key})`} />
+                ))}
+              </Pie>
+            </PieChart>
+          </ChartContainer>
+          <ul className="flex flex-1 flex-col gap-5">
+            {items.map((d) => (
+              <li key={d.key} className="flex items-center gap-3 text-sm">
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: chartConfig[d.key].color }} aria-hidden />
+                <span className="flex-1">{t(d.labelKey)}</span>
+                <span className="text-foreground/80 tabular-nums">{formatPercent(d.share)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Panel>
   );
 }
