@@ -1412,11 +1412,11 @@ Path filters keep frontend-only changes from building the backend, and the rever
 | [011](adr/011-docker-compose-zero-downtime.md) | Docker Compose on Hetzner (no Coolify, decision 7 in section 21.1) with zero-downtime deploys; Kubernetes only when triggered | Accepted |
 | [012](adr/012-scheduled-tasks-with-database-lock.md) | Scheduled tasks with a database lock first; PostgreSQL-backed job runner in Phase 4; no broker for jobs | Accepted |
 | [013](adr/013-problem-details-reason-codes.md) | Problem-details reason codes shared by all APIs and diagnostics | Accepted |
-| 014 | Delivery guarantees as defined in section 7 (accepted = stored; `503` otherwise; no exactly-once claim) | Proposed (new in v3) |
-| 015 | Deletion lifecycle and retention enforcement per section 9 | Proposed (new in v3) |
-| 016 | Usage ledger as the only basis for billing | Proposed (new in v3) |
-| 017 | API surfaces and credential types per section 10 | Proposed (new in v3) |
-| 018 | Trunk-based development, Conventional Commits, release-please, per-phase definition of done | Proposed |
+| [014](adr/014-delivery-guarantees.md) | Delivery guarantees as defined in section 7 (accepted = stored; `503` otherwise; no exactly-once claim) | Accepted |
+| [015](adr/015-deletion-lifecycle-and-retention.md) | Deletion lifecycle and retention enforcement per section 9 | Accepted |
+| [016](adr/016-usage-ledger.md) | Usage ledger as the only basis for billing | Accepted |
+| [017](adr/017-api-surfaces-and-credentials.md) | API surfaces and credential types per section 10 | Accepted |
+| [018](adr/018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please, per-phase definition of done | Accepted |
 | 019 | ClickHouse ordering key (after the Phase 1 benchmark) | Pending benchmark |
 
 ---
