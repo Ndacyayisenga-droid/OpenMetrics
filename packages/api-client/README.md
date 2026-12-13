@@ -26,11 +26,14 @@ The package exports TypeScript source; `apps/web` lists it in `transpilePackages
 
 ## Generated code
 
-`src/generated/schema.ts` is generated and committed, so API changes show up in pull request diffs. Do not edit it by hand.
+- `src/generated/schema.ts`: the types (`paths`, `components`, `operations`).
+- `src/generated/examples.ts`: `operationExamples`, every operation's method, path, success status and the contract's example responses, each checked against the types with `satisfies`; and `OperationSuccessBody`, the success body type per operation. Mock servers (the MSW handlers in `apps/web/src/mocks`) and tests are built from them.
+
+Both are generated and committed, so API changes show up in pull request diffs. Do not edit them by hand.
 
 | Command | What it does |
 | --- | --- |
 | `pnpm generate` (repository root) | Regenerates the file from the contract |
-| `pnpm build` | Runs `generate --check` before the web build. Locally it updates a stale file; on CI (`CI=true`) it fails instead, so a pull request that changes the contract without regenerating fails |
+| `pnpm build` | Runs `generate --check` before the web build. Locally it updates stale files; on CI (`CI=true`) it fails instead, so a pull request that changes the contract without regenerating fails |
 
 Turborepo reruns the check when `contracts/openapi.yaml` or `contracts/problem-details.schema.json` changes (see `turbo.json` in this folder).

@@ -2,6 +2,7 @@ import createClient, { type Client } from "openapi-fetch";
 import type { components, operations, paths } from "./generated/schema";
 
 export type { components, operations, paths };
+export { operationExamples, type JsonBody, type OperationSuccessBody } from "./generated/examples";
 
 /** Every schema of the contract, for example `Schemas["Site"]`. */
 export type Schemas = components["schemas"];

@@ -1,4 +1,5 @@
 import type { operations, Schemas } from "@openmetrics/api-client";
+import { createApiSource } from "@/lib/data/api-source";
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]["parameters"]["query"]>;
 
@@ -8,8 +9,8 @@ export type BreakdownQuery = Query<"getStatsBreakdown">;
 export type UsageQuery = Query<"getUsage">;
 
 /**
- * Where the data functions get their data from. Every method returns contract types, so the
- * mock and the real API are interchangeable without touching components.
+ * Where the data functions get their data from. Every method returns contract types, so
+ * components never depend on the API's shapes.
  */
 export interface DataSource {
   getMe(): Promise<Schemas["User"]>;
@@ -24,21 +25,14 @@ export interface DataSource {
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
 }
 
-let source: Promise<DataSource> | undefined;
+let source: DataSource | undefined;
 
 /**
- * The data source for this process. `DATA_SOURCE=api` uses the backend at `BACKEND_URL` through
- * the generated client; anything else uses the in-memory mock.
- *
- * TODO(P0-18, #18): replace the in-memory mock with MSW handlers generated from the contract,
- * so the API source is used everywhere.
+ * The data source: the backend at `BACKEND_URL` through the client generated from the contract.
+ * With API_MOCKING=enabled (pnpm dev) and in tests, MSW answers these requests with the contract
+ * fixtures in src/mocks.
  */
-export function getDataSource(): Promise<DataSource> {
-  source ??=
-    process.env.DATA_SOURCE === "api"
-      ? import("@/lib/data/api-source").then((m) =>
-          m.createApiSource({ baseUrl: process.env.BACKEND_URL ?? "http://localhost:8080" }),
-        )
-      : import("@/lib/data/mock-source").then((m) => m.mockSource);
+export async function getDataSource(): Promise<DataSource> {
+  source ??= createApiSource({ baseUrl: process.env.BACKEND_URL ?? "http://localhost:8080" });
   return source;
 }
