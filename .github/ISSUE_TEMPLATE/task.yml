@@ -1,0 +1,50 @@
+name: Task
+description: A planned piece of work from the roadmap (for maintainers)
+title: "[P?-??] "
+body:
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      options:
+        - "Phase 0 – Foundations and contracts"
+        - "Phase 1 – Core platform"
+        - "Phase 2 – Complete analytics"
+        - "Phase 3 – Developer analytics platform"
+        - "Later phase"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this work is needed.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ]
+        - [ ] Phase definition of done checks apply (docs/ARCHITECTURE.md section 13.3)
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Sections of docs/ARCHITECTURE.md, ADRs, contracts.
+  - type: textarea
+    id: depends
+    attributes:
+      label: Depends on
+      description: Issues that must be done first, e.g. "#12".
