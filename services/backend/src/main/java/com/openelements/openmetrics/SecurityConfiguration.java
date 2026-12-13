@@ -19,7 +19,9 @@ import org.springframework.security.web.SecurityFilterChain;
  * generated password, including {@code /api/**} in the {@code ingest} role, where the API is not
  * served and must answer {@code 404}.
  *
- * <p>The backend is a stateless API: no sessions, no cookies, no CSRF tokens, no login form.
+ * <p>The backend is a stateless API: no sessions, no login form. CSRF protection stays on: no endpoint outside
+ * {@code /api/**} accepts writes yet, and one that must accept cross-site requests (the tracking endpoint)
+ * exempts exactly its path.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
@@ -30,7 +32,9 @@ class SecurityConfiguration {
         return http
                 .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(AbstractHttpConfigurer::disable)
+                // In roles without the API, its paths answer 404 for every method; the API chain of the
+                // identity module has its own CSRF handling.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

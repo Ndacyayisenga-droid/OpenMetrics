@@ -254,6 +254,20 @@ class MeControllerTests {
             }
 
             @Test
+            void shouldRefuseAWriteRequestWithoutToken() throws IOException, InterruptedException {
+                // WHEN
+                final HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
+                        .DELETE()
+                        .header("Idempotency-Key", "9b3c7f0e-delete-me")
+                        .build());
+
+                // THEN
+                assertThat(response.statusCode()).as("status code").isEqualTo(401);
+                assertThat(response.headers().firstValue("WWW-Authenticate")).as("WWW-Authenticate").hasValue("Bearer");
+                assertProblem(response, "unauthenticated");
+            }
+
+            @Test
             void shouldRefuseAPublicTrackingKey() throws IOException, InterruptedException {
                 // WHEN
                 final HttpResponse<String> response = getMe("om_pk_7Hq2Lx9RtV4mNc8Ws3Jd");
@@ -383,6 +397,16 @@ class MeControllerTests {
 
             // THEN
             assertThat(response.statusCode()).as("status code of /api/v1/me in role ingest").isEqualTo(404);
+        }
+
+        @Test
+        void shouldNotServeWriteRequestsToTheApi() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = send(HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + "/api/v1/me")).DELETE().build());
+
+            // THEN
+            assertThat(response.statusCode()).as("status code of DELETE /api/v1/me in role ingest").isEqualTo(404);
         }
     }
 

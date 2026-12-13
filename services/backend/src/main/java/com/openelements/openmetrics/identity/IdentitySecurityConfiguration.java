@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -33,6 +34,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.csrf.CsrfException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -66,9 +68,17 @@ class IdentitySecurityConfiguration {
             write(response, jsonMapper, Problems.of(HttpStatus.UNAUTHORIZED, "unauthenticated", "Authentication required",
                     tokenSent ? "The access token is invalid or expired." : "The access token is missing."));
         };
-        final AccessDeniedHandler forbidden = (request, response, exception) ->
-                write(response, jsonMapper, Problems.of(HttpStatus.FORBIDDEN, "forbidden", "Not allowed",
-                        "Your role does not allow this action."));
+        // CSRF protection stays on. The resource server exempts requests that carry a bearer token, which a
+        // browser never adds on its own, so only requests without one are rejected: they are unauthenticated.
+        final AccessDeniedHandler forbidden = (request, response, exception) -> {
+            if (exception instanceof CsrfException) {
+                unauthenticated.commence(request, response,
+                        new InsufficientAuthenticationException("No access token", exception));
+                return;
+            }
+            write(response, jsonMapper, Problems.of(HttpStatus.FORBIDDEN, "forbidden", "Not allowed",
+                    "Your role does not allow this action."));
+        };
         return http
                 .securityMatcher("/api/**")
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
@@ -80,7 +90,6 @@ class IdentitySecurityConfiguration {
                         .authenticationEntryPoint(unauthenticated)
                         .accessDeniedHandler(forbidden))
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
