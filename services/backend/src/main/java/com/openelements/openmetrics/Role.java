@@ -20,5 +20,16 @@ public enum Role {
     INGEST,
 
     /** Runs background jobs only. */
-    WORKER
+    WORKER;
+
+    /**
+     * Returns whether an instance running in this role runs what the given role runs. {@link #ALL}
+     * includes every role; any other role includes only itself.
+     *
+     * @param role the role to check
+     * @return {@code true} if this role is {@link #ALL} or equal to {@code role}
+     */
+    public boolean includes(final Role role) {
+        return this == ALL || this == role;
+    }
 }
