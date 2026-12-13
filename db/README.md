@@ -7,6 +7,20 @@ Flyway migrations, applied by the backend on startup (docs/ARCHITECTURE.md, sect
 
 The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickhouse`) and migrates PostgreSQL through Spring Boot's Flyway support and ClickHouse through a second Flyway instance (`ClickHouseConfiguration`). ClickHouse support comes from Flyway's community plugin (`flyway-database-clickhouse`).
 
+## PostgreSQL schema
+
+| Table | Contents | Migration |
+| --- | --- | --- |
+| `users` | Application profile per identity-provider account: unique `idp_issuer` + `idp_subject`, cached `email` and `display_name`, `locale`. No passwords (ADR 010) | V2 |
+| `organizations` | Customer accounts | V2 |
+| `memberships` | User's role in an organization: `owner`, `admin` or `viewer` | V2 |
+| `sites` | Name, IANA timezone, `status` (`active`, or `deleting` once a deletion request exists) | V3 |
+| `site_hostnames` | Allowed hostnames, lowercase, unique per organization | V3 |
+| `environments` | One `production` row per site in Phase 1 | V3 |
+| `tracking_keys` | Public keys (`om_pk_...`). Current key: `expires_at` null; previous key during rotation: `expires_at` in the future; at most one current key per environment | V3 |
+
+Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. `CoreSchemaIntegrationTests` inserts and reads every table and checks its constraints.
+
 ## Writing a migration
 
 - File name: `V<version>__<description>.sql`, for example `V2__create_sites.sql`. Versions are whole numbers, one higher than the last one in the folder; the description uses underscores.
