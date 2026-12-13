@@ -58,7 +58,7 @@ contracts/        OpenAPI contract and tracking protocol schema
 db/               Flyway migrations for PostgreSQL and ClickHouse
 deploy/           Docker Compose files
 tools/            Generators, golden datasets, benchmarks, load tests
-docs/             Architecture, ADRs and other documentation
+docs/             Architecture, metric glossary (metrics.md), ADRs and other documentation
 ```
 
 ## Web app structure

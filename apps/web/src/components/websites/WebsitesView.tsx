@@ -19,7 +19,7 @@ import type { Website } from "@/lib/app-data";
 import { formatCompact, formatLongDate, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-const primaryBtn = "h-9 bg-violet-500 font-normal text-white hover:bg-violet-400";
+const primaryBtn = "h-9 bg-violet-600 font-normal text-white hover:bg-violet-700";
 
 function WebsiteCard({ site }: { site: Website }) {
   const { remove, select } = useSites();

@@ -1,0 +1,61 @@
+# Metric glossary (Phase 1)
+
+This page defines every metric Open Metrics shows in Phase 1. The dashboard's info buttons show the short definitions. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
+
+## Ground rules
+
+These rules apply to every metric below:
+
+- **One site and one environment.** Numbers are never combined across sites or environments.
+- **The selected date range, in local dates.** A "day" is a calendar date in the site's timezone, taken when the event is received. "Last 30 days" means 30 local dates.
+- **Bots are excluded.** Events marked as bots are not counted.
+- **Duplicates are counted once.** Each event has an `event_id`. If an event is sent again (for example after a retry), it still counts once.
+
+## Visitor identification
+
+Open Metrics does not use cookies or any other stored identifier. A visitor is recognised by a hash of the IP address and the browser's user agent, with a secret salt that changes every day:
+
+```text
+visitor_id = HMAC-SHA256(salt[site, local date], IP address ‖ user agent), truncated to 64 bits
+```
+
+The IP address and user agent are only used in memory to compute the hash. They are never stored. Each salt is deleted after two days, so the same person cannot be followed from one day to the next. Section 6.1 of ARCHITECTURE.md has the details.
+
+## Definitions
+
+| Metric | Definition | Shown on |
+| --- | --- | --- |
+| **Pageviews** | Number of distinct events named `pageview`. | Dashboard card, traffic chart |
+| **Daily unique visitors** | For one local date: number of distinct visitors (`visitor_id`s). | Basis of Visitors and Average daily visitors |
+| **Visitors** | Sum of daily unique visitors over the local dates in the range. A person who visits on three different days counts three times. | Dashboard card, traffic chart |
+| **Average daily visitors** | Visitors ÷ number of local dates in the range. | Dashboard card |
+| **Custom events** | Number of distinct events with any name other than `pageview`, such as `signup` or `button_click`. | Dashboard card, Events page |
+| **Visitors now** | Distinct visitors with at least one event in the last 5 minutes. | Live indicator on the dashboard (added with the real-time API) |
+| **Top pages, referrers, countries, devices, browsers, operating systems** | Pageviews and Visitors, as defined above, grouped by that dimension and sorted by count. Each row counts on its own: a visitor who used two browsers on one day appears in both browser rows. | Dashboard breakdown cards |
+
+### Why "Visitors" and not "Unique visitors"
+
+A visitor can only be recognised within a single day, because the salt changes every day. Counting "unique visitors" over a whole month would need a stable identifier, which is exactly what Open Metrics avoids. So Visitors adds up each day's unique visitors. This is an honest number, and it is higher than a cookie-based "monthly unique visitors" figure for the same traffic.
+
+Here is an example. Alice visits on Monday, Tuesday and Wednesday, and Bob visits only on Tuesday. For Monday to Wednesday the daily unique visitors are 1, 2 and 1, so Visitors is **4** and Average daily visitors is 4 ÷ 3 ≈ **1.3**.
+
+## Known limitations
+
+Visitor counts are estimates. These effects are known and accepted:
+
+| Effect | Direction | Cause |
+| --- | --- | --- |
+| The same person on two different days counts as two visitors. | Over-count across days | The salt changes daily, by design. |
+| Several people behind one IP with the same browser version count as one. | Under-count | Shared networks such as offices, schools and carrier NAT. |
+| One person whose IP changes during the day counts as two. | Over-count | Mobile networks, switching VPNs on or off. |
+| One person using two browsers or devices counts as two. | Over-count | No cross-device identification, by design. |
+
+Pageviews and Custom events are not affected. They count events, not people.
+
+## Coming in Phase 2
+
+Visits (sessions), bounce rate, visit duration, views per visit, entry and exit pages, conversions, conversion rate and revenue are defined in ARCHITECTURE.md section 6.4. They will be added here when they ship. "Custom events" on the dashboard will then be replaced by "Conversions", and cards for Visits and Bounce rate will be added.
+
+## Testing
+
+Every metric on this page will be covered by a golden-dataset test: a fixed set of events with known expected results (ARCHITECTURE.md section 16). If you change a definition, change the test, this page and section 6.4 in the same pull request.

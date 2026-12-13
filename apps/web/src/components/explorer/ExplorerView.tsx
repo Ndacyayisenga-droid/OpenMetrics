@@ -234,7 +234,11 @@ export function ExplorerView() {
                 const text = tab === "payload" ? payloadOf(selected) : headersOf(selected);
                 return (
                   <TabsContent key={tab} value={tab} className="relative">
-                    <pre className="max-h-96 overflow-auto rounded-lg bg-muted/60 p-4 pb-12 font-mono text-[12px] leading-relaxed text-foreground/85">
+                    <pre
+                      className="max-h-96 overflow-auto rounded-lg bg-muted/60 p-4 pb-12 font-mono text-[12px] leading-relaxed text-foreground/85"
+                      aria-label={t(`explorerPage.${tab}`)}
+                      tabIndex={0}
+                    >
                       <code>{text}</code>
                     </pre>
                     <CopyButton text={text} className="absolute right-2.5 bottom-2.5" />

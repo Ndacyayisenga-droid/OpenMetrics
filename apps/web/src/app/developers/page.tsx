@@ -51,7 +51,7 @@ export default function DevelopersPage() {
           </ol>
           <Link
             href="/docs"
-            className={cn(buttonVariants(), "mt-auto h-9 w-fit bg-violet-500 px-3 font-normal text-white hover:bg-violet-400 max-xl:mt-6")}
+            className={cn(buttonVariants(), "mt-auto h-9 w-fit bg-violet-600 px-3 font-normal text-white hover:bg-violet-700 max-xl:mt-6")}
           >
             {t("devPage.fullDocs")}
             <ArrowRight className="size-4" aria-hidden />
@@ -69,7 +69,7 @@ export default function DevelopersPage() {
                     {e.method}
                   </span>
                   <span className="flex-1">
-                    <span className="block font-mono text-[13px] text-chart-1">{e.path}</span>
+                    <span className="block font-mono text-[13px] text-link">{e.path}</span>
                     <span className="block text-[13px] text-muted-foreground">{e.description}</span>
                   </span>
                   <ArrowRight className="mt-1 size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -77,7 +77,7 @@ export default function DevelopersPage() {
               </li>
             ))}
           </ul>
-          <Link href="/docs" className="mt-auto flex items-center gap-1 pt-6 text-[13px] text-chart-1 hover:underline">
+          <Link href="/docs" className="mt-auto flex items-center gap-1 pt-6 text-[13px] text-link hover:underline">
             {t("devPage.viewApiDocs")}
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>

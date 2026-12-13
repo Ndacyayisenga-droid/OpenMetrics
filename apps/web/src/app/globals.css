@@ -31,6 +31,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
+  --color-link: var(--link);
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -69,14 +70,15 @@
   --secondary: #f1f2f7;
   --secondary-foreground: #1f2937;
   --muted: #eef0f5;
-  --muted-foreground: #7a8092;
+  --muted-foreground: #666c7e;
   --accent: #f1f0fe;
   --accent-foreground: #4c1d95;
   --destructive: #dc2626;
   --border: #eceef3;
   --input: #e2e5ee;
   --ring: #8b5cf6;
-  --success: #16a34a;
+  --success: #15803d;
+  --link: #3d5af1;
   --chart-1: #4f6ef7;
   --chart-2: #a35cf0;
   --chart-3: #22c55e;

@@ -78,7 +78,7 @@ export function ReportsView() {
 
       <TabsContent value="overview" className="flex flex-col gap-5">
         <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat icon={Users} tone="bg-violet-100 text-violet-600" label={t("stats.totalVisitors")} value={formatNumber(reportStats.visitors.value)} change={reportStats.visitors.change} />
+          <Stat icon={Users} tone="bg-violet-100 text-violet-600" label={t("stats.visitors")} value={formatNumber(reportStats.visitors.value)} change={reportStats.visitors.change} />
           <Stat icon={Eye} tone="bg-blue-100 text-blue-600" label={t("stats.pageviews")} value={formatNumber(reportStats.pageviews.value)} change={reportStats.pageviews.change} />
           <Stat icon={MousePointer2} tone="bg-emerald-100 text-emerald-600" label={t("stats.conversions")} value={formatNumber(reportStats.conversions.value)} change={reportStats.conversions.change} />
           <Stat icon={Timer} tone="bg-fuchsia-100 text-fuchsia-600" label={t("reportsPage.avgDuration")} value={formatDuration(reportStats.avgDurationSeconds.value)} change={reportStats.avgDurationSeconds.change} />

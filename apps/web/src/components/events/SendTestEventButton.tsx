@@ -18,7 +18,7 @@ export function SendTestEventButton() {
         {sent ? t("eventsPage.testSent", { site: selected }) : ""}
       </span>
       <Button
-        className="h-9 bg-violet-500 px-3 font-normal text-white hover:bg-violet-400"
+        className="h-9 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700"
         onClick={() => {
           sendTestEvent(selected);
           setSent(true);
