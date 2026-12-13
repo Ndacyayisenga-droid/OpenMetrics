@@ -1024,7 +1024,7 @@ In addition to its own criteria, a phase is done when **all** of the following a
 | --- | --- |
 | **Objective** | Prepare the repository and contracts for backend work, without building infrastructure Phase 1 does not need. |
 | **Features** | No new user features. Mobile navigation; loading, empty and error states; 404 page. |
-| **Backend** | Gradle project for `services/backend` with module skeletons, health endpoint, module-boundary tests (Spring Modulith or ArchUnit), OpenAPI code generation in the build, Testcontainers setup. |
+| **Backend** | Maven project for `services/backend` with module skeletons, health endpoint, module-boundary tests (Spring Modulith or ArchUnit), OpenAPI code generation in the build, Testcontainers setup. |
 | **Frontend** | Move the prototype to `apps/web`; introduce the `src/lib/data/*` layer; generated types; MSW fixtures generated from the contract. Relabel the dashboard metrics (section 4.3). |
 | **Contracts** | OpenAPI v0 for Phase 1 endpoints; tracking protocol v1 (section 7) including typed properties, limits, reason codes and `event_id`. |
 | **Database / infrastructure** | `deploy/docker-compose.yml` for local development: PostgreSQL, ClickHouse, the identity provider (container), Mailpit. Flyway set up for both databases. No production infrastructure yet. |
@@ -1328,8 +1328,7 @@ openmetrics/
 │   ├── ARCHITECTURE.md
 │   ├── metrics.md      # Metric glossary (source for in-product tooltips)
 │   └── adr/
-├── package.json  pnpm-workspace.yaml  turbo.json
-└── settings.gradle.kts
+└── package.json  pnpm-workspace.yaml  turbo.json
 ```
 
 ### 19.3 Workflow

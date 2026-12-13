@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: openmetrics-backend
+  main:
+    banner-mode: off
+
+server:
+  port: 8080
+
+# Backend settings (OpenMetricsProperties). The role can also be set with OPENMETRICS_ROLE.
+openmetrics:
+  role: all
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # /actuator/health/liveness and /actuator/health/readiness for container health checks.
+      probes:
+        enabled: true
