@@ -1399,13 +1399,13 @@ Path filters keep frontend-only changes from building the backend, and the rever
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| 001 | Monorepo for the product; few additional repositories, created when needed | Proposed |
-| 002 | Next.js BFF; the browser never holds API tokens | Proposed |
-| 003 | Java 25 + Spring Boot; **one modular monolith with roles (all, app, ingest, worker)**; ingestion extractable | Proposed (changed in v3) |
-| 004 | ClickHouse for analytics, PostgreSQL for transactional data | Proposed |
-| 005 | `EventWriter` boundary; direct asynchronous inserts with acknowledgement; Redpanda when triggered | Proposed (changed in v3) |
-| 006 | Abstractions only around real responsibilities (event storage, jobs, modules, identity admin); no speculative infrastructure interfaces | Proposed (new in v3) |
-| 007 | Contract-first: OpenAPI and tracking protocol; generated clients, server interfaces and fixtures | Proposed |
+| [001](adr/001-monorepo.md) | Monorepo for the product; few additional repositories, created when needed | Accepted |
+| [002](adr/002-nextjs-bff.md) | Next.js BFF; the browser never holds API tokens | Accepted |
+| [003](adr/003-spring-boot-modular-monolith.md) | Java 25 + Spring Boot; **one modular monolith with roles (all, app, ingest, worker)**; ingestion extractable | Accepted |
+| [004](adr/004-clickhouse-and-postgresql.md) | ClickHouse for analytics, PostgreSQL for transactional data | Accepted |
+| [005](adr/005-eventwriter-boundary.md) | `EventWriter` boundary; direct asynchronous inserts with acknowledgement; Redpanda when triggered | Accepted |
+| [006](adr/006-abstractions-around-real-responsibilities.md) | Abstractions only around real responsibilities (event storage, jobs, modules, identity admin); no speculative infrastructure interfaces | Accepted |
+| [007](adr/007-contract-first.md) | Contract-first: OpenAPI and tracking protocol; generated clients, server interfaces and fixtures | Accepted |
 | 008 | Visitor identification with per-site, per-local-date salts; IPs never stored; metric definitions per section 6 | Proposed (changed in v3) |
 | 009 | Typed property storage in typed maps; `JSON` type benchmarked before Phase 3 | Proposed (new in v3) |
 | 010 | Identity provider: managed Zitadel, Keycloak as fallback; standard OIDC; application profile mapped to issuer and subject | Proposed (changed in v3) |
