@@ -1,6 +1,6 @@
 # Open Metrics — Product Vision, Architecture and Phased Roadmap
 
-**Status:** Draft v3 for review · **Last updated:** 11 December 2026
+**Status:** Draft v3; decisions in sections 0.2 and 21.1 (items 1–7) approved · **Last updated:** 13 December 2026
 
 The document defines the complete product first and then splits its delivery into phases. Every phase ends with a working, tested, deployable product. The plan assumes **one developer working with AI coding assistants** and uses relative effort instead of calendar dates.
 
@@ -60,6 +60,8 @@ The document defines the complete product first and then splits its delivery int
 ### 0.2 Decisions that need approval before implementation
 
 These are the three decisions the review called out. Each has a recommendation.
+
+**Status: all three approved as recommended on 13 December 2026** (issue #1).
 
 | Decision | Recommendation | Consequence |
 | --- | --- | --- |
@@ -495,6 +497,8 @@ Details of the protocol, guarantees and limits are in section 7.
 | Self-hosted edition | Yes (Apache-2.0) | Yes (licence changed to AGPL-3.0 in recent versions; acceptable for shipping it unmodified as a separate service, to be confirmed) | No; self-hosters would need their own provider |
 | Lock-in risk | Low | Low (same product managed or self-run) | Higher |
 
+**Decision (approved 13 December 2026, issue #1):** managed Zitadel, subject to confirming EU data residency and pricing on the chosen plan before sign-up.
+
 **Recommendation:** use **managed Zitadel** for the cloud in Phase 1. It removes the work of running an identity platform. It offers the multi-tenant and enterprise features needed later and is the same product we can bundle for self-hosters. If verification shows a blocker (for example data residency, pricing or the licence), **Keycloak** is the fallback, self-run or through an EU managed-Keycloak provider. A purely managed proprietary provider is not recommended, because the self-hosted edition would still need a second identity solution.
 
 **Integration rules (independent of the provider):**
@@ -798,7 +802,7 @@ Building rollups with a job (instead of insert-time materialized views) costs so
 
 | Phase | Mechanism |
 | --- | --- |
-| 1 | One default retention period for all sites (to be decided; section 21). ClickHouse `TTL` on `local_date` with `ttl_only_drop_parts` and monthly partitions drops whole expired partitions. The query layer also hides data older than the retention period, so expired data is invisible immediately even if it is physically removed up to one month later. This is documented. |
+| 1 | One default retention period for all sites: **24 months** (approved; section 21.1). ClickHouse `TTL` on `local_date` with `ttl_only_drop_parts` and monthly partitions drops whole expired partitions. The query layer also hides data older than the retention period, so expired data is invisible immediately even if it is physically removed up to one month later. This is documented. |
 | 4 | Per-site retention. A daily **retention enforcement job** deletes each site's expired data in batches (raw events, sessions, rollups, diagnostics). The table TTL stays as a safety net at the maximum retention any plan allows. Lowering a site's retention applies to existing data at the next run; raising it applies only to data that still exists. |
 
 Retention expiry is **not** a deletion request: it is a scheduled, policy-driven removal and is logged per run, not per customer request.
@@ -824,7 +828,7 @@ Every deletion goes through a **deletion request** (from Phase 1 for site and ac
 
 **Audit:** every request records who requested it, the scope, each task's result, the verification result and the completion time.
 
-**Guarantee (proposed, to be confirmed):** data is invisible in the product immediately, deleted from live systems within **7 days**, and gone from backups within the **backup retention period**.
+**Guarantee (approved 13 December 2026):** data is invisible in the product immediately, deleted from live systems within **7 days**, and gone from backups within the **backup retention period**.
 
 **Restores:** if a backup is ever restored, deletion requests completed after the backup's timestamp must be applied again. A copy of the deletion journal is written to append-only object storage, separate from the database backups, so it survives a database restore. The restore runbook includes this step.
 
@@ -1422,16 +1426,18 @@ Path filters keep frontend-only changes from building the backend, and the rever
 
 ### 21.1 Decisions that need approval (before Phase 1 implementation)
 
-| # | Decision | Recommendation |
-| --- | --- | --- |
-| 1 | Meaning of "Visitors" and the dashboard labels | Section 0.2 |
-| 2 | Meaning of "accepted" and the Phase 1 delivery guarantee | Section 0.2 |
-| 3 | One Spring Boot application with extractable ingestion | Section 0.2 |
-| 4 | Identity provider | Managed Zitadel, after checking pricing, EU hosting, licence and SCIM/SSO features; Keycloak as fallback |
-| 5 | Default retention period for the cloud service | Choose a value that suits most customers and keeps storage cost predictable, for example 24 months; per-site values from Phase 4 |
-| 6 | Deletion guarantee wording | Invisible immediately; removed from live systems within 7 days; removed from backups within the 30-day backup retention |
-| 7 | Hosting provider and whether to use Coolify | An EU provider with S3-compatible storage in a second location; Coolify only if its deploy and zero-downtime features save more time than they cost |
-| 8 | Whether non-production environments count as billable events (needed by Phase 3, decided before Phase 5) | Counted separately, with their own smaller allowance |
+Decisions 1–7 were approved on 13 December 2026 (issue #1).
+
+| # | Decision | Recommendation | Outcome |
+| --- | --- | --- | --- |
+| 1 | Meaning of "Visitors" and the dashboard labels | Section 0.2 | **Approved** as recommended |
+| 2 | Meaning of "accepted" and the Phase 1 delivery guarantee | Section 0.2 | **Approved** as recommended |
+| 3 | One Spring Boot application with extractable ingestion | Section 0.2 | **Approved** as recommended |
+| 4 | Identity provider | Managed Zitadel, after checking pricing, EU hosting, licence and SCIM/SSO features; Keycloak as fallback | **Approved: managed Zitadel**, on condition that EU data residency on the chosen plan and current pricing are confirmed on zitadel.com before sign-up. If either fails, fall back to Keycloak. SCIM maturity is re-checked before Phase 7. |
+| 5 | Default retention period for the cloud service | Choose a value that suits most customers and keeps storage cost predictable, for example 24 months; per-site values from Phase 4 | **Approved: 24 months** |
+| 6 | Deletion guarantee wording | Invisible immediately; removed from live systems within 7 days; removed from backups within the 30-day backup retention | **Approved** as recommended |
+| 7 | Hosting provider and whether to use Coolify | An EU provider with S3-compatible storage in a second location; Coolify only if its deploy and zero-downtime features save more time than they cost | **Approved: Hetzner** (VM in Germany; backups to Hetzner Object Storage in a second location, e.g. Helsinki). **No Coolify**: plain Docker Compose with a zero-downtime deploy script run from CI. |
+| 8 | Whether non-production environments count as billable events (needed by Phase 3, decided before Phase 5) | Counted separately, with their own smaller allowance | Open; decide before Phase 3 |
 
 ### 21.2 Product and business questions
 
