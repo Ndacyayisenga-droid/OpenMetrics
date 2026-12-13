@@ -1,0 +1,8 @@
+{
+  "type": "https://docs.open-metrics.com/problems/not_found",
+  "title": "Resource not found",
+  "status": 404,
+  "code": "not_found",
+  "instance": "/api/v1/sites/0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e",
+  "request_id": "01JF3Q8Z5K2M7N9P4R6T8V0X33"
+}

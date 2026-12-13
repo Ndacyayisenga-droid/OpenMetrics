@@ -1,0 +1,8 @@
+{
+  "type": "https://docs.open-metrics.com/problems/quota_exceeded",
+  "title": "Event quota exceeded",
+  "status": 429,
+  "code": "quota_exceeded",
+  "detail": "The site reached the event limit of its plan. The limit resets at the start of the next billing period.",
+  "request_id": "01JF3Q8Z5K2M7N9P4R6T8V0X30"
+}

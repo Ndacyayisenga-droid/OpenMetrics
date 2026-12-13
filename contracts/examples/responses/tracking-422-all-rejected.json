@@ -1,0 +1,25 @@
+{
+  "type": "https://docs.open-metrics.com/problems/events_rejected",
+  "title": "No event was accepted",
+  "status": 422,
+  "code": "events_rejected",
+  "detail": "2 of 2 events were rejected. See rejected for the reason per event.",
+  "request_id": "01JF3Q8Z5K2M7N9P4R6T8V0X2Y",
+  "accepted": 0,
+  "rejected": [
+    {
+      "index": 0,
+      "code": "invalid_event",
+      "pointer": "/events/0/event_id",
+      "detail": "event_id is required."
+    },
+    {
+      "index": 1,
+      "event_id": "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5f",
+      "code": "invalid_event_name",
+      "pointer": "/events/1/name",
+      "detail": "name must be 1–120 characters from A–Z, a–z, 0–9 and _ . : -"
+    }
+  ],
+  "warnings": []
+}

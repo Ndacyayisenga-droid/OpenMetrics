@@ -1,0 +1,8 @@
+{
+  "type": "https://docs.open-metrics.com/problems/payload_too_large",
+  "title": "Request body is too large",
+  "status": 413,
+  "code": "payload_too_large",
+  "detail": "Browser requests may be at most 32 KB.",
+  "request_id": "01JF3Q8Z5K2M7N9P4R6T8V0X2Z"
+}

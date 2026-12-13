@@ -1,0 +1,21 @@
+{
+  "type": "https://docs.open-metrics.com/problems/validation_failed",
+  "title": "Request has invalid fields",
+  "status": 422,
+  "code": "validation_failed",
+  "detail": "2 fields are invalid.",
+  "instance": "/api/v1/sites",
+  "request_id": "01JF3Q8Z5K2M7N9P4R6T8V0X32",
+  "errors": [
+    {
+      "pointer": "/hostnames/0",
+      "code": "invalid_format",
+      "detail": "Must be a hostname without scheme or path, for example shop.example.com."
+    },
+    {
+      "pointer": "/timezone",
+      "code": "required",
+      "detail": "timezone is required."
+    }
+  ]
+}
