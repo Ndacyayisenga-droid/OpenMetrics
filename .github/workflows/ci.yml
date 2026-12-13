@@ -54,6 +54,9 @@ jobs:
               - '.github/workflows/ci.yml'
             backend:
               - 'services/backend/**'
+              # The API interfaces are generated from the contract.
+              - 'contracts/openapi.yaml'
+              - 'contracts/problem-details.schema.json'
               - '.github/workflows/ci.yml'
 
   # Lints openapi.yaml with Redocly (contracts/redocly.yaml) and validates the schemas,
@@ -148,8 +151,9 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify
 
+      # From the repository root: the image build generates the API interfaces from contracts/.
       - name: Build image
-        run: docker build -t openmetrics-backend .
+        run: docker build -f Dockerfile -t openmetrics-backend ../..
 
       - name: Smoke-test image
         run: scripts/smoke-test.sh openmetrics-backend all

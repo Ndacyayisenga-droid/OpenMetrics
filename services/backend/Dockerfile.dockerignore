@@ -1,0 +1,8 @@
+# The build context is the repository root; send only what the backend image needs.
+*
+!services/backend/.mvn/
+!services/backend/mvnw
+!services/backend/pom.xml
+!services/backend/src/
+!contracts/openapi.yaml
+!contracts/problem-details.schema.json
