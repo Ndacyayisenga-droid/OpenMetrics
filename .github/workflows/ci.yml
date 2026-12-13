@@ -24,6 +24,7 @@ jobs:
       pull-requests: read
     outputs:
       web: ${{ steps.filter.outputs.web }}
+      contracts: ${{ steps.filter.outputs.contracts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -39,6 +40,42 @@ jobs:
               - 'turbo.json'
               - '.nvmrc'
               - '.github/workflows/ci.yml'
+            contracts:
+              - 'contracts/**'
+              - 'docs/metrics.md'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - '.github/workflows/ci.yml'
+
+  # Lints openapi.yaml with Redocly (contracts/redocly.yaml) and validates the schemas,
+  # examples and reason codes (contracts/scripts/validate.mjs).
+  contracts:
+    name: Contracts (lint, validate)
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installs the pnpm version pinned in the root package.json ("packageManager").
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @openmetrics/contracts
+
+      - name: Lint OpenAPI
+        run: pnpm --filter @openmetrics/contracts lint
+
+      - name: Validate schemas and examples
+        run: pnpm --filter @openmetrics/contracts test
 
   web:
     name: Web (lint, typecheck, test, build)

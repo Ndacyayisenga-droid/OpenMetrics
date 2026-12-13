@@ -5,9 +5,11 @@
   "description": "API contracts: OpenAPI, tracking protocol, reason codes and problem details.",
   "type": "module",
   "scripts": {
+    "lint": "REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint openapi.yaml",
     "test": "node scripts/validate.mjs"
   },
   "devDependencies": {
+    "@redocly/cli": "2.91.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "yaml": "^2.9.1"

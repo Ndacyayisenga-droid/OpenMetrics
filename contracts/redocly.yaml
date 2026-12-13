@@ -1,0 +1,37 @@
+# Ruleset for openapi.yaml. Run with: pnpm --filter @openmetrics/contracts lint
+# Rules: https://redocly.com/docs/cli/rules
+extends:
+  - recommended-strict
+
+rules:
+  # Every operation has a unique id, a summary, a declared tag and success and error responses.
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-operationId-url-safe: error
+  operation-summary: error
+  operation-tag-defined: error
+  tag-description: error
+  operation-2xx-response: error
+  operation-4xx-response: error
+  operation-4xx-problem-details-rfc7807: error
+  security-defined: error
+  # Examples must match their schemas.
+  no-invalid-media-type-examples:
+    severity: error
+    allowAdditionalProperties: false
+  no-invalid-parameter-examples: error
+  no-invalid-schema-examples: error
+  # Paths and parameters.
+  paths-kebab-case: error
+  path-parameters-defined: error
+  path-not-include-query: error
+  no-ambiguous-paths: error
+  no-identical-paths: error
+  no-path-trailing-slash: error
+  # Housekeeping.
+  no-unused-components: error
+  info-license: error
+  info-license-strict: error
+  no-server-example.com: error
+  no-server-trailing-slash: error
+  no-empty-servers: error
