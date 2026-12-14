@@ -4,6 +4,8 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [tsconfigPaths(), react()],
+  // `server-only` throws outside React Server Components; in unit tests the modules run in plain Node.
+  resolve: { alias: { "server-only": new URL("./vitest.server-only.ts", import.meta.url).pathname } },
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],

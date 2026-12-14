@@ -6,10 +6,11 @@ import { describe, expect, it } from "vitest";
 // so the source can switch from mocks to the API without touching them.
 const phase1Files = [
   "app/layout.tsx",
-  "app/page.tsx",
-  "app/websites/page.tsx",
-  "app/billing/page.tsx",
-  "app/settings/page.tsx",
+  "app/(app)/layout.tsx",
+  "app/(app)/page.tsx",
+  "app/(app)/websites/page.tsx",
+  "app/(app)/billing/page.tsx",
+  "app/(app)/settings/page.tsx",
   "components/common/SitesProvider.tsx",
   "components/layout/TopBar.tsx",
   "components/layout/Sidebar.tsx",

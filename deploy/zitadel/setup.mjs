@@ -15,6 +15,8 @@
 // Environment (all optional):
 //   ZITADEL_URL           default http://localhost:${ZITADEL_PORT:-8081}
 //   WEB_URL               default http://localhost:3000; the redirect URIs are derived from it
+//   EXTRA_WEB_URLS        further origins, comma-separated; default http://localhost:3100 (Playwright)
+//                         when WEB_URL is http://localhost
 //   ZITADEL_SETUP_TOKEN   a token with instance-owner rights; default: read from the local container
 //   ROTATE_SECRET=1       issue a new client secret even if the env file already has one
 //   ENV_FILE              where to write the values; default apps/web/.env.local
@@ -28,6 +30,13 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const zitadelUrl = (process.env.ZITADEL_URL ?? `http://localhost:${process.env.ZITADEL_PORT ?? 8081}`).replace(/\/$/, "");
 const webUrl = (process.env.WEB_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// Further origins of the web app that may sign in. Locally also the port of the Playwright server (3100),
+// so the sign-in can be tested end to end next to a running `pnpm dev`; never for a non-local WEB_URL.
+const extraWebUrls = (process.env.EXTRA_WEB_URLS ?? (/^http:\/\/localhost(:\d+)?$/.test(webUrl) ? "http://localhost:3100" : ""))
+  .split(",")
+  .map((url) => url.trim().replace(/\/$/, ""))
+  .filter((url) => url && url !== webUrl);
+const webUrls = [webUrl, ...extraWebUrls];
 const envFile = process.env.ENV_FILE ?? join(root, "apps", "web", ".env.local");
 
 const PROJECT = "OpenMetrics";
@@ -131,8 +140,8 @@ async function ensureProject() {
 
 function oidcConfig() {
   return {
-    redirectUris: [`${webUrl}/api/auth/callback/zitadel`],
-    postLogoutRedirectUris: [`${webUrl}/`],
+    redirectUris: webUrls.map((url) => `${url}/api/auth/callback/zitadel`),
+    postLogoutRedirectUris: webUrls.map((url) => `${url}/`),
     responseTypes: ["OIDC_RESPONSE_TYPE_CODE"],
     grantTypes: ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE", "OIDC_GRANT_TYPE_REFRESH_TOKEN"],
     appType: "OIDC_APP_TYPE_WEB",
@@ -252,7 +261,7 @@ console.log(`✔ Zitadel at ${zitadelUrl} is configured for Open Metrics.
   Project "${PROJECT}"     ${project.id} ${project.created ? "(created)" : ""}
                          (the API audience: the backend accepts tokens whose aud contains it)
   OIDC application "${APP}"  client ID ${app.clientId} ${app.created ? "(created)" : app.rotated ? "(new secret)" : ""}
-  Redirect URI           ${webUrl}/api/auth/callback/zitadel
+  Redirect URIs          ${webUrls.map((url) => `${url}/api/auth/callback/zitadel`).join(", ")}
   Login policy           self-registration with email verification, password reset, passkeys, TOTP, security keys
   Branding               Open Metrics colours on the hosted login pages
 

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   title: t("notFound.title"),
 };
 
-/** 404 page for unknown URLs, rendered inside the root layout. */
-export default function NotFound() {
+/** The 404 message with a link back to the dashboard. */
+export function NotFoundContent() {
   return (
     <PageShell>
       <Card className="items-center gap-3 px-6 py-16 text-center">
@@ -28,5 +28,16 @@ export default function NotFound() {
         </Link>
       </Card>
     </PageShell>
+  );
+}
+
+/** 404 page for unknown URLs, outside the dashboard layout, so it brings its own `<main>`. */
+export default function NotFound() {
+  return (
+    <main className="flex flex-1 items-start justify-center">
+      <div className="w-full max-w-3xl">
+        <NotFoundContent />
+      </div>
+    </main>
   );
 }

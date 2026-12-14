@@ -1,19 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, ChevronDown, Globe } from "lucide-react";
+import { Bell, CalendarDays, ChevronDown, Globe, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSites } from "@/components/common/SitesProvider";
 import { MobileNav } from "@/components/layout/MobileNav";
+import { logout } from "@/lib/auth/actions";
 import type { CurrentUser } from "@/lib/data/types";
 import { t, type MessageKey } from "@/lib/messages";
 
@@ -29,8 +34,9 @@ const RANGE_PAGES = ["/", "/events", "/goals", "/reports"];
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
 
-export function TopBar({ user }: { user: Pick<CurrentUser, "initial"> }) {
+export function TopBar({ user }: { user: Pick<CurrentUser, "fullName" | "email" | "initial"> }) {
   const pathname = usePathname();
+  const [signingOut, startSignOut] = useTransition();
   const { sites, selected, select } = useSites();
   const [range, setRange] = useState("30");
   const rangeLabel = ranges.find((r) => r.value === range)?.labelKey ?? "topbar.range.30";
@@ -88,11 +94,33 @@ export function TopBar({ user }: { user: Pick<CurrentUser, "initial"> }) {
           <Bell className="size-[18px] text-foreground/80" strokeWidth={1.75} />
         </Button>
 
-        <Avatar className="size-8" aria-label={t("topbar.account")}>
-          <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-sm text-white">
-            {user.initial}
-          </AvatarFallback>
-        </Avatar>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" className="h-9 gap-2 rounded-full px-1 font-normal sm:pr-3" />}
+          >
+            <Avatar className="size-8" aria-hidden>
+              <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-sm text-white">
+                {user.initial}
+              </AvatarFallback>
+            </Avatar>
+            {/* Named by its content, the visible name included (WCAG 2.5.3); below sm the name is sr-only. */}
+            <span className="sr-only">{t("topbar.accountMenuFor")}</span>{" "}
+            <span className="sr-only max-w-40 truncate text-sm sm:not-sr-only">{user.fullName}</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="flex flex-col gap-0.5">
+                <span className="truncate text-sm font-medium text-foreground">{user.fullName}</span>
+                <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={signingOut} onClick={() => startSignOut(() => logout())}>
+              <LogOut aria-hidden />
+              {t("topbar.signOut")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

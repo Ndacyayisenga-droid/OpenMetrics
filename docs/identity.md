@@ -30,7 +30,31 @@ The script writes these values to `apps/web/.env.local` (git-ignored, mode `600`
 | `AUTH_ZITADEL_PROJECT_ID` | Backend: the expected audience |
 | `AUTH_SECRET` | Web app: encrypts the Auth.js session cookie; generated once |
 
-The web app starts using them when sign-in is implemented. `pnpm dev:all` passes `AUTH_ZITADEL_PROJECT_ID` to the backend as `OPENMETRICS_IDENTITY_AUDIENCE`.
+`pnpm dev:all` passes `AUTH_ZITADEL_PROJECT_ID` to the backend as `OPENMETRICS_IDENTITY_AUDIENCE`.
+
+## Web app
+
+The web app is the BFF ([ADR 002](adr/002-nextjs-bff.md)): Auth.js signs users in with OpenID Connect (authorization code with PKCE and the client secret) and keeps the session in an **encrypted, HTTP-only cookie** (`authjs.session-token`, `__Secure-` on HTTPS, `SameSite=Lax`, a week without activity). Browser JavaScript can read no token: the cookie is HTTP-only, and the session that pages and `/api/auth/session` see contains only name, email and expiry.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Auth.js configuration | `apps/web/src/auth.ts` | Zitadel provider (`openid profile email offline_access`); keeps access, refresh and ID token in the cookie |
+| Route protection and refresh | `apps/web/src/proxy.ts` | Sends signed-out users to `/login?callbackUrl=…`; refreshes the access token 60 s before it expires and stores the new cookie |
+| Sign-in page | `/login` (`app/(auth)/login`) | One button that starts the sign-in on Zitadel's hosted page; explains an expired session |
+| Sign-out | account menu in the top bar | Deletes the cookie, revokes the refresh token, and ends the Zitadel session (`end_session` with `id_token_hint`), then returns to `/login` |
+| Access token for the backend | `getAccessToken()` in `src/lib/auth/session.ts` | Server only; used by the API client wrapper |
+
+**Why the refresh happens in the proxy:** Zitadel rotates refresh tokens, and a used refresh token is rejected. The proxy is the only place that can both store the new cookie and pass the new token to the page rendered in the same request, and parallel requests share one refresh. With several web app instances behind a load balancer, two instances could still refresh the same session at once and sign the user out; route a session to one instance or add a shared lock when the web app is scaled out.
+
+**Sign-in modes** (`src/lib/auth/mode.ts`):
+
+| Mode | When | Effect |
+| --- | --- | --- |
+| Identity provider | `AUTH_ZITADEL_ISSUER`, `AUTH_ZITADEL_ID` and `AUTH_ZITADEL_SECRET` are set (`pnpm identity:setup`, `pnpm dev:all`) | Real sign-in with Zitadel |
+| Fixtures | No identity provider and `API_MOCKING=enabled` (`pnpm dev` on a fresh clone, unit tests), or `AUTH_MOCKING=enabled` (Playwright) | Everyone is the contract's example user; sign-in and sign-out work with a cookie, so the flow can be tested without Zitadel. Refused without `API_MOCKING`, so it never reaches real data |
+| Neither | Production without configuration | The web app refuses to serve pages and says what is missing |
+
+In production (`next start`) Auth.js also needs `AUTH_URL` (the public URL, for example `https://app.open-metrics.com`), or `AUTH_TRUST_HOST=true` behind a proxy that sets the `Host` header. Locally, `pnpm start` with the identity provider needs `AUTH_TRUST_HOST=true`; `pnpm dev` needs neither.
 
 ## Backend
 
@@ -60,14 +84,13 @@ The script reads the token of the machine user `openmetrics-setup`, which Zitade
 
 ### Try it
 
-1. Open the authorize URL of the `web` client, or once sign-in exists in the web app, click Sign in. For a quick manual check:
-   `http://localhost:8081/oauth/v2/authorize?client_id=<AUTH_ZITADEL_ID>&response_type=code&scope=openid%20email%20profile&redirect_uri=http://localhost:3000/api/auth/callback/zitadel&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256`
+1. Start the web app (`pnpm dev:all`, or `pnpm dev` after `pnpm identity:setup`), open http://localhost:3000 and click **Continue to sign in**.
 2. Click **Register new user**, enter a name and an email address, choose **Password** (or **Passkey**) and set it.
 3. Open Mailpit, copy the code from the "Verify email" message, and enter it.
-4. The browser is redirected to `http://localhost:3000/api/auth/callback/zitadel?code=...`: sign-up, verification and login worked. (Until the web app implements the callback, that page does not load; the `code` in the address bar is what matters.)
-5. Sign in again with the same email and password; **Reset Password** on the password page sends a reset email to Mailpit.
+4. You are back on the dashboard, with your name in the top bar.
+5. Open the account menu and click **Sign out**: you land on the sign-in page, and Zitadel asks for the password again. **Reset Password** on the password page sends a reset email to Mailpit.
 
-This flow was tested end to end, including exchanging the code for tokens with the client secret and the PKCE verifier: the ID token has `email_verified: true`, and the access token is a JWT whose `aud` contains the project ID.
+This flow was tested end to end against the local Zitadel: sign-up with email verification, the return to the page asked for, the cookie (HTTP-only, no token in the page, storage or `/api/auth/session`), a forced refresh (new access and refresh token stored, the old refresh token rejected), three parallel requests sharing one refresh, and sign-out (cookie deleted, refresh token revoked, Zitadel session ended). The ID token has `email_verified: true`, and the access token is a JWT whose `aud` contains the project ID.
 
 The Zitadel console is at http://localhost:8081/ui/console (`admin@openmetrics.localhost` / `Password1!`), for example to look at users or the `web` application.
 
@@ -77,6 +100,7 @@ The Zitadel console is at http://localhost:8081/ui/console (`admin@openmetrics.l
 | --- | --- | --- |
 | `ZITADEL_URL` | `http://localhost:${ZITADEL_PORT:-8081}` | The Zitadel instance to configure |
 | `WEB_URL` | `http://localhost:3000` | Base of the redirect URIs |
+| `EXTRA_WEB_URLS` | `http://localhost:3100` when `WEB_URL` is `http://localhost…`, else none | Further origins that may sign in, comma-separated; locally the port of the Playwright server, so sign-in can be tried there next to `pnpm dev` |
 | `ZITADEL_SETUP_TOKEN` | read from the local container | A personal access token of a user with instance-owner rights (cloud) |
 | `ROTATE_SECRET=1` | off | Issue a new client secret; the old one stops working |
 | `ENV_FILE` | `apps/web/.env.local` | Where the values are written |
@@ -119,4 +143,6 @@ One-off steps in the Zitadel Cloud console:
 | No verification or reset email | Look in Mailpit (http://localhost:8025); check `docker compose -f deploy/docker-compose.yml logs zitadel-api` for SMTP errors |
 | Login pages still show old texts | The login UI caches texts; the script restarts the local `zitadel-login` container when it changes them. Elsewhere, restart the login UI |
 | `redirect_uri` error on sign-in | The web app runs on another URL than `WEB_URL`; run the script with the right `WEB_URL` |
+| `UntrustedHost` on sign-in with `next start` | Set `AUTH_URL` to the public URL, or `AUTH_TRUST_HOST=true` behind a proxy that sets `Host` |
+| Sign-in page says the session expired | The refresh token was refused (expired, revoked, or used by another instance); sign in again |
 | `invalid_client` | The secret in `apps/web/.env.local` is outdated; run `ROTATE_SECRET=1 pnpm identity:setup` |
