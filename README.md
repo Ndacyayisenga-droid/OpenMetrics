@@ -67,6 +67,7 @@ Ctrl+C stops the backend and the web app. The local services keep running, so th
 | Problem | Fix |
 | --- | --- |
 | `Port 3000 (web)` or `Port 8080 (backend) is already in use` | Another process listens there. Find it with `lsof -nP -iTCP:3000 -sTCP:LISTEN` and stop it, or use other ports: `WEB_PORT=3001 BACKEND_PORT=8090 pnpm dev:all`. The local services need 5432, 8123, 9000, 8081, 8025 and 1025; see [deploy/README.md](deploy/README.md) |
+| `The web app already runs in another next dev` | Next.js allows one dev server per app, whatever the port, so `WEB_PORT` does not help. Stop the other one (Ctrl+C in its terminal, or `kill <PID>` with the PID from the message) and start again |
 | `Docker is not running` | Start Docker Desktop (or the Docker daemon) and run the command again |
 | `JDK 25 is required` | Install it (`sdk env install`), or point `JAVA_HOME` and `PATH` at a JDK 25 |
 | `pnpm: command not found` or a pnpm version warning | Run `corepack enable` (once per Node.js installation) |

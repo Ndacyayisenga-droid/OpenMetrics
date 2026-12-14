@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // `pnpm dev:all`: starts the local stack (deploy/docker-compose.yml), the backend and the web app.
 //
-// 1. Checks the prerequisites (Node.js 24, Java 25, Docker) and that the ports are free (3000 and 8080;
-//    WEB_PORT and BACKEND_PORT change them).
+// 1. Checks the prerequisites (Node.js 24, Java 25, Docker), that the ports are free (3000 and 8080;
+//    WEB_PORT and BACKEND_PORT change them) and that no other `next dev` runs the web app.
 // 2. Starts the Compose stack, waits until every service is healthy and configures the identity
 //    provider (deploy/zitadel/setup.mjs).
 // 3. Runs the backend (services/backend, `mvnw spring-boot:run`) and the web app (`next dev`) side by
@@ -77,6 +77,27 @@ async function checkPorts() {
       fail(`Port ${port} (${name}) is already in use.`, `Stop the process on it (macOS/Linux: \`lsof -nP -iTCP:${port} -sTCP:LISTEN\`), or pick another port with ${name === "web" ? "WEB_PORT" : "BACKEND_PORT"}.`);
     }
   }
+}
+
+// Next.js runs one `next dev` per app directory and records it in .next/dev/lock. A second one exits right
+// away, even on another port, so find out before anything starts. A lock whose process is gone is stale.
+function checkWebDevServer() {
+  let lock;
+  try {
+    lock = JSON.parse(readFileSync(join(root, "apps", "web", ".next", "dev", "lock"), "utf8"));
+  } catch {
+    return;
+  }
+  if (!Number.isInteger(lock.pid)) return;
+  try {
+    process.kill(lock.pid, 0);
+  } catch (error) {
+    if (error.code === "ESRCH") return;
+  }
+  fail(
+    `The web app already runs in another \`next dev\` (PID ${lock.pid}${lock.appUrl ? `, ${lock.appUrl}` : ""}).`,
+    "Next.js allows one dev server per app, on any port. Stop it (Ctrl+C in its terminal) and run `pnpm dev:all` again.",
+  );
 }
 
 function startStack() {
@@ -180,6 +201,7 @@ ${green("✔")} ${bold("Everything is running.")}
 
 checkPrerequisites();
 await checkPorts();
+checkWebDevServer();
 startStack();
 configureIdentityProvider();
 

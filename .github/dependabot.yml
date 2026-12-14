@@ -1,0 +1,68 @@
+# Dependency version updates (docs/ARCHITECTURE.md section 15.1, issue #3). Security updates for known
+# vulnerabilities are enabled in the repository settings and arrive independently of this schedule.
+#
+# Weekly, with minor and patch updates grouped per ecosystem so they arrive as one pull request; major
+# updates come one by one because they may need code changes. New releases wait a few days before they
+# are proposed (cooldown), which keeps freshly published, possibly compromised versions out.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm workspace: root, apps/*, packages/*, contracts
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: maven
+    directory: /services/backend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker # base images of the backend image
+    directory: /services/backend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker-compose # images of the local stack
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
