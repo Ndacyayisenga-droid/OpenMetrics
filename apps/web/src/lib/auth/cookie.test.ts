@@ -22,6 +22,9 @@ describe("isSessionCookiePart", () => {
     expect(isSessionCookiePart("authjs.session-token.3", "authjs.session-token")).toBe(true);
     expect(isSessionCookiePart("authjs.session-tokenX", "authjs.session-token")).toBe(false);
     expect(isSessionCookiePart("authjs.csrf-token", "authjs.session-token")).toBe(false);
+    expect(isSessionCookiePart("authjs.session-token.", "authjs.session-token")).toBe(false);
+    expect(isSessionCookiePart("authjs.session-token.1a", "authjs.session-token")).toBe(false);
+    expect(isSessionCookiePart("authjsXsession-token.0", "authjs.session-token")).toBe(false);
   });
 });
 

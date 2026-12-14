@@ -52,5 +52,7 @@ export function sessionCookieParts(cookieName: string, value: string): { name: s
 
 /** Whether a cookie belongs to the session `cookieName`: the cookie itself or one of its chunks. */
 export function isSessionCookiePart(name: string, cookieName: string): boolean {
-  return name === cookieName || new RegExp(`^${cookieName.replace(/[.]/g, "\\.")}\\.\\d+$`).test(name);
+  if (name === cookieName) return true;
+  const prefix = `${cookieName}.`;
+  return name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length));
 }
