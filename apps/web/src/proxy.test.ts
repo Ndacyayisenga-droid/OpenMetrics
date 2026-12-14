@@ -36,6 +36,35 @@ describe("proxy in fixture mode", () => {
   });
 });
 
+describe("proxy CSRF check", () => {
+  beforeEach(() => {
+    vi.stubEnv("API_MOCKING", "enabled");
+    vi.stubEnv("AUTH_ZITADEL_ISSUER", "");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const post = (path: string, headers: Record<string, string>) =>
+    new NextRequest(new URL(path, "http://localhost:3000"), { method: "POST", headers });
+
+  it("lets a server action from this site through", async () => {
+    const response = await proxy(post("/websites", { origin: "http://localhost:3000", "sec-fetch-site": "same-origin" }));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it.each([
+    ["another site's origin", { origin: "https://evil.example" }],
+    ["fetch metadata saying cross-site", { origin: "http://localhost:3000", "sec-fetch-site": "cross-site" }],
+    ["a same-site but different origin", { "sec-fetch-site": "same-site" }],
+    ["no Origin at all", {}],
+  ])("refuses a POST with %s", async (_label, headers) => {
+    const response = await proxy(post("/websites", headers));
+
+    expect(response.status).toBe(403);
+  });
+});
+
 describe("proxy with the identity provider", () => {
   const fetch = vi.fn();
 

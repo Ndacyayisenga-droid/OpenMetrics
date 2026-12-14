@@ -21,6 +21,7 @@ const site: Schemas["Site"] = await unwrap(
 - `unwrap` returns the data or throws an `ApiError` with `status`, `code` (the reason code from `contracts/reason-codes.yaml`), `problem` (the RFC 9457 body) and `requestId`.
 - List parameters are sent as one comma-separated value (`metrics=visitors,pageviews`), as the contract defines.
 - Use the client **on the server only**: in route handlers, server actions and Server Components. The browser never holds API tokens (docs/ARCHITECTURE.md, section 5.7).
+- In `apps/web`, use the wrapper in `src/lib/api/backend.ts` (`createBackendClient`, `callBackend`) instead: it adds the signed-in user's token, logs failed calls and turns failures into errors the error page can explain.
 
 The package exports TypeScript source; `apps/web` lists it in `transpilePackages`.
 

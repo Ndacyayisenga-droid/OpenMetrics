@@ -6,7 +6,10 @@
  *   store the new session cookie and pass the new token to the page rendered in the same request
  *   (src/lib/auth/tokens.ts explains why it must be one place).
  *
- * Auth.js endpoints (`/api/auth/*`), static files and the sign-in page itself are not matched.
+ * - Requests that can change something must come from this site (src/lib/csrf.ts).
+ *
+ * Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files and the sign-in
+ * page are not matched; the sign-in form is a server action, which Next.js checks itself.
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { encode } from "next-auth/jwt";
@@ -14,8 +17,13 @@ import { isSessionCookiePart, readSessionToken, requestProtocol, SECURE_SESSION_
 import { authMode, FIXTURES_SIGNED_OUT_COOKIE } from "@/lib/auth/mode";
 import { oidcClient } from "@/lib/auth/oidc";
 import { needsRefresh, refreshTokens, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/tokens";
+import { isSameOriginRequest } from "@/lib/csrf";
 
 export async function proxy(request: NextRequest) {
+  if (!isSameOriginRequest(request.method, request.headers)) {
+    return new NextResponse("Cross-site request refused.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+
   if (authMode() === "fixtures") {
     return request.cookies.has(FIXTURES_SIGNED_OUT_COOKIE) ? toLogin(request) : NextResponse.next();
   }

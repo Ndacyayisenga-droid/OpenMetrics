@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApiClient } from "@openmetrics/api-client";
 import { createApiSource } from "@/lib/data/api-source";
 import { mockFetch } from "@/mocks/fetch";
 import { seeds } from "@/mocks/seeds";
@@ -14,7 +15,7 @@ describe("mockFetch", () => {
     const globalFetch = vi.fn(() => Promise.reject(new Error("the global fetch was called")));
     vi.stubGlobal("fetch", globalFetch);
 
-    const source = createApiSource({ baseUrl: "http://localhost:8080", fetch: mockFetch });
+    const source = createApiSource(createApiClient({ baseUrl: "http://localhost:8080", fetch: mockFetch }));
 
     await expect(source.getMe()).resolves.toEqual(seeds.getMe?.({ params: {} } as never));
     await expect(source.listOrganizations()).resolves.toHaveLength(1);

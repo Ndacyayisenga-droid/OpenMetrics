@@ -1,5 +1,16 @@
-import { getResponse } from "msw";
+import { getResponse, type RequestHandler } from "msw";
 import { handlers } from "@/mocks/handlers";
+
+let currentHandlers: () => readonly RequestHandler[] = () => handlers;
+
+/**
+ * Where `mockFetch` takes its handlers from. The tests point it at the mock server (vitest.setup.ts),
+ * so overrides with `server.use(...)` apply; the Next.js server uses the generated handlers. `msw/node`
+ * stays out of the app's bundle: bundled for production, it fails reading a file next to itself.
+ */
+export function setMockHandlerSource(source: () => readonly RequestHandler[]): void {
+  currentHandlers = source;
+}
 
 /**
  * A `fetch` for the API client that answers from the MSW handlers directly, with API_MOCKING=enabled.
@@ -9,7 +20,7 @@ import { handlers } from "@/mocks/handlers";
  * to the real backend, which answers a request without a token with 401.
  */
 export async function mockFetch(request: Request): Promise<Response> {
-  const response = await getResponse(handlers, request);
+  const response = await getResponse([...currentHandlers()], request);
   if (response) return response;
   const { pathname } = new URL(request.url);
   throw new Error(`API mocking: no handler for ${request.method} ${pathname}`);

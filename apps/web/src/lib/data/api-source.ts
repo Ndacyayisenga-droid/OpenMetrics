@@ -1,4 +1,5 @@
-import { createApiClient, unwrap, type ApiClientOptions } from "@openmetrics/api-client";
+import type { ApiClient } from "@openmetrics/api-client";
+import { callBackend } from "@/lib/api/backend";
 import type { DataSource } from "@/lib/data/source";
 
 /** Pages are followed up to this limit, so a broken cursor cannot loop forever. */
@@ -19,23 +20,21 @@ async function allPages<T>(
 }
 
 /**
- * The real backend, through the client generated from contracts/openapi.yaml. Runs on the server
- * only, because it sends the user's access token.
- *
- * TODO(P1-07, #37): pass `getAccessToken` from src/lib/auth/session.ts.
+ * The data source over the API, through the client generated from contracts/openapi.yaml (made by
+ * `createBackendClient`, which adds the access token and logging). Every call goes through
+ * `callBackend`, which turns error responses into errors error.tsx can explain.
  */
-export function createApiSource(options: ApiClientOptions): DataSource {
-  const client = createApiClient(options);
+export function createApiSource(client: ApiClient): DataSource {
 
   return {
-    getMe: () => unwrap(client.GET("/api/v1/me")),
+    getMe: () => callBackend(client.GET("/api/v1/me")),
 
     listOrganizations: () =>
-      allPages((cursor) => unwrap(client.GET("/api/v1/organizations", { params: { query: { cursor, limit: 100 } } }))),
+      allPages((cursor) => callBackend(client.GET("/api/v1/organizations", { params: { query: { cursor, limit: 100 } } }))),
 
     listSites: (organizationId) =>
       allPages((cursor) =>
-        unwrap(
+        callBackend(
           client.GET("/api/v1/organizations/{organization_id}/sites", {
             params: { path: { organization_id: organizationId }, query: { cursor, limit: 100 } },
           }),
@@ -43,19 +42,19 @@ export function createApiSource(options: ApiClientOptions): DataSource {
       ),
 
     getInstallation: (siteId) =>
-      unwrap(client.GET("/api/v1/sites/{site_id}/installation", { params: { path: { site_id: siteId } } })),
+      callBackend(client.GET("/api/v1/sites/{site_id}/installation", { params: { path: { site_id: siteId } } })),
 
     getAggregate: (siteId, query) =>
-      unwrap(client.GET("/api/v1/sites/{site_id}/stats/aggregate", { params: { path: { site_id: siteId }, query } })),
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/aggregate", { params: { path: { site_id: siteId }, query } })),
 
     getTimeseries: (siteId, query) =>
-      unwrap(client.GET("/api/v1/sites/{site_id}/stats/timeseries", { params: { path: { site_id: siteId }, query } })),
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/timeseries", { params: { path: { site_id: siteId }, query } })),
 
     getBreakdown: (siteId, query) =>
-      unwrap(client.GET("/api/v1/sites/{site_id}/stats/breakdown", { params: { path: { site_id: siteId }, query } })),
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/breakdown", { params: { path: { site_id: siteId }, query } })),
 
     getUsage: (organizationId, query) =>
-      unwrap(
+      callBackend(
         client.GET("/api/v1/organizations/{organization_id}/usage", {
           params: { path: { organization_id: organizationId }, query },
         }),

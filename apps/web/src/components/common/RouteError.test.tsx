@@ -42,6 +42,24 @@ describe("RouteError", () => {
     expect(screen.getByText("Error reference: abc123")).toBeInTheDocument();
   });
 
+  it("explains a failed backend call by its reason code and shows the request id", () => {
+    // As error.tsx receives it in production: the message replaced, the digest kept.
+    const error = Object.assign(new Error("An error occurred in the Server Components render."), { digest: "om-api:forbidden:req-123" });
+    render(<RouteError error={error} retry={() => {}} />);
+
+    expect(screen.getByRole("heading", { name: "You don't have access to this" })).toBeInTheDocument();
+    expect(screen.getByText(/Ask an owner of your organization/)).toBeInTheDocument();
+    expect(screen.getByText("Error reference: req-123")).toBeInTheDocument();
+  });
+
+  it("shows the general message for reason codes without their own", () => {
+    const error = Object.assign(new Error("hidden"), { digest: "om-api:validation_failed:req-9" });
+    render(<RouteError error={error} retry={() => {}} />);
+
+    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+    expect(screen.getByText("Error reference: req-9")).toBeInTheDocument();
+  });
+
   it("handles thrown values that are not Error instances", () => {
     render(<RouteError error="plain string" retry={() => {}} />);
 
