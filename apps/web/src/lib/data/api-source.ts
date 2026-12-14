@@ -22,7 +22,7 @@ async function allPages<T>(
  * The real backend, through the client generated from contracts/openapi.yaml. Runs on the server
  * only, because it sends the user's access token.
  *
- * TODO(P1-06, #36): pass `getAccessToken` from the Auth.js session.
+ * TODO(P1-07, #37): pass `getAccessToken` from src/lib/auth/session.ts.
  */
 export function createApiSource(options: ApiClientOptions): DataSource {
   const client = createApiClient(options);

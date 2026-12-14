@@ -10,8 +10,8 @@
 //    of the identity provider as its token audience.
 // 4. Ctrl+C stops the backend and the web app; the stack keeps running (`pnpm stack:down` stops it).
 //
-// The web app keeps answering from the contract fixtures (Mock Service Worker) until the backend
-// implements the API. No dependencies: Node.js built-ins only.
+// Users sign in to the web app with the local Zitadel. The web app keeps answering from the contract
+// fixtures (Mock Service Worker) until it calls the backend's API. No dependencies: Node.js built-ins only.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -189,7 +189,7 @@ async function waitUntilReady() {
   console.log(`
 ${green("✔")} ${bold("Everything is running.")}
 
-  Web app (contract fixtures)  http://localhost:${webPort}
+  Web app                      http://localhost:${webPort}   (sign in with Zitadel; data from the contract fixtures)
   Backend health               ${services.backend.ready}
   Zitadel console              http://localhost:8081/ui/console   (admin@openmetrics.localhost / Password1!)
   Mailpit                      http://localhost:8025

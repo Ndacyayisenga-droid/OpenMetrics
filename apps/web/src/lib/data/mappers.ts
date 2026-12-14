@@ -21,7 +21,7 @@ export function percentChange(current: number, previous: number | undefined): nu
   return round1(((current - previous) / previous) * 100);
 }
 
-export function toCurrentUser(user: Schemas["User"]): CurrentUser {
+export function toCurrentUser(user: Pick<Schemas["User"], "display_name" | "email">): CurrentUser {
   const fullName = user.display_name?.trim() || user.email.split("@")[0];
   return {
     name: fullName.split(/\s+/)[0],

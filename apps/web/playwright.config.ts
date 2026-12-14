@@ -27,7 +27,8 @@ export default defineConfig({
   webServer: {
     command: `pnpm exec next start --port ${port}`,
     url: `http://localhost:${port}`,
-    env: { API_MOCKING: "enabled" },
+    // Fixture sign-in even where apps/web/.env.local configures the identity provider.
+    env: { API_MOCKING: "enabled", AUTH_MOCKING: "enabled" },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

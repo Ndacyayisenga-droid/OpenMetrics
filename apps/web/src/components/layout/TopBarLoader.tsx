@@ -1,9 +1,9 @@
 import { TopBar } from "@/components/layout/TopBar";
-import { getCurrentUser } from "@/lib/data/me";
+import { getSessionUser } from "@/lib/auth/session";
 
-/** Loads the signed-in user on the server for the top bar. Render inside <Suspense>. */
+/** Loads the signed-in user from the session on the server for the top bar. Render inside <Suspense>. */
 export async function TopBarLoader() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   return <TopBar user={user} />;
 }
 

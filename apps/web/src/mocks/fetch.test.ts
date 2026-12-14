@@ -1,0 +1,29 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApiSource } from "@/lib/data/api-source";
+import { mockFetch } from "@/mocks/fetch";
+import { seeds } from "@/mocks/seeds";
+
+describe("mockFetch", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("answers API requests from the handlers without the global fetch", async () => {
+    // As after a reload in `next dev`: the global fetch is not MSW's and must not be called.
+    const globalFetch = vi.fn(() => Promise.reject(new Error("the global fetch was called")));
+    vi.stubGlobal("fetch", globalFetch);
+
+    const source = createApiSource({ baseUrl: "http://localhost:8080", fetch: mockFetch });
+
+    await expect(source.getMe()).resolves.toEqual(seeds.getMe?.({ params: {} } as never));
+    await expect(source.listOrganizations()).resolves.toHaveLength(1);
+    expect(globalFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request no handler covers instead of reaching a real server", async () => {
+    await expect(mockFetch(new Request("http://localhost:8080/api/v1/not-in-the-contract"))).rejects.toThrow(
+      "API mocking: no handler for GET /api/v1/not-in-the-contract",
+    );
+  });
+});

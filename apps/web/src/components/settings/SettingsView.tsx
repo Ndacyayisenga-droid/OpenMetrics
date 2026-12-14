@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Blocks, CodeXml, MessageSquare, Search, ShieldCheck, UserPlus, Webhook, type LucideIcon } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
@@ -94,10 +95,10 @@ function PrivacyCard({ extended = false }: { extended?: boolean }) {
               </SelectContent>
             </Select>
           </div>
-          <a href="/docs" className="mt-2 flex items-center gap-1 text-[13px] text-link hover:underline">
+          <Link href="/docs" className="mt-2 flex items-center gap-1 text-[13px] text-link hover:underline">
             {t("settingsPage.privacyLink")}
             <ArrowRight className="size-3.5" aria-hidden />
-          </a>
+          </Link>
         </div>
       </div>
     </Panel>

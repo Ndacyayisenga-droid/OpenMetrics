@@ -1,0 +1,135 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { decode, encode } from "next-auth/jwt";
+import { proxy } from "@/proxy";
+import { resetRefreshes } from "@/lib/auth/tokens";
+
+const SECRET = "test-secret-with-enough-entropy-0123456789";
+const COOKIE = "authjs.session-token";
+const now = () => Math.floor(Date.now() / 1000);
+
+function request(path: string, cookie?: string) {
+  return new NextRequest(new URL(path, "http://localhost:3000"), { headers: cookie ? { cookie } : {} });
+}
+
+async function sessionCookie(token: Record<string, unknown>) {
+  return `${COOKIE}=${await encode({ token, secret: SECRET, salt: COOKIE })}`;
+}
+
+const signedIn = { sub: "user-1", name: "Ada", email: "ada@example.com", accessToken: "access-1", refreshToken: "refresh-1" };
+
+describe("proxy in fixture mode", () => {
+  beforeEach(() => {
+    vi.stubEnv("API_MOCKING", "enabled");
+    vi.stubEnv("AUTH_ZITADEL_ISSUER", "");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("lets the example user in", async () => {
+    expect((await proxy(request("/websites"))).headers.get("location")).toBeNull();
+  });
+
+  it("sends a signed-out browser to the sign-in page", async () => {
+    const response = await proxy(request("/websites", "om_fixtures_signed_out=1"));
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fwebsites");
+  });
+});
+
+describe("proxy with the identity provider", () => {
+  const fetch = vi.fn();
+
+  beforeEach(() => {
+    vi.stubEnv("API_MOCKING", "");
+    vi.stubEnv("AUTH_MOCKING", "");
+    vi.stubEnv("AUTH_URL", "");
+    vi.stubEnv("AUTH_SECRET", SECRET);
+    vi.stubEnv("AUTH_ZITADEL_ISSUER", "https://idp.test");
+    vi.stubEnv("AUTH_ZITADEL_ID", "client");
+    vi.stubEnv("AUTH_ZITADEL_SECRET", "s3cret");
+    fetch.mockReset();
+    fetch.mockImplementation(async (url: string) =>
+      url.endsWith("/.well-known/openid-configuration")
+        ? Response.json({ token_endpoint: "https://idp.test/oauth/v2/token" })
+        : Response.json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 43200 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    resetRefreshes();
+  });
+
+  it("sends a visitor without a session to the sign-in page, remembering the page", async () => {
+    const response = await proxy(request("/reports?tab=pages"));
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Freports%3Ftab%3Dpages");
+  });
+
+  it("sends the dashboard itself to the sign-in page without a callback", async () => {
+    expect((await proxy(request("/"))).headers.get("location")).toBe("http://localhost:3000/login");
+  });
+
+  it("ignores a session sent as bearer token instead of a cookie", async () => {
+    const value = await encode({ token: { ...signedIn, expiresAt: now() + 3600 }, secret: SECRET, salt: COOKIE });
+    const response = await proxy(new NextRequest("http://localhost:3000/", { headers: { authorization: `Bearer ${value}` } }));
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login");
+  });
+
+  it("lets a valid session through without refreshing", async () => {
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600 })));
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refreshes an access token that is about to expire and stores the new session", async () => {
+    // WHEN
+    const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() + 30 })));
+
+    // THEN
+    expect(response.headers.get("location")).toBeNull();
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    expect(setCookie).toMatch(/^authjs\.session-token=/);
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).toMatch(/SameSite=lax/i);
+    const stored = await decode({ token: setCookie.split(";")[0].split("=").slice(1).join("="), secret: SECRET, salt: COOKIE });
+    expect(stored).toMatchObject({ sub: "user-1", accessToken: "access-2", refreshToken: "refresh-2" });
+    // The page rendered for this request already sees the new session.
+    expect(response.headers.get("x-middleware-request-cookie") ?? response.headers.get("x-middleware-override-headers")).toBeTruthy();
+  });
+
+  it("splits a large refreshed session into chunks and removes the single cookie", async () => {
+    // GIVEN: a name long enough that the session no longer fits one cookie.
+    const large = { ...signedIn, name: "N".repeat(3000), idToken: "i".repeat(2000), expiresAt: now() + 30 };
+
+    // WHEN
+    const response = await proxy(request("/", await sessionCookie(large)));
+
+    // THEN
+    const cookies = response.cookies.getAll();
+    const chunks = cookies.filter((cookie) => /^authjs\.session-token\.\d+$/.test(cookie.name) && cookie.value);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(cookies.find((cookie) => cookie.name === COOKIE)?.value).toBe("");
+    const stored = await decode({ token: chunks.map((cookie) => cookie.value).join(""), secret: SECRET, salt: COOKIE });
+    expect(stored).toMatchObject({ accessToken: "access-2", name: large.name });
+  });
+
+  it("signs the user out when the refresh is refused", async () => {
+    fetch.mockImplementation(async (url: string) =>
+      url.endsWith("/.well-known/openid-configuration")
+        ? Response.json({ token_endpoint: "https://idp.test/oauth/v2/token" })
+        : Response.json({ error: "invalid_request" }, { status: 400 }),
+    );
+
+    const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() - 10 })));
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fwebsites&error=SessionExpired");
+    expect(response.headers.get("set-cookie")).toMatch(/authjs\.session-token=;.*(Max-Age=0|Expires=Thu, 01 Jan 1970)/i);
+  });
+
+  it("sends a session whose refresh already failed to the sign-in page", async () => {
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, error: "RefreshFailed" })));
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?error=SessionExpired");
+  });
+});

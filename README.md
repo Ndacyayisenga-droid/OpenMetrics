@@ -37,7 +37,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:3000. The web app answers from the contract fixtures (see [Data in the web app](#data-in-the-web-app)); no Java or Docker needed.
+Open http://localhost:3000. The web app answers from the contract fixtures (see [Data in the web app](#data-in-the-web-app)), and without an identity provider you are signed in as the contract's example user; no Java or Docker needed. Once `apps/web/.env.local` has the identity provider's settings (`pnpm identity:setup` or `pnpm dev:all`), `pnpm dev` signs in with Zitadel ([docs/identity.md](docs/identity.md#web-app)).
 
 ### Full stack: one command
 
@@ -58,7 +58,7 @@ pnpm dev:all
 | PostgreSQL | `localhost:5432`, `openmetrics` / `openmetrics` |
 | ClickHouse | `localhost:8123` (HTTP), `localhost:9000` (native), `openmetrics` / `openmetrics` |
 
-The web app still answers from the contract fixtures until the backend implements the API; the backend applies the database migrations on startup.
+Sign in on the web app with a Zitadel account (register one on the hosted page; the verification code arrives in Mailpit). The web app still answers from the contract fixtures until it calls the backend's API; the backend applies the database migrations on startup.
 
 Ctrl+C stops the backend and the web app. The local services keep running, so the next start is fast; stop them with `pnpm stack:down` (add `-v` to the Compose command to also delete their data). `pnpm stack:up` starts only the local services. Ports, credentials and more: [deploy/README.md](deploy/README.md).
 
@@ -86,7 +86,7 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local services (Docker Compose) |
 | `pnpm identity:setup` | Configure the local Zitadel (project, OIDC client, login policy, branding) and write the client credentials to `apps/web/.env.local` ([docs/identity.md](docs/identity.md)) |
 | `pnpm build` | Create a production build (standalone output). Also regenerates `packages/api-client` if `contracts/openapi.yaml` changed |
-| `pnpm start` | Serve the production build |
+| `pnpm start` | Serve the production build (with the identity provider configured, also set `AUTH_TRUST_HOST=true`; see [docs/identity.md](docs/identity.md#web-app)) |
 | `pnpm lint` | Run ESLint, and Redocly on the OpenAPI contract |
 | `pnpm typecheck` | Generate route types and type-check |
 | `pnpm test` | Run unit and component tests (Vitest + Testing Library) and the contract checks; use `pnpm --filter @openmetrics/web test:watch` for watch mode |
@@ -117,12 +117,12 @@ Playwright starts the server on port 3100 (`E2E_PORT` to change it) or reuses on
 
 Pages load their data on the server through `apps/web/src/lib/data`, which calls the backend with the client generated from `contracts/openapi.yaml` and maps the responses to component props.
 
-Until the backend exists, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and `src/instrumentation.ts` then starts the handlers in `src/mocks`:
+Until the backend exists, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and the data layer then answers from the handlers in `src/mocks` (`src/mocks/fetch.ts`; it is handed to the API client rather than patching the global `fetch`, which `next dev` resets when it reloads server code):
 
 - every operation of the contract has a handler that returns the contract's example response (generated into `@openmetrics/api-client`);
 - `src/mocks/seeds.ts` replaces the examples the Phase 1 pages show with richer prototype data, in the same contract types.
 
-Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use a real backend, start the web app without `API_MOCKING` and with `BACKEND_URL`, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev`.
+Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use a real backend, start the web app without `API_MOCKING` and with `BACKEND_URL`, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev` (the backend answers 401 until the web app sends the user's access token, #37).
 
 Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 
@@ -165,6 +165,11 @@ docs/             Architecture, metric glossary (metrics.md), ADRs and other doc
 ```
 apps/web/src/
   app/                 Routes (App Router)
+    (app)/             Dashboard pages, with sidebar and top bar; signed-in users only
+    (auth)/login/      Sign-in page
+    api/auth/          Auth.js endpoints (OIDC callback, sign-out, session)
+  auth.ts              Auth.js configuration
+  proxy.ts             Route protection and token refresh
   components/
     common/            Shared building blocks (panels, charts, providers)
     layout/            Sidebar and top bar
@@ -172,6 +177,8 @@ apps/web/src/
     settings/, developers/, billing/   Page-specific components
     ui/                shadcn/ui components
   lib/
+    auth/              Sign-in mode, session cookie, token refresh, sign-in and sign-out actions
+    data/              Data access layer (typed, from the contract)
     messages.ts        All user-facing strings and formatters
     dashboard-data.ts  Mock data for the dashboard
     app-data.ts        Mock data for the other pages

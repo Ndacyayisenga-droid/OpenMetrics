@@ -1,4 +1,5 @@
 import type { operations, Schemas } from "@openmetrics/api-client";
+import { connection } from "next/server";
 import { createApiSource } from "@/lib/data/api-source";
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]["parameters"]["query"]>;
@@ -29,10 +30,25 @@ let source: DataSource | undefined;
 
 /**
  * The data source: the backend at `BACKEND_URL` through the client generated from the contract.
- * With API_MOCKING=enabled (pnpm dev) and in tests, MSW answers these requests with the contract
- * fixtures in src/mocks.
+ * With API_MOCKING=enabled (pnpm dev) the MSW handlers in src/mocks answer with the contract fixtures
+ * (src/mocks/fetch.ts); in tests the MSW server does (vitest.setup.ts).
  */
 export async function getDataSource(): Promise<DataSource> {
-  source ??= createApiSource({ baseUrl: process.env.BACKEND_URL ?? "http://localhost:8080" });
+  if (!source) {
+    const baseUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
+    source = createApiSource({ baseUrl, fetch: process.env.API_MOCKING === "enabled" ? await mockedFetch() : undefined });
+  }
   return source;
+}
+
+/**
+ * The mock answers like the backend would: per request. `connection()` tells Next.js so, as a real
+ * `fetch` does by itself; without it Next.js refuses the random request id MSW makes while prerendering.
+ */
+async function mockedFetch(): Promise<(request: Request) => Promise<Response>> {
+  const { mockFetch } = await import("@/mocks/fetch");
+  return async (request) => {
+    await connection();
+    return mockFetch(request);
+  };
 }
