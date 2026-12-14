@@ -42,7 +42,7 @@ The web app is the BFF ([ADR 002](adr/002-nextjs-bff.md)): Auth.js signs users i
 | Route protection and refresh | `apps/web/src/proxy.ts` | Sends signed-out users to `/login?callbackUrl=…`; refreshes the access token 60 s before it expires and stores the new cookie |
 | Sign-in page | `/login` (`app/(auth)/login`) | One button that starts the sign-in on Zitadel's hosted page; explains an expired session |
 | Sign-out | account menu in the top bar | Deletes the cookie, revokes the refresh token, and ends the Zitadel session (`end_session` with `id_token_hint`), then returns to `/login` |
-| Access token for the backend | `getAccessToken()` in `src/lib/auth/session.ts` | Server only; used by the API client wrapper |
+| Access token for the backend | `getAccessToken()` in `src/lib/auth/session.ts` | Server only; the API client wrapper (`src/lib/api/backend.ts`) sends it with every backend call, and a 401 from the backend sends the user to sign in again |
 
 **Why the refresh happens in the proxy:** Zitadel rotates refresh tokens, and a used refresh token is rejected. The proxy is the only place that can both store the new cookie and pass the new token to the page rendered in the same request, and parallel requests share one refresh. With several web app instances behind a load balancer, two instances could still refresh the same session at once and sign the user out; route a session to one instance or add a shared lock when the web app is scaled out.
 

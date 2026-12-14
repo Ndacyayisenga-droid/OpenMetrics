@@ -115,14 +115,22 @@ Playwright starts the server on port 3100 (`E2E_PORT` to change it) or reuses on
 
 ## Data in the web app
 
-Pages load their data on the server through `apps/web/src/lib/data`, which calls the backend with the client generated from `contracts/openapi.yaml` and maps the responses to component props.
+Pages load their data on the server through `apps/web/src/lib/data`, which calls the backend with the client generated from `contracts/openapi.yaml` and maps the responses to component props. Data belongs to the signed-in user, so it is loaded per request; a build never calls the backend.
 
-Until the backend exists, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and the data layer then answers from the handlers in `src/mocks` (`src/mocks/fetch.ts`; it is handed to the API client rather than patching the global `fetch`, which `next dev` resets when it reloads server code):
+Every call goes through one wrapper, `src/lib/api/backend.ts`:
+
+- it sends the signed-in user's access token (from the session cookie, on the server only) to the backend at `BACKEND_URL`. `BACKEND_URL` is read at request time, so it is a runtime setting of the server, not a build argument; it defaults to `http://localhost:8080` in development, and a production server without it refuses to load data;
+- it logs every failed call on the server: method, the contract's path (without ids), status, reason code, title, detail, request id and the number of field errors. Problem details never carry submitted values, and tokens are never logged;
+- it turns failures into errors the error page can explain: the reason code picks the message (no access, not found, too many requests, query too large, temporarily unavailable, otherwise the general one), and the backend's request id is shown as the reference for support. Neither the error message nor a stack trace reaches the browser. A 401 means the backend refused the token, so the user is sent to sign in again.
+
+Requests that can change something (server actions, route handlers) must come from this site: `src/proxy.ts` refuses cross-site POST, PUT, PATCH and DELETE requests (`src/lib/csrf.ts`), on top of the `SameSite=Lax` session cookie and Next.js's own check of server actions.
+
+Until the backend exists, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and the data layer then answers from the handlers in `src/mocks` (`src/mocks/fetch.ts`; it is handed to the API client rather than patching the global `fetch`, which `next dev` resets when it reloads server code), through the same wrapper:
 
 - every operation of the contract has a handler that returns the contract's example response (generated into `@openmetrics/api-client`);
 - `src/mocks/seeds.ts` replaces the examples the Phase 1 pages show with richer prototype data, in the same contract types.
 
-Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use a real backend, start the web app without `API_MOCKING` and with `BACKEND_URL`, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev` (the backend answers 401 until the web app sends the user's access token, #37).
+Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use the real backend, start the web app without `API_MOCKING`, signed in with Zitadel, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev` next to `pnpm dev:all`'s backend. Until the backend serves the organizations and sites (#38 and later), the pages then show an error.
 
 Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 

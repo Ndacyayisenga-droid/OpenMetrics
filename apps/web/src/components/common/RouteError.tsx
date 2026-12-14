@@ -6,6 +6,7 @@ import { RotateCw, TriangleAlert } from "lucide-react";
 import { PageShell } from "@/components/common/PageHeader";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { apiErrorMessages, parseApiErrorDigest } from "@/lib/api/errors";
 import { t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -24,11 +25,16 @@ function digestOf(error: unknown): string | undefined {
 
 /**
  * Friendly error state for a route, shown by `error.tsx`. It never shows the
- * error message itself (it may contain internal details), only the digest,
- * which support can match against the server logs.
+ * error message itself (it may contain internal details). A failed backend call
+ * (src/lib/api/backend.ts) gets the message for its reason code and shows the
+ * request id; any other error shows the digest. Support matches either against
+ * the server logs.
  */
 export function RouteError({ error, retry }: RouteErrorProps) {
   const digest = digestOf(error);
+  const apiError = parseApiErrorDigest(digest);
+  const messages = apiErrorMessages(apiError?.code ?? "");
+  const reference = apiError?.reference ?? digest;
 
   useEffect(() => {
     // Replaced by the error-tracking service in Phase 1.
@@ -41,11 +47,11 @@ export function RouteError({ error, retry }: RouteErrorProps) {
         <span className="grid size-11 place-items-center rounded-full bg-red-50 text-red-600">
           <TriangleAlert className="size-5" strokeWidth={1.75} aria-hidden />
         </span>
-        <h1 className="text-lg font-medium">{t("error.title")}</h1>
-        <p className="max-w-md text-sm text-muted-foreground">{t("error.text")}</p>
-        {digest && (
+        <h1 className="text-lg font-medium">{t(messages.title)}</h1>
+        <p className="max-w-md text-sm text-muted-foreground">{t(messages.text)}</p>
+        {reference && (
           <p className="font-mono text-xs text-muted-foreground">
-            {t("error.reference", { digest })}
+            {t("error.reference", { digest: reference })}
           </p>
         )}
         <div className="mt-2 flex flex-wrap justify-center gap-2">

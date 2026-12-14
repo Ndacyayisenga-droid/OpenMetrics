@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createApiClient } from "@openmetrics/api-client";
 import { createApiSource } from "@/lib/data/api-source";
 
 const json = (body: unknown) => Response.json(body);
@@ -12,7 +13,7 @@ describe("createApiSource", () => {
         ? json({ data: [site("b")], next_cursor: null })
         : json({ data: [site("a")], next_cursor: "page-2" });
     });
-    const source = createApiSource({ baseUrl: "http://backend.test", fetch });
+    const source = createApiSource(createApiClient({ baseUrl: "http://backend.test", fetch }));
 
     const sites = await source.listSites("org-1");
 
@@ -25,7 +26,7 @@ describe("createApiSource", () => {
 
   it("sends stats queries as the contract defines them", async () => {
     const fetch = vi.fn<(request: Request) => Promise<Response>>(async () => json({}));
-    const source = createApiSource({ baseUrl: "http://backend.test", fetch });
+    const source = createApiSource(createApiClient({ baseUrl: "http://backend.test", fetch }));
 
     await source.getAggregate("site-1", { range: "custom", from: "2026-11-02", to: "2026-12-01" });
     await source.getBreakdown("site-1", { range: "30d", dimension: "country", limit: 100 });
@@ -36,16 +37,17 @@ describe("createApiSource", () => {
     expect(Object.fromEntries(urls[1].searchParams)).toEqual({ range: "30d", dimension: "country", limit: "100" });
   });
 
-  it("throws ApiError for problem-details responses", async () => {
+  it("throws ApiError for problem-details responses, through callBackend", async () => {
     const problem = {
-      type: "https://docs.open-metrics.com/problems/unauthenticated",
-      title: "Authentication required",
-      status: 401,
-      code: "unauthenticated",
+      type: "https://docs.open-metrics.com/problems/forbidden",
+      title: "Not allowed",
+      status: 403,
+      code: "forbidden",
+      request_id: "req-1",
     };
-    const fetch = vi.fn(async () => new Response(JSON.stringify(problem), { status: 401, headers: { "Content-Type": "application/problem+json" } }));
-    const source = createApiSource({ baseUrl: "http://backend.test", fetch });
+    const fetch = vi.fn(async () => new Response(JSON.stringify(problem), { status: 403, headers: { "Content-Type": "application/problem+json" } }));
+    const source = createApiSource(createApiClient({ baseUrl: "http://backend.test", fetch }));
 
-    await expect(source.getMe()).rejects.toMatchObject({ name: "ApiError", status: 401, code: "unauthenticated" });
+    await expect(source.getMe()).rejects.toMatchObject({ name: "ApiError", status: 403, code: "forbidden", digest: "om-api:forbidden:req-1" });
   });
 });

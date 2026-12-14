@@ -12,6 +12,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // At the start of a run every worker opens a page on a cold server, and each page prefetches all
+  // sidebar links. A sign-in or sign-out (a server action and a redirect) then waits behind those
+  // renders for longer than the default 5 s, although it takes milliseconds on its own.
+  expect: { timeout: 15_000 },
   reporter: process.env.CI
     ? [["github"], ["list"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],

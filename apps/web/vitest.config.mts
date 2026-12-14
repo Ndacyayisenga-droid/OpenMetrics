@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
+    // The data layer answers from the mock handlers, as in `pnpm dev`; src/lib/api has its own tests for the real backend.
+    env: { API_MOCKING: "enabled" },
     exclude: [...configDefaults.exclude, ".next/**", "e2e/**"],
   },
 });

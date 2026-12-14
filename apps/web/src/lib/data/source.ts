@@ -1,5 +1,6 @@
 import type { operations, Schemas } from "@openmetrics/api-client";
 import { connection } from "next/server";
+import { backendUrl, createBackendClient } from "@/lib/api/backend";
 import { createApiSource } from "@/lib/data/api-source";
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]["parameters"]["query"]>;
@@ -29,26 +30,28 @@ export interface DataSource {
 let source: DataSource | undefined;
 
 /**
- * The data source: the backend at `BACKEND_URL` through the client generated from the contract.
- * With API_MOCKING=enabled (pnpm dev) the MSW handlers in src/mocks answer with the contract fixtures
- * (src/mocks/fetch.ts); in tests the MSW server does (vitest.setup.ts).
+ * The data source: the backend at `BACKEND_URL` with the signed-in user's access token, through the
+ * client generated from the contract. With API_MOCKING=enabled (`pnpm dev`, `pnpm start`, the tests)
+ * the MSW handlers in src/mocks answer instead (src/mocks/fetch.ts). Both go through the same client
+ * wrapper (src/lib/api/backend.ts), so logging and error handling are the same.
+ *
+ * Data belongs to the signed-in user, so it is loaded per request: `connection()` tells Next.js, so a
+ * build never reads `BACKEND_URL` or calls the backend, and the mock's random request id is allowed.
  */
 export async function getDataSource(): Promise<DataSource> {
+  await connection();
   if (!source) {
-    const baseUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
-    source = createApiSource({ baseUrl, fetch: process.env.API_MOCKING === "enabled" ? await mockedFetch() : undefined });
+    const client =
+      process.env.API_MOCKING === "enabled"
+        ? createBackendClient({ baseUrl: "http://api.mock", fetch: (await import("@/mocks/fetch")).mockFetch })
+        : createBackendClient({ baseUrl: backendUrl(), getAccessToken: accessToken });
+    source = createApiSource(client);
   }
   return source;
 }
 
-/**
- * The mock answers like the backend would: per request. `connection()` tells Next.js so, as a real
- * `fetch` does by itself; without it Next.js refuses the random request id MSW makes while prerendering.
- */
-async function mockedFetch(): Promise<(request: Request) => Promise<Response>> {
-  const { mockFetch } = await import("@/mocks/fetch");
-  return async (request) => {
-    await connection();
-    return mockFetch(request);
-  };
+/** The signed-in user's access token, read from the session cookie of the current request. */
+async function accessToken(): Promise<string | undefined> {
+  const { getAccessToken } = await import("@/lib/auth/session");
+  return (await getAccessToken()) ?? undefined;
 }
