@@ -1,0 +1,4 @@
+# Zitadel's single origin for deployments (deploy/docker-compose.staging.yml): Caddy with the same
+# Caddyfile as the local stack, baked in, so the deployment needs no bind mount.
+FROM caddy:2.11.9-alpine
+COPY Caddyfile /etc/caddy/Caddyfile

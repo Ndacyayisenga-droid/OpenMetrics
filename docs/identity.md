@@ -5,6 +5,7 @@ Open Metrics signs users in through **Zitadel** with standard OIDC ([ADR 010](ad
 | Environment | Zitadel | Set up by |
 | --- | --- | --- |
 | Local development and CI | Container in `deploy/docker-compose.yml`, at http://localhost:8081 | `pnpm identity:setup` (also run by `pnpm dev:all` and by the CI stack job) |
+| Staging | Container in `deploy/docker-compose.staging.yml`, at https://auth.staging.open-metrics.com | The `zitadel-setup` service on every deployment ([staging.md](staging.md)) |
 | Cloud | Managed Zitadel instance | The same script against the cloud instance, plus the one-off console steps below. **Not set up yet** |
 
 ## What is configured

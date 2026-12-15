@@ -1,0 +1,233 @@
+# Staging: the whole stack on one server behind Coolify's proxy (TLS and routing by domain).
+#
+# Coolify deploys this file from Git (build pack "Docker Compose") and routes the domains to the
+# services: web → https://staging.open-metrics.com, backend → https://api.staging.open-metrics.com,
+# zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com, each on
+# the port its `expose` names (Coolify routes to the first one). No port is published. The secrets have no defaults: set them in Coolify's environment variables.
+# The services and versions match the local stack (deploy/docker-compose.yml), except ClickHouse, which runs in
+# ClickHouse Cloud (CLICKHOUSE_URL); docs/staging.md explains the setup.
+#
+# Paths are relative to the repository root, where Coolify runs Docker Compose. To check the file locally:
+#   docker compose --project-directory . -f deploy/docker-compose.staging.yml config
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openmetrics
+      POSTGRES_USER: openmetrics
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openmetrics -d openmetrics"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Zitadel v4 as in the local stack, at its public HTTPS origin. The first start creates its database
+  # role and database with the PostgreSQL admin login, initialises the instance, and writes the login
+  # UI's and the setup user's tokens to the zitadel-bootstrap volume.
+  zitadel-api:
+    image: ghcr.io/zitadel/zitadel:v4.22.0
+    restart: unless-stopped
+    user: "0"
+    command: start-from-init --masterkeyFromEnv
+    environment:
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY}
+      ZITADEL_PORT: 8080
+      ZITADEL_EXTERNALDOMAIN: ${AUTH_DOMAIN:-auth.staging.open-metrics.com}
+      ZITADEL_EXTERNALPORT: 443
+      ZITADEL_EXTERNALSECURE: "true"
+      ZITADEL_TLS_ENABLED: "false"
+      ZITADEL_DATABASE_POSTGRES_HOST: postgres
+      ZITADEL_DATABASE_POSTGRES_PORT: 5432
+      ZITADEL_DATABASE_POSTGRES_DATABASE: zitadel
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: zitadel
+      ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ${ZITADEL_DB_PASSWORD}
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: openmetrics
+      ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_ADMIN_EXISTINGDATABASE: openmetrics
+
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: OpenMetrics
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_EMAIL_ADDRESS: ${ZITADEL_ADMIN_EMAIL}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_EMAIL_VERIFIED: "true"
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      ZITADEL_FIRSTINSTANCE_LOGINCLIENTPATPATH: /zitadel/bootstrap/login-client.pat
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Automatically Initialized IAM_LOGIN_CLIENT
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel/bootstrap/setup.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: openmetrics-setup
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: OpenMetrics setup
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}/ui/v2/login/
+      ZITADEL_OIDC_DEFAULTLOGINURLV2: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}/ui/v2/login/login?authRequest=
+      ZITADEL_OIDC_DEFAULTLOGOUTURLV2: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}/ui/v2/login/logout?post_logout_redirect=
+      ZITADEL_SAML_DEFAULTLOGINURLV2: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}/ui/v2/login/login?samlRequest=
+
+      # Emails (verification codes, password reset) are caught by Mailpit; staging sends no real email.
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_HOST: mailpit:1025
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_USER: ""
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_PASSWORD: ""
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_TLS: "false"
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_FROM: noreply@open-metrics.com
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_FROMNAME: Open Metrics (staging)
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/zitadel", "ready"]
+      interval: 5s
+      timeout: 30s
+      retries: 60
+      start_period: 30s
+
+  zitadel-login:
+    image: ghcr.io/zitadel/zitadel-login:v4.22.0
+    restart: unless-stopped
+    user: "0"
+    environment:
+      ZITADEL_API_URL: http://zitadel-api:8080
+      NEXT_PUBLIC_BASE_PATH: /ui/v2/login
+      ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
+      ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_LOGIN_COOKIE_SECRET}
+      CUSTOM_REQUEST_HEADERS: Host:${AUTH_DOMAIN:-auth.staging.open-metrics.com},X-Forwarded-Proto:https
+      EMAIL_VERIFICATION: "true"
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+    depends_on:
+      zitadel-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "node /app/healthcheck.mjs http://localhost:3000/ui/v2/login/healthy"]
+      interval: 5s
+      timeout: 30s
+      retries: 30
+      start_period: 15s
+
+  # One origin for Zitadel: /ui/v2/login goes to the login UI, everything else to the API.
+  zitadel-proxy:
+    build:
+      context: deploy/zitadel
+      dockerfile: Dockerfile.proxy
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      zitadel-api:
+        condition: service_healthy
+      zitadel-login:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/ui/v2/login/healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Configures Zitadel for Open Metrics (deploy/zitadel/setup.mjs) at its public URL, then exits. Writes
+  # the web app's settings (client ID and secret, project ID, AUTH_SECRET) to the bootstrap volume,
+  # which the web app and the backend read when they start. Idempotent; it runs on every deployment.
+  zitadel-setup:
+    build:
+      context: deploy/zitadel
+      dockerfile: Dockerfile.setup
+    restart: "no"
+    exclude_from_hc: true
+    environment:
+      ZITADEL_URL: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}
+      WEB_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
+      EXTRA_WEB_URLS: ""
+      ENV_FILE: /zitadel/bootstrap/web.env
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap
+    depends_on:
+      zitadel-proxy:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: .
+      dockerfile: services/backend/Dockerfile
+    restart: unless-stopped
+    expose: ["8080"]
+    environment:
+      OPENMETRICS_ROLE: all
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openmetrics
+      SPRING_DATASOURCE_USERNAME: openmetrics
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      # ClickHouse Cloud: the staging server's CPU lacks SSE4.2, so ClickHouse cannot run on it.
+      OPENMETRICS_CLICKHOUSE_URL: ${CLICKHOUSE_URL}
+      OPENMETRICS_CLICKHOUSE_USERNAME: ${CLICKHOUSE_USERNAME}
+      OPENMETRICS_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      OPENMETRICS_IDENTITY_ISSUER: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}
+    # The API audience is the Zitadel project ID, which zitadel-setup writes to the bootstrap volume.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        export OPENMETRICS_IDENTITY_AUDIENCE="$$(sed -n 's/^AUTH_ZITADEL_PROJECT_ID=//p' /zitadel/bootstrap/web.env)"
+        && exec java -XX:MaxRAMPercentage=75 --enable-native-access=ALL-UNNAMED org.springframework.boot.loader.launch.JarLauncher
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zitadel-setup:
+        condition: service_completed_successfully
+
+  # Signs in with Zitadel. API_MOCKING=enabled (the default until the backend serves the organizations
+  # and sites) keeps the pages on the contract fixtures; set it empty to use the backend.
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    expose: ["3000"]
+    environment:
+      AUTH_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
+      BACKEND_URL: http://backend:8080
+      API_MOCKING: ${API_MOCKING:-enabled}
+    # The identity provider settings and AUTH_SECRET come from zitadel-setup (bootstrap volume).
+    command: ["sh", "-c", "set -a && . /zitadel/bootstrap/web.env && set +a && exec node apps/web/server.js"]
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+    depends_on:
+      zitadel-setup:
+        condition: service_completed_successfully
+      backend:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    expose: ["8025"]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+      # The web UI shows verification codes: basic auth, "user:password".
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH}
+    volumes:
+      - mailpit-data:/data
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:
+  zitadel-bootstrap:
+  mailpit-data:

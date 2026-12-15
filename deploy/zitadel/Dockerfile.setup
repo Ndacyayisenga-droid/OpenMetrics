@@ -1,0 +1,6 @@
+# Runs deploy/zitadel/setup.mjs inside a deployment (deploy/docker-compose.staging.yml): it reads the
+# instance owner's token from the bootstrap volume and writes the web app's settings to ENV_FILE there.
+FROM node:24-alpine
+COPY setup.mjs /app/setup.mjs
+# Retries until Zitadel answers at its public URL (the certificate may still be issued on the first start).
+CMD ["sh", "-c", "for attempt in $(seq 60); do ZITADEL_SETUP_TOKEN=\"$(cat /zitadel/bootstrap/setup.pat 2>/dev/null)\" node /app/setup.mjs && chmod 644 \"$ENV_FILE\" && exit 0; sleep 10; done; exit 1"]
