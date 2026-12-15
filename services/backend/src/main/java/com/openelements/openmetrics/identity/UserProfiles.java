@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +21,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -30,6 +33,8 @@ import org.springframework.web.client.RestClientException;
  * the identity provider's userinfo endpoint (email, name, locale); afterwards the stored profile is used and
  * refreshed from the provider once {@link IdentityProperties#profileRefreshInterval()} has passed, so a changed
  * email or name reaches Open Metrics. Accounts whose email address is not verified are refused.
+ *
+ * <p>Creating a profile publishes {@link UserProfileCreated} in the same transaction.
  */
 @Service
 public class UserProfiles {
@@ -51,12 +56,20 @@ public class UserProfiles {
 
     private final JdbcTemplate jdbc;
 
+    private final TransactionTemplate transaction;
+
+    private final ApplicationEventPublisher events;
+
     private final RestClient restClient;
 
     private final IdentityProperties properties;
 
-    UserProfiles(final JdbcTemplate jdbc, final IdentityProperties properties) {
+    UserProfiles(final JdbcTemplate jdbc, final PlatformTransactionManager transactionManager,
+            final ApplicationEventPublisher events, final IdentityProperties properties) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
+        this.transaction = new TransactionTemplate(
+                Objects.requireNonNull(transactionManager, "transactionManager must not be null"));
+        this.events = Objects.requireNonNull(events, "events must not be null");
         final SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(USERINFO_TIMEOUT);
         requestFactory.setReadTimeout(USERINFO_TIMEOUT);
@@ -135,16 +148,25 @@ public class UserProfiles {
     }
 
     // Email and name follow the provider; the locale is taken only when the profile is created, because the user
-    // chooses the dashboard language in Open Metrics later.
+    // chooses the dashboard language in Open Metrics later. `xmax = 0` is true for a row this statement inserted
+    // and false for one it updated, so of two concurrent first requests only one announces the new user.
     private UserProfile upsert(final String issuer, final String subject, final String email,
             final @Nullable String displayName, final String locale) {
-        return Objects.requireNonNull(jdbc.queryForObject("""
-                INSERT INTO users (idp_issuer, idp_subject, email, display_name, locale)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (idp_issuer, idp_subject)
-                DO UPDATE SET email = excluded.email, display_name = excluded.display_name
-                RETURNING id, email, display_name, locale, created_at, updated_at
-                """, STORED, issuer, subject, email, displayName, locale)).profile();
+        return Objects.requireNonNull(transaction.execute(status -> {
+            final Upserted upserted = Objects.requireNonNull(jdbc.queryForObject("""
+                    INSERT INTO users (idp_issuer, idp_subject, email, display_name, locale)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT (idp_issuer, idp_subject)
+                    DO UPDATE SET email = excluded.email, display_name = excluded.display_name
+                    RETURNING id, email, display_name, locale, created_at, updated_at, xmax = 0 AS inserted
+                    """, (row, rowNumber) -> new Upserted(stored(row, rowNumber).profile(), row.getBoolean("inserted")),
+                    issuer, subject, email, displayName, locale));
+            if (upserted.inserted()) {
+                final UserProfile profile = upserted.profile();
+                events.publishEvent(new UserProfileCreated(profile.id(), profile.email(), profile.displayName()));
+            }
+            return upserted.profile();
+        }));
     }
 
     private static @Nullable String text(final @Nullable Object value, final int maxLength) {
@@ -173,5 +195,8 @@ public class UserProfiles {
     }
 
     private record StoredProfile(UserProfile profile, Instant updatedAt) {
+    }
+
+    private record Upserted(UserProfile profile, boolean inserted) {
     }
 }

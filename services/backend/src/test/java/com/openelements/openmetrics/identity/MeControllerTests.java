@@ -79,9 +79,13 @@ class MeControllerTests {
             subject = "user-" + UUID.randomUUID();
         }
 
-        /** The requests commit their users, and other integration tests share the database. */
+        /** The requests commit their users and personal organizations, and other integration tests share the database. */
         @AfterEach
         void deleteUsers() {
+            jdbc.update("""
+                    DELETE FROM organizations WHERE id IN (
+                        SELECT m.organization_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.idp_issuer = ?)
+                    """, TestIdentityProvider.ISSUER);
             jdbc.update("DELETE FROM users WHERE idp_issuer = ?", TestIdentityProvider.ISSUER);
         }
 

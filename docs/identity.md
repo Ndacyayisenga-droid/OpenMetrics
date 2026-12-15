@@ -72,6 +72,8 @@ The backend is an OIDC resource server for `/api/**` (`identity/IdentitySecurity
 
 The user is identified by the token's `iss` and `sub` (`users.idp_issuer`, `users.idp_subject`). On the first request the backend calls userinfo with the token and creates the profile; the locale is taken from the provider only then, because users choose the dashboard language in Open Metrics later. If userinfo fails when a stored profile exists, the stored profile is used; without one, the request gets `503 service_unavailable`.
 
+**Organizations:** creating the profile also creates the user's **personal organization**, in the same transaction, named after the user and with the user as `owner` (in Phase 1 every user has exactly one). Memberships and roles in PostgreSQL decide what the user may do: the `organizations` module's `Authorization` checks them before any data access. A user who is not a member of an organization gets `404`, never `403`, so organizations of others cannot be discovered.
+
 **Email verification is enforced by the backend too:** if userinfo does not report `email_verified: true`, the request gets `403 forbidden`. The hosted login already requires verification; the backend check covers a login configuration that does not.
 
 ## Local setup
