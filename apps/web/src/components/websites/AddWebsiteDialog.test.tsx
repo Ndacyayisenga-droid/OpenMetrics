@@ -8,6 +8,19 @@ import { Button } from "@/components/ui/button";
 const actions = vi.hoisted(() => ({ addWebsite: vi.fn(), removeWebsite: vi.fn() }));
 vi.mock("@/lib/data/site-actions", () => actions);
 
+// Lets a test make the URL update never finish, as a slow server refresh does with `shallow: false`.
+const url = vi.hoisted(() => ({ neverSettles: false }));
+vi.mock("nuqs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("nuqs")>();
+  return {
+    ...actual,
+    useQueryState: ((...args: Parameters<typeof actual.useQueryState>) => {
+      const [value, setValue] = actual.useQueryState(...args);
+      return [value, url.neverSettles ? () => new Promise(() => {}) : setValue];
+    }) as typeof actual.useQueryState,
+  };
+});
+
 function renderDialog(onUrlUpdate?: OnUrlUpdateFunction) {
   render(
     <NuqsTestingAdapter onUrlUpdate={onUrlUpdate}>
@@ -24,7 +37,10 @@ async function fillAndSubmit(domain: string, name?: string) {
 }
 
 describe("AddWebsiteDialog", () => {
-  beforeEach(() => actions.addWebsite.mockReset());
+  beforeEach(() => {
+    actions.addWebsite.mockReset();
+    url.neverSettles = false;
+  });
 
   it("normalises a pasted address to its hostname", () => {
     expect(normalise("  HTTPS://Shop.Example.com/path?x=1 ")).toBe("shop.example.com");
@@ -50,6 +66,22 @@ describe("AddWebsiteDialog", () => {
     await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("site")).toBe("new-site");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens again at once after adding, while the page's data still reloads", async () => {
+    // GIVEN a URL update that has not finished (a slow server refresh)
+    actions.addWebsite.mockResolvedValue({ ok: true, siteId: "new-site" });
+    url.neverSettles = true;
+    renderDialog();
+    await fillAndSubmit("shop.example.com");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    // THEN
+    expect(await screen.findByRole("dialog", { name: "Add a website" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Website" })).toBeEnabled();
   });
 
   it("checks the domain before sending it", async () => {
