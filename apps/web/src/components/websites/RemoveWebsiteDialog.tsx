@@ -47,7 +47,8 @@ export function RemoveWebsiteDialog({
         return;
       }
       onOpenChange(false);
-      if (selected === site.id) await setSelected(null);
+      // Not awaited, so the transition ends now (see AddWebsiteDialog).
+      if (selected === site.id) void setSelected(null);
     });
   }
 
@@ -55,7 +56,7 @@ export function RemoveWebsiteDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
+        if (pending && !next) return;
         if (!next) {
           setError(null);
           idempotencyKey.current = null;

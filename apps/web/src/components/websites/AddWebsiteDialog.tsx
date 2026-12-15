@@ -99,7 +99,9 @@ export function AddWebsiteDialog({ trigger, existing }: { trigger: ReactElement;
       }
       reset();
       setOpen(false);
-      await setSite(result.siteId);
+      // Not awaited: with `shallow: false` it resolves only once the page's data has reloaded, and until
+      // then the transition would stay pending and the dialog could not be opened again.
+      void setSite(result.siteId);
     });
   }
 
@@ -110,7 +112,8 @@ export function AddWebsiteDialog({ trigger, existing }: { trigger: ReactElement;
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
+        // While saving, the dialog stays open so the result can be shown.
+        if (pending && !next) return;
         setOpen(next);
         if (!next) reset();
       }}
