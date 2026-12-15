@@ -14,7 +14,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,8 +49,18 @@ class RoleWiringTests {
     static class Infrastructure {
 
         @Bean
-        JdbcTemplate jdbcTemplate() {
-            return new JdbcTemplate(new SimpleDriverDataSource());
+        SimpleDriverDataSource dataSource() {
+            return new SimpleDriverDataSource();
+        }
+
+        @Bean
+        JdbcTemplate jdbcTemplate(final SimpleDriverDataSource dataSource) {
+            return new JdbcTemplate(dataSource);
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManager(final SimpleDriverDataSource dataSource) {
+            return new DataSourceTransactionManager(dataSource);
         }
 
         @Bean

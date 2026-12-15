@@ -34,11 +34,11 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Userinfo answers per subject with the claims registered by {@link #userinfo(String, Map)}, or with
  * {@code 500} for subjects registered with {@link #failUserinfo(String)}.
  */
-final class TestIdentityProvider {
+public final class TestIdentityProvider {
 
-    static final String ISSUER = "https://issuer.test";
+    public static final String ISSUER = "https://issuer.test";
 
-    static final String AUDIENCE = "project-under-test";
+    public static final String AUDIENCE = "project-under-test";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -50,7 +50,7 @@ final class TestIdentityProvider {
 
     private final Map<String, AtomicInteger> userinfoCalls = new ConcurrentHashMap<>();
 
-    TestIdentityProvider() {
+    public TestIdentityProvider() {
         try {
             key = new RSAKeyGenerator(2048).keyID("test-key").generate();
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -66,12 +66,12 @@ final class TestIdentityProvider {
     }
 
     /** The base URL of the server. */
-    String url() {
+    public String url() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
     /** Registers the userinfo claims of a subject. */
-    void userinfo(final String subject, final Map<String, Object> claims) {
+    public void userinfo(final String subject, final Map<String, Object> claims) {
         userinfo.put(subject, Map.copyOf(claims));
     }
 
@@ -86,7 +86,7 @@ final class TestIdentityProvider {
     }
 
     /** A valid access token for a subject. */
-    String token(final String subject) {
+    public String token(final String subject) {
         return token(subject, ISSUER, List.of("client-id", AUDIENCE), Duration.ofMinutes(5), key);
     }
 

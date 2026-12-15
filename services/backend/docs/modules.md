@@ -33,4 +33,6 @@ flowchart LR
     identity --> api
     ingest -. tracking-keys .-> sites
     ingest -. salts .-> privacy
+    organizations --> api
+    organizations --> identity
 ```
