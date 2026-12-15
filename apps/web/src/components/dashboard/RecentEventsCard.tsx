@@ -2,6 +2,7 @@ import { Activity, Check, Code, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
+import { SampleDataBadge } from "@/components/common/SampleData";
 import type { EventKind, RecentEvent } from "@/lib/data/types";
 import { t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
@@ -12,11 +13,17 @@ const kindStyle: Record<EventKind, { icon: LucideIcon; className: string }> = {
   custom: { icon: Code, className: "bg-violet-100 text-violet-600" },
 };
 
-export function RecentEventsCard({ events }: { events: readonly RecentEvent[] }) {
+/** `sample` marks the events as sample data, until the Explorer feed exists. */
+export function RecentEventsCard({ events, sample = false }: { events: readonly RecentEvent[]; sample?: boolean }) {
   return (
     <Panel
       title={t("events.title")}
-      action={<ViewAllLink href="/events" />}
+      action={
+        <span className="flex items-center gap-3">
+          {sample && <SampleDataBadge />}
+          <ViewAllLink href="/events" />
+        </span>
+      }
       className="fit:min-h-0"
       contentClassName="fit:min-h-0 fit:flex-1"
     >

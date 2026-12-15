@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CircleCheck, Sparkles, Zap } from "lucide-react";
 import { ChangeBadge, MetricCard } from "@/components/common/MetricCard";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
+import { SampleDataNotice } from "@/components/common/SampleData";
 import { EventBreakdown } from "@/components/events/EventBreakdown";
 import { EventExplorer } from "@/components/events/EventExplorer";
 import { EventsTrendCard } from "@/components/events/EventsTrendCard";
@@ -26,6 +27,8 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
         subtitle={t("eventsPage.subtitle")}
         actions={site && <SendTestEventButton site={toSiteOption(site).label} />}
       />
+      {/* TODO(P1-33, #63; P3-11, #118): remove once the page shows real events. */}
+      <SampleDataNotice />
 
       <section className="grid gap-5 md:grid-cols-3">
         <MetricCard

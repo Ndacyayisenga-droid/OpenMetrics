@@ -1,4 +1,7 @@
+import { SampleDataBadge } from "@/components/common/SampleData";
 import { t } from "@/lib/messages";
+
+// TODO(P1-48, #78): a status from monitoring; until then it is marked as sample data.
 
 export function StatusIndicator() {
   return (
@@ -18,6 +21,7 @@ export function StatusIndicator() {
           opacity="0.6"
         />
       </svg>
+      <SampleDataBadge className="ml-1" />
     </p>
   );
 }

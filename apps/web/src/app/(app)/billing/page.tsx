@@ -4,10 +4,12 @@ import { connection } from "next/server";
 import { ArrowRight, Check, CircleCheck, Crown, Plus } from "lucide-react";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
+import { SampleDataBadge } from "@/components/common/SampleData";
 import { UsageHistoryChart } from "@/components/billing/UsageHistoryChart";
 import { UsageRing } from "@/components/billing/UsageRing";
 import { Button } from "@/components/ui/button";
 import { billingPlan } from "@/lib/data/mock-only";
+import { getSites } from "@/lib/data/sites";
 import { getUsageSummary } from "@/lib/data/usage";
 import { formatCompact, formatCurrency, formatLongDate, t } from "@/lib/messages";
 
@@ -27,7 +29,7 @@ function UsageStat({ label, used, total }: { label: string; used: string; total:
 export default async function BillingPage() {
   // Usage depends on today's date, so this page renders per request.
   await connection();
-  const usage = await getUsageSummary(new Date());
+  const [usage, sites] = await Promise.all([getUsageSummary(new Date()), getSites()]);
   const billing = billingPlan;
   const eventsPct = usage.eventsUsed / billing.eventLimit;
 
@@ -45,7 +47,11 @@ export default async function BillingPage() {
       />
 
       <section className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[1fr_1.15fr_1.15fr]">
-        <Panel title={t("billingPage.currentPlan")} contentClassName="flex flex-1 flex-col">
+        <Panel
+          title={t("billingPage.currentPlan")}
+          action={<SampleDataBadge />}
+          contentClassName="flex flex-1 flex-col"
+        >
           <div className="flex items-center gap-2.5">
             <span className="grid size-7 place-items-center rounded-full bg-violet-100 text-violet-600">
               <Crown className="size-3.5" strokeWidth={2} aria-hidden />
@@ -83,7 +89,7 @@ export default async function BillingPage() {
               />
               <UsageStat
                 label={t("billingPage.websites")}
-                used={String(billing.websites.used)}
+                used={String(sites.length)}
                 total={String(billing.websites.limit)}
               />
             </div>
