@@ -214,6 +214,53 @@ class SiteRepository {
                 """, siteId);
     }
 
+    /**
+     * Returns the current tracking key of each of a site's environments, with the previous key while it still works.
+     *
+     * @param siteId the site
+     * @return the keys, sorted by environment
+     */
+    List<StoredTrackingKey> trackingKeys(final UUID siteId) {
+        return jdbc.query("""
+                SELECT e.name AS environment, k.key, k.created_at, p.key AS previous_key, p.expires_at AS previous_expires_at
+                FROM environments e
+                JOIN tracking_keys k ON k.environment_id = e.id AND k.expires_at IS NULL
+                LEFT JOIN LATERAL (SELECT key, expires_at FROM tracking_keys
+                                   WHERE environment_id = e.id AND expires_at > now()
+                                   ORDER BY expires_at DESC LIMIT 1) p ON true
+                WHERE e.site_id = ?
+                ORDER BY e.name
+                """, SiteRepository::trackingKey, siteId);
+    }
+
+    /**
+     * Replaces an environment's current tracking key. The previous key keeps working for the grace period; a key
+     * still in an earlier grace period stops working at once, so only one previous key exists. A locked site is
+     * expected ({@link #lock}).
+     *
+     * @param siteId the site
+     * @param environment the environment's name
+     * @param newKey the new key
+     * @param graceHours hours the previous key keeps working; 0 disables it at once
+     * @return the environment's keys after the rotation, or empty if the site has no such environment
+     */
+    Optional<StoredTrackingKey> rotateTrackingKey(final UUID siteId, final String environment, final String newKey,
+            final int graceHours) {
+        final Optional<UUID> environmentId = jdbc.queryForList(
+                "SELECT id FROM environments WHERE site_id = ? AND name = ?", UUID.class, siteId, environment)
+                .stream().findFirst();
+        environmentId.ifPresent(id -> {
+            jdbc.update("UPDATE tracking_keys SET expires_at = now() WHERE environment_id = ? AND expires_at > now()", id);
+            jdbc.update("""
+                    UPDATE tracking_keys SET expires_at = now() + make_interval(hours => ?)
+                    WHERE environment_id = ? AND expires_at IS NULL
+                    """, graceHours, id);
+            jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", id, newKey);
+        });
+        return environmentId.flatMap(id -> trackingKeys(siteId).stream()
+                .filter(key -> key.environment().equals(environment)).findFirst());
+    }
+
     private void touch(final UUID siteId) {
         jdbc.update("UPDATE sites SET updated_at = now() WHERE id = ?", siteId);
     }
@@ -264,6 +311,36 @@ class SiteRepository {
         StoredSite withHostnames(final List<String> newHostnames) {
             return new StoredSite(id, organizationId, name, timezone, newHostnames, createdAt, updatedAt);
         }
+    }
+
+    private static StoredTrackingKey trackingKey(final ResultSet row, final int rowNumber) throws SQLException {
+        final String previousKey = row.getString("previous_key");
+        return new StoredTrackingKey(
+                row.getString("environment"),
+                row.getString("key"),
+                row.getTimestamp("created_at").toInstant(),
+                previousKey == null ? null : new PreviousTrackingKey(previousKey,
+                        row.getTimestamp("previous_expires_at").toInstant()));
+    }
+
+    /**
+     * An environment's current tracking key.
+     *
+     * @param environment the environment's name
+     * @param key the current key
+     * @param createdAt when it was issued
+     * @param previousKey the key it replaced, while that still works; otherwise {@code null}
+     */
+    record StoredTrackingKey(String environment, String key, Instant createdAt, @Nullable PreviousTrackingKey previousKey) {
+    }
+
+    /**
+     * A replaced tracking key in its grace period.
+     *
+     * @param key the key
+     * @param expiresAt when it stops working
+     */
+    record PreviousTrackingKey(String key, Instant expiresAt) {
     }
 
     /**
