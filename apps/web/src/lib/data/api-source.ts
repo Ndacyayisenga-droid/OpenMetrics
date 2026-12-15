@@ -41,6 +41,21 @@ export function createApiSource(client: ApiClient): DataSource {
         ),
       ),
 
+    createSite: (organizationId, site, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/sites", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: site,
+        }),
+      ),
+
+    deleteSite: (siteId, idempotencyKey) =>
+      callBackend(
+        client.DELETE("/api/v1/sites/{site_id}", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      ),
+
     getInstallation: (siteId) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/installation", { params: { path: { site_id: siteId } } })),
 

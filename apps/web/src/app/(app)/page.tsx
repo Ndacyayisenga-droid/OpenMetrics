@@ -11,9 +11,11 @@ import { recentEvents } from "@/lib/data/mock-only";
 import { getCurrentSite } from "@/lib/data/sites";
 import { emptyDashboard, getDashboardData } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
+import { loadSiteParam } from "@/lib/search-params";
 
-export default async function DashboardPage() {
-  const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite()]);
+export default async function DashboardPage({ searchParams }: PageProps<"/">) {
+  const { site: selected } = await loadSiteParam(searchParams);
+  const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
   // TODO(P1-32, #62): take the range from the URL; the top bar's picker does not change it yet.
   const data = site ? await getDashboardData(site.id, "30d") : emptyDashboard;
 

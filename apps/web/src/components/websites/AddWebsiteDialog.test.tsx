@@ -1,0 +1,112 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AddWebsiteDialog, normalise } from "@/components/websites/AddWebsiteDialog";
+import { Button } from "@/components/ui/button";
+
+const actions = vi.hoisted(() => ({ addWebsite: vi.fn(), removeWebsite: vi.fn() }));
+vi.mock("@/lib/data/site-actions", () => actions);
+
+function renderDialog(onUrlUpdate?: OnUrlUpdateFunction) {
+  render(
+    <NuqsTestingAdapter onUrlUpdate={onUrlUpdate}>
+      <AddWebsiteDialog existing={["taken.example.com"]} trigger={<Button>Open</Button>} />
+    </NuqsTestingAdapter>,
+  );
+}
+
+async function fillAndSubmit(domain: string, name?: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Open" }));
+  await userEvent.type(await screen.findByLabelText("Domain"), domain);
+  if (name) await userEvent.type(screen.getByLabelText("Name"), name);
+  await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+}
+
+describe("AddWebsiteDialog", () => {
+  beforeEach(() => actions.addWebsite.mockReset());
+
+  it("normalises a pasted address to its hostname", () => {
+    expect(normalise("  HTTPS://Shop.Example.com/path?x=1 ")).toBe("shop.example.com");
+    expect(normalise("example.com.")).toBe("example.com");
+  });
+
+  it("creates the site with the domain as its name and the browser's timezone, then selects it", async () => {
+    // GIVEN
+    actions.addWebsite.mockResolvedValue({ ok: true, siteId: "new-site" });
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderDialog(onUrlUpdate);
+
+    // WHEN
+    await fillAndSubmit("https://Shop.Example.com/");
+
+    // THEN
+    expect(actions.addWebsite).toHaveBeenCalledWith({
+      name: "shop.example.com",
+      hostname: "shop.example.com",
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("site")).toBe("new-site");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("checks the domain before sending it", async () => {
+    // GIVEN
+    renderDialog();
+
+    // WHEN
+    await fillAndSubmit("not a domain");
+
+    // THEN
+    expect(screen.getByLabelText("Domain")).toHaveAccessibleDescription("Enter a valid domain, like example.com.");
+    expect(actions.addWebsite).not.toHaveBeenCalled();
+  });
+
+  it("refuses a domain the organization already uses", async () => {
+    // GIVEN
+    renderDialog();
+
+    // WHEN
+    await fillAndSubmit("taken.example.com");
+
+    // THEN
+    expect(screen.getByText("Another website of your organization already uses this domain.")).toBeInTheDocument();
+    expect(actions.addWebsite).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's field errors and sends a retry of the same input with the same key", async () => {
+    // GIVEN
+    actions.addWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed" });
+    actions.addWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: { hostname: "websitesPage.domainExists" } });
+    renderDialog();
+    await fillAndSubmit("shop.example.com", "Shop");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The website could not be added. Try again in a moment.");
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+
+    // THEN
+    expect(await screen.findByText("Another website of your organization already uses this domain.")).toBeInTheDocument();
+    const [first, retry] = actions.addWebsite.mock.calls.map(([input]) => input.idempotencyKey);
+    expect(retry).toBe(first);
+  });
+
+  it("sends changed input with a new key", async () => {
+    // GIVEN
+    actions.addWebsite.mockResolvedValue({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed" });
+    renderDialog();
+    await fillAndSubmit("shop.example.com");
+    await screen.findByRole("alert");
+
+    // WHEN
+    await userEvent.type(screen.getByLabelText("Name"), "Shop");
+    await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+
+    // THEN
+    await vi.waitFor(() => expect(actions.addWebsite).toHaveBeenCalledTimes(2));
+    const [first, changed] = actions.addWebsite.mock.calls.map(([input]) => input.idempotencyKey);
+    expect(changed).not.toBe(first);
+  });
+});

@@ -8,14 +8,24 @@ import { EventsTrendCard } from "@/components/events/EventsTrendCard";
 import { SendTestEventButton } from "@/components/events/SendTestEventButton";
 // TODO(P1-33, #63): event counts from the stats API; property analysis in Phase 3.
 import { eventStats } from "@/lib/app-data";
+import { toSiteOption } from "@/lib/data/mappers";
+import { getCurrentSite } from "@/lib/data/sites";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
+import { loadSiteParam } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("eventsPage.title") };
 
-export default function EventsPage() {
+export default async function EventsPage({ searchParams }: PageProps<"/events">) {
+  const { site: selected } = await loadSiteParam(searchParams);
+  const site = await getCurrentSite(selected);
+
   return (
     <PageShell>
-      <PageHeader title={t("eventsPage.title")} subtitle={t("eventsPage.subtitle")} actions={<SendTestEventButton />} />
+      <PageHeader
+        title={t("eventsPage.title")}
+        subtitle={t("eventsPage.subtitle")}
+        actions={site && <SendTestEventButton site={toSiteOption(site).label} />}
+      />
 
       <section className="grid gap-5 md:grid-cols-3">
         <MetricCard

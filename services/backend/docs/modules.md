@@ -40,4 +40,7 @@ flowchart LR
     sites --> identity
     sites --> organizations
     sites --> privacy
+    stats --> api
+    stats --> identity
+    stats --> sites
 ```

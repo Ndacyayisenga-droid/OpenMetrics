@@ -11,7 +11,6 @@ const phase1Files = [
   "app/(app)/websites/page.tsx",
   "app/(app)/billing/page.tsx",
   "app/(app)/settings/page.tsx",
-  "components/common/SitesProvider.tsx",
   "components/layout/TopBar.tsx",
   "components/layout/Sidebar.tsx",
   "components/dashboard/StatCard.tsx",
@@ -21,6 +20,9 @@ const phase1Files = [
   "components/dashboard/DevicesCard.tsx",
   "components/dashboard/RecentEventsCard.tsx",
   "components/websites/WebsitesView.tsx",
+  "components/websites/AddWebsiteDialog.tsx",
+  "components/websites/RemoveWebsiteDialog.tsx",
+  "lib/data/site-actions.ts",
   "components/billing/UsageHistoryChart.tsx",
   "components/settings/SettingsView.tsx",
 ];

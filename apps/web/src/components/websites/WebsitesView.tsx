@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Ellipsis, Plus, Trash2 } from "lucide-react";
 import { AddWebsiteDialog } from "@/components/websites/AddWebsiteDialog";
+import { RemoveWebsiteDialog } from "@/components/websites/RemoveWebsiteDialog";
 import { SitePreview } from "@/components/websites/SitePreview";
-import { useSites } from "@/components/common/SitesProvider";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,63 +17,79 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Website } from "@/lib/data/types";
-import { formatCompact, formatLongDate, t } from "@/lib/messages";
+import { withSite } from "@/lib/search-params";
+import { formatLongDate, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const primaryBtn = "h-9 bg-violet-600 font-normal text-white hover:bg-violet-700";
 
+const installationBadges: Record<Website["installation"], { labelKey: MessageKey; className: string }> = {
+  receiving: { labelKey: "websitesPage.installation.receiving", className: "bg-emerald-50 text-emerald-700" },
+  waiting_for_events: { labelKey: "websitesPage.installation.waiting", className: "bg-amber-50 text-amber-800" },
+  no_recent_events: { labelKey: "websitesPage.installation.noRecent", className: "bg-muted text-muted-foreground" },
+};
+
 function WebsiteCard({ site }: { site: Website }) {
-  const { remove, select } = useSites();
+  const [removing, setRemoving] = useState(false);
+  const badge = installationBadges[site.installation];
   return (
     <Card className="flex-col gap-6 p-5 sm:flex-row sm:items-center">
       <SitePreview
-        label={t("websitesPage.previewLabel", { domain: site.domain })}
+        label={t("websitesPage.previewLabel", { domain: site.label })}
         className="aspect-[8/5] w-full shrink-0 rounded-lg ring-1 ring-border sm:w-44"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="truncate text-base font-medium">{site.domain}</h2>
-            {site.active && (
-              <Badge className="h-5 rounded-full bg-emerald-50 px-2 text-xs font-normal text-emerald-700">
-                {t("websitesPage.active")}
-              </Badge>
-            )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="truncate text-base font-medium">{site.label}</h2>
+            <Badge className={cn("h-5 rounded-full px-2 text-xs font-normal", badge.className)}>{t(badge.labelKey)}</Badge>
           </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {t("websitesPage.added", { date: formatLongDate(site.addedOn) })} ·{" "}
-            {t("websitesPage.events", { count: formatCompact(site.events) })}
+            {site.name !== site.label && <>{site.name} · </>}
+            {t("websitesPage.added", { date: formatLongDate(site.addedOn) })}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/" onClick={() => select(site.domain)} className={cn(buttonVariants(), primaryBtn, "px-3")}>
+          <Link href={withSite("/", site.id)} className={cn(buttonVariants(), primaryBtn, "px-3")}>
             {t("websitesPage.viewAnalytics")}
           </Link>
-          <Link href="/settings" className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3 font-normal")}>
+          <Link
+            href={withSite("/settings", site.id)}
+            className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3 font-normal")}
+          >
             {t("websitesPage.settings")}
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="outline" size="icon" className="size-9" aria-label={t("websitesPage.more")} />}
+              render={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9"
+                  aria-label={t("websitesPage.moreFor", { domain: site.label })}
+                />
+              }
             >
               <Ellipsis className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem variant="destructive" onClick={() => remove(site.domain)}>
+              <DropdownMenuItem variant="destructive" onClick={() => setRemoving(true)}>
                 <Trash2 className="size-4" />
                 {t("websitesPage.remove")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <RemoveWebsiteDialog site={site} open={removing} onOpenChange={setRemoving} />
         </div>
       </div>
     </Card>
   );
 }
 
-export function WebsitesView() {
-  const { sites } = useSites();
+/** The organization's websites with their installation status; adding and removing go through the API. */
+export function WebsitesView({ sites }: { sites: Website[] }) {
   const isEmpty = sites.length === 0;
+  const existing = sites.map((site) => site.label);
 
   return (
     <>
@@ -81,6 +98,7 @@ export function WebsitesView() {
         subtitle={t("websitesPage.subtitle")}
         actions={
           <AddWebsiteDialog
+            existing={existing}
             trigger={
               <Button className={primaryBtn}>
                 <Plus className="size-4" aria-hidden />
@@ -93,7 +111,7 @@ export function WebsitesView() {
 
       <section className="grid gap-5 xl:grid-cols-2">
         {sites.map((site) => (
-          <WebsiteCard key={site.domain} site={site} />
+          <WebsiteCard key={site.id} site={site} />
         ))}
 
         {/* Doubles as the empty state when no website has been added yet. */}
@@ -113,6 +131,7 @@ export function WebsitesView() {
             {isEmpty ? t("empty.noWebsites.text") : t("websitesPage.addAnotherText")}
           </p>
           <AddWebsiteDialog
+            existing={existing}
             trigger={<Button className={cn(primaryBtn, "mt-3 px-4")}>{t("websitesPage.add")}</Button>}
           />
         </div>

@@ -1,30 +1,81 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 import { WebsitesView } from "@/components/websites/WebsitesView";
 import type { Website } from "@/lib/data/types";
 
-const state = vi.hoisted(() => ({ sites: [] as Website[] }));
+const actions = vi.hoisted(() => ({ addWebsite: vi.fn(), removeWebsite: vi.fn() }));
+vi.mock("@/lib/data/site-actions", () => actions);
 
-vi.mock("@/components/common/SitesProvider", () => ({
-  useSites: () => ({ sites: state.sites, selected: "", select: vi.fn(), add: vi.fn(), remove: vi.fn() }),
-}));
+const shop: Website = {
+  id: "site-1",
+  label: "shop.example.com",
+  name: "Shop",
+  addedOn: "2026-12-01",
+  installation: "waiting_for_events",
+};
+
+function renderView(sites: Website[], { site, onUrlUpdate }: { site?: string; onUrlUpdate?: OnUrlUpdateFunction } = {}) {
+  return render(
+    <NuqsTestingAdapter searchParams={site ? { site } : {}} onUrlUpdate={onUrlUpdate}>
+      <WebsitesView sites={sites} />
+    </NuqsTestingAdapter>,
+  );
+}
 
 describe("WebsitesView", () => {
   it("shows the no-websites state with an add button when there are no websites", () => {
-    state.sites = [];
-    render(<WebsitesView />);
+    renderView([]);
 
     expect(screen.getByRole("heading", { name: "No websites yet" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Add Website" }).length).toBeGreaterThan(0);
   });
 
-  it("shows the regular add-another card when websites exist", () => {
-    state.sites = [
-      { domain: "example.com", addedOn: "2026-12-01", events: 10, active: true } as Website,
-    ];
-    render(<WebsitesView />);
+  it("shows each website with its name, installation status and links that select it", () => {
+    renderView([shop, { ...shop, id: "site-2", label: "blog.example.com", name: "blog.example.com", installation: "receiving" }]);
 
     expect(screen.queryByRole("heading", { name: "No websites yet" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "example.com" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "shop.example.com" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting for events")).toBeInTheDocument();
+    expect(screen.getByText("Receiving events")).toBeInTheDocument();
+    expect(screen.getByText(/^Shop ·/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "View Analytics" }).map((link) => link.getAttribute("href"))).toEqual([
+      "/?site=site-1",
+      "/?site=site-2",
+    ]);
+  });
+
+  it("removes a website after confirmation and clears it from the URL", async () => {
+    // GIVEN
+    actions.removeWebsite.mockResolvedValue({ ok: true });
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderView([shop], { site: "site-1", onUrlUpdate });
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "More actions for shop.example.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove website" }));
+    expect(await screen.findByRole("dialog", { name: "Remove shop.example.com?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove website" }));
+
+    // THEN
+    expect(actions.removeWebsite).toHaveBeenCalledWith("site-1", expect.stringMatching(/^[0-9a-f-]{36}$/));
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.has("site")).toBe(false);
+  });
+
+  it("explains when the role does not allow removing", async () => {
+    // GIVEN
+    actions.removeWebsite.mockResolvedValue({ ok: false, error: "websitesPage.removeForbidden" });
+    renderView([shop]);
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "More actions for shop.example.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove website" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Remove website" }));
+
+    // THEN
+    expect(await screen.findByRole("alert")).toHaveTextContent("Only owners of your organization can remove a website.");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

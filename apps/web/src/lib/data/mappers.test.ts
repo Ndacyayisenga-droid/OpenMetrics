@@ -9,6 +9,7 @@ import {
   toStatMetrics,
   toTrafficPoints,
   toUsageSummary,
+  toSiteOption,
   toWebsite,
 } from "@/lib/data/mappers";
 
@@ -182,16 +183,18 @@ describe("toWebsite", () => {
     checked_at: "2026-12-13T09:00:00Z",
   });
 
-  it("shows the first hostname, its usage and whether events arrive", () => {
-    expect(toWebsite(site, installation("receiving"), usage)).toEqual({
-      domain: "shop.example.com",
+  it("shows the first hostname, the name and whether events arrive", () => {
+    expect(toWebsite(site, installation("receiving"))).toEqual({
+      id: siteId,
+      label: "shop.example.com",
+      name: "Shop",
       addedOn: "2026-12-10",
-      events: 60,
-      active: true,
+      installation: "receiving",
     });
-    expect(toWebsite(site, installation("waiting_for_events"), { ...usage, sites: [] })).toMatchObject({
-      events: 0,
-      active: false,
-    });
+    expect(toWebsite(site, installation("waiting_for_events"))).toMatchObject({ installation: "waiting_for_events" });
+  });
+
+  it("labels a site without hostnames with its name", () => {
+    expect(toSiteOption({ ...site, hostnames: [] })).toEqual({ id: siteId, label: "Shop" });
   });
 });

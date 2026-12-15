@@ -5,6 +5,7 @@ import type {
   CurrentUser,
   DeviceShare,
   PageShare,
+  SiteOption,
   StatMetric,
   TrafficPoint,
   UsageSummary,
@@ -117,17 +118,16 @@ export function toDeviceShares(breakdown: Schemas["StatsBreakdown"]): DeviceShar
   }));
 }
 
-export function toWebsite(
-  site: Schemas["Site"],
-  installation: Schemas["Installation"],
-  usage: Schemas["Usage"],
-): Website {
-  const siteUsage = usage.sites.find((s) => s.site_id === site.id);
+export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostnames">): SiteOption {
+  return { id: site.id, label: site.hostnames[0] ?? site.name };
+}
+
+export function toWebsite(site: Schemas["Site"], installation: Schemas["Installation"]): Website {
   return {
-    domain: site.hostnames[0] ?? site.name,
+    ...toSiteOption(site),
+    name: site.name,
     addedOn: site.created_at.slice(0, 10),
-    events: siteUsage?.billable_events ?? 0,
-    active: installation.status === "receiving",
+    installation: installation.status,
   };
 }
 
