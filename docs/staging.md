@@ -1,0 +1,100 @@
+# Staging environment
+
+Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the API can be tested the way users will reach them. It is deployed by **Coolify** from [`deploy/docker-compose.staging.yml`](../deploy/docker-compose.staging.yml). Production is not affected by anything here: it stays on plain Docker Compose ([ADR 011](adr/011-docker-compose-zero-downtime.md)).
+
+| URL | Service | Notes |
+| --- | --- | --- |
+| https://staging.open-metrics.com | `web` | Shows the contract fixtures (`API_MOCKING=enabled`) until the backend serves organizations and sites |
+| https://api.staging.open-metrics.com | `backend` | `/actuator/health`, `/api/v1/…` (needs an access token from the staging Zitadel) |
+| https://auth.staging.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
+| https://mail.staging.open-metrics.com | `mailpit` | Catches every email (verification codes, password reset); browser basic auth |
+
+## What runs where
+
+| Service | Where | Image |
+| --- | --- | --- |
+| `web` | Staging server | Built from [`apps/web/Dockerfile`](../apps/web/Dockerfile) (Next.js standalone output) |
+| `backend` | Staging server | Built from [`services/backend/Dockerfile`](../services/backend/Dockerfile) |
+| PostgreSQL, Zitadel (API, login UI, Caddy proxy), Mailpit | Staging server | The versions of the local stack ([`deploy/docker-compose.yml`](../deploy/docker-compose.yml)) |
+| `zitadel-setup` | Staging server, exits when done | Runs [`deploy/zitadel/setup.mjs`](../deploy/zitadel/setup.mjs) on every deployment (idempotent) |
+| ClickHouse | **ClickHouse Cloud** (GCP `europe-west2`) | Managed service, trial |
+
+**Why ClickHouse is not on the server:** the staging server is a KVM virtual machine whose virtual CPU ("QEMU Virtual CPU version 2.5+") hides SSE4.2 and newer instructions. ClickHouse needs them and crashes with `Illegal instruction`. The CPU type is set on the hosting provider's side. Once it is `host` (or at least x86-64-v2), ClickHouse can move back onto the server: see [Moving ClickHouse back onto the server](#moving-clickhouse-back-onto-the-server).
+
+Coolify's Traefik proxy terminates TLS (Let's Encrypt) and routes each domain to its service. No container publishes a port: each public service names its port with `expose`, because Coolify routes to the first exposed port.
+
+## How the services find each other
+
+1. `zitadel-api` initializes Zitadel on its first start and writes two tokens to the `zitadel-bootstrap` volume: one for the login UI and one for the setup user.
+2. `zitadel-setup` waits until `zitadel-proxy` is healthy, configures Zitadel at its public URL (project, OIDC client `web`, login policy, branding, texts; see [identity.md](identity.md#what-is-configured)) and writes the web app's settings to `zitadel-bootstrap/web.env`.
+3. `backend` reads the Zitadel project ID from `web.env` as its token audience, migrates PostgreSQL and ClickHouse with Flyway, and starts.
+4. `web` loads `web.env` (client ID and secret, issuer, `AUTH_SECRET`) and starts.
+
+## Configuration
+
+Coolify stores the settings as environment variables of the application. The secrets have no defaults in the Compose file, and none of them are in Git.
+
+| Variable | What it is |
+| --- | --- |
+| `POSTGRES_PASSWORD` | PostgreSQL `openmetrics` user; also Zitadel's database admin login |
+| `ZITADEL_DB_PASSWORD` | Zitadel's own database user |
+| `ZITADEL_MASTERKEY` | Exactly 32 characters; encrypts Zitadel's secrets. **Never change it on a running staging** |
+| `ZITADEL_ADMIN_PASSWORD`, `ZITADEL_ADMIN_EMAIL` | The first-instance admin (login name `admin@openmetrics.auth.staging.open-metrics.com`) |
+| `ZITADEL_LOGIN_COOKIE_SECRET` | Session cookie secret of the Zitadel login UI |
+| `MAILPIT_UI_AUTH` | `user:password` for the Mailpit web UI |
+| `CLICKHOUSE_URL` | JDBC URL, `jdbc:clickhouse:https://<host>:8443/openmetrics` |
+| `CLICKHOUSE_USERNAME`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud login |
+| `API_MOCKING` | `enabled` keeps the pages on the fixtures; empty sends them to the backend |
+| `WEB_DOMAIN`, `AUTH_DOMAIN` | Optional; default to `staging.open-metrics.com` and `auth.staging.open-metrics.com` |
+
+The maintainer keeps a copy of all staging credentials outside Git. Ask them for access instead of sharing values in issues or chat.
+
+## Deploying
+
+Coolify deploys when someone starts it; auto-deploy is off.
+
+- **From the Coolify dashboard:** project *OpenMetrics* → environment *staging* → application *openmetrics-staging* → **Deploy**.
+- **From the API:** `POST /api/v1/deploy?uuid=<application uuid>` with a Coolify API token.
+
+A deployment builds the images on the server, then starts the services in dependency order. It takes about five minutes with a warm build cache. The application settings in Coolify are:
+
+| Setting | Value |
+| --- | --- |
+| Build pack | Docker Compose |
+| Repository and branch | this repository, `main` (read-only deploy key) |
+| Base directory | `/`; Compose paths are relative to the repository root, where Coolify runs Compose |
+| Compose file | `/deploy/docker-compose.staging.yml` |
+| Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com` |
+
+To check the Compose file locally (it warns about the unset secrets; Coolify's own key `exclude_from_hc` fails the local schema check and can be ignored):
+
+```bash
+docker compose --project-directory . -f deploy/docker-compose.staging.yml config
+```
+
+## Trying it
+
+1. Open https://staging.open-metrics.com and choose **Sign in**, then **Register new user**.
+2. Enter a name and any email address (nothing is sent outside), choose **Password**, and set one.
+3. Open https://mail.staging.open-metrics.com, find the "Verify email" message and enter its code.
+4. You land on the dashboard. The account menu shows your name and email; **Sign out** returns to the sign-in page.
+
+To call the API, get an access token from the staging Zitadel (for example with the OIDC client `web`) and send it as `Authorization: Bearer <token>` to `https://api.staging.open-metrics.com/api/v1/me`. Without a valid token the answer is `401` with problem details.
+
+## Logs and troubleshooting
+
+- **Logs:** in Coolify open the application, then **Logs** and pick the service. The deployment log shows the build and the start order.
+- **A service stays unhealthy:** the deployment log names it ("dependency failed to start"). Check that service's logs first.
+- **The login page shows texts naming Zitadel:** restart `zitadel-login` once after `zitadel-setup` changed the texts. The password step of the sign-up still says "Create your Zitadel account" even then: the hosted login does not apply the custom text on that step.
+- **A domain has no valid certificate:** Traefik requests it on the first request after the service is healthy; a service that never starts never gets one.
+- **Check the server's CPU:** `grep -c sse4_2 /proc/cpuinfo` prints `0` when ClickHouse cannot run there.
+
+## Moving ClickHouse back onto the server
+
+When the server's CPU reports `sse4_2`:
+
+1. Add the `clickhouse` service of the local stack back to `deploy/docker-compose.staging.yml` (with the `clickhouse-data` volume), and make `backend` depend on it being healthy.
+2. In Coolify set `CLICKHOUSE_URL=jdbc:clickhouse://clickhouse:8123/openmetrics`, `CLICKHOUSE_USERNAME=openmetrics` and a new `CLICKHOUSE_PASSWORD`.
+3. Deploy. Staging data in ClickHouse Cloud is not copied; Flyway creates the tables again.
+
+The ClickHouse Cloud trial ends in mid-January 2027. Before then, either add a payment method or move ClickHouse back.

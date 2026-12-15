@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-13
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md) sections 5.2, 7.3, 12, 17 and 19.4; decision 7 approved in issue #1; issue #28
+- **Amended:** 2026-12-15, staging on Coolify (see [Amendment](#amendment-2026-12-15-staging-on-coolify))
 
 ## Context
 
@@ -31,3 +32,9 @@ Decision 7 in section 21.1 chose Hetzner as the hosting provider and no Coolify.
 - A single VM is a single point of failure until Phase 6; RPO and RTO follow from the backup schedule (section 9.4) and are stated honestly.
 - Rollback is "deploy the previous tag"; migrations must therefore never break the previous release.
 - Moving to Kubernetes later is a packaging change, because the containers already follow 12-factor rules and expose health probes.
+
+## Amendment (2026-12-15): staging on Coolify
+
+Staging runs on an existing VM managed by **Coolify**, which deploys [`deploy/docker-compose.staging.yml`](../../deploy/docker-compose.staging.yml) from Git and terminates TLS ([docs/staging.md](../staging.md)). It was available at once and gives every service a public HTTPS URL without a deploy script. Its VM cannot run ClickHouse (its virtual CPU lacks SSE4.2), so staging uses ClickHouse Cloud until the CPU type is changed.
+
+The production decision is unchanged: plain Docker Compose on Hetzner with the zero-downtime deploy script, and no Coolify. Staging therefore does not yet exercise that script; it is tested on a production-like VM when it is written (issue #75).

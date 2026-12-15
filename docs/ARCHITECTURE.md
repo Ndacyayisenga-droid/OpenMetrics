@@ -1411,7 +1411,7 @@ Path filters keep frontend-only changes from building the backend, and the rever
 | [008](adr/008-visitor-identification.md) | Visitor identification with per-site, per-local-date salts; IPs never stored; metric definitions per section 6 | Accepted |
 | [009](adr/009-typed-property-maps.md) | Typed property storage in typed maps; `JSON` type benchmarked before Phase 3 | Accepted |
 | [010](adr/010-identity-provider.md) | Identity provider: managed Zitadel, Keycloak as fallback; standard OIDC; application profile mapped to issuer and subject | Accepted |
-| [011](adr/011-docker-compose-zero-downtime.md) | Docker Compose on Hetzner (no Coolify, decision 7 in section 21.1) with zero-downtime deploys; Kubernetes only when triggered | Accepted |
+| [011](adr/011-docker-compose-zero-downtime.md) | Docker Compose on Hetzner (no Coolify, decision 7 in section 21.1) with zero-downtime deploys; Kubernetes only when triggered. Amended: staging runs on Coolify ([staging.md](staging.md)) | Accepted |
 | [012](adr/012-scheduled-tasks-with-database-lock.md) | Scheduled tasks with a database lock first; PostgreSQL-backed job runner in Phase 4; no broker for jobs | Accepted |
 | [013](adr/013-problem-details-reason-codes.md) | Problem-details reason codes shared by all APIs and diagnostics | Accepted |
 | [014](adr/014-delivery-guarantees.md) | Delivery guarantees as defined in section 7 (accepted = stored; `503` otherwise; no exactly-once claim) | Accepted |
@@ -1437,7 +1437,7 @@ Decisions 1–7 were approved on 13 December 2026 (issue #1).
 | 4 | Identity provider | Managed Zitadel, after checking pricing, EU hosting, licence and SCIM/SSO features; Keycloak as fallback | **Approved: managed Zitadel**, on condition that EU data residency on the chosen plan and current pricing are confirmed on zitadel.com before sign-up. If either fails, fall back to Keycloak. SCIM maturity is re-checked before Phase 7. |
 | 5 | Default retention period for the cloud service | Choose a value that suits most customers and keeps storage cost predictable, for example 24 months; per-site values from Phase 4 | **Approved: 24 months** |
 | 6 | Deletion guarantee wording | Invisible immediately; removed from live systems within 7 days; removed from backups within the 30-day backup retention | **Approved** as recommended |
-| 7 | Hosting provider and whether to use Coolify | An EU provider with S3-compatible storage in a second location; Coolify only if its deploy and zero-downtime features save more time than they cost | **Approved: Hetzner** (VM in Germany; backups to Hetzner Object Storage in a second location, e.g. Helsinki). **No Coolify**: plain Docker Compose with a zero-downtime deploy script run from CI. |
+| 7 | Hosting provider and whether to use Coolify | An EU provider with S3-compatible storage in a second location; Coolify only if its deploy and zero-downtime features save more time than they cost | **Approved: Hetzner** (VM in Germany; backups to Hetzner Object Storage in a second location, e.g. Helsinki). **No Coolify** in production: plain Docker Compose with a zero-downtime deploy script run from CI. Staging runs on Coolify ([ADR 011](adr/011-docker-compose-zero-downtime.md), amendment). |
 | 8 | Whether non-production environments count as billable events (needed by Phase 3, decided before Phase 5) | Counted separately, with their own smaller allowance | Open; decide before Phase 3 |
 
 ### 21.2 Product and business questions
