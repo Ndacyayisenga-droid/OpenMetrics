@@ -1,5 +1,6 @@
 import { shiftDate } from "@/lib/data/dates";
 import { toCountryShares, toDeviceShares, toPageShares, toStatMetrics, toTrafficPoints } from "@/lib/data/mappers";
+import { isMissingEndpoint } from "@/lib/data/missing-endpoint";
 import { getDataSource, type AggregateQuery } from "@/lib/data/source";
 import type { DashboardData } from "@/lib/data/types";
 
@@ -17,13 +18,20 @@ export async function getDashboardData(
   range: Exclude<AggregateQuery["range"], "custom" | undefined> = "30d",
 ): Promise<DashboardData> {
   const source = await getDataSource();
-  const [current, series, countries, pages, devices] = await Promise.all([
-    source.getAggregate(siteId, { range }),
-    source.getTimeseries(siteId, { range, interval: "day" }),
-    source.getBreakdown(siteId, { range, dimension: "country", limit: BREAKDOWN_ROWS }),
-    source.getBreakdown(siteId, { range, dimension: "page", limit: BREAKDOWN_ROWS }),
-    source.getBreakdown(siteId, { range, dimension: "device", limit: BREAKDOWN_ROWS }),
-  ]);
+  let results;
+  try {
+    results = await Promise.all([
+      source.getAggregate(siteId, { range }),
+      source.getTimeseries(siteId, { range, interval: "day" }),
+      source.getBreakdown(siteId, { range, dimension: "country", limit: BREAKDOWN_ROWS }),
+      source.getBreakdown(siteId, { range, dimension: "page", limit: BREAKDOWN_ROWS }),
+      source.getBreakdown(siteId, { range, dimension: "device", limit: BREAKDOWN_ROWS }),
+    ]);
+  } catch (error) {
+    if (isMissingEndpoint(error)) return emptyDashboard;
+    throw error;
+  }
+  const [current, series, countries, pages, devices] = results;
   const { from, days } = current.range;
   const previous = await source
     .getAggregate(siteId, { range: "custom", from: shiftDate(from, -days), to: shiftDate(from, -1) })
@@ -39,5 +47,5 @@ export async function getDashboardData(
   };
 }
 
-/** The dashboard with no data, for an organization without sites. */
+/** The dashboard with no data: for an organization without sites, and while the backend has no stats API. */
 export const emptyDashboard: DashboardData = { stats: [], traffic: [], countries: [], topPages: [], devices: [] };

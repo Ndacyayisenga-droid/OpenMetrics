@@ -4,7 +4,7 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 
 | URL | Service | Notes |
 | --- | --- | --- |
-| https://staging.open-metrics.com | `web` | Shows the contract fixtures (`API_MOCKING=enabled`) until the backend serves organizations and sites |
+| https://staging.open-metrics.com | `web` | Reads the data from the backend. Dashboard and Billing & Usage show no data until the stats and usage APIs exist (#59, #66) |
 | https://api.staging.open-metrics.com | `backend` | `/actuator/health`, `/api/v1/…` (needs an access token from the staging Zitadel) |
 | https://auth.staging.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
 | https://mail.staging.open-metrics.com | `mailpit` | Catches every email (verification codes, password reset); browser basic auth |
@@ -44,7 +44,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `MAILPIT_UI_AUTH` | `user:password` for the Mailpit web UI |
 | `CLICKHOUSE_URL` | JDBC URL, `jdbc:clickhouse:https://<host>:8443/openmetrics` |
 | `CLICKHOUSE_USERNAME`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud login |
-| `API_MOCKING` | `enabled` keeps the pages on the fixtures; empty sends them to the backend |
+| `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
 | `WEB_DOMAIN`, `AUTH_DOMAIN` | Optional; default to `staging.open-metrics.com` and `auth.staging.open-metrics.com` |
 
 The maintainer keeps a copy of all staging credentials outside Git. Ask them for access instead of sharing values in issues or chat.

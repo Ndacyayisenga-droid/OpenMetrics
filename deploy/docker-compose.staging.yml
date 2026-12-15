@@ -187,8 +187,8 @@ services:
       zitadel-setup:
         condition: service_completed_successfully
 
-  # Signs in with Zitadel. API_MOCKING=enabled (the default until the backend serves the organizations
-  # and sites) keeps the pages on the contract fixtures; set it empty to use the backend.
+  # Signs in with Zitadel and reads the data from the backend. API_MOCKING=enabled puts the pages back on
+  # the contract fixtures, for example to show the prototype's data.
   web:
     build:
       context: .
@@ -198,7 +198,7 @@ services:
     environment:
       AUTH_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
       BACKEND_URL: http://backend:8080
-      API_MOCKING: ${API_MOCKING:-enabled}
+      API_MOCKING: ${API_MOCKING:-}
     # The identity provider settings and AUTH_SECRET come from zitadel-setup (bootstrap volume).
     command: ["sh", "-c", "set -a && . /zitadel/bootstrap/web.env && set +a && exec node apps/web/server.js"]
     volumes:
