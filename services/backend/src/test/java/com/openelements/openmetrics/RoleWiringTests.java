@@ -97,6 +97,20 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"all, true", "app, true", "ingest, false"})
+    void shouldLoadComponentsMarkedOnlyInRolesOnlyInThoseRoles(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: the sites module runs in app and ingest, its management API (@OnlyInRoles(APP)) only in app.
+            assertThat(context).as("sites module in role %s", role).hasBean(beanName("sites"));
+            if (expected) {
+                assertThat(context).as("sitesController in role %s", role).hasBean("sitesController");
+            } else {
+                assertThat(context).as("sitesController in role %s", role).doesNotHaveBean("sitesController");
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "all    | audit identity ingest organizations privacy sites stats usage",
         "app    | audit identity organizations privacy sites stats usage",
