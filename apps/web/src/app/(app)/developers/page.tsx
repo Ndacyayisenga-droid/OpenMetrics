@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
+import { SampleDataNotice } from "@/components/common/SampleData";
 import { CodeSnippets } from "@/components/developers/CodeSnippets";
 import { buttonVariants } from "@/components/ui/button";
 // TODO(P1-35, #65): snippet per site; API keys in Phase 3 (P3-08, #115).
@@ -37,6 +38,8 @@ export default function DevelopersPage() {
   return (
     <PageShell>
       <PageHeader title={t("devPage.title")} subtitle={t("devPage.subtitle")} actions={<DocsSwitch />} />
+      {/* TODO(P3-15, #122): remove once the snippet carries the site's tracking key. */}
+      <SampleDataNotice />
 
       <section className="grid gap-5 xl:grid-cols-[1fr_1.4fr_1fr]">
         <Panel title={t("devPage.quickStart")} contentClassName="flex flex-1 flex-col">

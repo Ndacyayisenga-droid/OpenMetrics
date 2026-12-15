@@ -18,6 +18,7 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ChangeBadge, MetricCard } from "@/components/common/MetricCard";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SampleDataNotice } from "@/components/common/SampleData";
 import { Panel } from "@/components/common/Panel";
 import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
 import { Button } from "@/components/ui/button";
@@ -165,6 +166,8 @@ export function GoalsView({ initial = initialGoals }: { initial?: Goal[] }) {
         subtitle={t("goalsPage.subtitle")}
         actions={<NewGoalDialog onCreate={addGoal} />}
       />
+      {/* TODO(P2-14, #99): remove with the goals API. */}
+      <SampleDataNotice />
 
       <section className="grid gap-5 md:grid-cols-3">
         <MetricCard icon={Trophy} iconClassName="bg-emerald-100 text-emerald-600" label={t("goalsPage.totalGoals")} value={goals.length} />

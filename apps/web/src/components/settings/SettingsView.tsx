@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Blocks, CodeXml, MessageSquare, Search, ShieldCheck, UserPlus, Webhook, type LucideIcon } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
+import { SampleDataBadge } from "@/components/common/SampleData";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ function AccountCard({ account }: { account: CurrentUser }) {
 function PrivacyCard({ extended = false }: { extended?: boolean }) {
   const [retention, setRetention] = useState<string>("14");
   return (
-    <Panel title={t("settingsPage.privacy")}>
+    <Panel title={t("settingsPage.privacy")} action={<SampleDataBadge />}>
       <div className="flex gap-4">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600">
           <ShieldCheck className="size-[18px]" strokeWidth={1.75} aria-hidden />
@@ -110,10 +111,13 @@ function TeamCard() {
     <Panel
       title={t("settingsPage.team")}
       action={
-        <Button variant="outline" className="h-8 font-normal">
-          <UserPlus className="size-4" aria-hidden />
-          {t("settingsPage.invite")}
-        </Button>
+        <span className="flex items-center gap-3">
+          <SampleDataBadge />
+          <Button variant="outline" className="h-8 font-normal">
+            <UserPlus className="size-4" aria-hidden />
+            {t("settingsPage.invite")}
+          </Button>
+        </span>
       }
     >
       <ul className="divide-y divide-border">
@@ -136,7 +140,7 @@ function TeamCard() {
 
 function IntegrationsCard() {
   return (
-    <Panel title={t("settingsPage.integrations")}>
+    <Panel title={t("settingsPage.integrations")} action={<SampleDataBadge />}>
       <ul className="grid gap-4 md:grid-cols-2">
         {integrations.map((i) => {
           const Icon = integrationIcons[i.id] ?? Blocks;
@@ -164,7 +168,7 @@ function IntegrationsCard() {
 
 function NotificationsCard() {
   return (
-    <Panel title={t("settingsPage.notifications")}>
+    <Panel title={t("settingsPage.notifications")} action={<SampleDataBadge />}>
       <div className="flex max-w-xl flex-col gap-3">
         {notificationSettings.map((n) => (
           <ToggleRow key={n.id} id={`notify-${n.id}`} label={n.label} defaultChecked={n.enabled} />

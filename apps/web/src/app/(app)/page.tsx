@@ -41,7 +41,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-[1fr_1.05fr_1fr] fit:min-h-0 compact:gap-4">
         <TopPagesCard pages={data.topPages} />
         <DevicesCard items={data.devices} />
-        <RecentEventsCard events={recentEvents} />
+        <RecentEventsCard events={recentEvents} sample />
       </section>
     </div>
   );

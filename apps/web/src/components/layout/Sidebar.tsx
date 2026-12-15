@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { SampleDataBadge } from "@/components/common/SampleData";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
@@ -127,7 +128,11 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </nav>
 
         <div className="rounded-xl bg-white/5 p-3.5 ring-1 ring-white/5">
-          <p className="text-sm font-medium text-white">{t("plan.name")}</p>
+          {/* TODO(P5, plans and subscriptions): a real plan, or hide the card until there is one. */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-white">{t("plan.name")}</p>
+            <SampleDataBadge className="border-amber-300/40 bg-amber-300/10 text-amber-200" />
+          </div>
           <p className="mb-3 text-[13px] text-sidebar-foreground/80">
             {t("plan.daysLeft", { days: trialPlan.daysLeft })}
           </p>
