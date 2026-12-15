@@ -51,10 +51,14 @@ The maintainer keeps a copy of all staging credentials outside Git. Ask them for
 
 ## Deploying
 
-Coolify deploys when someone starts it; auto-deploy is off.
+**Every push to `main` deploys staging.** A repository webhook (event `push`) calls Coolify at `https://admin.open-metrics.com/webhooks/source/github/events/manual`, signed with a secret that is stored in the webhook and in the application's Coolify settings (*Webhooks* → *GitHub*). Coolify deploys only when the pushed branch is the application's branch, `main`; a push that arrives while a deployment is queued replaces the queued one. Pushes to other branches deploy nothing.
+
+To deploy by hand, for example after changing an environment variable:
 
 - **From the Coolify dashboard:** project *OpenMetrics* → environment *staging* → application *openmetrics-staging* → **Deploy**.
 - **From the API:** `POST /api/v1/deploy?uuid=<application uuid>` with a Coolify API token.
+
+If pushes stop deploying, check the webhook's *Recent Deliveries* in the repository settings: `No matching application or invalid signature.` means the secrets differ, or the branch is not `main`.
 
 A deployment builds the images on the server, then starts the services in dependency order. It takes about five minutes with a warm build cache. The application settings in Coolify are:
 
@@ -62,6 +66,7 @@ A deployment builds the images on the server, then starts the services in depend
 | --- | --- |
 | Build pack | Docker Compose |
 | Repository and branch | this repository, `main` (read-only deploy key) |
+| Auto-deploy | On, triggered by the repository webhook |
 | Base directory | `/`; Compose paths are relative to the repository root, where Coolify runs Compose |
 | Compose file | `/deploy/docker-compose.staging.yml` |
 | Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com` |
