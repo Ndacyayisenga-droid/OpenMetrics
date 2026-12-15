@@ -1,7 +1,9 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQueryState } from "nuqs";
 import {
   BookOpen,
   ChartColumnBig,
@@ -20,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/layout/Logo";
 import { trialPlan } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
+import { siteParser, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -52,16 +55,19 @@ function isActive(pathname: string, href: string): boolean {
 function NavLink({
   item,
   active,
+  site,
   onNavigate,
 }: {
   item: NavItem;
   active: boolean;
+  /** The selected site, kept in the link so every page shows the same site. */
+  site: string | null;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
   return (
     <Link
-      href={item.href}
+      href={withSite(item.href, site)}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -77,13 +83,33 @@ function NavLink({
   );
 }
 
+function NavLinks({ items, site, onNavigate }: { items: NavItem[]; site: string | null; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return items.map((item) => (
+    <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} site={site} onNavigate={onNavigate} />
+  ));
+}
+
+/** The links with the selected site from the URL. Reads search params, so it renders inside <Suspense>. */
+function SiteNavLinks(props: { items: NavItem[]; onNavigate?: () => void }) {
+  const [site] = useQueryState("site", siteParser);
+  return <NavLinks {...props} site={site} />;
+}
+
+/** The links, keeping the selected site; until the URL is read (prerendering), without it. */
+function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+  return (
+    <Suspense fallback={<NavLinks items={items} site={null} onNavigate={onNavigate} />}>
+      <SiteNavLinks items={items} onNavigate={onNavigate} />
+    </Suspense>
+  );
+}
+
 /**
  * Logo, navigation and plan card. Shared by the desktop sidebar and the
  * mobile navigation sheet, so both always show the same links.
  */
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-
   return (
     <>
       <Link href="/" onClick={onNavigate} className="mb-8 flex items-center gap-2.5 px-3">
@@ -92,26 +118,12 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       <nav className="flex flex-col gap-0.5" aria-label={t("nav.primary")}>
-        {primaryNav.map((item) => (
-          <NavLink
-            key={item.href}
-            item={item}
-            active={isActive(pathname, item.href)}
-            onNavigate={onNavigate}
-          />
-        ))}
+        <Links items={primaryNav} onNavigate={onNavigate} />
       </nav>
 
       <div className="mt-auto flex flex-col gap-5 pt-6">
         <nav className="flex flex-col gap-0.5" aria-label={t("nav.resources")}>
-          {secondaryNav.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              active={isActive(pathname, item.href)}
-              onNavigate={onNavigate}
-            />
-          ))}
+          <Links items={secondaryNav} onNavigate={onNavigate} />
         </nav>
 
         <div className="rounded-xl bg-white/5 p-3.5 ring-1 ring-white/5">

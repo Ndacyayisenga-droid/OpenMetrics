@@ -14,28 +14,26 @@ export const getCurrentOrganization = cache(async (): Promise<Schemas["Organizat
   return organization;
 });
 
-/**
- * The site shown on the dashboard: the organization's first site.
- *
- * TODO(P1-11, #41): read the selected site from the URL instead, and remove SitesProvider.
- */
-export const getCurrentSite = cache(async (): Promise<Schemas["Site"] | undefined> => {
-  const organization = await getCurrentOrganization();
-  if (!organization) return undefined;
-  const [site] = await (await getDataSource()).listSites(organization.id);
-  return site;
-});
-
-/** The organization's sites for the Websites page and the site picker. Cached per request. */
-export const getWebsites = cache(async (): Promise<Website[]> => {
+/** The organization's sites, sorted by name. Cached per request. */
+export const getSites = cache(async (): Promise<Schemas["Site"][]> => {
   const organization = await getCurrentOrganization();
   if (!organization) return [];
+  return (await getDataSource()).listSites(organization.id);
+});
+
+/**
+ * The selected site: the one named by the `site` URL parameter (src/lib/search-params.ts), or the
+ * organization's first site when the parameter is missing or names no site of the organization.
+ */
+export const getCurrentSite = cache(async (selected?: string | null): Promise<Schemas["Site"] | undefined> => {
+  const sites = await getSites();
+  return sites.find((site) => site.id === selected) ?? sites[0];
+});
+
+/** The organization's sites with their installation status, for the Websites page. Cached per request. */
+export const getWebsites = cache(async (): Promise<Website[]> => {
+  const sites = await getSites();
   const source = await getDataSource();
-  const [sites, usage] = await Promise.all([
-    source.listSites(organization.id),
-    // No range: the current month, so the layout needs no clock and can be prerendered.
-    source.getUsage(organization.id, {}),
-  ]);
   const installations = await Promise.all(sites.map((site) => source.getInstallation(site.id)));
-  return sites.map((site, i) => toWebsite(site, installations[i], usage));
+  return sites.map((site, i) => toWebsite(site, installations[i]));
 });

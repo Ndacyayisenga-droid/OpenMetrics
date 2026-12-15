@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useQueryState } from "nuqs";
 import { usePathname } from "next/navigation";
 import { Bell, CalendarDays, ChevronDown, Globe, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -16,10 +17,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useSites } from "@/components/common/SitesProvider";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { logout } from "@/lib/auth/actions";
-import type { CurrentUser } from "@/lib/data/types";
+import type { CurrentUser, SiteOption } from "@/lib/data/types";
+import { siteParser } from "@/lib/search-params";
 import { t, type MessageKey } from "@/lib/messages";
 
 const ranges: { value: string; labelKey: MessageKey }[] = [
@@ -34,10 +35,21 @@ const RANGE_PAGES = ["/", "/events", "/goals", "/reports"];
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
 
-export function TopBar({ user }: { user: Pick<CurrentUser, "fullName" | "email" | "initial"> }) {
+/**
+ * The site picker, the date range and the account menu. The selected site is the `site` URL parameter; without
+ * one, or with one that names no site of the organization, the first site is shown, as the pages do.
+ */
+export function TopBar({
+  user,
+  sites,
+}: {
+  user: Pick<CurrentUser, "fullName" | "email" | "initial">;
+  sites: SiteOption[];
+}) {
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
-  const { sites, selected, select } = useSites();
+  const [site, setSite] = useQueryState("site", siteParser);
+  const selected = sites.find((s) => s.id === site) ?? sites[0];
   const [range, setRange] = useState("30");
   const rangeLabel = ranges.find((r) => r.value === range)?.labelKey ?? "topbar.range.30";
 
@@ -47,21 +59,22 @@ export function TopBar({ user }: { user: Pick<CurrentUser, "fullName" | "email" 
         <MobileNav />
         <DropdownMenu>
           <DropdownMenuTrigger
+            disabled={sites.length === 0}
             render={<Button variant="outline" className={`${pillClass} min-w-0 shrink sm:w-64 sm:justify-between`} />}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <Globe className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
               {/* The accessible name keeps the visible site name (WCAG 2.5.3, label in name). */}
               <span className="sr-only">{t("topbar.selectSite")}: </span>
-              <span className="truncate">{selected}</span>
+              <span className="truncate">{selected?.label ?? t("topbar.noSites")}</span>
             </span>
             <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuRadioGroup value={selected} onValueChange={(v: string) => select(v)}>
+            <DropdownMenuRadioGroup value={selected?.id ?? ""} onValueChange={(v: string) => void setSite(v)}>
               {sites.map((s) => (
-                <DropdownMenuRadioItem key={s.domain} value={s.domain}>
-                  {s.domain}
+                <DropdownMenuRadioItem key={s.id} value={s.id} closeOnClick>
+                  {s.label}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

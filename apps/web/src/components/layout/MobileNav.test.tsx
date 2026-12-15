@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { MobileNav } from "@/components/layout/MobileNav";
 
@@ -30,9 +31,17 @@ beforeAll(() => {
   }));
 });
 
-async function openMenu() {
+function renderMenu(site?: string) {
+  render(
+    <NuqsTestingAdapter searchParams={site ? { site } : {}}>
+      <MobileNav />
+    </NuqsTestingAdapter>,
+  );
+}
+
+async function openMenu(site?: string) {
   const user = userEvent.setup();
-  render(<MobileNav />);
+  renderMenu(site);
   const trigger = screen.getByRole("button", { name: "Open navigation menu" });
   await user.click(trigger);
   const dialog = await screen.findByRole("dialog", { name: "Navigation" });
@@ -41,7 +50,7 @@ async function openMenu() {
 
 describe("MobileNav", () => {
   it("is closed initially and has an accessible menu button", () => {
-    render(<MobileNav />);
+    renderMenu();
 
     expect(screen.getByRole("button", { name: "Open navigation menu" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -57,6 +66,14 @@ describe("MobileNav", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("keeps the selected site in every link", async () => {
+    const { dialog } = await openMenu("site-1");
+
+    const primary = within(dialog).getByRole("navigation", { name: "Primary" });
+    expect(within(primary).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/?site=site-1");
+    expect(within(primary).getByRole("link", { name: "Websites" })).toHaveAttribute("href", "/websites?site=site-1");
   });
 
   it("moves focus into the dialog", async () => {

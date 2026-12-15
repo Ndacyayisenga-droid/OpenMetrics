@@ -20,6 +20,10 @@ export interface DataSource {
   listOrganizations(): Promise<Schemas["Organization"][]>;
   /** All sites of the organization, every page. */
   listSites(organizationId: string): Promise<Schemas["Site"][]>;
+  /** Creates a site; the same `idempotencyKey` with the same input creates it only once. */
+  createSite(organizationId: string, site: Schemas["SiteCreate"], idempotencyKey: string): Promise<Schemas["Site"]>;
+  /** Requests the deletion of a site; the site disappears at once. */
+  deleteSite(siteId: string, idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   getInstallation(siteId: string): Promise<Schemas["Installation"]>;
   getAggregate(siteId: string, query: AggregateQuery): Promise<Schemas["StatsAggregate"]>;
   getTimeseries(siteId: string, query: TimeseriesQuery): Promise<Schemas["StatsTimeseries"]>;

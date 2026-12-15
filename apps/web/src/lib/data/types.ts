@@ -55,14 +55,19 @@ export interface RecentEvent {
   minutesAgo: number;
 }
 
-export interface Website {
-  domain: string;
+/** A site in the site picker: its ID (the `site` URL parameter) and the name shown. */
+export interface SiteOption {
+  id: string;
+  /** The first hostname, or the name for a site without one. */
+  label: string;
+}
+
+export interface Website extends SiteOption {
+  name: string;
   /** YYYY-MM-DD. */
   addedOn: string;
-  /** Billable events this month. */
-  events: number;
-  /** Events were accepted in the last 24 hours. */
-  active: boolean;
+  /** Whether accepted events arrive (the API's installation status). */
+  installation: "waiting_for_events" | "receiving" | "no_recent_events";
 }
 
 export interface CurrentUser {

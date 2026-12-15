@@ -39,9 +39,23 @@ describe("data functions on the mock source", () => {
     expect(data.traffic).toHaveLength(30);
   });
 
+  it("select the site of the URL, or the first site", async () => {
+    expect((await getCurrentSite("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"))?.name).toBe("Open Metrics");
+    expect((await getCurrentSite("not-a-site-of-the-organization"))?.name).toBe("Open Metrics");
+    expect((await getCurrentSite(null))?.name).toBe("Open Metrics");
+  });
+
   it("load the user, websites and usage", async () => {
     expect(await getCurrentUser()).toEqual({ name: "Noah", fullName: "Noah Tayebwa", email: "noah@example.com", initial: "N" });
-    expect(await getWebsites()).toEqual([{ domain: "open-metrics.com", addedOn: "2026-12-10", events: 640_000, active: true }]);
+    expect(await getWebsites()).toEqual([
+      {
+        id: "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        label: "open-metrics.com",
+        name: "Open Metrics",
+        addedOn: "2026-12-10",
+        installation: "receiving",
+      },
+    ]);
     expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({
       eventsUsed: 640_000,
       history: [

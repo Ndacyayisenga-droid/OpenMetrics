@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openelements.openmetrics.identity.IdentityProperties;
 import java.util.Arrays;
 import java.util.List;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -50,6 +51,13 @@ class RoleWiringTests {
 
         @Bean
         SimpleDriverDataSource dataSource() {
+            return new SimpleDriverDataSource();
+        }
+
+        /** Like the real one (ClickHouseConfiguration): qualified and never injected without the qualifier. */
+        @Bean(defaultCandidate = false)
+        @ClickHouse
+        DataSource clickHouseDataSource() {
             return new SimpleDriverDataSource();
         }
 
