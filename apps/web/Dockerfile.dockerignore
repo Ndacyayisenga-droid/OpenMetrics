@@ -1,0 +1,13 @@
+# The build context is the repository root; send only what the web image needs.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!contracts/package.json
+!packages/api-client/
+!apps/web/
+**/node_modules
+**/.next
+**/.env*
+apps/web/playwright-report
+apps/web/test-results
