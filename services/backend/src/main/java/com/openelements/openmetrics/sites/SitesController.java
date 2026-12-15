@@ -23,8 +23,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The Sites endpoints of the contract ({@link SitesApi}). The {@code Idempotency-Key} header is accepted but not yet
- * honoured: a repeated request is processed again.
+ * The Sites endpoints of the contract ({@link SitesApi}). The {@code Idempotency-Key} header is handled before the
+ * request gets here (identity module).
  */
 @RestController
 @OnlyInRoles(Role.APP)
