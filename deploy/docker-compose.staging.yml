@@ -5,6 +5,9 @@
 # zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com, each on
 # the port its `expose` names (Coolify routes to the first one). No port is published. The secrets have no defaults: set them in Coolify's environment variables.
 # The services and versions match the local stack (deploy/docker-compose.yml); docs/staging.md explains the setup.
+#
+# Paths are relative to the repository root, where Coolify runs Docker Compose. To check the file locally:
+#   docker compose --project-directory . -f deploy/docker-compose.staging.yml config
 
 services:
   postgres:
@@ -138,7 +141,7 @@ services:
   # One origin for Zitadel: /ui/v2/login goes to the login UI, everything else to the API.
   zitadel-proxy:
     build:
-      context: ./zitadel
+      context: deploy/zitadel
       dockerfile: Dockerfile.proxy
     restart: unless-stopped
     expose: ["80"]
@@ -158,7 +161,7 @@ services:
   # which the web app and the backend read when they start. Idempotent; it runs on every deployment.
   zitadel-setup:
     build:
-      context: ./zitadel
+      context: deploy/zitadel
       dockerfile: Dockerfile.setup
     restart: "no"
     exclude_from_hc: true
@@ -175,7 +178,7 @@ services:
 
   backend:
     build:
-      context: ..
+      context: .
       dockerfile: services/backend/Dockerfile
     restart: unless-stopped
     expose: ["8080"]
@@ -209,7 +212,7 @@ services:
   # and sites) keeps the pages on the contract fixtures; set it empty to use the backend.
   web:
     build:
-      context: ..
+      context: .
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     expose: ["3000"]
