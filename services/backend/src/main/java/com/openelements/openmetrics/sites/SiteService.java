@@ -13,6 +13,7 @@ import com.openelements.openmetrics.privacy.DeletionRequest;
 import com.openelements.openmetrics.privacy.DeletionRequests;
 import com.openelements.openmetrics.sites.SiteRepository.StoredHostname;
 import com.openelements.openmetrics.sites.SiteRepository.StoredSite;
+import com.openelements.openmetrics.sites.SiteRepository.StoredTrackingKey;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -153,6 +154,28 @@ class SiteService {
             throw new SiteConflictException("A site needs at least one hostname.");
         }
         sites.removeHostname(siteId, validHostname);
+    }
+
+    List<StoredTrackingKey> trackingKeys(final UUID userId, final UUID siteId) {
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canReadSite);
+        sites.find(membership.organizationId(), siteId).orElseThrow(() -> new SiteNotFoundException(SITE_NOT_FOUND));
+        return sites.trackingKeys(siteId);
+    }
+
+    /**
+     * Issues a new tracking key for an environment; the previous key keeps working for the grace period. Recorded in
+     * the audit log (without the keys).
+     */
+    @Transactional
+    StoredTrackingKey rotateTrackingKey(final UUID userId, final UUID siteId, final String environment,
+            final int graceHours) {
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
+        locked(membership, siteId);
+        final StoredTrackingKey rotated = sites.rotateTrackingKey(siteId, environment, TrackingKeys.newKey(), graceHours)
+                .orElseThrow(() -> new SiteNotFoundException("The site has no environment with this name."));
+        auditLog.recordUserAction(membership.organizationId(), userId, "tracking_key.rotated", "site", siteId,
+                Map.of("environment", environment, "previous_key_grace_hours", Integer.toString(graceHours)));
+        return rotated;
     }
 
     /** Authorizes the user for the site's organization; a site the user may not see does not exist for them. */
