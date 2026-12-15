@@ -74,6 +74,8 @@ The user is identified by the token's `iss` and `sub` (`users.idp_issuer`, `user
 
 **Organizations:** creating the profile also creates the user's **personal organization**, in the same transaction, named after the user and with the user as `owner` (in Phase 1 every user has exactly one). Memberships and roles in PostgreSQL decide what the user may do: the `organizations` module's `Authorization` checks them before any data access. A user who is not a member of an organization gets `404`, never `403`, so organizations of others cannot be discovered.
 
+**Idempotency keys:** writes (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/v1/`) that carry an `Idempotency-Key` header go through `identity/IdempotencyFilter`, after authentication. The key is claimed for the user in `idempotency_keys` before the request runs, and the response is stored when it finishes. The same user repeating the same request (method, path, query and body byte for byte) with the key within 24 hours gets the stored response with `Idempotency-Replayed: true`, and nothing changes. The key for a different request gets `422 idempotency_key_reused`; a repeat while the first request runs gets `409 conflict`. Server errors and `429` are not stored, so the request can be retried with the same key; a claim whose request never finished is given up after 5 minutes. Keys are deleted with the user.
+
 **Email verification is enforced by the backend too:** if userinfo does not report `email_verified: true`, the request gets `403 forbidden`. The hosted login already requires verification; the backend check covers a login configuration that does not.
 
 ## Local setup

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The Hostnames endpoints of the contract ({@link HostnamesApi}): the hostnames a site's browser events may come
- * from. The {@code Idempotency-Key} header is accepted but not yet honoured.
+ * from. The {@code Idempotency-Key} header is handled before the request gets here (identity module).
  */
 @RestController
 @OnlyInRoles(Role.APP)

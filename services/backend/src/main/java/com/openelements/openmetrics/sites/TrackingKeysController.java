@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The Tracking keys endpoints of the contract ({@link TrackingKeysApi}): read a site's public tracking keys and
- * replace one. The {@code Idempotency-Key} header is accepted but not yet honoured.
+ * replace one. The {@code Idempotency-Key} header is handled before the request gets here (identity module).
  */
 @RestController
 @OnlyInRoles(Role.APP)
