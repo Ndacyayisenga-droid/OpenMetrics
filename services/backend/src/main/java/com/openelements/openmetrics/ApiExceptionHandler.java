@@ -17,7 +17,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
  *
  * <p>The generated API interfaces are {@code @Validated}, so constraint violations of parameters
  * arrive as {@link ConstraintViolationException}; without this handler they would be answered with
- * {@code 500}. The {@code errors} array with one entry per invalid field is not filled yet.
+ * {@code 500}. Their {@code errors} array is not filled yet; rules checked by the modules
+ * ({@link ValidationFailedException}) list each invalid field.
  */
 @RestControllerAdvice
 class ApiExceptionHandler {
@@ -30,6 +31,16 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> validationFailed(final Exception exception) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "validation_failed", "Request has invalid fields",
                 "One or more fields of the request are invalid.");
+    }
+
+    @ExceptionHandler(ValidationFailedException.class)
+    ResponseEntity<ProblemDetail> fieldsInvalid(final ValidationFailedException exception) {
+        final ProblemDetail problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "validation_failed",
+                "Request has invalid fields", exception.getMessage());
+        problem.setProperty("errors", exception.errors());
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

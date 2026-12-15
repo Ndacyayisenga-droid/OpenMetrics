@@ -1,5 +1,6 @@
 package com.openelements.openmetrics.organizations;
 
+import com.openelements.openmetrics.PageCursor;
 import com.openelements.openmetrics.api.OrganizationsApi;
 import com.openelements.openmetrics.api.model.Organization;
 import com.openelements.openmetrics.api.model.OrganizationPage;

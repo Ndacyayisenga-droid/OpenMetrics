@@ -1,4 +1,4 @@
-package com.openelements.openmetrics.organizations;
+package com.openelements.openmetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The opaque cursor of the organization list: round trip, expiry and malformed input. */
+/** The opaque cursor of paged lists: round trip, expiry and malformed input. */
 class PageCursorTests {
 
     private static final Instant NOW = Instant.parse("2026-12-15T12:00:00Z");
@@ -43,7 +43,7 @@ class PageCursorTests {
 
         // WHEN / THEN
         assertThatThrownBy(() -> PageCursor.parse(cursor, NOW)).as("expired cursor")
-                .isInstanceOf(InvalidCursorException.class);
+                .isInstanceOf(ValidationFailedException.class);
     }
 
     @Test
@@ -53,7 +53,7 @@ class PageCursorTests {
 
         // WHEN / THEN
         assertThatThrownBy(() -> PageCursor.parse(cursor, NOW)).as("cursor from the future")
-                .isInstanceOf(InvalidCursorException.class);
+                .isInstanceOf(ValidationFailedException.class);
     }
 
     @ParameterizedTest
@@ -61,7 +61,7 @@ class PageCursorTests {
     void shouldRefuseAMalformedCursor(final String cursor) {
         // WHEN / THEN
         assertThatThrownBy(() -> PageCursor.parse(cursor, NOW)).as("malformed cursor %s", cursor)
-                .isInstanceOf(InvalidCursorException.class);
+                .isInstanceOf(ValidationFailedException.class);
     }
 
     @ParameterizedTest
@@ -70,6 +70,6 @@ class PageCursorTests {
     void shouldRefuseACursorWithInvalidContent(final String plain) {
         // WHEN / THEN
         assertThatThrownBy(() -> PageCursor.parse(encoded(plain), NOW)).as("cursor content %s", plain)
-                .isInstanceOf(InvalidCursorException.class);
+                .isInstanceOf(ValidationFailedException.class);
     }
 }
