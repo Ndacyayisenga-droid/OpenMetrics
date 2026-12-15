@@ -1,9 +1,9 @@
 # Staging: the whole stack on one server behind Coolify's proxy (TLS and routing by domain).
 #
 # Coolify deploys this file from Git (build pack "Docker Compose") and routes the domains to the
-# services: web → https://staging.open-metrics.com (port 3000), backend → https://api.staging.open-metrics.com
-# (8080), zitadel-proxy → https://auth.staging.open-metrics.com (80), mailpit → https://mail.staging.open-metrics.com
-# (8025). No port is published. The secrets have no defaults: set them in Coolify's environment variables.
+# services: web → https://staging.open-metrics.com, backend → https://api.staging.open-metrics.com,
+# zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com, each on
+# the port its `expose` names (Coolify routes to the first one). No port is published. The secrets have no defaults: set them in Coolify's environment variables.
 # The services and versions match the local stack (deploy/docker-compose.yml); docs/staging.md explains the setup.
 
 services:
@@ -141,6 +141,7 @@ services:
       context: ./zitadel
       dockerfile: Dockerfile.proxy
     restart: unless-stopped
+    expose: ["80"]
     depends_on:
       zitadel-api:
         condition: service_healthy
@@ -177,6 +178,7 @@ services:
       context: ..
       dockerfile: services/backend/Dockerfile
     restart: unless-stopped
+    expose: ["8080"]
     environment:
       OPENMETRICS_ROLE: all
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openmetrics
@@ -210,6 +212,7 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
+    expose: ["3000"]
     environment:
       AUTH_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
       BACKEND_URL: http://backend:8080
@@ -227,6 +230,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.35.1
     restart: unless-stopped
+    expose: ["8025"]
     environment:
       MP_DATABASE: /data/mailpit.db
       MP_SMTP_AUTH_ACCEPT_ANY: 1
