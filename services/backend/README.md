@@ -36,6 +36,12 @@ Inject the ClickHouse beans with the `@ClickHouse` qualifier; unqualified `DataS
 | `./mvnw verify -DskipUnitTests` | Integration tests only | Yes |
 
 - Tests that start the application extend `AbstractIntegrationTest`: it starts PostgreSQL and ClickHouse once per test run in Testcontainers (the images of the local stack) and points the application at them, so every such test runs the migrations. Its inherited `integration` tag sends them to Failsafe. `MigrationsIntegrationTests` checks both schema histories.
+- **Tenant isolation:** `TenantIsolationIntegrationTests` (docs/ARCHITECTURE.md sections 10.2, 15.1 and 16) calls every operation of `contracts/openapi.yaml` with fresh data: organization A (its owner and a site) and an unrelated user B. For each operation:
+  - B is refused with `403 forbidden` or `404 not_found`, with the request's `request_id`. For operations on the caller's own account (`/me`, the organization list), B gets their own data and nothing of A's.
+  - A tracking key gets `401 unauthenticated`.
+  - Neither changes A's data.
+  - A's owner then gets the contract's success status with the same request, so the refusals come from authorization, not from an invalid request.
+  - Every operation needs an entry in the test's `CASES`, so the build fails until a new operation is covered. An operation the backend does not serve yet is listed as pending with its issue; once it is served, the test fails until its entry gives a valid request.
 - All other tests are unit tests and must not need Docker.
 
 CI runs three backend jobs in parallel when `services/`, `db/` or `contracts/` change: **build, unit and boundary tests** (`verify -DskipITs`), **integration tests** (`verify -DskipUnitTests`) and **image, smoke test** (the image against the local stack). The CodeQL workflow (`.github/workflows/codeql.yml`) analyses the backend on every pull request and fails on findings.
