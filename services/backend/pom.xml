@@ -23,7 +23,9 @@
         <!-- Extended by the Surefire and Failsafe argLine below. -->
         <argLine/>
         <test.argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off --enable-native-access=ALL-UNNAMED</test.argLine>
-        <skipUnitTests>false</skipUnitTests>
+        <!-- -DskipTests skips every test, as in any Maven build; -DskipUnitTests only the unit tests. -->
+        <skipTests>false</skipTests>
+        <skipUnitTests>${skipTests}</skipUnitTests>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <openapi-generator.version>7.28.0</openapi-generator.version>
         <!-- Not managed by Spring Boot. -->
