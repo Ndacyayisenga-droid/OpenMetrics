@@ -5,7 +5,6 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Stand-in storage until events are written to ClickHouse (#52): counts the events and discards them. Events are
@@ -17,7 +16,7 @@ class DiscardingEventWriter implements EventWriter {
     private static final Logger LOG = LoggerFactory.getLogger(DiscardingEventWriter.class);
 
     @Override
-    public void write(final List<JsonNode> events) {
+    public void write(final List<ValidatedEvent> events) {
         Objects.requireNonNull(events, "events must not be null");
         LOG.debug("Discarded {} events: event storage is not implemented yet", events.size());
     }

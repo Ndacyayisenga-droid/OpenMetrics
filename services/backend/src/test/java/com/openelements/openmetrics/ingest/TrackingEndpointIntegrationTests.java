@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openelements.openmetrics.AbstractIntegrationTest;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import org.junit.jupiter.params.provider.MethodSource;
+import java.util.stream.Stream;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -95,6 +99,93 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
                 .isEqualTo(response.headers().firstValue("X-Request-Id").orElseThrow());
         assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).as("CORS header on errors")
                 .hasValue("*");
+    }
+
+    @Nested
+    class EventValidation {
+
+        private static final String VALID =
+                "{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-000000000001\",\"name\":\"signup\"}";
+
+        @Test
+        void shouldAcceptTheValidEventsOfAMixedBatchAndListTheRejectedByIndex()
+                throws IOException, InterruptedException {
+            // GIVEN: valid, invalid name, valid with a long string, a UUIDv4, valid
+            final String body = "{\"events\":[" + VALID + ","
+                    + "{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-000000000002\",\"name\":\"sign up\"},"
+                    + "{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-000000000003\",\"name\":\"note\","
+                    + "\"properties\":{\"text\":\"" + "x".repeat(2000) + "\"}},"
+                    + "{\"event_id\":\"6f1c2b3a-4d5e-4f60-8a1b-2c3d4e5f6a7b\",\"name\":\"signup\"},"
+                    + VALID.replace("0001", "0005") + "]}";
+
+            // WHEN
+            final HttpResponse<String> response = post("text/plain", body);
+
+            // THEN
+            assertThat(response.statusCode()).as("status").isEqualTo(202);
+            final JsonNode answer = json(response);
+            assertThat(answer.path("accepted").asInt()).as("accepted").isEqualTo(3);
+            assertThat(answer.path("rejected").valueStream().map(issue -> issue.path("index").asInt() + " "
+                    + issue.path("code").asString() + " " + issue.path("pointer").asString()))
+                    .as("rejected").containsExactly("1 invalid_event_name /events/1/name",
+                            "3 invalid_event_id /events/3/event_id");
+            assertThat(answer.path("rejected").get(1).path("event_id").asString()).as("event_id of a UUIDv4")
+                    .isEqualTo("6f1c2b3a-4d5e-4f60-8a1b-2c3d4e5f6a7b");
+            assertThat(answer.path("warnings").valueStream().map(issue -> issue.path("index").asInt() + " "
+                    + issue.path("code").asString() + " " + issue.path("event_id").asString()))
+                    .as("warnings").containsExactly("2 value_truncated 0193b9e2-6c1d-7c4a-9f2e-000000000003");
+        }
+
+        @Test
+        void shouldAnswer422WhenNoEventIsAccepted() throws IOException, InterruptedException {
+            // GIVEN
+            final String body = "{\"events\":[{\"name\":\"signup\"},"
+                    + "{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-000000000002\",\"name\":\"pageview\"}]}";
+
+            // WHEN
+            final HttpResponse<String> response = post("application/json", body);
+
+            // THEN
+            assertProblem(response, 422, "events_rejected");
+            final JsonNode problem = json(response);
+            assertThat(problem.path("accepted").isInt() && problem.path("accepted").asInt() == 0).as("accepted 0")
+                    .isTrue();
+            assertThat(problem.path("rejected").valueStream().map(issue -> issue.path("index").asInt() + " "
+                    + issue.path("code").asString())).as("rejected")
+                    .containsExactly("0 invalid_event", "1 invalid_event_name");
+            assertThat(problem.path("rejected").get(0).has("event_id")).as("event_id of an event without one")
+                    .isFalse();
+            assertThat(problem.path("warnings").isArray() && problem.path("warnings").isEmpty()).as("warnings []")
+                    .isTrue();
+        }
+
+        static Stream<Path> invalidExamples() throws IOException {
+            try (Stream<Path> files = Files.list(Path.of("../../contracts/examples/tracking/invalid"))) {
+                return files.filter(file -> file.toString().endsWith(".json")).sorted().toList().stream();
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("invalidExamples")
+        void shouldAnswerEveryInvalidContractExampleWithTheCodeOfItsFileName(final Path file)
+                throws IOException, InterruptedException {
+            // GIVEN
+            final String code = file.getFileName().toString().split("--")[0];
+
+            // WHEN
+            final HttpResponse<String> response = post("application/json", Files.readString(file));
+
+            // THEN
+            switch (code) {
+                case "invalid_request" -> assertProblem(response, 400, code);
+                case "batch_too_large" -> assertProblem(response, 413, code);
+                default -> {
+                    assertProblem(response, 422, "events_rejected");
+                    assertThat(json(response).path("rejected").valueStream().map(issue -> issue.path("code")
+                            .asString())).as("codes of %s", file.getFileName()).containsOnly(code);
+                }
+            }
+        }
     }
 
     @Nested
