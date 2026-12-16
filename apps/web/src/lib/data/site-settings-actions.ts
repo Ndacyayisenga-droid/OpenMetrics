@@ -3,6 +3,7 @@
 import { ApiError } from "@openmetrics/api-client";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
 
@@ -14,7 +15,13 @@ export type SettingsField = "name" | "timezone" | "hostname";
 
 export type SettingsResult =
   | { ok: true }
-  | { ok: false; fieldErrors: Partial<Record<SettingsField, MessageKey>>; error?: MessageKey };
+  | {
+      ok: false;
+      fieldErrors: Partial<Record<SettingsField, MessageKey>>;
+      error?: MessageKey;
+      /** Whether the next attempt may reuse the Idempotency-Key; otherwise it needs a new one (`keepsIdempotencyKey`). */
+      keepKey: boolean;
+    };
 
 export interface WebsiteUpdate {
   name?: string;
@@ -64,7 +71,7 @@ async function run(
     return { ok: true };
   } catch (error) {
     unstable_rethrow(error);
-    return { ok: false, ...failure(error, failed) };
+    return { ok: false, ...failure(error, failed), keepKey: keepsIdempotencyKey(error) };
   }
 }
 
@@ -83,6 +90,8 @@ function failure(error: unknown, failed: MessageKey): { fieldErrors: Partial<Rec
       return { fieldErrors: {}, error: "siteSettings.forbidden" };
     case "not_found":
       return { fieldErrors: {}, error: "siteSettings.notFound" };
+    case "idempotency_key_in_use":
+      return { fieldErrors: {}, error: "websitesPage.stillProcessing" };
     case "conflict":
       // Adding: the hostname is in use or the site has 20. Removing: it is the last one.
       return { fieldErrors: {}, error: failed === "siteSettings.hostnameRemoveFailed" ? "siteSettings.lastHostname" : "siteSettings.hostnameConflict" };

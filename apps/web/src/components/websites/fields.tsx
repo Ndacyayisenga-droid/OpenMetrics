@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { t, type MessageKey } from "@/lib/messages";
 
 // Form parts shared by the Add Website dialog and a website's settings page.
@@ -20,6 +21,28 @@ export function timezones(current?: string): { zones: string[]; own: string } {
   const zones = Intl.supportedValuesOf("timeZone");
   const extra = [own, current].filter((zone): zone is string => !!zone && !zones.includes(zone));
   return { zones: [...new Set([...extra, ...zones])], own };
+}
+
+const noSubscription = () => () => {};
+const clientLists = new Map<string, string[]>();
+const serverLists = new Map<string, string[]>();
+const cached = (lists: Map<string, string[]>, current: string, make: () => string[]) => {
+  let list = lists.get(current);
+  if (!list) lists.set(current, (list = make()));
+  return list;
+};
+
+/**
+ * The timezone options of a select that is also rendered on the server. The server and the browser know
+ * different timezones (the user's own, and the ICU version), so the server renders only `current` and the
+ * browser the full list after hydration; both lists start the same way, so hydration never mismatches.
+ */
+export function useTimezoneOptions(current: string): string[] {
+  return useSyncExternalStore(
+    noSubscription,
+    () => cached(clientLists, current, () => timezones(current).zones),
+    () => cached(serverLists, current, () => [current]),
+  );
 }
 
 export const selectClass =

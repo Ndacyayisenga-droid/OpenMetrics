@@ -27,6 +27,7 @@ const installationBadges: Record<Website["installation"], { labelKey: MessageKey
   receiving: { labelKey: "websitesPage.installation.receiving", className: "bg-emerald-50 text-emerald-700" },
   waiting_for_events: { labelKey: "websitesPage.installation.waiting", className: "bg-amber-50 text-amber-800" },
   no_recent_events: { labelKey: "websitesPage.installation.noRecent", className: "bg-muted text-muted-foreground" },
+  unknown: { labelKey: "websitesPage.installation.unknown", className: "bg-muted text-muted-foreground" },
 };
 
 function WebsiteCard({ site }: { site: Website }) {

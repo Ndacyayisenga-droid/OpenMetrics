@@ -164,7 +164,13 @@ function stop(exitCode = 0) {
 // writes to the web app's env file next to the client credentials.
 function identityAudience() {
   if (process.env.OPENMETRICS_IDENTITY_AUDIENCE) return process.env.OPENMETRICS_IDENTITY_AUDIENCE;
-  const env = readFileSync(join(root, "apps", "web", ".env.local"), "utf8");
+  let env;
+  try {
+    env = readFileSync(join(root, "apps", "web", ".env.local"), "utf8");
+  } catch {
+    // The identity setup writes this file; it fails only with a warning above.
+    fail("apps/web/.env.local is missing: the identity provider is not configured.", "Run `pnpm identity:setup` and read its error.");
+  }
   const projectId = env.match(/^AUTH_ZITADEL_PROJECT_ID=(.*)$/m)?.[1]?.trim().replace(/^"(.*)"$/, "$1");
   if (!projectId) fail("AUTH_ZITADEL_PROJECT_ID is missing in apps/web/.env.local.", "Run `pnpm identity:setup`.");
   return projectId;

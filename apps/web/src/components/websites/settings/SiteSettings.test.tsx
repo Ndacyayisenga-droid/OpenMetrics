@@ -48,9 +48,25 @@ describe("GeneralCard", () => {
     expect(actions.updateWebsite).not.toHaveBeenCalled();
   });
 
-  it("shows the API's refusal and retries with the same key", async () => {
+  it("retries with the same key after a failure the API did not store", async () => {
     // GIVEN
-    actions.updateWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "siteSettings.forbidden" });
+    actions.updateWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "siteSettings.saveFailed", keepKey: true });
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    await userEvent.type(screen.getByLabelText("Name"), " EU");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The changes could not be saved.");
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    // THEN
+    const [first, retry] = actions.updateWebsite.mock.calls.map(([, , key]) => key);
+    expect(retry).toBe(first);
+  });
+
+  it("shows the API's refusal and sends the next attempt with a new key", async () => {
+    // GIVEN: the API stores a 4xx answer with the key and would replay it
+    actions.updateWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "siteSettings.forbidden", keepKey: false });
     render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
     await userEvent.type(screen.getByLabelText("Name"), " EU");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -61,7 +77,7 @@ describe("GeneralCard", () => {
 
     // THEN
     const [first, retry] = actions.updateWebsite.mock.calls.map(([, , key]) => key);
-    expect(retry).toBe(first);
+    expect(retry).not.toBe(first);
   });
 });
 

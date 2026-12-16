@@ -104,6 +104,8 @@ Error responses are logged, shown in browser consoles and, from Phase 3, stored 
 | `429`, `503`, network error | Retry with backoff and the same `event_id`s, honouring `Retry-After`. The catalogue marks these codes `retry: true`. |
 | `400`, `401`, `403`, `413`, `415`, `422` | Never retry unchanged. Debug mode prints the code and `detail`. |
 
+For writes to the Management API (`Idempotency-Key`, openapi.yaml "Idempotency"): after `409 idempotency_key_in_use`, send the same request again with the same key after a moment; it then returns the first request's answer. After a network error, `429` or `5xx` the same key may be reused too, because no answer was stored for it. Every other answer is stored with the key for 24 hours and replayed, so a request that changes after a `4xx` needs a new key.
+
 **Unknown codes:** new codes can be added without a new API version. A client that gets a code it does not know must handle it like any other code with the same HTTP status. For an unknown code inside `rejected[]` or `warnings[]`, the event is still rejected or still accepted, as the array says.
 
 ## Changing the catalogue

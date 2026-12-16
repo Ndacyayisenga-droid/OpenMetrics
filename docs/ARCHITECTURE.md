@@ -257,16 +257,16 @@ Each capability has an ID and a target phase. "F" marks a foundation that starts
 
 ## 4. Current state and the frontend prototype
 
-### 4.1 What exists
+### 4.1 What existed at the start
 
-The `OpenMetrics` repository contains a **frontend prototype**:
+At the start of Phase 0 (this section describes that starting point; the repository has since grown as sections 13 and 19 describe), the `OpenMetrics` repository contained a **frontend prototype**:
 
 - Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui (Base UI primitives), Recharts 3, d3-geo, pnpm, Node.js 24.
 - Pages: Dashboard, Websites, Events, Event Explorer, Goals, Reports (5 tabs), API & SDKs, Billing & Usage, Settings (5 tabs), plus placeholder Docs and Community pages.
 - Mock data in `src/lib/dashboard-data.ts` and `src/lib/app-data.ts`; in-memory React contexts (`SitesProvider`, `EventsProvider`) simulate adding websites and sending test events.
 - All user-facing strings in `src/lib/messages.ts`.
 
-There is no backend, persistence, authentication or deployment.
+There was no backend, persistence, authentication or deployment.
 
 ### 4.2 How the prototype is used
 
@@ -431,7 +431,7 @@ The backend is a Spring Boot **modular monolith**. Module boundaries are enforce
 
 **The ingest module is kept extractable:**
 
-- It has its own HTTP path prefix (`/t/v1`), its own thread pool and request limits (a bulkhead), its own configuration namespace and its own test suite.
+- It has its own HTTP path prefix (`/t/v1`), its own concurrency limit and request limits (a bulkhead: requests over the limit are refused at once with `503`, so ingestion cannot take every server thread), its own configuration namespace and its own test suite. When it runs in its own role, it also has its own instances and thread pools.
 - It depends on other modules only through two narrow named interfaces: resolving a tracking key to site and environment (cached; `sites :: tracking-keys`) and the current visitor-hashing salt (`privacy :: salts`). Events leave it only through the **event-storage boundary** (`EventWriter`).
 - It holds no dashboard state and shares no transactions with other modules.
 - The application starts with a **role** setting (`app`, `ingest`, `worker`, or `all` in Phase 1). Each role enables only its modules. Extraction is therefore a deployment change: run the same image twice with different roles and route `/t/v1` to the ingest instances.
@@ -1241,7 +1241,7 @@ A **legal assessment** of the visitor-identification method, default settings an
 | --- | --- | --- |
 | Unit | Vitest, JUnit 5 | 0 |
 | Component | Testing Library | 0 |
-| End-to-end | Playwright (against the Compose stack) | 0 (smoke), 1 (journeys) |
+| End-to-end | Playwright: smoke tests against the production build with the contract fixtures (MSW); journeys against the Compose stack | 0 (smoke), 1 (journeys) |
 | Integration | Testcontainers (PostgreSQL, ClickHouse, identity provider; later Valkey and Redpanda) | 1 |
 | Module boundaries | Spring Modulith or ArchUnit | 0 |
 | Tenant isolation and credentials | Generated test per endpoint: another tenant's token and any tracking key must be refused | 1 |
@@ -1347,7 +1347,7 @@ openmetrics/
 flowchart LR
     PR[Pull request] --> Q[Lint, typecheck, unit, boundary tests]
     Q --> IT[Integration tests, Testcontainers]
-    IT --> E2E[Playwright e2e + axe on Compose stack]
+    IT --> E2E[Playwright e2e + axe]
     E2E --> S[Security scans]
     S --> M[Merge to main]
     M --> IMG[Build images, push to GHCR]

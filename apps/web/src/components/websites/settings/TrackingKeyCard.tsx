@@ -40,6 +40,7 @@ function RotateDialog({ siteId, environment }: { siteId: string; environment: st
     startTransition(async () => {
       const result = await rotateTrackingKey(siteId, environment, hours, key);
       if (!result.ok) {
+        if (!result.keepKey) idempotency.reset();
         setError(result.error ?? "siteSettings.rotateFailed");
         return;
       }
@@ -128,7 +129,7 @@ export function TrackingKeyCard({ siteId, trackingKeys }: { siteId: string; trac
               {t("siteSettings.createdOn", { date: formatLongDate(trackingKey.created_at) })}
             </p>
             <div className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2">
-              <code className="flex-1 truncate font-mono text-sm">{trackingKey.key}</code>
+              <code className="min-w-0 flex-1 truncate font-mono text-sm">{trackingKey.key}</code>
               <CopyButton text={trackingKey.key} />
             </div>
             {trackingKey.previous_key && (

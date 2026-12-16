@@ -44,7 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  * A write repeated by the same user with the same key and the same request (method, path, query and body)
  * within 24 hours gets the first response again, with {@code Idempotency-Replayed: true}, and changes nothing.
  * The same key for a different request gets {@code 422 idempotency_key_reused}; a repeat while the first
- * request is still running gets {@code 409 conflict}.
+ * request is still running gets {@code 409 idempotency_key_in_use}.
  *
  * <p>Runs after Spring Security, so only authenticated requests get here. Every answer below 500 is stored,
  * except {@code 429}: a server error or a rate limit releases the key, so the request can be retried with it.
@@ -104,8 +104,8 @@ class IdempotencyFilter extends OncePerRequestFilter {
         final Claim claim = keys.claim(userId, key, fingerprint(request, body));
         switch (claim) {
             case Claimed claimed -> run(new CachedBodyRequest(request, body), response, chain, userId, key);
-            case Running running -> write(response, Problems.of(HttpStatus.CONFLICT, "conflict",
-                    "Request conflicts with the current state",
+            case Running running -> write(response, Problems.of(HttpStatus.CONFLICT, "idempotency_key_in_use",
+                    "A request with this idempotency key is still running",
                     "A request with this Idempotency-Key is still being processed. Try again shortly."));
             case Reused reused -> write(response, Problems.of(HttpStatus.UNPROCESSABLE_CONTENT,
                     "idempotency_key_reused", "Idempotency key was used for a different request",

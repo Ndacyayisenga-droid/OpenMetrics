@@ -122,12 +122,12 @@ export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostna
   return { id: site.id, label: site.hostnames[0] ?? site.name };
 }
 
-export function toWebsite(site: Schemas["Site"], installation: Schemas["Installation"]): Website {
+export function toWebsite(site: Schemas["Site"], installation: Schemas["Installation"] | undefined): Website {
   return {
     ...toSiteOption(site),
     name: site.name,
     addedOn: site.created_at.slice(0, 10),
-    installation: installation.status,
+    installation: installation?.status ?? "unknown",
   };
 }
 

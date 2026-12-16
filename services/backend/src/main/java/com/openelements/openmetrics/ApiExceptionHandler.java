@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Maps request errors of the Management and Stats API to problem details with a reason code from
@@ -19,6 +20,9 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
  * arrive as {@link ConstraintViolationException}; without this handler they would be answered with
  * {@code 500}. Their {@code errors} array is not filled yet; rules checked by the modules
  * ({@link ValidationFailedException}) list each invalid field.
+ *
+ * <p>A path that no endpoint serves is answered with {@code not_found}, like an unknown resource, instead of
+ * Spring's default error body.
  */
 @RestControllerAdvice
 class ApiExceptionHandler {
@@ -47,6 +51,12 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> badRequest(final HttpMessageNotReadableException exception) {
         return problem(HttpStatus.BAD_REQUEST, "bad_request", "Request is malformed",
                 "The request body could not be parsed.");
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ProblemDetail> notFound(final NoResourceFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "not_found", "Resource not found",
+                "The resource does not exist or you have no access to it.");
     }
 
     private static ResponseEntity<ProblemDetail> problem(

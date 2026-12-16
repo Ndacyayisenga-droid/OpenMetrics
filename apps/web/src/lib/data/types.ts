@@ -66,8 +66,8 @@ export interface Website extends SiteOption {
   name: string;
   /** YYYY-MM-DD. */
   addedOn: string;
-  /** Whether accepted events arrive (the API's installation status). */
-  installation: "waiting_for_events" | "receiving" | "no_recent_events";
+  /** Whether accepted events arrive (the API's installation status), or `unknown` when it could not be read. */
+  installation: "waiting_for_events" | "receiving" | "no_recent_events" | "unknown";
 }
 
 export interface CurrentUser {

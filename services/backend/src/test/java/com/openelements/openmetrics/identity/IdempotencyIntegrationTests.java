@@ -193,7 +193,7 @@ class IdempotencyIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
-    void shouldAnswerConflictWhileTheFirstRequestIsRunning() throws IOException, InterruptedException {
+    void shouldAnswerIdempotencyKeyInUseWhileTheFirstRequestIsRunning() throws IOException, InterruptedException {
         // GIVEN a claim of the same request that has not finished
         final String key = UUID.randomUUID().toString();
         final String body = site("Shop", "shop.example.com");
@@ -204,8 +204,8 @@ class IdempotencyIntegrationTests extends AbstractIntegrationTest {
         // WHEN
         final HttpResponse<String> response = createSite(key, body);
 
-        // THEN
-        assertProblem(response, 409, "conflict");
+        // THEN: a code of its own, so clients can tell it from a conflict with the data and retry
+        assertProblem(response, 409, "idempotency_key_in_use");
         assertThat(sites()).as("sites").isZero();
     }
 

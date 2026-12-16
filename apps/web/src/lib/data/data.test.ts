@@ -71,6 +71,31 @@ describe("data functions on the mock source", () => {
   });
 });
 
+describe("getWebsites", () => {
+  const problem = (status: number, code: string) =>
+    HttpResponse.json(
+      { type: `https://docs.open-metrics.com/problems/${code}`, title: code, status, code, request_id: "test" },
+      { status, headers: { "Content-Type": "application/problem+json" } },
+    );
+
+  it("shows the sites with an unknown status when the backend cannot read it", async () => {
+    // GIVEN: for example ClickHouse is down
+    server.use(http.get("*/api/v1/sites/:site_id/installation", () => problem(503, "service_unavailable")));
+
+    // WHEN
+    const websites = await getWebsites();
+
+    // THEN
+    expect(websites.map((w) => [w.name, w.installation])).toEqual([["Open Metrics", "unknown"]]);
+  });
+
+  it("still fails for other errors", async () => {
+    server.use(http.get("*/api/v1/sites/:site_id/installation", () => problem(403, "forbidden")));
+
+    await expect(getWebsites()).rejects.toMatchObject({ code: "forbidden" });
+  });
+});
+
 // Before the stats and usage APIs exist, the backend answers their routes with a plain 404.
 describe("getSiteSettings", () => {
   it("loads a site with its tracking keys", async () => {

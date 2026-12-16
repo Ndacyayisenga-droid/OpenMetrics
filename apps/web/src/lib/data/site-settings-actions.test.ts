@@ -58,6 +58,7 @@ describe("updateWebsite", () => {
     expect(await updateWebsite("site-1", { timezone: "Mars/Base" }, "key-1")).toEqual({
       ok: false,
       fieldErrors: { timezone: "websitesPage.timezoneInvalid" },
+      keepKey: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -69,6 +70,29 @@ describe("updateWebsite", () => {
       ok: false,
       fieldErrors: {},
       error: "siteSettings.forbidden",
+      keepKey: false,
+    });
+  });
+
+  it("asks to wait while the first request with the key is still running, not naming a conflict", async () => {
+    server.use(http.patch("*/api/v1/sites/:site_id", () => problem(409, "idempotency_key_in_use")));
+
+    expect(await updateWebsite("site-1", { name: "Shop" }, "key-1")).toEqual({
+      ok: false,
+      fieldErrors: {},
+      error: "websitesPage.stillProcessing",
+      keepKey: true,
+    });
+  });
+
+  it("keeps the key after a server error, which the API does not store", async () => {
+    server.use(http.patch("*/api/v1/sites/:site_id", () => problem(503, "service_unavailable")));
+
+    expect(await updateWebsite("site-1", { name: "Shop" }, "key-1")).toEqual({
+      ok: false,
+      fieldErrors: {},
+      error: "siteSettings.saveFailed",
+      keepKey: true,
     });
   });
 });
@@ -101,6 +125,7 @@ describe("allowed hostnames", () => {
       ok: false,
       fieldErrors: {},
       error: "siteSettings.hostnameConflict",
+      keepKey: false,
     });
   });
 
@@ -122,7 +147,7 @@ describe("allowed hostnames", () => {
     // THEN
     expect(removed).toEqual({ ok: true });
     expect(sent).toEqual({ body: undefined, key: "key-3", params: { site_id: "site-1", hostname: "www.shop.example.com" } });
-    expect(last).toEqual({ ok: false, fieldErrors: {}, error: "siteSettings.lastHostname" });
+    expect(last).toEqual({ ok: false, fieldErrors: {}, error: "siteSettings.lastHostname", keepKey: false });
   });
 });
 
@@ -159,6 +184,7 @@ describe("rotateTrackingKey", () => {
       ok: false,
       fieldErrors: {},
       error: "siteSettings.notFound",
+      keepKey: false,
     });
   });
 });
