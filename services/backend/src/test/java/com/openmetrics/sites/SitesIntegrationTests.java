@@ -1,0 +1,480 @@
+package com.openmetrics.sites;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.identity.TestIdentityProvider;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The Sites and Hostnames endpoints end to end: signed-in users of a {@link TestIdentityProvider}, their personal
+ * organizations and PostgreSQL. Covers creation (with the production environment and its tracking key), listing,
+ * changes, the timezone audit record, deletion requests, hostname rules and the role each endpoint needs.
+ *
+ * <p>Requests commit in the server's threads, so the users of the test provider and everything they created are
+ * deleted after each test.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class SitesIntegrationTests extends AbstractIntegrationTest {
+
+    private static final TestIdentityProvider IDP = new TestIdentityProvider();
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @DynamicPropertySource
+    static void identityProvider(final DynamicPropertyRegistry registry) {
+        registry.add("openmetrics.identity.issuer", () -> TestIdentityProvider.ISSUER);
+        registry.add("openmetrics.identity.audience", () -> TestIdentityProvider.AUDIENCE);
+        registry.add("openmetrics.identity.jwk-set-uri", () -> IDP.url() + "/jwks");
+        registry.add("openmetrics.identity.userinfo-uri", () -> IDP.url() + "/userinfo");
+    }
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    /** The owner of {@link #organization}. */
+    private String owner;
+
+    private UUID organization;
+
+    @BeforeEach
+    void signUpOwner() throws IOException, InterruptedException {
+        owner = signedUp("Ada Lovelace");
+        organization = UUID.fromString(json(send("GET", "/api/v1/organizations", owner, null))
+                .get("data").get(0).get("id").asString());
+    }
+
+    @AfterEach
+    void deleteUsersAndTheirData() {
+        final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
+                TestIdentityProvider.ISSUER);
+        for (final UUID user : users) {
+            jdbc.update("DELETE FROM deletion_requests WHERE requested_by = ?", user);
+            jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
+            jdbc.update("""
+                    DELETE FROM organizations WHERE id IN (SELECT organization_id FROM memberships WHERE user_id = ?)
+                    """, user);
+        }
+        jdbc.update("DELETE FROM users WHERE idp_issuer = ?", TestIdentityProvider.ISSUER);
+    }
+
+    /** Registers a verified user with the test provider and returns an access token for them. */
+    private static String signedUp(final String name) {
+        final String subject = "user-" + UUID.randomUUID();
+        IDP.userinfo(subject, Map.of("sub", subject, "email", subject + "@example.com", "email_verified", true,
+                "name", name));
+        return IDP.token(subject);
+    }
+
+    /** Signs up another user and makes them a member of {@link #organization} with the role. */
+    private String member(final String role) throws IOException, InterruptedException {
+        final String token = signedUp("Grace Hopper");
+        final UUID user = UUID.fromString(json(send("GET", "/api/v1/me", token, null)).get("id").asString());
+        jdbc.update("INSERT INTO memberships (organization_id, user_id, role) VALUES (?, ?, ?)", organization, user, role);
+        return token;
+    }
+
+    private HttpResponse<String> send(final String method, final String path, final String token,
+            final @Nullable String body) throws IOException, InterruptedException {
+        final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private static JsonNode json(final HttpResponse<String> response) {
+        return JSON.readTree(response.body());
+    }
+
+    private HttpResponse<String> createSite(final String token, final String name, final String timezone,
+            final String... hostnames) throws IOException, InterruptedException {
+        return send("POST", "/api/v1/organizations/" + organization + "/sites", token, JSON.writeValueAsString(
+                Map.of("name", name, "timezone", timezone, "hostnames", List.of(hostnames))));
+    }
+
+    private String createdSite(final String name, final String... hostnames) throws IOException, InterruptedException {
+        final HttpResponse<String> response = createSite(owner, name, "Europe/Berlin", hostnames);
+        assertThat(response.statusCode()).as("status code of creating %s", name).isEqualTo(201);
+        return json(response).get("id").asString();
+    }
+
+    private static void assertProblem(final HttpResponse<String> response, final int status, final String code) {
+        assertThat(response.statusCode()).as("status code").isEqualTo(status);
+        assertThat(response.headers().firstValue("Content-Type")).as("content type").hasValue("application/problem+json");
+        assertThat(json(response).get("code").asString()).as("reason code").isEqualTo(code);
+    }
+
+    @Nested
+    class Create {
+
+        @Test
+        void shouldCreateTheSiteWithItsProductionEnvironmentAndTrackingKey() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = createSite(owner, "Shop", "Europe/Berlin",
+                    "WWW.Shop.Example.com", "shop.example.com");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(201);
+            final JsonNode site = json(response);
+            final String id = site.get("id").asString();
+            assertThat(response.headers().firstValue("Location")).as("location").hasValue("/api/v1/sites/" + id);
+            assertThat(site.get("organization_id").asString()).as("organization").isEqualTo(organization.toString());
+            assertThat(site.get("name").asString()).as("name").isEqualTo("Shop");
+            assertThat(site.get("timezone").asString()).as("timezone").isEqualTo("Europe/Berlin");
+            assertThat(site.get("hostnames").valueStream().map(JsonNode::asString)).as("hostnames, lowercase and sorted")
+                    .containsExactly("shop.example.com", "www.shop.example.com");
+            assertThat(jdbc.queryForList("SELECT name FROM environments WHERE site_id = ?::uuid", String.class, id))
+                    .as("environments").containsExactly("production");
+            assertThat(jdbc.queryForList("""
+                    SELECT k.key FROM tracking_keys k JOIN environments e ON e.id = k.environment_id
+                    WHERE e.site_id = ?::uuid AND k.expires_at IS NULL
+                    """, String.class, id)).as("current tracking key").singleElement().asString().matches("om_pk_[A-Za-z0-9]{32}");
+        }
+
+        @Test
+        void shouldRejectAnUnknownTimezone() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = createSite(owner, "Shop", "Europe/Atlantis", "shop.example.com");
+
+            // THEN
+            assertProblem(response, 422, "validation_failed");
+            assertThat(json(response).get("errors").get(0).get("pointer").asString()).as("pointer").isEqualTo("/timezone");
+        }
+
+        @Test
+        void shouldRejectAHostnameListedTwice() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = createSite(owner, "Shop", "UTC", "shop.example.com", "SHOP.example.com");
+
+            // THEN
+            assertProblem(response, 422, "validation_failed");
+            assertThat(json(response).get("errors").get(0).get("pointer").asString()).as("pointer").startsWith("/hostnames/");
+        }
+
+        @Test
+        void shouldRejectAnInvalidHostname() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = createSite(owner, "Shop", "UTC", "https://shop.example.com/");
+
+            // THEN
+            assertProblem(response, 422, "validation_failed");
+        }
+
+        @Test
+        void shouldRefuseAHostnameUsedByAnotherSiteOfTheOrganization() throws IOException, InterruptedException {
+            // GIVEN
+            createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response = createSite(owner, "Shop copy", "UTC", "Shop.example.com");
+
+            // THEN
+            assertProblem(response, 409, "conflict");
+            assertThat(json(response).get("detail").asString()).as("detail").contains("shop.example.com");
+        }
+
+        @Test
+        void shouldAllowTheSameHostnameInAnotherOrganization() throws IOException, InterruptedException {
+            // GIVEN
+            createdSite("Shop", "shop.example.com");
+            final String other = signedUp("Grace Hopper");
+            final String otherOrganization = json(send("GET", "/api/v1/organizations", other, null))
+                    .get("data").get(0).get("id").asString();
+
+            // WHEN
+            final HttpResponse<String> response = send("POST", "/api/v1/organizations/" + otherOrganization + "/sites",
+                    other, "{\"name\":\"Shop\",\"timezone\":\"UTC\",\"hostnames\":[\"shop.example.com\"]}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(201);
+        }
+    }
+
+    @Nested
+    class ListAndGet {
+
+        @Test
+        void shouldListTheSitesSortedByNameCaseInsensitivelyInPages() throws IOException, InterruptedException {
+            // GIVEN
+            createdSite("shop", "shop.example.com");
+            createdSite("Blog", "blog.example.com");
+            createdSite("docs", "docs.example.com");
+
+            // WHEN
+            final JsonNode first = json(send("GET", "/api/v1/organizations/" + organization + "/sites?limit=2", owner, null));
+            final JsonNode second = json(send("GET", "/api/v1/organizations/" + organization + "/sites?limit=2&cursor="
+                    + first.get("next_cursor").asString(), owner, null));
+
+            // THEN
+            assertThat(first.get("data").valueStream().map(site -> site.get("name").asString()))
+                    .as("first page").containsExactly("Blog", "docs");
+            assertThat(second.get("data").valueStream().map(site -> site.get("name").asString()))
+                    .as("second page").containsExactly("shop");
+            assertThat(second.get("next_cursor").isNull()).as("no page after the second").isTrue();
+        }
+
+        @Test
+        void shouldGetASite() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response = send("GET", "/api/v1/sites/" + site, owner, null);
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(200);
+            assertThat(json(response).get("name").asString()).as("name").isEqualTo("Shop");
+        }
+
+        @Test
+        void shouldHideSitesOfOtherOrganizations() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final String stranger = signedUp("Grace Hopper");
+
+            // WHEN / THEN
+            assertProblem(send("GET", "/api/v1/sites/" + site, stranger, null), 404, "not_found");
+            assertProblem(send("GET", "/api/v1/sites/" + site + "/hostnames", stranger, null), 404, "not_found");
+            assertProblem(send("GET", "/api/v1/organizations/" + organization + "/sites", stranger, null), 404, "not_found");
+            assertProblem(send("GET", "/api/v1/sites/" + UUID.randomUUID(), owner, null), 404, "not_found");
+        }
+    }
+
+    @Nested
+    class Update {
+
+        @Test
+        void shouldChangeTheNameOnly() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", "/api/v1/sites/" + site, owner, "{\"name\":\"Store\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(200);
+            assertThat(json(response).get("name").asString()).as("name").isEqualTo("Store");
+            assertThat(json(response).get("timezone").asString()).as("timezone unchanged").isEqualTo("Europe/Berlin");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE target_id = ?::uuid", Integer.class, site))
+                    .as("audit records").isZero();
+        }
+
+        @Test
+        void shouldRecordATimezoneChangeWithItsEffectiveTime() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", "/api/v1/sites/" + site, owner,
+                    "{\"timezone\":\"Europe/Lisbon\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(200);
+            assertThat(json(response).get("timezone").asString()).as("timezone").isEqualTo("Europe/Lisbon");
+            final Map<String, Object> record = jdbc.queryForMap("""
+                    SELECT a.action, a.actor_type, a.organization_id, a.occurred_at, a.details->>'from' AS old_timezone,
+                           a.details->>'to' AS new_timezone, (a.details->>'effective_at')::timestamptz AS effective_at,
+                           s.updated_at
+                    FROM audit_log a JOIN sites s ON s.id = a.target_id
+                    WHERE a.target_type = 'site' AND a.target_id = ?::uuid
+                    """, site);
+            assertThat(record.get("action")).as("action").isEqualTo("site.timezone_changed");
+            assertThat(record.get("actor_type")).as("actor").isEqualTo("user");
+            assertThat(record.get("organization_id")).as("organization").isEqualTo(organization);
+            assertThat(record.get("old_timezone")).as("from").isEqualTo("Europe/Berlin");
+            assertThat(record.get("new_timezone")).as("to").isEqualTo("Europe/Lisbon");
+            assertThat(((Timestamp) record.get("effective_at")).toInstant()).as("effective time = the site's update")
+                    .isEqualTo(((Timestamp) record.get("updated_at")).toInstant())
+                    .isEqualTo(((Timestamp) record.get("occurred_at")).toInstant());
+        }
+
+        @Test
+        void shouldNotRecordAnUnchangedTimezone() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            send("PATCH", "/api/v1/sites/" + site, owner, "{\"timezone\":\"Europe/Berlin\"}");
+
+            // THEN
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE target_id = ?::uuid", Integer.class, site))
+                    .as("audit records").isZero();
+        }
+
+        @Test
+        void shouldRejectAnEmptyChange() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN / THEN
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{}"), 422, "validation_failed");
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"timezone\":\"Mars/Olympus\"}"), 422,
+                    "validation_failed");
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"name\":\"  \"}"), 422, "validation_failed");
+        }
+    }
+
+    @Nested
+    class Delete {
+
+        @Test
+        void shouldHideTheSiteDisableItsKeysAndRecordADeletionRequest() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response = send("DELETE", "/api/v1/sites/" + site, owner, null);
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(202);
+            final JsonNode request = json(response);
+            assertThat(response.headers().firstValue("Location")).as("location")
+                    .hasValue("/api/v1/deletion-requests/" + request.get("id").asString());
+            assertThat(request.get("scope").asString()).as("scope").isEqualTo("site");
+            assertThat(request.get("site_id").asString()).as("site").isEqualTo(site);
+            assertThat(request.get("status").asString()).as("status").isEqualTo("requested");
+            assertThat(request.get("completed_at").isNull()).as("not completed").isTrue();
+            assertProblem(send("GET", "/api/v1/sites/" + site, owner, null), 404, "not_found");
+            assertThat(json(send("GET", "/api/v1/organizations/" + organization + "/sites", owner, null)).get("data"))
+                    .as("listed sites").isEmpty();
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM tracking_keys k JOIN environments e ON e.id = k.environment_id
+                    WHERE e.site_id = ?::uuid AND (k.expires_at IS NULL OR k.expires_at > now())
+                    """, Integer.class, site)).as("working tracking keys").isZero();
+            assertThat(createSite(owner, "New shop", "UTC", "shop.example.com").statusCode())
+                    .as("the hostname is free again").isEqualTo(201);
+            assertProblem(send("DELETE", "/api/v1/sites/" + site, owner, null), 404, "not_found");
+        }
+    }
+
+    @Nested
+    class Roles {
+
+        @Test
+        void shouldLetAViewerOnlyRead() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final String viewer = member("viewer");
+
+            // WHEN / THEN
+            assertThat(send("GET", "/api/v1/sites/" + site, viewer, null).statusCode()).as("get").isEqualTo(200);
+            assertThat(send("GET", "/api/v1/organizations/" + organization + "/sites", viewer, null).statusCode())
+                    .as("list").isEqualTo(200);
+            assertProblem(createSite(viewer, "Blog", "UTC", "blog.example.com"), 403, "forbidden");
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, viewer, "{\"name\":\"Store\"}"), 403, "forbidden");
+            assertProblem(send("POST", "/api/v1/sites/" + site + "/hostnames", viewer,
+                    "{\"hostname\":\"www.shop.example.com\"}"), 403, "forbidden");
+            assertProblem(send("DELETE", "/api/v1/sites/" + site, viewer, null), 403, "forbidden");
+        }
+
+        @Test
+        void shouldLetAnAdminManageButNotDeleteSites() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final String admin = member("admin");
+
+            // WHEN / THEN
+            assertThat(createSite(admin, "Blog", "UTC", "blog.example.com").statusCode()).as("create").isEqualTo(201);
+            assertThat(send("PATCH", "/api/v1/sites/" + site, admin, "{\"name\":\"Store\"}").statusCode())
+                    .as("update").isEqualTo(200);
+            assertProblem(send("DELETE", "/api/v1/sites/" + site, admin, null), 403, "forbidden");
+        }
+    }
+
+    @Nested
+    class Hostnames {
+
+        @Test
+        void shouldAddListAndRemoveHostnames() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final String updatedBefore = json(send("GET", "/api/v1/sites/" + site, owner, null)).get("updated_at").asString();
+
+            // WHEN
+            final HttpResponse<String> added = send("POST", "/api/v1/sites/" + site + "/hostnames", owner,
+                    "{\"hostname\":\"WWW.shop.example.com\"}");
+            final JsonNode listed = json(send("GET", "/api/v1/sites/" + site + "/hostnames", owner, null));
+            final HttpResponse<String> removed = send("DELETE", "/api/v1/sites/" + site + "/hostnames/Shop.Example.com",
+                    owner, null);
+
+            // THEN
+            assertThat(added.statusCode()).as("status code of adding").isEqualTo(201);
+            assertThat(json(added).get("hostname").asString()).as("added hostname").isEqualTo("www.shop.example.com");
+            assertThat(listed.get("data").valueStream().map(hostname -> hostname.get("hostname").asString()))
+                    .as("listed hostnames").containsExactly("shop.example.com", "www.shop.example.com");
+            assertThat(removed.statusCode()).as("status code of removing").isEqualTo(204);
+            final JsonNode site2 = json(send("GET", "/api/v1/sites/" + site, owner, null));
+            assertThat(site2.get("hostnames").valueStream().map(JsonNode::asString)).as("hostnames after removing")
+                    .containsExactly("www.shop.example.com");
+            assertThat(site2.get("updated_at").asString()).as("updated_at").isNotEqualTo(updatedBefore);
+        }
+
+        @Test
+        void shouldRefuseAHostnameAlreadyInUse() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            createdSite("Blog", "blog.example.com");
+
+            // WHEN / THEN
+            assertProblem(send("POST", "/api/v1/sites/" + site + "/hostnames", owner, "{\"hostname\":\"shop.example.com\"}"),
+                    409, "conflict");
+            assertProblem(send("POST", "/api/v1/sites/" + site + "/hostnames", owner, "{\"hostname\":\"blog.example.com\"}"),
+                    409, "conflict");
+        }
+
+        @Test
+        void shouldRefuseMoreThanTwentyHostnames() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", IntStream.rangeClosed(1, SiteService.MAX_HOSTNAMES)
+                    .mapToObj(i -> "h" + i + ".example.com").toArray(String[]::new));
+
+            // WHEN
+            final HttpResponse<String> response = send("POST", "/api/v1/sites/" + site + "/hostnames", owner,
+                    "{\"hostname\":\"one-too-many.example.com\"}");
+
+            // THEN
+            assertProblem(response, 409, "conflict");
+        }
+
+        @Test
+        void shouldKeepTheLastHostname() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN / THEN
+            assertProblem(send("DELETE", "/api/v1/sites/" + site + "/hostnames/shop.example.com", owner, null), 409, "conflict");
+            assertProblem(send("DELETE", "/api/v1/sites/" + site + "/hostnames/other.example.com", owner, null), 404,
+                    "not_found");
+        }
+    }
+}

@@ -3,7 +3,7 @@
 
 # Backend modules
 
-Each module is a direct subpackage of `com.openelements.openmetrics`. Its public types are its published interface; subpackages are internal unless they are a named interface. Every module also runs in the role `all`. An open module (`shared`) has no components and no role: every module may use all of its types.
+Each module is a direct subpackage of `com.openmetrics`. Its public types are its published interface; subpackages are internal unless they are a named interface. Every module also runs in the role `all`. An open module (`shared`) has no components and no role: every module may use all of its types.
 
 | Module | Package | Roles | Allowed dependencies | Named interfaces |
 | --- | --- | --- | --- | --- |

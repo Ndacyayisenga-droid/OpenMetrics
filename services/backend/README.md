@@ -51,7 +51,7 @@ CI runs three backend jobs in parallel when `services/`, `db/` or `contracts/` c
 The Management and Stats API is implemented against interfaces generated from [`contracts/openapi.yaml`](../../contracts/openapi.yaml) (docs/ARCHITECTURE.md, sections 1.1 and 10.3), so the backend cannot drift from the contract.
 
 - The [OpenAPI Generator](https://openapi-generator.tech) Maven plugin (`spring`, interface only, Spring Boot 4, Jackson 3, Jakarta) writes them to `target/generated-sources/openapi` on every build; they are not committed. Change the contract and the next build changes the interfaces.
-- One interface per contract tag in `com.openelements.openmetrics.api` (for example `MeApi`, `SitesApi`), DTOs as records in `com.openelements.openmetrics.api.model`. Error responses use Spring's `ProblemDetail`.
+- One interface per contract tag in `com.openmetrics.api` (for example `MeApi`, `SitesApi`), DTOs as records in `com.openmetrics.api.model`. Error responses use Spring's `ProblemDetail`.
 - The interfaces have no default methods. A controller implements the whole interface of its tag, so a contract change that it does not follow (a renamed operation, a changed parameter or response type) fails the build.
 - The interfaces carry the contract's Bean Validation constraints. `ApiExceptionHandler` answers violations with `422 validation_failed` and unreadable bodies with `400 bad_request`, as `application/problem+json` with a reason code from `contracts/reason-codes.yaml`. The per-field `errors` array is not filled yet.
 - `api` is an open Spring Modulith module: every module may use its types.
@@ -120,7 +120,7 @@ Each module has one Spring configuration annotated with `@EnabledForRoles(...)` 
 
 ## Modules
 
-The backend is a modular monolith (docs/ARCHITECTURE.md, section 5.3). Each module is a direct subpackage of `com.openelements.openmetrics` with a `package-info.java` annotated with `@ApplicationModule`:
+The backend is a modular monolith (docs/ARCHITECTURE.md, section 5.3). Each module is a direct subpackage of `com.openmetrics` with a `package-info.java` annotated with `@ApplicationModule`:
 
 | Module | Responsibility |
 | --- | --- |
@@ -140,7 +140,7 @@ Rules, verified by [Spring Modulith](https://spring.io/projects/spring-modulith)
 - `ingest` stays extractable: it may only use `sites :: tracking-keys` and `privacy :: salts` (`allowedDependencies`).
 - Modules must not depend on each other in a cycle.
 
-`ModuleBoundaryTests` also runs the rules against small fixtures in `src/test/java/com/openelements/boundaryfixtures`, to show that using another module's internal class, or a module outside `allowedDependencies`, fails the build.
+`ModuleBoundaryTests` also runs the rules against small fixtures in `src/test/java/com/openmetricsfixtures/boundary`, to show that using another module's internal class, or a module outside `allowedDependencies`, fails the build.
 
 The generated module overview (table and Mermaid diagram) is [docs/modules.md](docs/modules.md). `ModuleDocumentationTests` rewrites it when the modules change, and fails on CI when the committed file is out of date. The same test writes the Spring Modulith PlantUML diagrams and module canvases to `target/spring-modulith-docs`.
 

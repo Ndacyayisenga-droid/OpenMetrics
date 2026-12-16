@@ -12,7 +12,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.openelements.openmetrics</groupId>
+    <groupId>com.openmetrics</groupId>
     <artifactId>backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>OpenMetrics backend</name>
@@ -197,8 +197,8 @@
                         <configuration>
                             <inputSpec>${openapi.contract}</inputSpec>
                             <generatorName>spring</generatorName>
-                            <apiPackage>com.openelements.openmetrics.api</apiPackage>
-                            <modelPackage>com.openelements.openmetrics.api.model</modelPackage>
+                            <apiPackage>com.openmetrics.api</apiPackage>
+                            <modelPackage>com.openmetrics.api.model</modelPackage>
                             <generateApiTests>false</generateApiTests>
                             <generateModelTests>false</generateModelTests>
                             <generateApiDocumentation>false</generateApiDocumentation>
