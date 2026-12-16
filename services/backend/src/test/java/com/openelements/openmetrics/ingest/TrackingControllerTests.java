@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -14,10 +18,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.util.unit.DataSize;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The bulkhead of {@link TrackingController}: requests over the limit are refused, not queued. */
+/**
+ * {@link TrackingController} without HTTP: the bulkhead refuses requests over the limit instead of queueing them, and
+ * only valid events reach the {@link EventWriter}.
+ */
 class TrackingControllerTests {
 
     private static final String BODY = """
@@ -31,7 +37,7 @@ class TrackingControllerTests {
         private final CountDownLatch release = new CountDownLatch(1);
 
         @Override
-        public void write(final List<JsonNode> events) {
+        public void write(final List<ValidatedEvent> events) {
             entered.countDown();
             try {
                 release.await(10, TimeUnit.SECONDS);
@@ -86,6 +92,53 @@ class TrackingControllerTests {
         // THEN
         assertThat(refused).as("invalid JSON").isEqualTo(400);
         assertThat(next).as("the next request").isEqualTo(202);
+    }
+
+    @Test
+    void shouldPassOnlyTheValidEventsToTheWriterTyped() {
+        // GIVEN
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = new TrackingController(written::addAll, JsonMapper.builder().build(),
+                new IngestProperties(DataSize.ofKilobytes(32), 1, Duration.ofSeconds(1), Duration.ofDays(1)));
+        final MockHttpServletRequest request = request();
+        request.setContent("""
+                {"events":[
+                 {"event_id":"0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e","name":"purchase","url":"https://shop.example.com/",
+                  "revenue":{"amount":"49.90","currency":"EUR"},"properties":{"cart":{"items":3,"coupon":"WINTER"}}},
+                 {"event_id":"0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5f","name":"bad name"}]}"""
+                .getBytes(StandardCharsets.UTF_8));
+
+        // WHEN
+        final int status = call(controller, request).getStatusCode().value();
+
+        // THEN
+        assertThat(status).as("status").isEqualTo(202);
+        assertThat(written).as("written events").singleElement().satisfies(event -> {
+            assertThat(event.eventId()).as("event_id")
+                    .isEqualTo(UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e"));
+            assertThat(event.revenue()).as("revenue")
+                    .isEqualTo(new ValidatedEvent.Revenue(new BigDecimal("49.90"), "EUR"));
+            assertThat(event.properties().numbers()).as("numbers").containsExactly(Map.entry("cart.items", 3.0));
+            assertThat(event.properties().strings()).as("strings")
+                    .containsExactly(Map.entry("cart.coupon", "WINTER"));
+        });
+    }
+
+    @Test
+    void shouldWriteNothingWhenNoEventIsValid() {
+        // GIVEN
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = new TrackingController(written::addAll, JsonMapper.builder().build(),
+                new IngestProperties(DataSize.ofKilobytes(32), 1, Duration.ofSeconds(1), Duration.ofDays(1)));
+        final MockHttpServletRequest request = request();
+        request.setContent("{\"events\":[{\"name\":\"signup\"}]}".getBytes(StandardCharsets.UTF_8));
+
+        // WHEN
+        final int status = call(controller, request).getStatusCode().value();
+
+        // THEN
+        assertThat(status).as("status").isEqualTo(422);
+        assertThat(written).as("written events").isEmpty();
     }
 
     private static ResponseEntity<?> call(final TrackingController controller) {

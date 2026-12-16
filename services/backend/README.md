@@ -79,7 +79,16 @@ The integration tests sign their own tokens with a fake identity provider (`Test
 | Not JSON | `400 invalid_json` |
 | Not `{"events": [...]}` with 1 to 100 events and no other member | `400 invalid_request`, or `413 batch_too_large` over 100 events |
 
-Otherwise every event is accepted and the answer is `202` with `{ "accepted": n, "rejected": [], "warnings": [] }`. **Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: whether the key is valid and the origin allowed (#48), each event against the protocol (#47), rate limits (#49).
+Then each event is checked on its own against the protocol (`ingest/EventValidator`, ARCHITECTURE sections 7.1 and 7.2), and a batch can be partly accepted:
+
+- An event that breaks a rule is rejected with the first rule it breaks, by event-level reason code: `invalid_event` (shape, unknown members, `url`, `referrer`, `timestamp`, `schema_version`, `context`), `invalid_event_id` (not a UUIDv7), `invalid_event_name` (also a `pageview` without `url`), `invalid_revenue`, `invalid_property_name`, `nesting_too_deep`, `invalid_array`, `number_out_of_range`, `property_limit_exceeded`.
+- Properties are flattened to dotted paths (`cart.coupon`) and split into typed maps (strings, numbers, booleans, arrays, nulls), as the `props_*` columns of the events table store them. Strings longer than 1,024 characters are truncated and reported as the warning `value_truncated`.
+- Numbers are read as exact decimals, so integer ranges and the 4 decimal places of revenue are checked on the JSON text.
+- Browser timestamps are checked but ignored: the receive time is used. `context` is checked but ignored (it is for server SDKs, Phase 3).
+
+The answer is `202` with `{ "accepted": n, "rejected": [...], "warnings": [...] }`, each issue with the event's `index`, its `event_id` if it is a UUID, the `code` and a `pointer` to the offending member. If no event is valid, nothing is written and the answer is `422 events_rejected` with the same list. The invalid examples in `contracts/examples/tracking/invalid` are part of the tests: each must be answered with the code its file name starts with.
+
+**Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: whether the key is valid and the origin and URL hostnames allowed (#48), rate limits (#49), and the site-wide limits on event names and property paths (#53).
 
 `/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): CSRF checks exempt its path (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id` and `Retry-After`. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
 

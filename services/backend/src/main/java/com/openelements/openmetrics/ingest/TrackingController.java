@@ -4,6 +4,7 @@ import com.openelements.openmetrics.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -31,11 +33,12 @@ import tools.jackson.databind.json.JsonMapper;
  * code from contracts/reason-codes.yaml: a full bulkhead ({@code 503 service_unavailable}), no tracking key
  * ({@code 401 missing_key}), the content type ({@code 415}), the body size ({@code 413 payload_too_large}, before
  * parsing), JSON ({@code 400 invalid_json}) and the envelope ({@code 400 invalid_request},
- * {@code 413 batch_too_large}). Then every event is accepted and passed to the {@link EventWriter}, and the answer
- * is {@code 202} with {@code accepted}, {@code rejected} and {@code warnings}.
+ * {@code 413 batch_too_large}). Then each event is checked on its own ({@link EventValidator}): the valid ones are
+ * passed to the {@link EventWriter}, and the answer is {@code 202} with {@code accepted}, the {@code rejected}
+ * events by index with their reason codes, and {@code warnings}. If no event is valid, nothing is written and the
+ * answer is {@code 422 events_rejected} with the same list.
  *
- * <p>Not checked yet: whether the key is valid and the origin allowed (#48), each event against the protocol (#47),
- * and rate limits (#49).
+ * <p>Not checked yet: whether the key is valid and the origin and URLs allowed (#48), and rate limits (#49).
  */
 @RestController
 class TrackingController {
@@ -51,7 +54,8 @@ class TrackingController {
 
     private final EventWriter writer;
 
-    private final JsonMapper json;
+    /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
+    private final ObjectReader json;
 
     private final IngestProperties properties;
 
@@ -59,7 +63,7 @@ class TrackingController {
 
     TrackingController(final EventWriter writer, final JsonMapper json, final IngestProperties properties) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
-        this.json = Objects.requireNonNull(json, "json must not be null");
+        this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
     }
@@ -82,6 +86,7 @@ class TrackingController {
     }
 
     private ResponseEntity<?> handle(final HttpServletRequest request, final @Nullable String key) throws IOException {
+        final Instant receivedAt = Instant.now();
         if (isBlank(key)) {
             return problem(HttpStatus.UNAUTHORIZED, "missing_key", "Tracking key is missing",
                     "Send the site's tracking key in the key query parameter or the X-OM-Key header.");
@@ -118,12 +123,32 @@ class TrackingController {
                     "The request has " + events.size() + " events; at most " + MAX_EVENTS
                             + " are allowed. Split it into several requests.");
         }
-        final List<JsonNode> accepted = new ArrayList<>(events.size());
-        events.forEach(accepted::add);
+        final List<ValidatedEvent> accepted = new ArrayList<>(events.size());
+        final List<EventIssueDTO> rejected = new ArrayList<>();
+        final List<EventIssueDTO> warnings = new ArrayList<>();
+        for (int index = 0; index < events.size(); index++) {
+            switch (EventValidator.validate(events.get(index), index, receivedAt)) {
+                case EventValidator.Result.Accepted valid -> {
+                    accepted.add(valid.event());
+                    warnings.addAll(valid.warnings());
+                }
+                case EventValidator.Result.Rejected invalid -> rejected.add(invalid.issue());
+            }
+        }
+        if (accepted.isEmpty()) {
+            final ProblemDetail problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "events_rejected",
+                    "No event was accepted", "Every event of the request was rejected; see rejected.");
+            problem.setProperty("accepted", 0);
+            problem.setProperty("rejected", List.copyOf(rejected));
+            problem.setProperty("warnings", List.of());
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                    .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(problem);
+        }
         writer.write(List.copyOf(accepted));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new TrackingAcceptedDTO(accepted.size(), List.of(), List.of()));
+                .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));
     }
 
     /**
@@ -171,7 +196,7 @@ class TrackingController {
      * @param rejected the events that were not stored, each with a reason code
      * @param warnings accepted events that were changed or flagged
      */
-    record TrackingAcceptedDTO(int accepted, List<Object> rejected, List<Object> warnings) {
+    record TrackingAcceptedDTO(int accepted, List<EventIssueDTO> rejected, List<EventIssueDTO> warnings) {
 
         TrackingAcceptedDTO {
             rejected = List.copyOf(rejected);
