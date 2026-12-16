@@ -1,5 +1,6 @@
 package com.openelements.openmetrics.audit;
 
+import com.openelements.openmetrics.RequestIds;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -10,7 +11,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Appends audit records (PostgreSQL {@code audit_log}): who did what to which resource, and when. Records are
  * written in the caller's transaction, so they exist exactly when the change they describe was committed; their
- * {@code occurred_at} is the transaction's time, the same as the {@code updated_at} of rows the transaction changed.
+ * {@code occurred_at} is the transaction's time, the same as the {@code updated_at} of rows the transaction changed,
+ * and their {@code request_id} that of the request that made the change ({@link RequestIds}).
  */
 @Service
 public class AuditLog {
@@ -43,8 +45,10 @@ public class AuditLog {
         Objects.requireNonNull(targetId, "targetId must not be null");
         Objects.requireNonNull(details, "details must not be null");
         jdbc.update("""
-                INSERT INTO audit_log (occurred_at, organization_id, actor_type, actor_id, action, target_type, target_id, details)
-                VALUES (now(), ?, 'user', ?, ?, ?, ?, ?::jsonb)
-                """, organizationId, userId, action, targetType, targetId, json.writeValueAsString(details));
+                INSERT INTO audit_log (occurred_at, organization_id, actor_type, actor_id, action, target_type, target_id,
+                                       details, request_id)
+                VALUES (now(), ?, 'user', ?, ?, ?, ?, ?::jsonb, ?)
+                """, organizationId, userId, action, targetType, targetId, json.writeValueAsString(details),
+                RequestIds.current().orElse(null));
     }
 }
