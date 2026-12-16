@@ -46,6 +46,7 @@ export function HostnamesCard({ siteId, hostnames }: { siteId: string; hostnames
         setDomain("");
         return;
       }
+      if (!result.keepKey) adding.reset();
       setFieldError(result.fieldErrors.hostname ?? result.error ?? "siteSettings.hostnameAddFailed");
     });
   }
@@ -62,6 +63,7 @@ export function HostnamesCard({ siteId, hostnames }: { siteId: string; hostnames
         removal.reset();
         return;
       }
+      if (!result.keepKey) removal.reset();
       setListError(result.error ?? "siteSettings.hostnameRemoveFailed");
     });
   }

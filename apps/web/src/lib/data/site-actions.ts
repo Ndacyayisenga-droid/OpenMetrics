@@ -3,6 +3,7 @@
 import { ApiError } from "@openmetrics/api-client";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getCurrentOrganization } from "@/lib/data/sites";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
@@ -23,15 +24,22 @@ export type AddWebsiteField = "name" | "hostname" | "timezone";
 
 export type AddWebsiteResult =
   | { ok: true; siteId: string }
-  | { ok: false; fieldErrors: Partial<Record<AddWebsiteField, MessageKey>>; error?: MessageKey };
+  | {
+      ok: false;
+      fieldErrors: Partial<Record<AddWebsiteField, MessageKey>>;
+      error?: MessageKey;
+      /** Whether the next attempt may reuse the Idempotency-Key; otherwise it needs a new one (`keepsIdempotencyKey`). */
+      keepKey: boolean;
+    };
 
-export type RemoveWebsiteResult = { ok: true } | { ok: false; error: MessageKey };
+export type RemoveWebsiteResult = { ok: true } | { ok: false; error: MessageKey; keepKey: boolean };
 
 /** Creates a site with one hostname in the user's organization. */
 export async function addWebsite(input: AddWebsiteInput): Promise<AddWebsiteResult> {
   try {
     const organization = await getCurrentOrganization();
-    if (!organization) return { ok: false, fieldErrors: {}, error: "websitesPage.addFailed" };
+    // Nothing was sent, so the key is still unused.
+    if (!organization) return { ok: false, fieldErrors: {}, error: "websitesPage.addFailed", keepKey: true };
     const site = await (await getDataSource()).createSite(
       organization.id,
       { name: input.name, timezone: input.timezone, hostnames: [input.hostname] },
@@ -41,7 +49,7 @@ export async function addWebsite(input: AddWebsiteInput): Promise<AddWebsiteResu
     return { ok: true, siteId: site.id };
   } catch (error) {
     unstable_rethrow(error);
-    return { ok: false, ...addFailure(error) };
+    return { ok: false, ...addFailure(error), keepKey: keepsIdempotencyKey(error) };
   }
 }
 
@@ -53,13 +61,17 @@ export async function removeWebsite(siteId: string, idempotencyKey: string): Pro
     return { ok: true };
   } catch (error) {
     unstable_rethrow(error);
-    if (error instanceof ApiError && error.code === "forbidden") return { ok: false, error: "websitesPage.removeForbidden" };
+    const keepKey = keepsIdempotencyKey(error);
+    if (error instanceof ApiError && error.code === "forbidden") return { ok: false, error: "websitesPage.removeForbidden", keepKey };
+    if (error instanceof ApiError && error.code === "idempotency_key_in_use") {
+      return { ok: false, error: "websitesPage.stillProcessing", keepKey };
+    }
     // Already gone, for example removed in another tab: show the current list.
     if (error instanceof ApiError && error.code === "not_found") {
       revalidatePath("/", "layout");
       return { ok: true };
     }
-    return { ok: false, error: "websitesPage.removeFailed" };
+    return { ok: false, error: "websitesPage.removeFailed", keepKey };
   }
 }
 
@@ -74,6 +86,7 @@ const FIELD_MESSAGES: Record<AddWebsiteField, MessageKey> = {
 /** The messages for a failed create: per field where the API names one, otherwise for the form. */
 function addFailure(error: unknown): { fieldErrors: Partial<Record<AddWebsiteField, MessageKey>>; error?: MessageKey } {
   if (!(error instanceof ApiError)) return { fieldErrors: {}, error: "websitesPage.addFailed" };
+  if (error.code === "idempotency_key_in_use") return { fieldErrors: {}, error: "websitesPage.stillProcessing" };
   if (error.code === "conflict") return { fieldErrors: { hostname: "websitesPage.domainExists" } };
   if (error.code === "forbidden") return { fieldErrors: {}, error: "websitesPage.addForbidden" };
   if (error.code === "validation_failed") {

@@ -62,7 +62,10 @@ for (const entry of catalogue.codes) {
   if (entry.outcome === "warn" && entry.status !== 202) fail(`${at}: warn codes use status 202`);
   if (entry.outcome === "reject_event" && entry.status !== 422) fail(`${at}: reject_event codes use status 422`);
   if (entry.outcome === "reject_request" && entry.status < 400) fail(`${at}: reject_request needs a 4xx or 5xx status`);
-  if (entry.retry !== [429, 500, 503].includes(entry.status)) fail(`${at}: retry does not match status ${entry.status}`);
+  // 429, 500 and 503 can always be retried; otherwise only a 409 whose cause passes by itself
+  // (idempotency_key_in_use: the first request finishes).
+  const alwaysRetry = [429, 500, 503].includes(entry.status);
+  if (entry.retry !== alwaysRetry && !(entry.retry && entry.status === 409)) fail(`${at}: retry does not match status ${entry.status}`);
 }
 
 // --- Tracking request examples -------------------------------------------------------------

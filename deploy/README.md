@@ -3,7 +3,8 @@
 Deployment configuration:
 
 - `docker-compose.yml`: the local development stack (below)
-- `docker-compose.prod.yml`: single-node cloud deployment (Phase 1)
+- `docker-compose.staging.yml`: the staging deployment on Coolify ([docs/staging.md](../docs/staging.md))
+- `docker-compose.prod.yml`: single-node production deployment (planned, Phase 1)
 
 See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 5.2, 5.6 and 17.
 

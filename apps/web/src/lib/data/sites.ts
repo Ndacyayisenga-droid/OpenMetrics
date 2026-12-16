@@ -30,12 +30,21 @@ export const getCurrentSite = cache(async (selected?: string | null): Promise<Sc
   return sites.find((site) => site.id === selected) ?? sites[0];
 });
 
-/** The organization's sites with their installation status, for the Websites page. Cached per request. */
+/**
+ * The organization's sites with their installation status, for the Websites page. Cached per request. A status the
+ * backend cannot read (a server error, for example while ClickHouse is down) shows as unknown on its card instead of
+ * failing the page; other failures, such as an expired session, still fail it.
+ */
 export const getWebsites = cache(async (): Promise<Website[]> => {
   const sites = await getSites();
   const source = await getDataSource();
-  const installations = await Promise.all(sites.map((site) => source.getInstallation(site.id)));
-  return sites.map((site, i) => toWebsite(site, installations[i]));
+  const installations = await Promise.allSettled(sites.map((site) => source.getInstallation(site.id)));
+  return sites.map((site, i) => {
+    const installation = installations[i]!;
+    if (installation.status === "fulfilled") return toWebsite(site, installation.value);
+    if (installation.reason instanceof ApiError && installation.reason.status >= 500) return toWebsite(site, undefined);
+    throw installation.reason;
+  });
 });
 
 /**

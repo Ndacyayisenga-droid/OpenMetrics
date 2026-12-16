@@ -21,18 +21,22 @@ export default defineConfig({
     : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: `http://localhost:${port}`,
+    // Not the server's timezone (UTC, below), so server-rendered text that depends on the timezone fails
+    // hydration here instead of only in users' browsers.
+    timezoneId: "Pacific/Auckland",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // The narrowest width the app supports (#7).
+    { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 375, height: 667 } } },
   ],
   webServer: {
     command: `pnpm exec next start --port ${port}`,
     url: `http://localhost:${port}`,
     // Fixture sign-in even where apps/web/.env.local configures the identity provider.
-    env: { API_MOCKING: "enabled", AUTH_MOCKING: "enabled" },
+    env: { API_MOCKING: "enabled", AUTH_MOCKING: "enabled", TZ: "UTC" },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

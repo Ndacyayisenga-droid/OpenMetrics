@@ -50,7 +50,8 @@ info:
       header. Repeating a request with the same key and the same body within 24 hours returns
       the first response again, marked with `Idempotency-Replayed: true`, and changes nothing.
       The same key with a different body returns `422 idempotency_key_reused`; a repeat while
-      the first request is still running returns `409 conflict`. Keys are scoped to the user.
+      the first request is still running returns `409 idempotency_key_in_use`; send it again
+      with the same key after a moment. Keys are scoped to the user.
     - **Pagination.** Lists that can grow take `limit` and `cursor` and return
       `{ "data": [...], "next_cursor": ... }`. Pass `next_cursor` as `cursor` to get the next
       page; it is `null` on the last page. Cursors are opaque and expire after 24 hours. Short,
@@ -464,6 +465,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
         "422":
           $ref: "#/components/responses/InvalidBody"
         "429":
@@ -515,6 +518,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
@@ -756,6 +761,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
         "422":
           $ref: "#/components/responses/InvalidBody"
         "429":
@@ -1947,7 +1954,7 @@ components:
                 detail: No site with this ID.
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X44
     Conflict:
-      description: "`conflict`: the request contradicts the current state, as described for the operation, or the same `Idempotency-Key` is still being processed."
+      description: "`conflict`: the request contradicts the current state, as described for the operation. Or `idempotency_key_in_use`: a request with the same `Idempotency-Key` is still being processed; send it again after a moment."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"
@@ -1974,6 +1981,34 @@ components:
                 code: conflict
                 detail: A site needs at least one hostname.
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X46
+            idempotency_key_in_use:
+              summary: The first request with this Idempotency-Key is still running
+              value:
+                type: https://docs.open-metrics.com/problems/idempotency_key_in_use
+                title: A request with this idempotency key is still running
+                status: 409
+                code: idempotency_key_in_use
+                detail: A request with this Idempotency-Key is still being processed. Try again shortly.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X47
+    IdempotencyKeyInUse:
+      description: "`idempotency_key_in_use`: a request with the same `Idempotency-Key` is still being processed; send it again after a moment."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            idempotency_key_in_use:
+              summary: The first request with this Idempotency-Key is still running
+              value:
+                type: https://docs.open-metrics.com/problems/idempotency_key_in_use
+                title: A request with this idempotency key is still running
+                status: 409
+                code: idempotency_key_in_use
+                detail: A request with this Idempotency-Key is still being processed. Try again shortly.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X47
     InvalidBody:
       description: |
         `validation_failed`: one or more members of the body are invalid; `errors` lists each

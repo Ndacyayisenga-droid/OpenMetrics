@@ -49,6 +49,7 @@ export function RemoveWebsiteDialog({
     startTransition(async () => {
       const result = await removeWebsite(site.id, key);
       if (!result.ok) {
+        if (!result.keepKey) idempotencyKey.current = null;
         setError(result.error);
         return;
       }

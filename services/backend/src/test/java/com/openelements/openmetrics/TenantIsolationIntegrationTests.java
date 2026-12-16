@@ -28,12 +28,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -88,7 +91,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
      * @param ownerStatus the status every signed-in caller must get, or {@code null} for the contract's success
      *     status (for A's owner)
      * @param pending why the backend does not serve the operation yet (the issue), or {@code null} when it does. A
-     *     pending operation must answer as an unknown route for everyone; once it is served, this test fails until the
+     *     pending operation must not be mapped by a controller and must answer 401 or 404; once it is served, this test fails until the
      *     case gives a valid request instead.
      */
     private record Case(Scope scope, @Nullable Function<Fixture, String> body, @Nullable Integer ownerStatus,
@@ -160,6 +163,10 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping endpoints;
+
     @AfterAll
     void deleteUsersAndTheirData() {
         final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
@@ -203,16 +210,19 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final String before = stateOf(fixture);
 
         if (testCase.pending() != null) {
+            if (isServed(operation)) {
+                fail("%s is served now: replace its pending case (%s) with a valid request", label,
+                        testCase.pending());
+            }
             for (final String token : List.of(fixture.other, fixture.trackingKey, fixture.owner)) {
                 final HttpResponse<String> response = send(operation.method(), path, token, body);
-                if (!isUnknownRoute(response) && response.statusCode() != 401) {
-                    fail("%s is served now (status %d): replace its pending case (%s) with a valid request",
-                            label, response.statusCode(), testCase.pending());
-                }
+                assertThat(response.statusCode()).as("status code of the pending %s", label).isIn(401, 404);
             }
             assertThat(stateOf(fixture)).as("A's data after %s", label).isEqualTo(before);
             return;
         }
+
+        assertThat(isServed(operation)).as("%s is mapped by a controller", label).isTrue();
 
         // WHEN another organization's user sends the request
         final HttpResponse<String> byOther = send(operation.method(), path, fixture.other, body);
@@ -264,9 +274,14 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 .isEqualTo(requestId(response));
     }
 
-    /** An unknown route: Spring's {@code 404} without a reason code, unlike a missing resource. */
-    private static boolean isUnknownRoute(final HttpResponse<String> response) {
-        return response.statusCode() == 404 && json(response).path("code").isMissingNode();
+    /** Whether a controller maps the operation's method and path template. */
+    private boolean isServed(final Operation operation) {
+        final Pattern variable = Pattern.compile("\\{[^}]+}");
+        final String template = variable.matcher(operation.template()).replaceAll("{}");
+        return endpoints.getHandlerMethods().keySet().stream().anyMatch(mapping ->
+                mapping.getMethodsCondition().getMethods().contains(RequestMethod.valueOf(operation.method()))
+                        && mapping.getPatternValues().stream().anyMatch(pattern ->
+                                variable.matcher(pattern).replaceAll("{}").equals(template)));
     }
 
     /** Everything of organization A that an operation could change, as A's owner reads it. */

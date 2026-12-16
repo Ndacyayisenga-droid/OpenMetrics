@@ -66,6 +66,8 @@ export function AddWebsiteDialog({ trigger, existing }: { trigger: ReactElement;
     startTransition(async () => {
       const result = await addWebsite({ name: siteName, hostname, timezone, idempotencyKey });
       if (!result.ok) {
+        // The backend stored this answer with the key: a new attempt needs a new key (keepsIdempotencyKey).
+        if (!result.keepKey) lastSubmit.current = null;
         setErrors(result.fieldErrors);
         setFormError(result.error ?? null);
         return;

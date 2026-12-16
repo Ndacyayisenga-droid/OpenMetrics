@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createTracker, MAX_RETRIES } from "../src/tracker";
+import { createTracker, MAX_BATCH, MAX_BODY_BYTES, MAX_RETRIES } from "../src/tracker";
 import { browser } from "./helpers";
 
 const KEY = "om_pk_test_1234";
@@ -193,6 +193,29 @@ describe("page hidden or closed", () => {
       expect(b.sendBeacon).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("splits waiting events into beacons that ingest accepts", async () => {
+    // GIVEN: 250 events wait for a retry, some of them large
+    const b = browser();
+    b.fetch.mockResolvedValue(new Response(null, { status: 503 }));
+    const t = createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win });
+    for (let i = 0; i < 250; i++) t.track("signup", { note: i % 4 == 0 ? "x".repeat(1000) : "short" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    // WHEN
+    b.hide("pagehide");
+
+    // THEN: every event once, in requests of at most 100 events and 32 KB
+    const bodies = b.sendBeacon.mock.calls.map(([, data]) => data);
+    // The first request is full by size before it has 100 events.
+    expect(JSON.parse(bodies[0]!).events.length).toBeLessThan(MAX_BATCH);
+    for (const data of bodies) {
+      expect(JSON.parse(data).events.length).toBeLessThanOrEqual(MAX_BATCH);
+      expect(new Blob([data]).size).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    }
+    expect(new Set(b.beaconed().map((e) => e.event_id)).size).toBe(250);
+    expect(b.beaconed()).toHaveLength(250);
+  });
 
   it("sends nothing on pagehide when no event is waiting", async () => {
     const b = start();

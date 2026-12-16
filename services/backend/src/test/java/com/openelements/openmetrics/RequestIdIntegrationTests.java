@@ -108,6 +108,22 @@ class RequestIdIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldAnswerAPathWithoutEndpointWithAProblem() throws IOException, InterruptedException {
+        // GIVEN
+        final String token = signedUp();
+
+        // WHEN
+        final HttpResponse<String> response = send("GET", "/api/v1/no-such-endpoint", token, null);
+
+        // THEN
+        assertThat(response.statusCode()).as("status code").isEqualTo(404);
+        assertThat(response.headers().firstValue("Content-Type")).as("content type")
+                .hasValue("application/problem+json");
+        assertThat(json(response).get("code").asString()).as("reason code").isEqualTo("not_found");
+        assertThat(json(response).get("request_id").asString()).as("request_id").isEqualTo(requestId(response));
+    }
+
+    @Test
     void shouldRecordTheRequestIdInTheAuditLog() throws IOException, InterruptedException {
         // GIVEN
         final String token = signedUp();

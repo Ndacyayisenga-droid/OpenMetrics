@@ -430,6 +430,18 @@ codes:
     title: Request conflicts with the current state
     meaning: For example, a site with this hostname already exists in the organization.
 
+  - code: idempotency_key_in_use
+    scopes: [api]
+    outcome: reject_request
+    status: 409
+    retry: true
+    phase: 1
+    title: A request with this idempotency key is still running
+    meaning: >-
+      The first request with this Idempotency-Key has not finished yet, so nothing was done for
+      this one. Send it again unchanged, with the same key, after a moment: it then returns the
+      first request's answer.
+
   - code: idempotency_key_reused
     scopes: [api]
     outcome: reject_request

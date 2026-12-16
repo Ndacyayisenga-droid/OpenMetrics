@@ -42,7 +42,11 @@ describe("addWebsite", () => {
   it("reports a hostname in use on the domain field", async () => {
     server.use(http.post("*/api/v1/organizations/:organization_id/sites", () => problem(409, "conflict")));
 
-    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: { hostname: "websitesPage.domainExists" } });
+    expect(await addWebsite(input)).toEqual({
+      ok: false,
+      fieldErrors: { hostname: "websitesPage.domainExists" },
+      keepKey: false,
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -59,18 +63,30 @@ describe("addWebsite", () => {
     expect(await addWebsite(input)).toEqual({
       ok: false,
       fieldErrors: { timezone: "websitesPage.timezoneInvalid", name: "websitesPage.nameInvalid" },
+      keepKey: false,
     });
   });
 
   it("explains a validation error without fields, a missing role and any other failure", async () => {
     server.use(http.post("*/api/v1/organizations/:organization_id/sites", () => problem(422, "validation_failed", [])));
-    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: {}, error: "websitesPage.addInvalid" });
+    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: {}, error: "websitesPage.addInvalid", keepKey: false });
 
     server.use(http.post("*/api/v1/organizations/:organization_id/sites", () => problem(403, "forbidden")));
-    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: {}, error: "websitesPage.addForbidden" });
+    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: {}, error: "websitesPage.addForbidden", keepKey: false });
 
     server.use(http.post("*/api/v1/organizations/:organization_id/sites", () => problem(500, "internal_error")));
-    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed" });
+    // A server error stores nothing with the key, so a retry may send it again.
+    expect(await addWebsite(input)).toEqual({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed", keepKey: true });
+  });
+
+  it("asks to wait while the first request with the key is still running, keeping the key", async () => {
+    server.use(http.post("*/api/v1/organizations/:organization_id/sites", () => problem(409, "idempotency_key_in_use")));
+    expect(await addWebsite(input)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      error: "websitesPage.stillProcessing",
+      keepKey: true,
+    });
   });
 });
 
@@ -102,7 +118,7 @@ describe("removeWebsite", () => {
   it("explains that only owners may remove a website", async () => {
     server.use(http.delete("*/api/v1/sites/:site_id", () => problem(403, "forbidden")));
 
-    expect(await removeWebsite("site-1", "key-2")).toEqual({ ok: false, error: "websitesPage.removeForbidden" });
+    expect(await removeWebsite("site-1", "key-2")).toEqual({ ok: false, error: "websitesPage.removeForbidden", keepKey: false });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -67,6 +67,10 @@ export interface Tracker {
 export const MAX_RETRIES = 3;
 /** Wait before the first retry; doubled for each further one (1 s, 2 s, 4 s). */
 export const RETRY_BASE_MS = 1000;
+/** At most this many events per request (tracking protocol, batch_max_events). */
+export const MAX_BATCH = 100;
+/** The largest body ingest accepts from a browser (tracking protocol, browser_body_max_bytes). */
+export const MAX_BODY_BYTES = 32768;
 
 /**
  * Tracks pageviews on load and on single-page-app navigation and delivers them best-effort:
@@ -115,9 +119,19 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
       });
   };
 
+  // The response of a beacon is not readable, so it cannot be retried (section 7.5). Events go in requests that
+  // ingest accepts: at most MAX_BATCH events and MAX_BODY_BYTES each, so one refused batch cannot lose them all.
   const beacon = (events: TrackedEvent[]) => {
-    // The response of a beacon is not readable, so it cannot be retried (section 7.5).
-    if (events.length) win.navigator.sendBeacon?.(endpoint, body(events));
+    let batch: TrackedEvent[] = [];
+    const send = () => {
+      if (batch.length) win.navigator.sendBeacon?.(endpoint, body(batch));
+      batch = [];
+    };
+    for (const event of events) {
+      if (batch.length == MAX_BATCH || new Blob([body([...batch, event])]).size > MAX_BODY_BYTES) send();
+      batch.push(event);
+    }
+    send();
   };
 
   const flush = () => {

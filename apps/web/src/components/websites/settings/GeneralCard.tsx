@@ -5,7 +5,7 @@ import { Panel } from "@/components/common/Panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FieldError, MAX_NAME_LENGTH, selectClass, timezones } from "@/components/websites/fields";
+import { FieldError, MAX_NAME_LENGTH, selectClass, useTimezoneOptions } from "@/components/websites/fields";
 import { updateWebsite, type SettingsField, type WebsiteUpdate } from "@/lib/data/site-settings-actions";
 import { t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 export function GeneralCard({ siteId, name: savedName, timezone: savedTimezone }: { siteId: string; name: string; timezone: string }) {
   const [name, setName] = useState(savedName);
   const [timezone, setTimezone] = useState(savedTimezone);
-  const [{ zones }] = useState(() => timezones(savedTimezone));
+  const zones = useTimezoneOptions(savedTimezone);
   const [errors, setErrors] = useState<Partial<Record<SettingsField, MessageKey>>>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [saved, setSaved] = useState(false);
@@ -45,6 +45,7 @@ export function GeneralCard({ siteId, name: savedName, timezone: savedTimezone }
         setSaved(true);
         return;
       }
+      if (!result.keepKey) idempotency.reset();
       setErrors(result.fieldErrors);
       setFormError(result.error ?? null);
     });

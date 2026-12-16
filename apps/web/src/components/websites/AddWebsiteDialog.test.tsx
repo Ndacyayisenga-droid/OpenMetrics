@@ -111,8 +111,8 @@ describe("AddWebsiteDialog", () => {
 
   it("shows the API's field errors and sends a retry of the same input with the same key", async () => {
     // GIVEN
-    actions.addWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed" });
-    actions.addWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: { hostname: "websitesPage.domainExists" } });
+    actions.addWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed", keepKey: true });
+    actions.addWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: { hostname: "websitesPage.domainExists" }, keepKey: false });
     renderDialog();
     await fillAndSubmit("shop.example.com", "Shop");
     expect(await screen.findByRole("alert")).toHaveTextContent("The website could not be added. Try again in a moment.");
@@ -126,9 +126,25 @@ describe("AddWebsiteDialog", () => {
     expect(retry).toBe(first);
   });
 
+  it("sends the same input with a new key after an answer the API stored", async () => {
+    // GIVEN
+    actions.addWebsite.mockResolvedValue({ ok: false, fieldErrors: {}, error: "websitesPage.addForbidden", keepKey: false });
+    renderDialog();
+    await fillAndSubmit("shop.example.com");
+    await screen.findByRole("alert");
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+
+    // THEN
+    await vi.waitFor(() => expect(actions.addWebsite).toHaveBeenCalledTimes(2));
+    const [first, retry] = actions.addWebsite.mock.calls.map(([input]) => input.idempotencyKey);
+    expect(retry).not.toBe(first);
+  });
+
   it("sends changed input with a new key", async () => {
     // GIVEN
-    actions.addWebsite.mockResolvedValue({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed" });
+    actions.addWebsite.mockResolvedValue({ ok: false, fieldErrors: {}, error: "websitesPage.addFailed", keepKey: true });
     renderDialog();
     await fillAndSubmit("shop.example.com");
     await screen.findByRole("alert");

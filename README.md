@@ -6,7 +6,7 @@ A privacy-friendly website analytics dashboard built with Next.js, React, TypeSc
 
 | Route | What it shows |
 | --- | --- |
-| `/` | Dashboard: visitors, pageviews, conversions, traffic trend, visitors by country, top pages, devices and recent events. Fits the browser window on desktop screens. |
+| `/` | Dashboard: visitors, average daily visitors, pageviews, custom events, traffic trend, visitors by country, top pages, devices and recent events. Fits the browser window on desktop screens. |
 | `/websites` | Tracked websites, with a form to add more |
 | `/events` | Event totals, events trend, breakdown by event, page and source, and recent events. Includes a "Send Test Event" button. |
 | `/explorer` | Event Explorer: search and filter events by name, time range and website, then inspect each event's payload and headers |
@@ -16,7 +16,7 @@ A privacy-friendly website analytics dashboard built with Next.js, React, TypeSc
 | `/billing` | Current plan, monthly usage and usage history |
 | `/settings` | Account, privacy, team, integrations and notification settings |
 
-All data is currently mock data from `apps/web/src/lib/dashboard-data.ts` and `apps/web/src/lib/app-data.ts`. Changes made in the UI, such as added websites, goals or test events, are kept in memory and reset on reload.
+The Websites page and each website's settings read and change real data through the backend API. The other pages show contract fixtures or sample data until their APIs exist, and say so on the page; see [Data in the web app](#data-in-the-web-app).
 
 ## Getting started
 
@@ -125,12 +125,12 @@ Every call goes through one wrapper, `src/lib/api/backend.ts`:
 
 Requests that can change something (server actions, route handlers) must come from this site: `src/proxy.ts` refuses cross-site POST, PUT, PATCH and DELETE requests (`src/lib/csrf.ts`), on top of the `SameSite=Lax` session cookie and Next.js's own check of server actions.
 
-Until the backend exists, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and the data layer then answers from the handlers in `src/mocks` (`src/mocks/fetch.ts`; it is handed to the API client rather than patching the global `fetch`, which `next dev` resets when it reloads server code), through the same wrapper:
+Without a backend, [Mock Service Worker](https://mswjs.io) answers those calls. `pnpm dev` and `pnpm start` set `API_MOCKING=enabled`, and the data layer then answers from the handlers in `src/mocks` (`src/mocks/fetch.ts`; it is handed to the API client rather than patching the global `fetch`, which `next dev` resets when it reloads server code), through the same wrapper:
 
 - every operation of the contract has a handler that returns the contract's example response (generated into `@openmetrics/api-client`);
 - `src/mocks/seeds.ts` replaces the examples the Phase 1 pages show with richer prototype data, in the same contract types.
 
-Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use the real backend, start the web app without `API_MOCKING`, signed in with Zitadel, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev` next to `pnpm dev:all`'s backend. Until the backend serves the organizations and sites (#38 and later), the pages then show an error.
+Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use the real backend, start the web app without `API_MOCKING`, signed in with Zitadel, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev` next to `pnpm dev:all`'s backend. Pages whose API the backend does not serve yet (stats, usage) then show no data instead of the fixtures.
 
 Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 
@@ -161,10 +161,11 @@ services/
   backend/        Spring Boot modular monolith (Maven project)
 packages/
   api-client/     Types and client generated from the OpenAPI contract (@openmetrics/api-client)
+  tracker/        Browser tracking script (@openmetrics/tracker)
 contracts/        OpenAPI contract and tracking protocol schema
 db/               Flyway migrations for PostgreSQL and ClickHouse (see db/README.md)
 deploy/           Docker Compose files
-tools/            Generators, golden datasets, benchmarks, load tests
+tools/            Development scripts (dev-all.mjs: the one-command setup)
 docs/             Architecture, metric glossary (metrics.md), ADRs, staging guide (staging.md) and other documentation
 ```
 
@@ -188,8 +189,8 @@ apps/web/src/
     auth/              Sign-in mode, session cookie, token refresh, sign-in and sign-out actions
     data/              Data access layer (typed, from the contract)
     messages.ts        All user-facing strings and formatters
-    dashboard-data.ts  Mock data for the dashboard
-    app-data.ts        Mock data for the other pages
+    dashboard-data.ts  Prototype sample data, still used by pages without an API (labelled "Sample data")
+    app-data.ts        Prototype sample data for the other pages (same)
 ```
 
 User-facing text lives in `apps/web/src/lib/messages.ts`, ready for translation. Theme colours and font weights are defined in `apps/web/src/app/globals.css`.
