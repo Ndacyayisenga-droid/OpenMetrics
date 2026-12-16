@@ -7,24 +7,18 @@ import com.openelements.openmetrics.identity.TestIdentityProvider;
 import com.openelements.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import com.openelements.openmetrics.sites.trackingkeys.TrackingKeyLookup;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,14 +31,13 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tracking keys end to end: reading and rotating them through the API, resolving them with
- * {@link TrackingKeyLookup} (the interface the ingest module uses) and refusing them as credentials on every
- * Management and Stats endpoint of the contract.
+ * {@link TrackingKeyLookup} (the interface the ingest module uses). That no endpoint accepts them as credentials is
+ * checked by {@code TenantIsolationIntegrationTests}.
  *
  * <p>Requests commit in the server's threads, so the users of the test provider and everything they created are
  * deleted after each test.
@@ -55,8 +48,6 @@ class TrackingKeysIntegrationTests extends AbstractIntegrationTest {
     private static final TestIdentityProvider IDP = new TestIdentityProvider();
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-
-    private static final Path CONTRACT = Path.of("../../contracts/openapi.yaml");
 
     @DynamicPropertySource
     static void identityProvider(final DynamicPropertyRegistry registry) {
@@ -381,61 +372,6 @@ class TrackingKeysIntegrationTests extends AbstractIntegrationTest {
             // THEN
             assertThat(deleted.statusCode()).as("status code of deleting the site").isEqualTo(202);
             assertThat(lookup.resolve(key)).as("resolved key").isEmpty();
-        }
-    }
-
-    @Nested
-    class Credentials {
-
-        private static final Pattern PATH_PARAMETER = Pattern.compile("\\{([a-z_]+)}");
-
-        private static final Set<String> METHODS = Set.of("get", "post", "put", "patch", "delete");
-
-        /** Every Management and Stats operation of the contract, with its path parameters filled in. */
-        private List<String[]> operations() throws IOException {
-            final Map<String, Object> contract;
-            try (InputStream in = Files.newInputStream(CONTRACT)) {
-                contract = new Yaml().load(in);
-            }
-            @SuppressWarnings("unchecked")
-            final Map<String, Map<String, Object>> paths = (Map<String, Map<String, Object>>) contract.get("paths");
-            final List<String[]> operations = new ArrayList<>();
-            paths.forEach((template, item) -> {
-                if (!template.startsWith("/api/v1/")) {
-                    return;
-                }
-                final Matcher parameters = PATH_PARAMETER.matcher(template);
-                final String path = parameters.replaceAll(parameter -> switch (parameter.group(1)) {
-                    case "site_id" -> site;
-                    case "organization_id" -> organization.toString();
-                    case "environment" -> "production";
-                    case "hostname" -> "example.com";
-                    default -> UUID.randomUUID().toString();
-                });
-                item.keySet().stream().filter(METHODS::contains)
-                        .forEach(method -> operations.add(new String[] {method.toUpperCase(), path}));
-            });
-            return operations;
-        }
-
-        @Test
-        void shouldRefuseATrackingKeyOnEveryManagementAndStatsEndpoint() throws IOException, InterruptedException {
-            // GIVEN
-            final String key = productionKey();
-            final List<String[]> operations = operations();
-            assertThat(operations).as("operations of the contract").hasSizeGreaterThan(15);
-
-            for (final String[] operation : operations) {
-                // WHEN
-                final HttpResponse<String> response = send(operation[0], operation[1], key, "{}");
-
-                // THEN
-                assertThat(response.statusCode()).as("status code of %s %s with a tracking key", operation[0],
-                        operation[1]).isEqualTo(401);
-                assertThat(json(response).get("code").asString()).as("reason code of %s %s", operation[0],
-                        operation[1]).isEqualTo("unauthenticated");
-            }
-            assertThat(productionKey()).as("key after all requests").isEqualTo(key);
         }
     }
 }
