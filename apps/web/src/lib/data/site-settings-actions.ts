@@ -1,0 +1,100 @@
+"use server";
+
+import { ApiError } from "@openmetrics/api-client";
+import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { getDataSource } from "@/lib/data/source";
+import type { MessageKey } from "@/lib/messages";
+
+// Server actions for a website's settings page (/websites/[id]/settings). Like src/lib/data/site-actions.ts
+// they run on the server with the user's session, and src/proxy.ts refuses cross-site writes before they run.
+// Every write sends the caller's Idempotency-Key, so a double click or a retry applies the change once.
+
+export type SettingsField = "name" | "timezone" | "hostname";
+
+export type SettingsResult =
+  | { ok: true }
+  | { ok: false; fieldErrors: Partial<Record<SettingsField, MessageKey>>; error?: MessageKey };
+
+export interface WebsiteUpdate {
+  name?: string;
+  timezone?: string;
+}
+
+/** Changes the website's name, timezone or both. */
+export async function updateWebsite(siteId: string, update: WebsiteUpdate, idempotencyKey: string): Promise<SettingsResult> {
+  return run("siteSettings.saveFailed", async (source) => {
+    await source.updateSite(siteId, update, idempotencyKey);
+  });
+}
+
+/** Allows events from one more hostname. */
+export async function addAllowedHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<SettingsResult> {
+  return run("siteSettings.hostnameAddFailed", async (source) => {
+    await source.addHostname(siteId, hostname, idempotencyKey);
+  });
+}
+
+/** Stops allowing a hostname; the API refuses to remove the last one. */
+export async function removeAllowedHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<SettingsResult> {
+  return run("siteSettings.hostnameRemoveFailed", async (source) => {
+    await source.removeHostname(siteId, hostname, idempotencyKey);
+  });
+}
+
+/** Replaces the environment's tracking key; the previous one keeps working for `previousKeyGraceHours`. */
+export async function rotateTrackingKey(
+  siteId: string,
+  environment: string,
+  previousKeyGraceHours: number,
+  idempotencyKey: string,
+): Promise<SettingsResult> {
+  return run("siteSettings.rotateFailed", async (source) => {
+    await source.rotateTrackingKey(siteId, environment, previousKeyGraceHours, idempotencyKey);
+  });
+}
+
+async function run(
+  failed: MessageKey,
+  write: (source: Awaited<ReturnType<typeof getDataSource>>) => Promise<void>,
+): Promise<SettingsResult> {
+  try {
+    await write(await getDataSource());
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, ...failure(error, failed) };
+  }
+}
+
+const POINTER_FIELDS: Record<string, SettingsField> = { "/name": "name", "/timezone": "timezone", "/hostname": "hostname" };
+
+const FIELD_MESSAGES: Record<SettingsField, MessageKey> = {
+  name: "websitesPage.nameInvalid",
+  timezone: "websitesPage.timezoneInvalid",
+  hostname: "websitesPage.domainInvalid",
+};
+
+function failure(error: unknown, failed: MessageKey): { fieldErrors: Partial<Record<SettingsField, MessageKey>>; error?: MessageKey } {
+  if (!(error instanceof ApiError)) return { fieldErrors: {}, error: failed };
+  switch (error.code) {
+    case "forbidden":
+      return { fieldErrors: {}, error: "siteSettings.forbidden" };
+    case "not_found":
+      return { fieldErrors: {}, error: "siteSettings.notFound" };
+    case "conflict":
+      // Adding: the hostname is in use or the site has 20. Removing: it is the last one.
+      return { fieldErrors: {}, error: failed === "siteSettings.hostnameRemoveFailed" ? "siteSettings.lastHostname" : "siteSettings.hostnameConflict" };
+    case "validation_failed": {
+      const fieldErrors: Partial<Record<SettingsField, MessageKey>> = {};
+      for (const { pointer } of error.problem?.errors ?? []) {
+        const field = POINTER_FIELDS[pointer];
+        if (field) fieldErrors[field] = FIELD_MESSAGES[field];
+      }
+      return Object.keys(fieldErrors).length ? { fieldErrors } : { fieldErrors: {}, error: "websitesPage.addInvalid" };
+    }
+    default:
+      return { fieldErrors: {}, error: failed };
+  }
+}

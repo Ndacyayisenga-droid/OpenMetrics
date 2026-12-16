@@ -4,7 +4,8 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/test
 import { describe, expect, it, vi } from "vitest";
 import { TopBar } from "@/components/layout/TopBar";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+const navigation = vi.hoisted(() => ({ pathname: "/", push: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname, useRouter: () => ({ push: navigation.push }) }));
 vi.mock("@/components/layout/MobileNav", () => ({ MobileNav: () => null }));
 
 const logout = vi.hoisted(() => vi.fn());
@@ -46,6 +47,21 @@ describe("TopBar", () => {
     await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("site")).toBe("site-1");
     await vi.waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  });
+
+  it("on a website's settings page, shows that site and opens the settings of the one chosen", async () => {
+    // GIVEN
+    navigation.pathname = "/websites/site-2/settings";
+    renderTopBar();
+    expect(screen.getByRole("button", { name: /^Select website:\s*blog\.example\.com$/ })).toBeInTheDocument();
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: /^Select website/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "example.com" }));
+
+    // THEN
+    expect(navigation.push).toHaveBeenCalledWith("/websites/site-1/settings?site=site-1");
+    navigation.pathname = "/";
   });
 
   it("shows the first site for a site the organization does not have", () => {

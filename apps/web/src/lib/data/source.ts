@@ -22,6 +22,19 @@ export interface DataSource {
   listSites(organizationId: string): Promise<Schemas["Site"][]>;
   /** Creates a site; the same `idempotencyKey` with the same input creates it only once. */
   createSite(organizationId: string, site: Schemas["SiteCreate"], idempotencyKey: string): Promise<Schemas["Site"]>;
+  getSite(siteId: string): Promise<Schemas["Site"]>;
+  /** Changes the members sent; the same `idempotencyKey` with the same input applies it once. */
+  updateSite(siteId: string, update: Schemas["SiteUpdate"], idempotencyKey: string): Promise<Schemas["Site"]>;
+  addHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<Schemas["Hostname"]>;
+  removeHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<void>;
+  listTrackingKeys(siteId: string): Promise<Schemas["TrackingKey"][]>;
+  /** Issues a new key; the previous one keeps working for `previousKeyGraceHours`. */
+  rotateTrackingKey(
+    siteId: string,
+    environment: string,
+    previousKeyGraceHours: number,
+    idempotencyKey: string,
+  ): Promise<Schemas["TrackingKey"]>;
   /** Requests the deletion of a site; the site disappears at once. */
   deleteSite(siteId: string, idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   getInstallation(siteId: string): Promise<Schemas["Installation"]>;

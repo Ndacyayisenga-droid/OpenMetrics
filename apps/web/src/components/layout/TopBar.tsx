@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useQueryState } from "nuqs";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell, CalendarDays, ChevronDown, Globe, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import {
 import { MobileNav } from "@/components/layout/MobileNav";
 import { logout } from "@/lib/auth/actions";
 import type { CurrentUser, SiteOption } from "@/lib/data/types";
-import { siteParser } from "@/lib/search-params";
+import { siteParser, withSite } from "@/lib/search-params";
 import { t, type MessageKey } from "@/lib/messages";
 
 const ranges: { value: string; labelKey: MessageKey }[] = [
@@ -28,6 +28,9 @@ const ranges: { value: string; labelKey: MessageKey }[] = [
   { value: "30", labelKey: "topbar.range.30" },
   { value: "90", labelKey: "topbar.range.90" },
 ];
+
+/** `/websites/{id}/settings`, the settings page of one site. */
+const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 
 /** Pages whose data depends on the selected date range. */
 const RANGE_PAGES = ["/", "/events", "/goals", "/reports"];
@@ -49,7 +52,12 @@ export function TopBar({
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
   const [site, setSite] = useQueryState("site", siteParser);
-  const selected = sites.find((s) => s.id === site) ?? sites[0];
+  const router = useRouter();
+  // On a website's settings page the picker shows that site, and choosing another opens its settings.
+  const settingsOf = SITE_SETTINGS_RE.exec(pathname)?.[1];
+  const choose = (id: string) =>
+    settingsOf && settingsOf !== id ? router.push(withSite(`/websites/${id}/settings`, id)) : void setSite(id);
+  const selected = sites.find((s) => s.id === (settingsOf ?? site)) ?? sites[0];
   const [range, setRange] = useState("30");
   const rangeLabel = ranges.find((r) => r.value === range)?.labelKey ?? "topbar.range.30";
 
@@ -71,7 +79,7 @@ export function TopBar({
             <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuRadioGroup value={selected?.id ?? ""} onValueChange={(v: string) => void setSite(v)}>
+            <DropdownMenuRadioGroup value={selected?.id ?? ""} onValueChange={(v: string) => choose(v)}>
               {sites.map((s) => (
                 <DropdownMenuRadioItem key={s.id} value={s.id} closeOnClick>
                   {s.label}

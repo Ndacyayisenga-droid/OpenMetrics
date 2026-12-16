@@ -49,6 +49,43 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    getSite: (siteId) => callBackend(client.GET("/api/v1/sites/{site_id}", { params: { path: { site_id: siteId } } })),
+
+    updateSite: (siteId, update, idempotencyKey) =>
+      callBackend(
+        client.PATCH("/api/v1/sites/{site_id}", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: update,
+        }),
+      ),
+
+    addHostname: (siteId, hostname, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/hostnames", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { hostname },
+        }),
+      ),
+
+    removeHostname: async (siteId, hostname, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/hostnames/{hostname}", {
+          params: { path: { site_id: siteId, hostname }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    listTrackingKeys: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/tracking-keys", { params: { path: { site_id: siteId } } }))).data,
+
+    rotateTrackingKey: (siteId, environment, previousKeyGraceHours, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate", {
+          params: { path: { site_id: siteId, environment }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { previous_key_grace_hours: previousKeyGraceHours },
+        }),
+      ),
+
     deleteSite: (siteId, idempotencyKey) =>
       callBackend(
         client.DELETE("/api/v1/sites/{site_id}", {

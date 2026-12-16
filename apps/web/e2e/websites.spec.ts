@@ -58,3 +58,19 @@ test("keeps the selected site when navigating", async ({ page }) => {
   await page.getByRole("navigation", { name: t("nav.primary") }).getByRole("link", { name: t("nav.events") }).click();
   await expect(page).toHaveURL(new RegExp(`/events\\?site=${site}$`));
 });
+
+test("opens a website's settings and asks before rotating its key", async ({ page }) => {
+  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("siteSettings.title", { name: "Open Metrics" }));
+  await expect(page).toHaveURL(/\/websites\/[0-9a-f-]{36}\/settings\?site=[0-9a-f-]{36}$/);
+
+  await page.getByRole("button", { name: t("siteSettings.rotate") }).click();
+  const dialog = page.getByRole("dialog", { name: t("siteSettings.rotateTitle") });
+  await expect(dialog).toBeVisible();
+  expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
+  await dialog.getByRole("button", { name: t("common.cancel") }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("link", { name: t("siteSettings.back") }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("websitesPage.title"));
+});

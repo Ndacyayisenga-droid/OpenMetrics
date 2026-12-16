@@ -25,10 +25,16 @@ export function RemoveWebsiteDialog({
   site,
   open,
   onOpenChange,
+  onRemoved,
 }: {
   site: Pick<Website, "id" | "label">;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Called after the deletion was requested, instead of clearing the site selection: for example to leave
+   * the removed site's settings page for a page without it.
+   */
+  onRemoved?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<MessageKey | null>(null);
@@ -47,6 +53,10 @@ export function RemoveWebsiteDialog({
         return;
       }
       onOpenChange(false);
+      if (onRemoved) {
+        onRemoved();
+        return;
+      }
       // Not awaited, so the transition ends now (see AddWebsiteDialog).
       if (selected === site.id) void setSelected(null);
     });
