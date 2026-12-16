@@ -8,7 +8,8 @@ import org.springframework.http.ProblemDetail;
 /**
  * Builds RFC 9457 problem details with a reason code from {@code contracts/reason-codes.yaml}
  * (docs/ARCHITECTURE.md section 10.3, ADR 013): {@code type} is {@link #TYPE_BASE} followed by the
- * code, and the code is repeated in the {@code code} member.
+ * code, and the code is repeated in the {@code code} member. Within a request, {@code request_id} is the request's
+ * identifier ({@link RequestIds}).
  */
 public final class Problems {
 
@@ -36,6 +37,7 @@ public final class Problems {
         problem.setType(URI.create(TYPE_BASE + code));
         problem.setTitle(title);
         problem.setProperty("code", code);
+        RequestIds.current().ifPresent(id -> problem.setProperty("request_id", id));
         return problem;
     }
 }

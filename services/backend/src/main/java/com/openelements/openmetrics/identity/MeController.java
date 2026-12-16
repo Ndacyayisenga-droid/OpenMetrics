@@ -1,5 +1,6 @@
 package com.openelements.openmetrics.identity;
 
+import com.openelements.openmetrics.RequestIds;
 import com.openelements.openmetrics.api.MeApi;
 import com.openelements.openmetrics.api.model.DeletionRequest;
 import com.openelements.openmetrics.api.model.User;
@@ -43,8 +44,10 @@ class MeController implements MeApi {
 
     @Override
     public ResponseEntity<DeletionRequest> deleteMe(final @Nullable String idempotencyKey) {
+        // No reason code: the catalogue has none for 501, and the operation is implemented with #71.
         final ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_IMPLEMENTED,
                 "DELETE /api/v1/me is not implemented yet.");
+        RequestIds.current().ifPresent(id -> problem.setProperty("request_id", id));
         // Set explicitly: the operation also produces application/json, which content negotiation prefers.
         return ResponseEntity.of(problem)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE)

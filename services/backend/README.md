@@ -50,6 +50,8 @@ The Management and Stats API is implemented against interfaces generated from [`
 - The interfaces carry the contract's Bean Validation constraints. `ApiExceptionHandler` answers violations with `422 validation_failed` and unreadable bodies with `400 bad_request`, as `application/problem+json` with a reason code from `contracts/reason-codes.yaml`. The per-field `errors` array is not filled yet.
 - `api` is an open Spring Modulith module: every module may use its types.
 
+**Request ids:** `RequestIdFilter` runs before every other filter and gives each request an id. Every response carries it in `X-Request-Id`, problem details repeat it as `request_id` (`Problems.of`), audit records store it, and each log line of the request prints it after the level (`logging.pattern.level`), so an id quoted in a support request finds the request's log lines. An `X-Request-Id` sent by the client is ignored. A response replayed for an `Idempotency-Key` keeps the body of the request that ran, including its `request_id`, and has the replay's own id in the header.
+
 A controller lives in the module that owns the operations and is package-private, for example `identity/MeController implements MeApi`. `GET /api/v1/me` returns the signed-in user's profile; `DELETE /api/v1/me` is still a stub that returns `501 Not Implemented`.
 
 ## Authentication
