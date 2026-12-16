@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { JSDOM } from "jsdom";
 import { vi } from "vitest";
+import type { TrackedEvent } from "../src/tracker";
 
 /** A fresh browser window per test, so the tracker's history wrappers never stack. */
 export function browser(url = "https://shop.example.com/", referrer = "") {
@@ -29,13 +30,6 @@ export function browser(url = "https://shop.example.com/", referrer = "") {
   return { win, fetch, sendBeacon, fetched, beaconed, hide };
 }
 
-export interface SentEvent {
-  event_id: string;
-  name: string;
-  url: string;
-  referrer?: string;
-}
-
 const validate = (() => {
   const path = join(import.meta.dirname, "../../../contracts/tracking-protocol.schema.json");
   // The same Ajv set-up as contracts/scripts/validate.mjs.
@@ -46,10 +40,10 @@ const validate = (() => {
 })();
 
 /** Parses a request body and fails when it does not match the tracking protocol. */
-export function parse(body: string): SentEvent[] {
+export function parse(body: string): TrackedEvent[] {
   const json: unknown = JSON.parse(body);
   if (!validate(json)) {
     throw new Error(`Body does not match the tracking protocol: ${JSON.stringify(validate.errors)}`);
   }
-  return (json as { events: SentEvent[] }).events;
+  return (json as { events: TrackedEvent[] }).events;
 }

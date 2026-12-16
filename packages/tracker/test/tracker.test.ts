@@ -212,3 +212,145 @@ describe("page hidden or closed", () => {
     expect(b.beaconed()).toHaveLength(1);
   });
 });
+
+describe("custom events", () => {
+  function tracker() {
+    const b = browser("https://shop.example.com/checkout/done");
+    const t = createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win });
+    return { ...b, t };
+  }
+
+  it("sends the name, the page URL, typed properties and revenue", async () => {
+    const b = tracker();
+    const sent = b.t.track(
+      "purchase",
+      {
+        plan: "premium",
+        is_trial: false,
+        items: 3,
+        discount: null,
+        cart: { coupon: "WINTER", value: 59.99, shipping: { method: "express" } },
+        tags: ["gift", "express"],
+        sizes: [38, 42],
+      },
+      { revenue: { amount: "49.99", currency: "EUR" } },
+    );
+    await vi.runAllTimersAsync();
+
+    expect(sent).toBe(true);
+    expect(b.fetch.mock.calls[0]![0]).toBe(ENDPOINT);
+    expect(b.fetched()).toEqual([
+      {
+        event_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        name: "purchase",
+        url: "https://shop.example.com/checkout/done",
+        properties: {
+          plan: "premium",
+          is_trial: false,
+          items: 3,
+          discount: null,
+          cart: { coupon: "WINTER", value: 59.99, shipping: { method: "express" } },
+          tags: ["gift", "express"],
+          sizes: [38, 42],
+        },
+        revenue: { amount: "49.99", currency: "EUR" },
+      },
+    ]);
+  });
+
+  it("sends a name alone, a number amount and a refund", async () => {
+    const b = tracker();
+    b.t.track("signup");
+    b.t.track("checkout.completed", undefined, { revenue: { amount: 19.5, currency: "USD" } });
+    b.t.track("order:refund", {}, { revenue: { amount: "-19.5", currency: "USD" } });
+    await vi.runAllTimersAsync();
+
+    expect(b.fetched().map(({ name, properties, revenue }) => ({ name, properties, revenue }))).toEqual([
+      { name: "signup", properties: undefined, revenue: undefined },
+      { name: "checkout.completed", properties: undefined, revenue: { amount: 19.5, currency: "USD" } },
+      { name: "order:refund", properties: {}, revenue: { amount: "-19.5", currency: "USD" } },
+    ]);
+  });
+
+  it("leaves out properties whose value is undefined", async () => {
+    const b = tracker();
+    b.t.track("signup", { plan: "pro", coupon: undefined });
+    await vi.runAllTimersAsync();
+    expect(b.fetched()[0]!.properties).toEqual({ plan: "pro" });
+  });
+
+  it("sends only the revenue's amount and currency", async () => {
+    const b = tracker();
+    const revenue = { amount: "1", currency: "EUR", note: "x" };
+    b.t.track("purchase", undefined, { revenue });
+    await vi.runAllTimersAsync();
+    expect(b.fetched()[0]!.revenue).toEqual({ amount: "1", currency: "EUR" });
+  });
+
+  it.each<[string, unknown[]]>([
+    ["an empty name", [""]],
+    ["the reserved name pageview", ["pageview", {}]],
+    ["a name with a space", ["sign up"]],
+    ["a name of 121 characters", ["a".repeat(121)]],
+    ["a name that is not a string", [42]],
+    ["properties that are an array", ["signup", ["pro"]]],
+    ["properties that are a string", ["signup", "pro"]],
+    ["a lower-case currency", ["purchase", {}, { revenue: { amount: "1", currency: "eur" } }]],
+    ["a revenue without currency", ["purchase", {}, { revenue: { amount: "1" } }]],
+    ["a revenue without amount", ["purchase", {}, { revenue: { currency: "EUR" } }]],
+    ["an amount that is not a number", ["purchase", {}, { revenue: { amount: Number.NaN, currency: "EUR" } }]],
+    ["an amount of null", ["purchase", {}, { revenue: { amount: null, currency: "EUR" } }]],
+  ])("sends nothing and warns for %s", async (_, args) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const b = tracker();
+    const sent = (b.t.track as (...a: unknown[]) => boolean)(...args);
+    await vi.runAllTimersAsync();
+
+    expect(sent).toBe(false);
+    expect(b.fetch).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Open Metrics: event"));
+    warn.mockRestore();
+  });
+
+  it("accepts a name of 120 characters from every allowed character", async () => {
+    const b = tracker();
+    expect(b.t.track("aZ09_.:-".repeat(15))).toBe(true);
+    await vi.runAllTimersAsync();
+    expect(b.fetched()).toHaveLength(1);
+  });
+
+  it("is retried and sent by beacon like a pageview", async () => {
+    const b = tracker();
+    b.fetch.mockResolvedValue(new Response(null, { status: 503 }));
+    b.t.track("signup", { plan: "pro" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(b.fetch).toHaveBeenCalledTimes(2);
+
+    b.hide("pagehide");
+    expect(b.beaconed()).toEqual([b.fetched()[0]]);
+  });
+
+  it("does not change which page counts as already viewed", async () => {
+    const b = tracker();
+    b.t.pageview();
+    b.t.track("signup");
+    b.win.history.pushState({}, "", "/checkout/done");
+    await vi.runAllTimersAsync();
+    expect(b.fetched().map((e) => e.name)).toEqual(["pageview", "signup"]);
+  });
+
+  it("types properties as the protocol allows them", () => {
+    const b = tracker();
+    // Checked by `pnpm typecheck`: each line below is a compile error.
+    // @ts-expect-error a fourth level of objects is nesting_too_deep
+    b.t.track("x", { a: { b: { c: { d: 1 } } } });
+    // @ts-expect-error arrays hold scalars of one type
+    b.t.track("x", { a: ["s", 1] });
+    // @ts-expect-error arrays hold no objects
+    b.t.track("x", { a: [{ b: 1 }] });
+    // @ts-expect-error dates are not a property type; send an ISO string
+    b.t.track("x", { at: new Date() });
+    // @ts-expect-error revenue needs a currency
+    b.t.track("x", {}, { revenue: { amount: "1" } });
+  });
+});
