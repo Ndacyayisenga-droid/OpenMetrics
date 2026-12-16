@@ -96,7 +96,6 @@ describe("getWebsites", () => {
   });
 });
 
-// Before the stats and usage APIs exist, the backend answers their routes with a plain 404.
 describe("getSiteSettings", () => {
   it("loads a site with its tracking keys", async () => {
     const settings = await getSiteSettings("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01");
@@ -124,7 +123,14 @@ describe("getSiteSettings", () => {
 });
 
 describe("data functions while the backend lacks the stats and usage APIs", () => {
-  const missingRoute = () => HttpResponse.json({ status: 404, error: "Not Found" }, { status: 404 });
+  // Before the stats and usage APIs exist, the backend answers their routes with 404 unknown_endpoint.
+  const missingRoute = () =>
+    HttpResponse.json(
+      { type: "https://docs.open-metrics.com/problems/unknown_endpoint", title: "Endpoint not found", status: 404, code: "unknown_endpoint", request_id: "t" },
+      { status: 404, headers: { "Content-Type": "application/problem+json" } },
+    );
+  // Spring's default body, without a reason code.
+  const plainMissingRoute = () => HttpResponse.json({ status: 404, error: "Not Found" }, { status: 404 });
   const siteNotFound = () =>
     HttpResponse.json(
       { type: "https://docs.open-metrics.com/problems/not_found", title: "Resource not found", status: 404, code: "not_found" },
@@ -133,6 +139,13 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
 
   it("show an empty dashboard and no usage", async () => {
     server.use(http.get("*/api/v1/sites/:site_id/stats/*", missingRoute), http.get("*/api/v1/organizations/:id/usage", missingRoute));
+
+    expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
+    expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({ eventsUsed: 0, history: [] });
+  });
+
+  it("also treat a 404 without a reason code as a missing endpoint", async () => {
+    server.use(http.get("*/api/v1/sites/:site_id/stats/*", plainMissingRoute), http.get("*/api/v1/organizations/:id/usage", plainMissingRoute));
 
     expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
     expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({ eventsUsed: 0, history: [] });
