@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse } from "./helpers";
 
 // The script entry reads its configuration from its own script tag (document.currentScript).
@@ -15,7 +17,10 @@ beforeEach(() => {
   fetch.mockReset().mockResolvedValue(new Response(null, { status: 202 }));
   vi.stubGlobal("fetch", fetch);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete window.openmetrics;
+});
 
 describe("script tag", () => {
   it("sends to the script's origin with the key from data-key", async () => {
@@ -38,6 +43,35 @@ describe("script tag", () => {
     });
     await import("../src/index");
     expect(fetch.mock.calls[0]![0]).toBe("https://stats.shop.example.com/om/t/v1/events?key=om_pk_abc");
+  });
+
+  it("offers window.openmetrics.track", async () => {
+    scriptTag({ src: "https://cdn.example.net/om.js", "data-key": "om_pk_abc" });
+    await import("../src/index");
+    expect(window.openmetrics!.track("signup", { plan: "pro" })).toBe(true);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(parse(fetch.mock.calls[1]![1].body as string)).toEqual([
+      expect.objectContaining({ name: "signup", properties: { plan: "pro" } }),
+    ]);
+  });
+
+  it("sends the calls a page queued before the script loaded, after the pageview", async () => {
+    // The stub from the README, run as a page's inline script would run it.
+    const readme = readFileSync(join(import.meta.dirname, "../README.md"), "utf8");
+    const stub = readme.split("\n").find((line) => line.includes("window.openmetrics = window.openmetrics ||"));
+    new Function(stub!)();
+    window.openmetrics!.track("signup");
+    window.openmetrics!.track("purchase", {}, { revenue: { amount: "9", currency: "EUR" } });
+    scriptTag({ src: "https://cdn.example.net/om.js", "data-key": "om_pk_abc" });
+    await import("../src/index");
+
+    expect(fetch.mock.calls.flatMap(([, init]) => parse(init.body as string)).map((e) => e.name)).toEqual([
+      "pageview",
+      "signup",
+      "purchase",
+    ]);
+    expect(window.openmetrics).not.toHaveProperty("q");
   });
 
   it("sends nothing and warns without data-key", async () => {

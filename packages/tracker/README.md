@@ -1,6 +1,6 @@
 # @openmetrics/tracker
 
-The browser tracking script (docs/ARCHITECTURE.md sections 7.1 and 7.5, feature T1). It sends a pageview when the page loads and on every single-page-app navigation, with no cookies and no device storage.
+The browser tracking script (docs/ARCHITECTURE.md sections 7.1, 7.2 and 7.5, feature T1). It sends a pageview when the page loads and on every single-page-app navigation, and custom events with typed properties and revenue, with no cookies and no device storage.
 
 ## Install
 
@@ -13,6 +13,35 @@ The browser tracking script (docs/ARCHITECTURE.md sections 7.1 and 7.5, feature 
 | `data-key` | Yes | The site's public tracking key, from the site's settings page. Without it the script sends nothing and logs a warning |
 | `data-api` | No | Base URL of the ingest API. Events go to `<data-api>/t/v1/events`. Defaults to the origin the script is loaded from |
 
+## Custom events
+
+```js
+openmetrics.track("signup");
+openmetrics.track("purchase", { plan: "pro", items: 3, cart: { coupon: "WINTER" }, tags: ["gift"] }, {
+  revenue: { amount: "49.99", currency: "EUR" },
+});
+```
+
+`track(name, properties?, options?)` sends one event with the current page's URL and returns `true`.
+
+| Argument | Rules (section 7.2) |
+| --- | --- |
+| `name` | 1–120 characters from `A–Z a–z 0–9 _ . : -`. `pageview` is reserved for the script's own pageviews |
+| `properties` | An object. Values are strings, numbers, booleans, `null`, arrays of up to 50 values of one type (strings, numbers or booleans), or objects nested up to 3 levels (`cart.items.count`). Names are 1–64 characters, starting with a letter or `_`, then letters, digits and `_`. At most 50 properties per event after objects are flattened to dotted paths. Strings over 1,024 characters are cut by the server. Properties set to `undefined` are left out. Send dates as ISO strings |
+| `options.revenue` | `{ amount, currency }`. `amount` is a decimal string (keeps the exact value) or a number, with at most 4 decimal places; negative for refunds. `currency` is an upper-case ISO 4217 code |
+
+The script checks for obvious mistakes: an empty, reserved or malformed name, properties that are not an object, and a revenue without a valid amount or an upper-case currency. For those it sends nothing, logs a warning (`Open Metrics: event "…" not sent: …`) and returns `false`. Everything else is checked by the server, which rejects an event with a reason code (`contracts/reason-codes.md`). The TypeScript types (`Properties`, `Revenue` in `src/tracker.ts`) also reject a fourth level of objects and arrays of mixed or non-scalar values at compile time.
+
+### Calls before the script has loaded
+
+The script is loaded with `defer`, so `window.openmetrics` exists only after the page is parsed. To call `track` earlier, define this stub before any call; the script sends the queued calls, in order, after the first pageview:
+
+```html
+<script>
+  window.openmetrics = window.openmetrics || { q: [], track: function () { this.q.push([].slice.call(arguments)); return true; } };
+</script>
+```
+
 ## What it sends
 
 One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`contracts/tracking-protocol.schema.json`](../../contracts/tracking-protocol.schema.json):
@@ -23,6 +52,7 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 
 - `event_id` is a UUIDv7 created with the event and reused on every retry, so the server can drop duplicates (section 7.4).
 - `url` is `location.href`. `referrer` is `document.referrer` for the first pageview and the previous page for later ones; it is left out when empty.
+- Custom events carry `url` (the page they happened on), `properties` and `revenue` when given, and no `referrer`.
 - The body is a string, which browsers send as `text/plain`. The request stays a CORS "simple request", so the browser sends no preflight. No timestamp is sent: ingest uses the time it receives the event.
 - `fetch` uses `credentials: "omit"`, so no cookies are sent.
 
@@ -49,7 +79,7 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 | Command | What it does |
 | --- | --- |
 | `pnpm build` | Builds `dist/om.js` with esbuild and checks the size budget |
-| `pnpm test` | Unit tests in jsdom: pageviews, SPA navigation, retries, beacons, the script tag. Every body sent is checked against the tracking protocol schema |
+| `pnpm test` | Unit tests in jsdom: pageviews, SPA navigation, custom events and their checks, retries, beacons, the script tag and `window.openmetrics`. Every body sent is checked against the tracking protocol schema |
 | `pnpm typecheck` | TypeScript |
 
 `createTracker` from `src/tracker.ts` is exported for tests and for the SDKs of later phases; `src/index.ts` is the script's entry.

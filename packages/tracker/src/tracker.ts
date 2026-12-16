@@ -1,11 +1,46 @@
 import { uuidv7 } from "./uuid";
 
+/** A property value the tracking protocol accepts (docs/ARCHITECTURE.md section 7.2). */
+export type Scalar = string | number | boolean | null;
+/** Arrays hold up to 50 scalars of one type. */
+export type ArrayValue = string[] | number[] | boolean[];
+/** The third and deepest level of properties: scalars and arrays only. */
+export interface PropertiesLevel3 {
+  [name: string]: Scalar | ArrayValue | undefined;
+}
+/** The second level of properties. */
+export interface PropertiesLevel2 {
+  [name: string]: Scalar | ArrayValue | PropertiesLevel3 | undefined;
+}
+/**
+ * Custom properties of an event. Names are 1–64 characters, `[A-Za-z_][A-Za-z0-9_]*`;
+ * objects nest up to 3 levels and are flattened to dotted paths (`cart.coupon`); at most 50
+ * properties per event after flattening. Properties whose value is `undefined` are left out.
+ */
+export interface Properties {
+  [name: string]: Scalar | ArrayValue | PropertiesLevel2 | undefined;
+}
+
+/** Revenue of an event. A negative amount records a refund. */
+export interface Revenue {
+  /** Decimal with at most 4 decimal places. A string keeps the exact value: `"49.99"`. */
+  amount: string | number;
+  /** ISO 4217 code in upper case: `"EUR"`. */
+  currency: string;
+}
+
+export interface TrackOptions {
+  revenue?: Revenue;
+}
+
 /** One event of the tracking protocol (contracts/tracking-protocol.schema.json). */
 export interface TrackedEvent {
   event_id: string;
   name: string;
   url: string;
   referrer?: string;
+  properties?: Properties;
+  revenue?: Revenue;
 }
 
 export interface TrackerOptions {
@@ -20,6 +55,12 @@ export interface TrackerOptions {
 export interface Tracker {
   /** Sends a pageview for the current URL unless it was the last one tracked. */
   pageview(): void;
+  /**
+   * Sends a custom event. Returns false, sends nothing and logs a warning for an obvious
+   * mistake: an empty, reserved (`pageview`) or malformed name, properties that are not an
+   * object, or a malformed revenue. Everything else is checked by the server.
+   */
+  track(name: string, properties?: Properties, options?: TrackOptions): boolean;
 }
 
 /** Retries after a network error, 429 or 503 (docs/ARCHITECTURE.md section 7.5). */
@@ -117,5 +158,30 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
     if (doc.visibilityState == "hidden") flush();
   });
 
-  return { pageview: () => pageview() };
+  const track: Tracker["track"] = (name, properties, options) => {
+    const revenue = options?.revenue;
+    const mistake =
+      name == "pageview"
+        ? "the name pageview is reserved"
+        : typeof name != "string" || !/^[\w.:-]{1,120}$/.test(name)
+          ? "the name needs 1-120 of A-Z a-z 0-9 _ . : -"
+          : properties != null && (typeof properties != "object" || Array.isArray(properties))
+            ? "properties must be an object"
+            : revenue &&
+                (!/^[A-Z]{3}$/.test(revenue.currency) ||
+                  !(typeof revenue.amount == "string" || Number.isFinite(revenue.amount)))
+              ? "revenue needs an amount and an upper-case ISO 4217 currency"
+              : "";
+    if (mistake) {
+      console.warn(`Open Metrics: event "${name}" not sent: ${mistake}.`);
+      return false;
+    }
+    const event: TrackedEvent = { event_id: uuidv7(), name, url: loc.href };
+    if (properties) event.properties = properties;
+    if (revenue) event.revenue = { amount: revenue.amount, currency: revenue.currency };
+    deliver(event, 0);
+    return true;
+  };
+
+  return { pageview: () => pageview(), track };
 }
