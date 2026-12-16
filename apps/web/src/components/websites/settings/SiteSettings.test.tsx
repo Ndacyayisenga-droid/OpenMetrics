@@ -60,6 +60,7 @@ describe("GeneralCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     // THEN
+    await vi.waitFor(() => expect(actions.updateWebsite).toHaveBeenCalledTimes(2));
     const [first, retry] = actions.updateWebsite.mock.calls.map(([, , key]) => key);
     expect(retry).toBe(first);
   });
@@ -76,6 +77,7 @@ describe("GeneralCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     // THEN
+    await vi.waitFor(() => expect(actions.updateWebsite).toHaveBeenCalledTimes(2));
     const [first, retry] = actions.updateWebsite.mock.calls.map(([, , key]) => key);
     expect(retry).not.toBe(first);
   });

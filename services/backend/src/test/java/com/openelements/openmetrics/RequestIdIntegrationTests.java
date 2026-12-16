@@ -119,7 +119,7 @@ class RequestIdIntegrationTests extends AbstractIntegrationTest {
         assertThat(response.statusCode()).as("status code").isEqualTo(404);
         assertThat(response.headers().firstValue("Content-Type")).as("content type")
                 .hasValue("application/problem+json");
-        assertThat(json(response).get("code").asString()).as("reason code").isEqualTo("not_found");
+        assertThat(json(response).get("code").asString()).as("reason code").isEqualTo("unknown_endpoint");
         assertThat(json(response).get("request_id").asString()).as("request_id").isEqualTo(requestId(response));
     }
 

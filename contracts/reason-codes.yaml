@@ -421,6 +421,17 @@ codes:
       The resource does not exist or the caller has no access to it. Both cases return 404
       so that resources of other organizations cannot be discovered.
 
+  - code: unknown_endpoint
+    scopes: [api]
+    outcome: reject_request
+    status: 404
+    retry: false
+    phase: 1
+    title: Endpoint not found
+    meaning: >-
+      No endpoint serves this path. Check the path and the API version. Unlike not_found, this
+      says nothing about whether a resource exists.
+
   - code: conflict
     scopes: [api]
     outcome: reject_request

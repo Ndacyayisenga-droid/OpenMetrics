@@ -21,8 +21,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * {@code 500}. Their {@code errors} array is not filled yet; rules checked by the modules
  * ({@link ValidationFailedException}) list each invalid field.
  *
- * <p>A path that no endpoint serves is answered with {@code not_found}, like an unknown resource, instead of
- * Spring's default error body.
+ * <p>A path that no endpoint serves is answered with {@code unknown_endpoint} instead of Spring's default error
+ * body. It differs from {@code not_found}, so clients can tell a missing endpoint from a missing resource.
  */
 @RestControllerAdvice
 class ApiExceptionHandler {
@@ -55,8 +55,8 @@ class ApiExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ProblemDetail> notFound(final NoResourceFoundException exception) {
-        return problem(HttpStatus.NOT_FOUND, "not_found", "Resource not found",
-                "The resource does not exist or you have no access to it.");
+        return problem(HttpStatus.NOT_FOUND, "unknown_endpoint", "Endpoint not found",
+                "No endpoint serves this path.");
     }
 
     private static ResponseEntity<ProblemDetail> problem(
