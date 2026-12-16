@@ -66,6 +66,34 @@ A controller lives in the module that owns the operations and is package-private
 
 The integration tests sign their own tokens with a fake identity provider (`TestIdentityProvider`: JWKS and userinfo on a local port), so they need no Zitadel.
 
+## Tracking endpoint
+
+`POST /t/v1/events` (`ingest/TrackingController`, roles `all` and `ingest`) receives events from the browser tracker (`packages/tracker`) in the format of [`contracts/tracking-protocol.schema.json`](../../contracts/tracking-protocol.schema.json). It checks the request as a whole, cheapest first, and refuses it with problem details and a request code from [`contracts/reason-codes.yaml`](../../contracts/reason-codes.yaml):
+
+| Check | Answer |
+| --- | --- |
+| More requests in flight than `max-concurrent-requests` (the bulkhead) | `503 service_unavailable` with `Retry-After` |
+| No key in the `key` query parameter or the `X-OM-Key` header | `401 missing_key` |
+| `Content-Type` other than `application/json` or `text/plain` (sent by `sendBeacon` and the tracker, to avoid a CORS preflight) | `415 unsupported_media_type` |
+| Body over `browser-body-max-size`, by `Content-Length` or while reading (never more than one byte over the limit is read) | `413 payload_too_large` |
+| Not JSON | `400 invalid_json` |
+| Not `{"events": [...]}` with 1 to 100 events and no other member | `400 invalid_request`, or `413 batch_too_large` over 100 events |
+
+Otherwise every event is accepted and the answer is `202` with `{ "accepted": n, "rejected": [], "warnings": [] }`. **Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: whether the key is valid and the origin allowed (#48), each event against the protocol (#47), rate limits (#49).
+
+`/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): no CSRF protection (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id` and `Retry-After`. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
+
+Settings, in their own namespace so ingest can run on its own instances (`IngestProperties`):
+
+| Setting (environment variable) | Default | Meaning |
+| --- | --- | --- |
+| `openmetrics.ingest.browser-body-max-size` (`OPENMETRICS_INGEST_BROWSER_BODY_MAX_SIZE`) | `32KB` | Largest body with a public tracking key |
+| `openmetrics.ingest.max-concurrent-requests` (`OPENMETRICS_INGEST_MAX_CONCURRENT_REQUESTS`) | `64` | Tracking requests handled at once; more are refused at once, not queued, so ingestion cannot take every server thread from the dashboard |
+| `openmetrics.ingest.retry-after` (`OPENMETRICS_INGEST_RETRY_AFTER`) | `1s` | `Retry-After` of the `503` |
+| `openmetrics.ingest.cors-max-age` (`OPENMETRICS_INGEST_CORS_MAX_AGE`) | `1d` | How long browsers cache a preflight answer |
+
+The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP), `TrackingControllerTests` (the bulkhead) and `IngestPropertiesTests`.
+
 ## Roles
 
 The same application and image run in one of four roles, set with `openmetrics.role` (environment variable `OPENMETRICS_ROLE`):

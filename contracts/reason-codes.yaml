@@ -462,13 +462,16 @@ codes:
       support request; it never contains a stack trace or internal details.
 
   - code: service_unavailable
-    scopes: [api]
+    scopes: [request, api]
     outcome: reject_request
     status: 503
     retry: true
     phase: 1
     title: Service temporarily unavailable
-    meaning: A dependency such as ClickHouse is unavailable. Retry after the Retry-After header.
+    meaning: >-
+      A dependency such as ClickHouse is unavailable, or the Tracking API is handling as many
+      requests as it allows at once. Retry after the Retry-After header. On the Tracking API
+      nothing was stored; send the same event_id values again.
 
   # ---------------------------------------------------------------------------
   # Field-level codes inside the errors[] array of validation_failed

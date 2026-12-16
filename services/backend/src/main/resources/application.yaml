@@ -24,6 +24,13 @@ openmetrics:
     url: jdbc:clickhouse://localhost:8123/openmetrics
     username: openmetrics
     password: openmetrics
+  # The tracking endpoint /t/v1 (IngestProperties): request limits and the bulkhead that keeps ingestion from
+  # taking every server thread. Override with OPENMETRICS_INGEST_BROWSER_BODY_MAX_SIZE, ...
+  ingest:
+    browser-body-max-size: 32KB
+    max-concurrent-requests: 64
+    retry-after: 1s
+    cors-max-age: 1d
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as
