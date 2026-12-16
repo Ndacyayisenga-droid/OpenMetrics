@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AddWebsiteDialog, normalise } from "@/components/websites/AddWebsiteDialog";
+import { AddWebsiteDialog } from "@/components/websites/AddWebsiteDialog";
+import { normalise } from "@/components/websites/fields";
 import { Button } from "@/components/ui/button";
 
 const actions = vi.hoisted(() => ({ addWebsite: vi.fn(), removeWebsite: vi.fn() }));

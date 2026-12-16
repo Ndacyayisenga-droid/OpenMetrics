@@ -84,23 +84,42 @@ function NavLink({
   );
 }
 
-function NavLinks({ items, site, onNavigate }: { items: NavItem[]; site: string | null; onNavigate?: () => void }) {
-  const pathname = usePathname();
+function NavLinks({
+  items,
+  site,
+  pathname,
+  onNavigate,
+}: {
+  items: NavItem[];
+  site: string | null;
+  pathname: string | null;
+  onNavigate?: () => void;
+}) {
   return items.map((item) => (
-    <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} site={site} onNavigate={onNavigate} />
+    <NavLink
+      key={item.href}
+      item={item}
+      active={pathname !== null && isActive(pathname, item.href)}
+      site={site}
+      onNavigate={onNavigate}
+    />
   ));
 }
 
-/** The links with the selected site from the URL. Reads search params, so it renders inside <Suspense>. */
+/**
+ * The links with the selected site and the current page from the URL. Reads URL data, which routes with
+ * dynamic segments (`/websites/[id]/settings`) only have per request, so it renders inside <Suspense>.
+ */
 function SiteNavLinks(props: { items: NavItem[]; onNavigate?: () => void }) {
   const [site] = useQueryState("site", siteParser);
-  return <NavLinks {...props} site={site} />;
+  const pathname = usePathname();
+  return <NavLinks {...props} site={site} pathname={pathname} />;
 }
 
-/** The links, keeping the selected site; until the URL is read (prerendering), without it. */
+/** The links, keeping the selected site and marking the current page; until the URL is read (prerendering), plain. */
 function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
   return (
-    <Suspense fallback={<NavLinks items={items} site={null} onNavigate={onNavigate} />}>
+    <Suspense fallback={<NavLinks items={items} site={null} pathname={null} onNavigate={onNavigate} />}>
       <SiteNavLinks items={items} onNavigate={onNavigate} />
     </Suspense>
   );

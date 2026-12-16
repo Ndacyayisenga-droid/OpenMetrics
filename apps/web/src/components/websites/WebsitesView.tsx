@@ -54,7 +54,7 @@ function WebsiteCard({ site }: { site: Website }) {
             {t("websitesPage.viewAnalytics")}
           </Link>
           <Link
-            href={withSite("/settings", site.id)}
+            href={withSite(`/websites/${site.id}/settings`, site.id)}
             className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3 font-normal")}
           >
             {t("websitesPage.settings")}

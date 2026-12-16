@@ -1,5 +1,5 @@
 import { cache } from "react";
-import type { Schemas } from "@openmetrics/api-client";
+import { ApiError, type Schemas } from "@openmetrics/api-client";
 import { toWebsite } from "@/lib/data/mappers";
 import { getDataSource } from "@/lib/data/source";
 import type { Website } from "@/lib/data/types";
@@ -37,3 +37,20 @@ export const getWebsites = cache(async (): Promise<Website[]> => {
   const installations = await Promise.all(sites.map((site) => source.getInstallation(site.id)));
   return sites.map((site, i) => toWebsite(site, installations[i]));
 });
+
+/**
+ * A site with its tracking keys, for its settings page, or `undefined` when the user cannot see it
+ * (the API answers `404 not_found` for sites of other organizations as for deleted ones).
+ */
+export const getSiteSettings = cache(
+  async (siteId: string): Promise<{ site: Schemas["Site"]; trackingKeys: Schemas["TrackingKey"][] } | undefined> => {
+    const source = await getDataSource();
+    try {
+      const [site, trackingKeys] = await Promise.all([source.getSite(siteId), source.listTrackingKeys(siteId)]);
+      return { site, trackingKeys };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "not_found") return undefined;
+      throw error;
+    }
+  },
+);

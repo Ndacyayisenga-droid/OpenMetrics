@@ -15,38 +15,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DOMAIN_RE, FieldError, MAX_NAME_LENGTH, normalise, selectClass, timezones } from "@/components/websites/fields";
 import { addWebsite, type AddWebsiteField } from "@/lib/data/site-actions";
 import { siteParser } from "@/lib/search-params";
 import { t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
-
-const DOMAIN_RE = /^(?!-)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,}$/;
-
-const MAX_NAME_LENGTH = 100;
-
-/** A domain as typed or pasted, without scheme, path or a trailing dot. */
-export function normalise(input: string): string {
-  return input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
-}
-
-/** The browser's IANA timezones, with the user's own first selected. */
-function timezones(): { zones: string[]; own: string } {
-  const own = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const zones = Intl.supportedValuesOf("timeZone");
-  return { zones: zones.includes(own) ? zones : [own, ...zones], own };
-}
-
-const selectClass =
-  "h-9 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm";
-
-function FieldError({ id, error }: { id: string; error: MessageKey | undefined }) {
-  if (!error) return null;
-  return (
-    <p id={id} className="text-[13px] text-destructive">
-      {t(error)}
-    </p>
-  );
-}
 
 /**
  * Adds a website: name, domain and timezone, created through the API. Repeated submits of the same input

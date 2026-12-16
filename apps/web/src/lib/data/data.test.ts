@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
-import { getCurrentSite, getWebsites } from "@/lib/data/sites";
+import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
 import { emptyDashboard, getDashboardData } from "@/lib/data/stats";
 import { getUsageSummary } from "@/lib/data/usage";
 
@@ -72,6 +72,32 @@ describe("data functions on the mock source", () => {
 });
 
 // Before the stats and usage APIs exist, the backend answers their routes with a plain 404.
+describe("getSiteSettings", () => {
+  it("loads a site with its tracking keys", async () => {
+    const settings = await getSiteSettings("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01");
+
+    expect(settings?.site.name).toBe("Open Metrics");
+    expect(settings?.trackingKeys.map((key) => key.environment)).toEqual(["production"]);
+  });
+
+  it("is undefined for a site the user cannot see", async () => {
+    expect(await getSiteSettings("0193b9f0-0000-7000-8000-000000000000")).toBeUndefined();
+  });
+
+  it("fails on other errors, for the error page", async () => {
+    server.use(
+      http.get("*/api/v1/sites/:site_id", () =>
+        HttpResponse.json(
+          { type: "https://docs.open-metrics.com/problems/internal_error", title: "x", status: 500, code: "internal_error", request_id: "t" },
+          { status: 500, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+
+    await expect(getSiteSettings("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).rejects.toThrow();
+  });
+});
+
 describe("data functions while the backend lacks the stats and usage APIs", () => {
   const missingRoute = () => HttpResponse.json({ status: 404, error: "Not Found" }, { status: 404 });
   const siteNotFound = () =>

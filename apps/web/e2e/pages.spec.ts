@@ -15,6 +15,13 @@ const dashboardHeading = new RegExp(
 const pages: { name: string; path: string; heading: string | RegExp; status?: number }[] = [
   { name: "Dashboard", path: "/", heading: dashboardHeading },
   { name: "Websites", path: "/websites", heading: t("websitesPage.title") },
+  {
+    name: "Website settings",
+    path: "/websites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/settings",
+    heading: t("siteSettings.title", { name: "Open Metrics" }),
+  },
+  // The loading skeleton streams before the site is looked up, so the not-found page arrives with status 200.
+  { name: "Unknown website's settings", path: "/websites/not-a-site/settings", heading: t("notFound.title") },
   { name: "Events", path: "/events", heading: t("eventsPage.title") },
   { name: "Explorer", path: "/explorer", heading: t("explorerPage.title") },
   { name: "Goals", path: "/goals", heading: t("goalsPage.title") },

@@ -1,0 +1,139 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GeneralCard } from "@/components/websites/settings/GeneralCard";
+import { HostnamesCard } from "@/components/websites/settings/HostnamesCard";
+import { TrackingKeyCard } from "@/components/websites/settings/TrackingKeyCard";
+
+const actions = vi.hoisted(() => ({
+  updateWebsite: vi.fn(),
+  addAllowedHostname: vi.fn(),
+  removeAllowedHostname: vi.fn(),
+  rotateTrackingKey: vi.fn(),
+}));
+vi.mock("@/lib/data/site-settings-actions", () => actions);
+
+beforeEach(() => {
+  for (const action of Object.values(actions)) action.mockReset().mockResolvedValue({ ok: true });
+});
+
+describe("GeneralCard", () => {
+  it("sends only the changed timezone, after warning about the day of the change", async () => {
+    // GIVEN
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+
+    // WHEN
+    await userEvent.selectOptions(screen.getByLabelText("Timezone"), "Europe/Lisbon");
+
+    // THEN
+    expect(screen.getByLabelText("Timezone")).toHaveAccessibleDescription(
+      expect.stringContaining("The new timezone applies to events from now on."),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(actions.updateWebsite).toHaveBeenCalledWith("site-1", { timezone: "Europe/Lisbon" }, expect.stringMatching(/^[0-9a-f-]{36}$/));
+    expect(await screen.findByRole("status")).toHaveTextContent("Changes saved.");
+  });
+
+  it("refuses an empty name without calling the API", async () => {
+    // GIVEN
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+
+    // WHEN
+    await userEvent.clear(screen.getByLabelText("Name"));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    // THEN
+    expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Enter a name of up to 100 characters.");
+    expect(actions.updateWebsite).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's refusal and retries with the same key", async () => {
+    // GIVEN
+    actions.updateWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "siteSettings.forbidden" });
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    await userEvent.type(screen.getByLabelText("Name"), " EU");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your role does not allow this change.");
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    // THEN
+    const [first, retry] = actions.updateWebsite.mock.calls.map(([, , key]) => key);
+    expect(retry).toBe(first);
+  });
+});
+
+describe("HostnamesCard", () => {
+  it("adds a pasted address as its hostname", async () => {
+    // GIVEN
+    render(<HostnamesCard siteId="site-1" hostnames={["shop.example.com"]} />);
+
+    // WHEN
+    await userEvent.type(screen.getByLabelText("Add a domain"), "https://WWW.Shop.Example.com/cart");
+    await userEvent.click(screen.getByRole("button", { name: "Add domain" }));
+
+    // THEN
+    expect(actions.addAllowedHostname).toHaveBeenCalledWith("site-1", "www.shop.example.com", expect.any(String));
+    await vi.waitFor(() => expect(screen.getByLabelText("Add a domain")).toHaveValue(""));
+  });
+
+  it("refuses a domain the website already allows", async () => {
+    // GIVEN
+    render(<HostnamesCard siteId="site-1" hostnames={["shop.example.com"]} />);
+
+    // WHEN
+    await userEvent.type(screen.getByLabelText("Add a domain"), "shop.example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Add domain" }));
+
+    // THEN
+    expect(screen.getByLabelText("Add a domain")).toHaveAccessibleDescription("This website already allows this domain.");
+    expect(actions.addAllowedHostname).not.toHaveBeenCalled();
+  });
+
+  it("keeps the last domain and removes one of several", async () => {
+    // GIVEN
+    const { rerender } = render(<HostnamesCard siteId="site-1" hostnames={["shop.example.com"]} />);
+    expect(screen.getByRole("button", { name: "Remove shop.example.com" })).toBeDisabled();
+    rerender(<HostnamesCard siteId="site-1" hostnames={["shop.example.com", "www.shop.example.com"]} />);
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Remove www.shop.example.com" }));
+
+    // THEN
+    expect(actions.removeAllowedHostname).toHaveBeenCalledWith("site-1", "www.shop.example.com", expect.any(String));
+  });
+});
+
+describe("TrackingKeyCard", () => {
+  const trackingKey = {
+    environment: "production",
+    key: "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd",
+    created_at: "2026-12-13T09:30:00Z",
+    previous_key: { key: "om_pk_OldKey1234567890ab", expires_at: "2026-12-14T09:30:00Z" },
+  };
+
+  it("shows the key and the previous key while it still works", () => {
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} />);
+
+    expect(screen.getByText("om_pk_7Hq2Lx9RtV4mNc8Ws3Jd")).toBeInTheDocument();
+    expect(screen.getByText(/The previous key om_pk_OldKey1234567890ab works until/)).toBeInTheDocument();
+  });
+
+  it("rotates after confirmation, keeping the old key for 24 hours unless told to stop it", async () => {
+    // GIVEN
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Rotate key" }));
+    const dialog = await screen.findByRole("dialog", { name: "Replace the tracking key?" });
+    expect(within(dialog).getByRole("radio", { name: /Keep the old key working for 24 hours/ })).toBeChecked();
+
+    // WHEN
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Stop the old key at once/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Replace key" }));
+
+    // THEN
+    expect(actions.rotateTrackingKey).toHaveBeenCalledWith("site-1", "production", 0, expect.any(String));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
