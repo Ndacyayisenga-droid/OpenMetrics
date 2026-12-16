@@ -3,6 +3,7 @@ package com.openelements.openmetrics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openelements.openmetrics.identity.IdentityProperties;
+import com.openelements.openmetrics.ingest.IngestProperties;
 import java.util.Arrays;
 import java.util.List;
 import javax.sql.DataSource;
@@ -46,7 +47,7 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties(IdentityProperties.class)
+    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class})
     static class Infrastructure {
 
         @Bean
@@ -100,6 +101,21 @@ class RoleWiringTests {
                 assertThat(context).as("identity's MeController in role %s", role).hasBean("meController");
             } else {
                 assertThat(context).as("identity's MeController in role %s", role).doesNotHaveBean("meController");
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"all, true", "app, false", "ingest, true", "worker, false"})
+    void shouldServeTheTrackingEndpointOnlyInTheIngestRoles(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: TrackingController and its security chain belong to the ingest module.
+            if (expected) {
+                assertThat(context).as("trackingController in role %s", role).hasBean("trackingController")
+                        .hasBean("ingestSecurityFilterChain");
+            } else {
+                assertThat(context).as("trackingController in role %s", role).doesNotHaveBean("trackingController")
+                        .doesNotHaveBean("ingestSecurityFilterChain");
             }
         });
     }

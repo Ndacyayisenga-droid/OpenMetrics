@@ -13,15 +13,14 @@ import org.springframework.security.web.SecurityFilterChain;
  * The security filter chain for every request that no module claims, in every role.
  *
  * <p>Modules add their own, higher-priority chains for their paths: the identity module secures
- * {@code /api/**} with OIDC access tokens (roles {@code app} and {@code all}). Everything else (the
- * health endpoints, the Tracking API, which authenticates with its own keys, and error pages) passes
- * this chain without authentication. Without it, Spring Boot would protect every path with a
+ * {@code /api/**} with OIDC access tokens (roles {@code app} and {@code all}), and the ingest module opens
+ * {@code /t/v1/**} to cross-origin requests without CSRF protection (roles {@code ingest} and {@code all}).
+ * Everything else (the health endpoints and error pages) passes this chain without authentication. Without it, Spring Boot would protect every path with a
  * generated password, including {@code /api/**} in the {@code ingest} role, where the API is not
  * served and must answer {@code 404}.
  *
- * <p>The backend is a stateless API: no sessions, no login form. CSRF protection stays on: no endpoint outside
- * {@code /api/**} accepts writes yet, and one that must accept cross-site requests (the tracking endpoint)
- * exempts exactly its path.
+ * <p>The backend is a stateless API: no sessions, no login form. CSRF protection stays on here: no endpoint this
+ * chain serves accepts writes, and the tracking endpoint, which must accept cross-site requests, has its own chain.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
