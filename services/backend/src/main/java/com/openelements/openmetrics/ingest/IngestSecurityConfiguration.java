@@ -18,7 +18,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * The security filter chain of the tracking endpoint ({@code /t/v1/**}).
  *
  * <p>Requests come from any website that embeds the tracker, so the chain allows cross-origin requests from every
- * origin (CORS) and has no CSRF protection: there is no session or cookie to protect, and a request is authorized by
+ * origin (CORS) and exempts its path from CSRF checks: there is no session or cookie to protect, and a request is authorized by
  * its tracking key, not by who sends it. Which origins a key accepts is checked per site (origin_not_allowed, #48).
  *
  * <p>The tracker sends {@code text/plain} bodies, which browsers send without a preflight request. Preflights still
@@ -48,7 +48,8 @@ class IngestSecurityConfiguration {
                 .securityMatcher(TrackingController.PATH_PATTERN)
                 .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                 .cors(c -> c.configurationSource(source))
-                .csrf(AbstractHttpConfigurer::disable)
+                // Exempts exactly the Tracking API: a tracking request carries no cookie or session to protect.
+                .csrf(csrf -> csrf.ignoringRequestMatchers(TrackingController.PATH_PATTERN))
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)

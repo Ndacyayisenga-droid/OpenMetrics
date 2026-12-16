@@ -81,7 +81,7 @@ The integration tests sign their own tokens with a fake identity provider (`Test
 
 Otherwise every event is accepted and the answer is `202` with `{ "accepted": n, "rejected": [], "warnings": [] }`. **Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: whether the key is valid and the origin allowed (#48), each event against the protocol (#47), rate limits (#49).
 
-`/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): no CSRF protection (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id` and `Retry-After`. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
+`/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): CSRF checks exempt its path (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id` and `Retry-After`. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
 
 Settings, in their own namespace so ingest can run on its own instances (`IngestProperties`):
 
