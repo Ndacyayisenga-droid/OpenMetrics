@@ -1,0 +1,25 @@
+{
+  "name": "@openmetrics/tracker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The browser tracking script: pageviews, single-page-app navigation and best-effort delivery.",
+  "type": "module",
+  "exports": {
+    ".": "./src/tracker.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/jsdom": "30.0.0",
+    "@types/node": "24.19.5",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "esbuild": "0.28.2",
+    "jsdom": "31.2.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
