@@ -36,6 +36,13 @@ describe("pageview on load", () => {
     ]);
   });
 
+  it("trims trailing slashes from the API base URL", async () => {
+    const b = browser();
+    createTracker({ key: KEY, api: "https://ingest.example.com" + "/".repeat(50_000), win: b.win }).pageview();
+    await vi.runAllTimersAsync();
+    expect(b.fetch.mock.calls[0]![0]).toBe(ENDPOINT);
+  });
+
   it("leaves out the referrer when there is none", async () => {
     const b = start();
     await vi.runAllTimersAsync();

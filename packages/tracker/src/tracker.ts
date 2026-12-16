@@ -37,7 +37,9 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
   const doc = win.document;
   const loc = win.location;
   const hist = win.history;
-  const endpoint = api.replace(/\/+$/, "") + "/t/v1/events?key=" + encodeURIComponent(key);
+  // Trailing slashes are trimmed with a loop: a regular expression could backtrack (ReDoS).
+  while (api.endsWith("/")) api = api.slice(0, -1);
+  const endpoint = api + "/t/v1/events?key=" + encodeURIComponent(key);
   // Events waiting for a retry, with their timer. Flushed with sendBeacon on pagehide.
   const waiting = new Map<TrackedEvent, ReturnType<typeof setTimeout>>();
   // The page (path and query) last tracked; the hash is ignored.
