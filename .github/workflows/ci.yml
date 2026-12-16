@@ -40,6 +40,8 @@ jobs:
               # packages/api-client is generated from the contract.
               - 'contracts/openapi.yaml'
               - 'contracts/problem-details.schema.json'
+              # packages/tracker tests every body it sends against the tracking protocol.
+              - 'contracts/tracking-protocol.schema.json'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
