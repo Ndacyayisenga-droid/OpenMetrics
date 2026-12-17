@@ -1,6 +1,7 @@
 package com.openmetrics.ingest;
 
 import com.openmetrics.Problems;
+import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,8 +9,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.Semaphore;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.InvalidMediaTypeException;
@@ -31,17 +36,26 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Checks the request as a whole, cheapest first, and answers every refusal with problem details and a request
  * code from contracts/reason-codes.yaml: a full bulkhead ({@code 503 service_unavailable}), no tracking key
- * ({@code 401 missing_key}), the content type ({@code 415}), the body size ({@code 413 payload_too_large}, before
- * parsing), JSON ({@code 400 invalid_json}) and the envelope ({@code 400 invalid_request},
- * {@code 413 batch_too_large}). Then each event is checked on its own ({@link EventValidator}): the valid ones are
- * passed to the {@link EventWriter}, and the answer is {@code 202} with {@code accepted}, the {@code rejected}
- * events by index with their reason codes, and {@code warnings}. If no event is valid, nothing is written and the
- * answer is {@code 422 events_rejected} with the same list.
+ * ({@code 401 missing_key}), the content type ({@code 415}), a key that does not work ({@code 401 invalid_key};
+ * resolved through the {@link TrackingKeyCache}, {@code 503 service_unavailable} if that fails), an {@code Origin}
+ * or {@code Referer} that is not an allowed hostname of the key's site ({@code 403 origin_not_allowed}), the body
+ * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
+ * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
+ * ({@link EventValidator}, then the hostname of its {@code url}: {@code hostname_not_allowed}): the valid ones are
+ * passed to the {@link EventWriter} with the site and environment of the key, and the answer is {@code 202} with
+ * {@code accepted}, the {@code rejected} events by index with their reason codes, and {@code warnings}. If no event
+ * is valid, nothing is written and the answer is {@code 422 events_rejected} with the same list.
  *
- * <p>Not checked yet: whether the key is valid and the origin and URLs allowed (#48), and rate limits (#49).
+ * <p>A request without {@code Origin} and {@code Referer}, or with {@code Origin: null} and no {@code Referer} (a
+ * beacon from a page with {@code Referrer-Policy: no-referrer}), has nothing to compare: only its events' URLs are
+ * checked. These headers stop casual misuse from other websites; scripts can forge them (section 7.7).
+ *
+ * <p>Not checked yet: rate limits (#49).
  */
 @RestController
 class TrackingController {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TrackingController.class);
 
     /** The path of the endpoint. */
     static final String PATH = "/t/v1/events";
@@ -54,6 +68,8 @@ class TrackingController {
 
     private final EventWriter writer;
 
+    private final TrackingKeyCache keys;
+
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
     private final ObjectReader json;
 
@@ -61,8 +77,10 @@ class TrackingController {
 
     private final Semaphore bulkhead;
 
-    TrackingController(final EventWriter writer, final JsonMapper json, final IngestProperties properties) {
+    TrackingController(final EventWriter writer, final TrackingKeyCache keys, final JsonMapper json,
+            final IngestProperties properties) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
+        this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
@@ -94,6 +112,26 @@ class TrackingController {
         if (!acceptedContentType(request.getContentType())) {
             return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type", "Unsupported content type",
                     "Send the body as application/json or text/plain.");
+        }
+        final Optional<ResolvedTrackingKey> resolved;
+        try {
+            resolved = keys.resolve(key);
+        } catch (final DataAccessException exception) {
+            LOG.warn("Tracking keys cannot be resolved", exception);
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
+                    "The tracking key could not be checked. Retry after the Retry-After header.");
+        }
+        if (resolved.isEmpty()) {
+            return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
+                    "The key is unknown, was rotated or belongs to a deleted site. Copy the current key from the "
+                            + "site settings.");
+        }
+        final ResolvedTrackingKey site = resolved.get();
+        final @Nullable String origin = origin(request);
+        if (origin != null && !Hostnames.isAllowed(origin, site.hostnames())) {
+            return problem(HttpStatus.FORBIDDEN, "origin_not_allowed", "Origin is not an allowed hostname of the site",
+                    "The Origin or Referer header does not match an allowed hostname of the site. Add the hostname "
+                            + "in the site settings.");
         }
         final int maxBytes = (int) properties.browserBodyMaxSize().toBytes();
         final byte @Nullable [] body = request.getContentLengthLong() > maxBytes ? null : read(request.getInputStream(), maxBytes);
@@ -129,8 +167,16 @@ class TrackingController {
         for (int index = 0; index < events.size(); index++) {
             switch (EventValidator.validate(events.get(index), index, receivedAt)) {
                 case EventValidator.Result.Accepted valid -> {
-                    accepted.add(valid.event());
-                    warnings.addAll(valid.warnings());
+                    final @Nullable String url = valid.event().url();
+                    if (url != null && !Hostnames.isAllowed(url, site.hostnames())) {
+                        // The event_id as sent (it may be in upper case), like the validator's issues.
+                        rejected.add(new EventIssueDTO(index, events.get(index).get("event_id").asString(),
+                                "hostname_not_allowed", "/events/" + index + "/url",
+                                "The hostname of url is not an allowed hostname of the site."));
+                    } else {
+                        accepted.add(valid.event());
+                        warnings.addAll(valid.warnings());
+                    }
                 }
                 case EventValidator.Result.Rejected invalid -> rejected.add(invalid.issue());
             }
@@ -145,7 +191,7 @@ class TrackingController {
                     .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                     .body(problem);
         }
-        writer.write(List.copyOf(accepted));
+        writer.write(EventSource.of(site), List.copyOf(accepted));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));
@@ -160,6 +206,21 @@ class TrackingController {
     private static byte @Nullable [] read(final InputStream in, final int maxBytes) throws IOException {
         final byte[] body = in.readNBytes(maxBytes + 1);
         return body.length > maxBytes ? null : body;
+    }
+
+    /**
+     * Returns the page the request comes from as the browser states it: the {@code Origin} header, or the
+     * {@code Referer} header if there is no {@code Origin} or it is {@code null} (an opaque origin).
+     *
+     * @return the origin or referrer URL, or {@code null} if the request states neither
+     */
+    private static @Nullable String origin(final HttpServletRequest request) {
+        final @Nullable String origin = request.getHeader(HttpHeaders.ORIGIN);
+        if (!isBlank(origin) && !"null".equals(origin.strip())) {
+            return origin.strip();
+        }
+        final @Nullable String referer = request.getHeader(HttpHeaders.REFERER);
+        return isBlank(referer) ? null : referer.strip();
     }
 
     private static boolean acceptedContentType(final @Nullable String contentType) {

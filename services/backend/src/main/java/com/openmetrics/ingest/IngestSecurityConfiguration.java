@@ -19,7 +19,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *
  * <p>Requests come from any website that embeds the tracker, so the chain allows cross-origin requests from every
  * origin (CORS) and exempts its path from CSRF checks: there is no session or cookie to protect, and a request is authorized by
- * its tracking key, not by who sends it. Which origins a key accepts is checked per site (origin_not_allowed, #48).
+ * its tracking key, not by who sends it. Which origins a key accepts is checked per site by
+ * {@link TrackingController} ({@code origin_not_allowed}).
  *
  * <p>The tracker sends {@code text/plain} bodies, which browsers send without a preflight request. Preflights still
  * come from clients that send {@code application/json} or the {@code X-OM-Key} header, and are answered here.

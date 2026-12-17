@@ -75,12 +75,15 @@ The integration tests sign their own tokens with a fake identity provider (`Test
 | More requests in flight than `max-concurrent-requests` (the bulkhead) | `503 service_unavailable` with `Retry-After` |
 | No key in the `key` query parameter or the `X-OM-Key` header | `401 missing_key` |
 | `Content-Type` other than `application/json` or `text/plain` (sent by `sendBeacon` and the tracker, to avoid a CORS preflight) | `415 unsupported_media_type` |
+| The key is unknown, rotated out, expired or belongs to a site being deleted | `401 invalid_key` (`503 service_unavailable` with `Retry-After` if the key cannot be looked up) |
+| The `Origin` header, or the `Referer` if there is no `Origin` or it is `null`, is not an allowed hostname of the key's site | `403 origin_not_allowed` |
 | Body over `browser-body-max-size`, by `Content-Length` or while reading (never more than one byte over the limit is read) | `413 payload_too_large` |
 | Not JSON | `400 invalid_json` |
 | Not `{"events": [...]}` with 1 to 100 events and no other member | `400 invalid_request`, or `413 batch_too_large` over 100 events |
 
 Then each event is checked on its own against the protocol (`ingest/EventValidator`, ARCHITECTURE sections 7.1 and 7.2), and a batch can be partly accepted:
 
+- An event whose `url` is not on an allowed hostname of the site is rejected with `hostname_not_allowed`, after the protocol checks.
 - An event that breaks a rule is rejected with the first rule it breaks, by event-level reason code: `invalid_event` (shape, unknown members, `url`, `referrer`, `timestamp`, `schema_version`, `context`), `invalid_event_id` (not a UUIDv7), `invalid_event_name` (also a `pageview` without `url`), `invalid_revenue`, `invalid_property_name`, `nesting_too_deep`, `invalid_array`, `number_out_of_range`, `property_limit_exceeded`.
 - Properties are flattened to dotted paths (`cart.coupon`) and split into typed maps (strings, numbers, booleans, arrays, nulls), as the `props_*` columns of the events table store them. Strings longer than 1,024 characters are truncated and reported as the warning `value_truncated`.
 - Numbers are read as exact decimals, so integer ranges and the 4 decimal places of revenue are checked on the JSON text.
@@ -88,7 +91,11 @@ Then each event is checked on its own against the protocol (`ingest/EventValidat
 
 The answer is `202` with `{ "accepted": n, "rejected": [...], "warnings": [...] }`, each issue with the event's `index`, its `event_id` if it is a UUID, the `code` and a `pointer` to the offending member. If no event is valid, nothing is written and the answer is `422 events_rejected` with the same list. The invalid examples in `contracts/examples/tracking/invalid` are part of the tests: each must be answered with the code its file name starts with.
 
-**Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: whether the key is valid and the origin and URL hostnames allowed (#48), rate limits (#49), and the site-wide limits on event names and property paths (#53).
+**Tracking keys and hostnames** (ARCHITECTURE sections 5.3 and 7.7): `ingest/TrackingKeyCache` resolves the key through the `sites :: tracking-keys` interface (`TrackingKeyLookup`) and keeps the answer in memory for `key-cache-ttl`, a working key as well as a key that does not work. A rotated, expired or deleted key therefore stops working at most `key-cache-ttl` after the change; a new key works at once. Strings that cannot be a key (`om_pk_` and 16 to 64 letters or digits) are refused without a lookup. The site, environment and timezone of the events come from the key, never from the client, and are passed to the `EventWriter` with them.
+
+Hostnames match exactly, ignoring case, port and a trailing dot (`example.com` does not allow `www.example.com`). A request without `Origin` and `Referer` (a server, or a beacon from a page with `Referrer-Policy: no-referrer`, which sends `Origin: null`) has no header to compare; its events' URLs are still checked. These headers stop casual misuse from other websites; scripts can forge them.
+
+**Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: rate limits (#49), and the site-wide limits on event names and property paths (#53).
 
 `/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): CSRF checks exempt its path (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id` and `Retry-After`. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
 
@@ -100,8 +107,10 @@ Settings, in their own namespace so ingest can run on its own instances (`Ingest
 | `openmetrics.ingest.max-concurrent-requests` (`OPENMETRICS_INGEST_MAX_CONCURRENT_REQUESTS`) | `64` | Tracking requests handled at once; more are refused at once, not queued, so ingestion cannot take every server thread from the dashboard |
 | `openmetrics.ingest.retry-after` (`OPENMETRICS_INGEST_RETRY_AFTER`) | `1s` | `Retry-After` of the `503` |
 | `openmetrics.ingest.cors-max-age` (`OPENMETRICS_INGEST_CORS_MAX_AGE`) | `1d` | How long browsers cache a preflight answer |
+| `openmetrics.ingest.key-cache-ttl` (`OPENMETRICS_INGEST_KEY_CACHE_TTL`) | `1m` | How long a key lookup is cached (1 second to 1 hour); a rotated or deleted key stops working within this time |
+| `openmetrics.ingest.key-cache-max-size` (`OPENMETRICS_INGEST_KEY_CACHE_MAX_SIZE`) | `10000` | Keys cached at most; the least used are dropped first |
 
-The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP), `TrackingControllerTests` (the bulkhead) and `IngestPropertiesTests`.
+The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `TrackingKeyCacheTests`, `HostnamesTests`, `EventValidatorTests` and `IngestPropertiesTests`.
 
 ## Roles
 

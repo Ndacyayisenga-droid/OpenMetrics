@@ -55,6 +55,7 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 - Custom events carry `url` (the page they happened on), `properties` and `revenue` when given, and no `referrer`.
 - The body is a string, which browsers send as `text/plain`. The request stays a CORS "simple request", so the browser sends no preflight. No timestamp is sent: ingest uses the time it receives the event.
 - `fetch` uses `credentials: "omit"`, so no cookies are sent.
+- Ingest accepts the events only from the site's allowed hostnames: the page's origin (`403 origin_not_allowed`) and each event's `url` (`hostname_not_allowed`) must match one exactly, so add `www.` hostnames separately. To try the script on your machine, add `localhost` to the site.
 
 ## Single-page apps
 

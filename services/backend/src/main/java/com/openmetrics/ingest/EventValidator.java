@@ -34,7 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  * warning {@code value_truncated}.
  *
  * <p>Browser keys only (Phase 1): the event's {@code timestamp} is checked but ignored, and the receive time is
- * used; {@code context} is checked but ignored. Not checked here: the URL's hostname (#48) and the site-wide
+ * used; {@code context} is checked but ignored. Not checked here: the URL's hostname (by
+ * {@link TrackingController}, which knows the site) and the site-wide
  * limits on event names and property paths (#53).
  *
  * <p>Events must be read with {@link #reader}, so integer ranges and decimal places are checked on the JSON text,

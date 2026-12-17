@@ -19,36 +19,71 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The ingest module's own suite (docs/ARCHITECTURE.md, section 5.3): {@code POST /t/v1/events} over HTTP, with its
- * request checks, problem details, CORS and the {@code 202} body.
+ * request checks, tracking keys, origins and hostnames, problem details, CORS and the {@code 202} body.
+ *
+ * <p>Each test gets its own site (hostname {@code shop.example.com}) with a new tracking key, written straight to
+ * PostgreSQL and deleted afterwards. Keys are cached for one second here, so a rotation takes effect quickly.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "openmetrics.ingest.key-cache-ttl=1s")
 class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
-    private static final String KEY = "om_pk_test_0123456789";
-
     private static final String SITE_ORIGIN = "https://shop.example.com";
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private UUID organization;
+
+    private UUID site;
+
+    /** The tracking key of {@link #site}'s production environment. */
+    private String key;
+
+    @BeforeEach
+    void createSite() {
+        organization = jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Ingest tests') RETURNING id",
+                UUID.class);
+        site = jdbc.queryForObject("INSERT INTO sites (organization_id, name, timezone) "
+                + "VALUES (?, 'Shop', 'Europe/Berlin') RETURNING id", UUID.class, organization);
+        jdbc.update("INSERT INTO site_hostnames (site_id, organization_id, hostname) VALUES (?, ?, 'shop.example.com')",
+                site, organization);
+        final UUID environment = jdbc.queryForObject(
+                "INSERT INTO environments (site_id, name) VALUES (?, 'production') RETURNING id", UUID.class, site);
+        key = "om_pk_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", environment, key);
+    }
+
+    @AfterEach
+    void deleteSite() {
+        jdbc.update("DELETE FROM organizations WHERE id = ?", organization);
+    }
 
     private static String event(final int index) {
         return """
@@ -78,14 +113,17 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
 
     private HttpResponse<String> post(final String contentType, final String body)
             throws IOException, InterruptedException {
-        return post("key=" + KEY, contentType, BodyPublishers.ofString(body));
+        return post("key=" + key, contentType, BodyPublishers.ofString(body));
     }
 
     private static JsonNode json(final HttpResponse<String> response) {
         return JSON.readTree(response.body());
     }
 
-    /** Asserts a problem details response with a request code and the headers every response carries. */
+    /**
+     * Asserts a problem details response with a request code and the headers every response carries (the CORS
+     * header on cross-origin requests, those with an {@code Origin}).
+     */
     private static void assertProblem(final HttpResponse<String> response, final int status, final String code) {
         assertThat(response.statusCode()).as("status of %s", code).isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type")).as("content type")
@@ -97,8 +135,10 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
                 .isEqualTo("https://docs.open-metrics.com/problems/" + code);
         assertThat(problem.path("request_id").asString()).as("request_id")
                 .isEqualTo(response.headers().firstValue("X-Request-Id").orElseThrow());
-        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).as("CORS header on errors")
-                .hasValue("*");
+        if (response.request().headers().firstValue("Origin").isPresent()) {
+            assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).as("CORS header on errors")
+                    .hasValue("*");
+        }
     }
 
     @Nested
@@ -213,7 +253,7 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
         void shouldTakeTheKeyFromTheHeader() throws IOException, InterruptedException {
             // WHEN
             final HttpResponse<String> response = post(null, "application/json", BodyPublishers.ofString(events(1)),
-                    "X-OM-Key", KEY);
+                    "X-OM-Key", key);
 
             // THEN
             assertThat(response.statusCode()).as("status").isEqualTo(202);
@@ -295,7 +335,7 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
 
         @Test
         void shouldRefuseARequestWithoutContentType() throws IOException, InterruptedException {
-            assertProblem(post("key=" + KEY, null, BodyPublishers.ofString(events(1))), 415,
+            assertProblem(post("key=" + key, null, BodyPublishers.ofString(events(1))), 415,
                     "unsupported_media_type");
         }
 
@@ -310,7 +350,7 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
             final byte[] body = (events(1) + " ".repeat(32 * 1024)).getBytes(StandardCharsets.UTF_8);
 
             // WHEN
-            final HttpResponse<String> response = post("key=" + KEY, "text/plain",
+            final HttpResponse<String> response = post("key=" + key, "text/plain",
                     BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(body)));
 
             // THEN
@@ -355,6 +395,144 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertThat(statuses).as("GET /t/v1/events, GET /t/v1/other").containsExactly(405, 404);
+        }
+    }
+
+    @Nested
+    class KeysAndHostnames {
+
+        /** Sends one event of the site with exactly these headers (no default Origin). */
+        private HttpResponse<String> send(final String query, final String body, final String... headers)
+                throws IOException, InterruptedException {
+            final HttpRequest.Builder request = HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + "/t/v1/events?" + query))
+                    .POST(BodyPublishers.ofString(body))
+                    .header("Content-Type", "text/plain");
+            if (headers.length > 0) {
+                request.headers(headers);
+            }
+            return HTTP.send(request.build(), BodyHandlers.ofString());
+        }
+
+        private static String pageview(final int index, final String url) {
+            return "{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-%012x\",\"name\":\"pageview\",\"url\":\"%s\"}"
+                    .formatted(index, url);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"om_pk_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "om_pk_test", "not-a-key"})
+        void shouldRefuseAKeyThatDoesNotExist(final String unknown) throws IOException, InterruptedException {
+            assertProblem(send("key=" + unknown, events(1), "Origin", SITE_ORIGIN), 401, "invalid_key");
+        }
+
+        @Test
+        void shouldRefuseTheKeyOfASiteBeingDeleted() throws IOException, InterruptedException {
+            // GIVEN
+            jdbc.update("UPDATE sites SET status = 'deleting' WHERE id = ?", site);
+
+            // THEN
+            assertProblem(send("key=" + key, events(1), "Origin", SITE_ORIGIN), 401, "invalid_key");
+        }
+
+        @Test
+        void shouldStopAcceptingARotatedKeyWithinTheCacheLifetime() throws IOException, InterruptedException {
+            // GIVEN: the key works and is cached
+            assertThat(send("key=" + key, events(1), "Origin", SITE_ORIGIN).statusCode()).as("before").isEqualTo(202);
+
+            // WHEN: it is rotated out without a grace period
+            jdbc.update("UPDATE tracking_keys SET expires_at = now() - interval '1 second' WHERE key = ?", key);
+            final long rotated = System.nanoTime();
+            HttpResponse<String> response = send("key=" + key, events(1), "Origin", SITE_ORIGIN);
+            while (response.statusCode() == 202 && System.nanoTime() - rotated < 5_000_000_000L) {
+                Thread.sleep(100);
+                response = send("key=" + key, events(1), "Origin", SITE_ORIGIN);
+            }
+            final long elapsed = (System.nanoTime() - rotated) / 1_000_000;
+
+            // THEN: the cache lifetime is one second
+            assertProblem(response, 401, "invalid_key");
+            assertThat(elapsed).as("milliseconds until the rotation took effect").isLessThan(2_000);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"https://evil.example.net", "https://www.shop.example.com",
+            "https://shop.example.com.evil.net", "not a url"})
+        void shouldRefuseAnOriginThatIsNotAnAllowedHostname(final String origin)
+                throws IOException, InterruptedException {
+            assertProblem(send("key=" + key, events(1), "Origin", origin), 403, "origin_not_allowed");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"https://shop.example.com", "http://SHOP.example.com:8443"})
+        void shouldAcceptAnOriginOfTheSiteWithAnyPortAndCase(final String origin)
+                throws IOException, InterruptedException {
+            assertThat(send("key=" + key, events(1), "Origin", origin).statusCode()).as(origin).isEqualTo(202);
+        }
+
+        @Test
+        void shouldCheckTheRefererWhenTheOriginIsOpaque() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> other = send("key=" + key, events(1), "Origin", "null",
+                    "Referer", "https://evil.example.net/page");
+            final HttpResponse<String> own = send("key=" + key, events(1), "Origin", "null",
+                    "Referer", "https://shop.example.com/page");
+            final HttpResponse<String> onlyReferer = send("key=" + key, events(1),
+                    "Referer", "https://evil.example.net/page");
+
+            // THEN
+            assertProblem(other, 403, "origin_not_allowed");
+            assertThat(own.statusCode()).as("own referrer").isEqualTo(202);
+            assertProblem(onlyReferer, 403, "origin_not_allowed");
+        }
+
+        @Test
+        void shouldCheckOnlyTheEventUrlsWithoutOriginAndReferer() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> own = send("key=" + key, events(1));
+            final HttpResponse<String> other = send("key=" + key,
+                    "{\"events\":[" + pageview(0, "https://evil.example.net/") + "]}");
+
+            // THEN
+            assertThat(own.statusCode()).as("own url").isEqualTo(202);
+            assertProblem(other, 422, "events_rejected");
+        }
+
+        @Test
+        void shouldRejectTheEventsWhoseUrlIsNotOnAnAllowedHostname() throws IOException, InterruptedException {
+            // GIVEN
+            final String body = "{\"events\":[" + pageview(0, "https://shop.example.com/a") + ","
+                    + pageview(1, "https://evil.example.net/") + ","
+                    + pageview(2, "https://www.shop.example.com/") + ","
+                    + "{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-000000000003\",\"name\":\"signup\"},"
+                    + pageview(4, "https://SHOP.example.com:443/b") + "]}";
+
+            // WHEN
+            final HttpResponse<String> response = send("key=" + key, body, "Origin", SITE_ORIGIN);
+
+            // THEN
+            assertThat(response.statusCode()).as("status").isEqualTo(202);
+            final JsonNode answer = json(response);
+            assertThat(answer.path("accepted").asInt()).as("accepted").isEqualTo(3);
+            assertThat(answer.path("rejected").valueStream().map(issue -> issue.path("index").asInt() + " "
+                    + issue.path("code").asString() + " " + issue.path("pointer").asString()))
+                    .as("rejected").containsExactly("1 hostname_not_allowed /events/1/url",
+                            "2 hostname_not_allowed /events/2/url");
+            assertThat(answer.path("rejected").get(0).path("event_id").asString()).as("event_id")
+                    .isEqualTo("0193b9e2-6c1d-7c4a-9f2e-000000000001");
+        }
+
+        @Test
+        void shouldTakeTheHostnamesOfTheSiteAtTheTimeOfTheLookup() throws IOException, InterruptedException {
+            // GIVEN: another hostname is added; the key was not looked up yet
+            jdbc.update("INSERT INTO site_hostnames (site_id, organization_id, hostname) VALUES (?, ?, 'example.org')",
+                    site, organization);
+
+            // WHEN
+            final HttpResponse<String> response = send("key=" + key,
+                    "{\"events\":[" + pageview(0, "https://example.org/") + "]}", "Origin", "https://example.org");
+
+            // THEN
+            assertThat(response.statusCode()).as("status").isEqualTo(202);
         }
     }
 }

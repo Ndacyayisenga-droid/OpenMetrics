@@ -16,7 +16,8 @@ class DiscardingEventWriter implements EventWriter {
     private static final Logger LOG = LoggerFactory.getLogger(DiscardingEventWriter.class);
 
     @Override
-    public void write(final List<ValidatedEvent> events) {
+    public void write(final EventSource source, final List<ValidatedEvent> events) {
+        Objects.requireNonNull(source, "source must not be null");
         Objects.requireNonNull(events, "events must not be null");
         LOG.debug("Discarded {} events: event storage is not implemented yet", events.size());
     }
