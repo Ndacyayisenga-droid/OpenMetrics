@@ -48,11 +48,16 @@ class TrackingControllerTests {
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
-            final Function<String, Optional<ResolvedTrackingKey>> lookup) {
+            final Function<String, Optional<ResolvedTrackingKey>> lookup, final VisitorIds.Salts salts) {
         return new TrackingController(writer, new TrackingKeyCache(lookup, properties, Ticker.systemTicker()),
                 new RateLimiter(properties), new ClientAddresses(properties),
-                new EventEnricher(UserAgentsTests.USER_AGENTS, new Countries("")), JsonMapper.builder().build(),
-                properties);
+                new EventEnricher(UserAgentsTests.USER_AGENTS, new Countries(""), new VisitorIds(salts)),
+                JsonMapper.builder().build(), properties);
+    }
+
+    private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
+            final Function<String, Optional<ResolvedTrackingKey>> lookup) {
+        return controller(writer, properties, lookup, VisitorIdsTests::salt);
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties) {
@@ -222,6 +227,26 @@ class TrackingControllerTests {
         assertThat(response.getStatusCode().value()).as("status").isEqualTo(503);
         assertThat(response.getHeaders().getFirst("Retry-After")).as("Retry-After").isEqualTo("3");
         assertThat(((ProblemDetail) response.getBody()).getProperties()).containsEntry("code", "service_unavailable");
+    }
+
+    @Test
+    void shouldAnswer503WithRetryAfterAndWriteNothingWhenTheVisitorSaltCannotBeRead() {
+        // GIVEN: the key is cached, but PostgreSQL fails when the salt of the day is needed
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())),
+                properties(1, Duration.ofSeconds(3)), key -> Optional.of(SITE), (siteId, localDate) -> {
+                    throw new DataAccessResourceFailureException("connection refused");
+                });
+
+        // WHEN
+        final ResponseEntity<?> response = call(controller);
+
+        // THEN
+        assertThat(response.getStatusCode().value()).as("status").isEqualTo(503);
+        assertThat(response.getHeaders().getFirst("Retry-After")).as("Retry-After").isEqualTo("3");
+        assertThat(((ProblemDetail) response.getBody()).getProperties()).containsEntry("code", "service_unavailable");
+        assertThat(written).as("written events").isEmpty();
     }
 
     @Test

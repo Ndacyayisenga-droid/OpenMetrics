@@ -88,14 +88,24 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
 
     private HttpResponse<String> send(final String body, final String userAgent)
             throws IOException, InterruptedException {
+        return send(body, userAgent, "81.2.69.142");
+    }
+
+    private HttpResponse<String> send(final String body, final String userAgent, final String forwardedFor)
+            throws IOException, InterruptedException {
         final URI uri = URI.create("http://localhost:" + port + "/t/v1/events?key=" + site.key());
         return HTTP.send(HttpRequest.newBuilder(uri)
                 .POST(BodyPublishers.ofString(body))
                 .header("Content-Type", "text/plain")
                 .header("Origin", "https://shop.example.com")
                 .header("User-Agent", userAgent)
-                .header("X-Forwarded-For", "81.2.69.142")
+                .header("X-Forwarded-For", forwardedFor)
                 .build(), BodyHandlers.ofString());
+    }
+
+    private static String pageview(final int n) {
+        return "{\"events\":[{\"event_id\":\"0193b9e2-6c1d-7c4a-9f2e-00000000010" + n + "\","
+                + "\"name\":\"pageview\",\"url\":\"https://shop.example.com/\"}]}";
     }
 
     @Test
@@ -143,5 +153,24 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
             assertThat(event.agent().bot()).as("bot").isTrue();
             assertThat(event.channel()).isEqualTo("direct");
         });
+    }
+
+    @Test
+    void shouldHashVisitorsWithTheSiteSaltOfTheLocalDate() throws Exception {
+        // WHEN: the same client twice, then another address, then another browser
+        send(pageview(1), CHROME, "81.2.69.142");
+        send(pageview(2), CHROME, "81.2.69.142");
+        send(pageview(3), CHROME, "89.160.20.112");
+        send(pageview(4), CHROME + " Edg/131.0.0.0", "81.2.69.142");
+
+        // THEN
+        assertThat(writer.events).hasSize(4);
+        final List<Long> visitors = writer.events.stream().map(EnrichedEvent::visitorId).toList();
+        assertThat(visitors.get(1)).as("the same client").isEqualTo(visitors.get(0));
+        assertThat(visitors.get(2)).as("another address").isNotEqualTo(visitors.get(0));
+        assertThat(visitors.get(3)).as("another user agent").isNotEqualTo(visitors.get(0));
+        final LocalDate localDate = writer.events.getFirst().localDate();
+        assertThat(jdbc.queryForList("SELECT local_date FROM daily_salts WHERE site_id = ?", LocalDate.class,
+                site.site())).as("one salt for the site's local date").containsExactly(localDate);
     }
 }

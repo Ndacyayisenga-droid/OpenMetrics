@@ -46,7 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
  * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
  * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
  * ({@link EventValidator}, then the hostname of its {@code url}: {@code hostname_not_allowed}): the valid ones are
- * enriched ({@link EventEnricher}) and passed to the {@link EventWriter} with the site and environment of the key,
+ * enriched ({@link EventEnricher}, with the visitor hash; {@code 503 service_unavailable} if its salt cannot be read)
+ * and passed to the {@link EventWriter} with the site and environment of the key,
  * and the answer is {@code 202} with {@code accepted}, the {@code rejected} events by index with their reason codes,
  * and {@code warnings}. If no event is valid, nothing is written and the answer is {@code 422 events_rejected} with
  * the same list.
@@ -225,8 +226,15 @@ class TrackingController {
                     .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                     .body(problem);
         }
-        writer.write(EventSource.of(site),
-                enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), accepted));
+        final List<EnrichedEvent> enriched;
+        try {
+            enriched = enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), accepted);
+        } catch (final DataAccessException exception) {
+            LOG.warn("Visitor salts cannot be read", exception);
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
+                    "The events could not be processed. Retry after the Retry-After header.");
+        }
+        writer.write(EventSource.of(site), enriched);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));
