@@ -9,17 +9,22 @@ interface MetricCardProps {
   label: string;
   value: ReactNode;
   footer?: ReactNode;
+  /** Shown right after the label, for example a {@link MetricInfo} button. */
+  info?: ReactNode;
 }
 
 /** Icon + label + large value tile used on secondary pages. */
-export function MetricCard({ icon: Icon, iconClassName, label, value, footer }: MetricCardProps) {
+export function MetricCard({ icon: Icon, iconClassName, label, value, footer, info }: MetricCardProps) {
   return (
     <Card className="flex-row items-start gap-4 px-6 py-6">
       <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", iconClassName)}>
         <Icon className="size-[18px]" strokeWidth={2} aria-hidden />
       </span>
       <div className="flex flex-col gap-1.5">
-        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="flex items-center gap-1 text-sm text-muted-foreground">
+          {label}
+          {info}
+        </p>
         <p className="text-2xl leading-tight font-normal tracking-tight tabular-nums">{value}</p>
         {footer && <div className="text-[13px] text-muted-foreground">{footer}</div>}
       </div>

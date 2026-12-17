@@ -1,5 +1,6 @@
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import type { PageShare } from "@/lib/data/types";
@@ -9,6 +10,7 @@ export function TopPagesCard({ pages }: { pages: readonly PageShare[] }) {
   return (
     <Panel
       title={t("topPages.title")}
+      info={<MetricInfo ids={["breakdowns"]} label={t("topPages.title")} />}
       action={<ViewAllLink href="/reports" />}
       className="fit:min-h-0"
       contentClassName="fit:min-h-0 fit:flex-1"

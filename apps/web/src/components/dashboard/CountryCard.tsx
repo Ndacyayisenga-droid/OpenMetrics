@@ -1,10 +1,13 @@
 import { Globe } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { WorldMap } from "@/components/dashboard/WorldMap";
 import type { CountryShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
+
+const info = <MetricInfo ids={["breakdowns"]} label={t("countries.title")} />;
 
 export function CountryCard({ items }: { items: readonly CountryShare[] }) {
   const shares = Object.fromEntries(
@@ -13,7 +16,7 @@ export function CountryCard({ items }: { items: readonly CountryShare[] }) {
 
   if (items.length === 0) {
     return (
-      <Panel title={t("countries.title")} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
+      <Panel title={t("countries.title")} info={info} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
         <EmptyState icon={Globe} title={t("empty.noData.title")} description={t("empty.noData.text")} />
       </Panel>
     );
@@ -22,6 +25,7 @@ export function CountryCard({ items }: { items: readonly CountryShare[] }) {
   return (
     <Panel
       title={t("countries.title")}
+      info={info}
       action={<Attribution />}
       className="fit:min-h-0"
       contentClassName="grid items-center gap-8 sm:grid-cols-[1fr_12rem] fit:min-h-0 fit:flex-1"

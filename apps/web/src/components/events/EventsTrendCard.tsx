@@ -1,5 +1,6 @@
 "use client";
 
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { niceTicks, TrendChart, type TrendSeries } from "@/components/common/TrendChart";
 import type { EventPoint } from "@/lib/data/types";
@@ -10,7 +11,10 @@ const series: TrendSeries[] = [{ key: "customEvents", label: t("eventsPage.custo
 /** Custom events per day, or per hour for a range of one day, in the site's timezone. */
 export function EventsTrendCard({ data }: { data: readonly EventPoint[] }) {
   return (
-    <Panel title={t("eventsPage.trend")} contentClassName="px-3">
+    <Panel
+      title={t("eventsPage.trend")}
+      info={<MetricInfo ids={["custom-events"]} label={t("eventsPage.trend")} />}
+      contentClassName="px-3">
       <TrendChart
         data={data}
         series={series}

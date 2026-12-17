@@ -1,6 +1,6 @@
 # Metric glossary (Phase 1)
 
-This page defines every metric Open Metrics shows in Phase 1. The dashboard's info buttons show the short definitions. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
+This page defines every metric Open Metrics shows in Phase 1. The product shows the same definitions, ground rules and limitations on its Metric glossary page (`/glossary`), and every metric's info button links to its entry there. Those texts live in the web app's message catalogue (`glossary.*` in `apps/web/src/lib/messages.ts`); `apps/web/src/lib/glossary.test.ts` fails when they no longer say what this page says, so change both together. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
 
 ## Ground rules
 
@@ -30,7 +30,7 @@ The IP address and user agent are only used in memory to compute the hash. They 
 | **Visitors** | Sum of daily unique visitors over the local dates in the range. A person who visits on three different days counts three times. | Dashboard card, traffic chart |
 | **Average daily visitors** | Visitors ÷ number of local dates in the range. | Dashboard card |
 | **Custom events** | Number of distinct events with any name other than `pageview`, such as `signup` or `button_click`. | Dashboard card, Events page |
-| **Visitors now** | Distinct visitors with at least one event in the last 5 minutes. | Live indicator on the dashboard (added with the real-time API) |
+| **Visitors now** | Distinct visitors with at least one event in the last 5 minutes. | Live indicator in the dashboard header |
 | **Custom events by name** | Custom events and Visitors, as defined above, grouped by event name, for every name other than `pageview`. Each row counts on its own: a visitor who sent two event names on one day appears in both rows. | Events page |
 | **Top pages, referrers, countries, devices, browsers, operating systems** | Pageviews and Visitors, as defined above, grouped by that dimension and sorted by count. Each row counts on its own: a visitor who used two browsers on one day appears in both browser rows. | Dashboard breakdown cards |
 

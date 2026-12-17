@@ -30,6 +30,7 @@ const pages: { name: string; path: string; heading: string | RegExp; status?: nu
   { name: "Billing", path: "/billing", heading: t("billingPage.title") },
   { name: "Settings", path: "/settings", heading: t("settingsPage.title") },
   { name: "Docs", path: "/docs", heading: t("nav.documentation") },
+  { name: "Metric glossary", path: "/glossary", heading: t("glossary.title") },
   { name: "Community", path: "/community", heading: t("nav.community") },
   { name: "404", path: "/this-page-does-not-exist", heading: t("notFound.title"), status: 404 },
 ];

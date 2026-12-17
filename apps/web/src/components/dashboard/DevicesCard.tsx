@@ -3,6 +3,7 @@
 import { MonitorSmartphone } from "lucide-react";
 import { Cell, Pie, PieChart } from "recharts";
 import { EmptyState } from "@/components/common/EmptyState";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import type { DeviceShare } from "@/lib/data/types";
@@ -16,7 +17,10 @@ const chartConfig = {
 
 export function DevicesCard({ items }: { items: readonly DeviceShare[] }) {
   return (
-    <Panel title={t("devices.title")} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
+    <Panel
+      title={t("devices.title")}
+      info={<MetricInfo ids={["breakdowns"]} label={t("devices.title")} />}
+      className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
       {items.length === 0 ? (
         <EmptyState icon={MonitorSmartphone} title={t("empty.noData.title")} description={t("empty.noData.text")} />
       ) : (

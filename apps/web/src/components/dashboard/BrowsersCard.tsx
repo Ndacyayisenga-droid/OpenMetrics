@@ -2,6 +2,7 @@
 
 import { AppWindow } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,7 +33,10 @@ function ShareList({ items }: { items: readonly ValueShare[] }) {
 /** Visitors by browser and by operating system, one tab each. */
 export function BrowsersCard({ browsers, os }: { browsers: readonly ValueShare[]; os: readonly ValueShare[] }) {
   return (
-    <Panel title={t("browsers.title")} className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
+    <Panel
+      title={t("browsers.title")}
+      info={<MetricInfo ids={["breakdowns"]} label={t("browsers.title")} />}
+      className="fit:min-h-0" contentClassName="fit:min-h-0 fit:flex-1">
       <Tabs defaultValue="browser" className="gap-4 fit:h-full">
         <TabsList variant="line" className="h-8 w-full justify-start gap-4 border-b border-border px-0">
           <TabsTrigger value="browser" className="flex-none px-0 font-normal data-active:text-violet-600 after:bg-violet-600!">

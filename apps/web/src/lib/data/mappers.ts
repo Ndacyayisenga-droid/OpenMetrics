@@ -36,10 +36,10 @@ export function toCurrentUser(user: Pick<Schemas["User"], "display_name" | "emai
 }
 
 const statCards = [
-  { id: "visitors", metric: "visitors", series: "visitors", tone: "violet" },
-  { id: "avgDailyVisitors", metric: "average_daily_visitors", series: "visitors", tone: "blue" },
-  { id: "pageviews", metric: "pageviews", series: "pageviews", tone: "green" },
-  { id: "customEvents", metric: "custom_events", series: "custom_events", tone: "orange" },
+  { id: "visitors", metric: "visitors", series: "visitors", tone: "violet", glossary: "visitors" },
+  { id: "avgDailyVisitors", metric: "average_daily_visitors", series: "visitors", tone: "blue", glossary: "average-daily-visitors" },
+  { id: "pageviews", metric: "pageviews", series: "pageviews", tone: "green", glossary: "pageviews" },
+  { id: "customEvents", metric: "custom_events", series: "custom_events", tone: "orange", glossary: "custom-events" },
 ] as const;
 
 /**
@@ -52,12 +52,12 @@ export function toStatMetrics(
   previous: Schemas["StatsAggregate"] | null,
   series: Schemas["StatsTimeseries"],
 ): StatMetric[] {
-  return statCards.map(({ id, metric, series: seriesMetric, tone }) => {
+  return statCards.map(({ id, metric, series: seriesMetric, tone, glossary }) => {
     const value = current.results[metric]?.value ?? 0;
     return {
       id,
       labelKey: `stats.${id}`,
-      definitionKey: `stats.${id}.definition`,
+      glossary,
       value,
       change: percentChange(value, previous?.results[metric]?.value),
       tone,

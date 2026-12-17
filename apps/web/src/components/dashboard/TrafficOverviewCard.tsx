@@ -3,6 +3,7 @@
 import { ChartLine } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { TrafficPoint } from "@/lib/data/types";
@@ -77,6 +78,7 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
   return (
     <Panel
       title={t("traffic.title")}
+      info={<MetricInfo ids={["visitors", "pageviews"]} label={t("traffic.title")} />}
       action={data.length > 0 ? <Legend /> : undefined}
       className="fit:min-h-0"
       contentClassName="px-3 fit:relative fit:min-h-0 fit:flex-1"
