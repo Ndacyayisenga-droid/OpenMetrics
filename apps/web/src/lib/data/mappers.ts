@@ -4,11 +4,14 @@ import type {
   CountryShare,
   CurrentUser,
   DeviceShare,
+  EventCount,
+  EventPoint,
   PageShare,
   SiteOption,
   StatMetric,
   TrafficPoint,
   UsageSummary,
+  ValueShare,
   Website,
 } from "@/lib/data/types";
 
@@ -63,13 +66,35 @@ export function toStatMetrics(
   });
 }
 
-export function toTrafficPoints(series: Schemas["StatsTimeseries"]): TrafficPoint[] {
+/** The local date, and for hourly points the local hour, of a timeseries point. */
+function pointTime(series: Schemas["StatsTimeseries"], start: string) {
   // `start` is a local time with the site's offset, so its date and time parts are the local date and hour.
+  return { date: start.slice(0, 10), ...(series.interval === "hour" && { time: start.slice(11, 16) }) };
+}
+
+export function toTrafficPoints(series: Schemas["StatsTimeseries"]): TrafficPoint[] {
   return series.points.map((p) => ({
-    date: p.start.slice(0, 10),
-    ...(series.interval === "hour" && { time: p.start.slice(11, 16) }),
+    ...pointTime(series, p.start),
     visitors: p.visitors ?? 0,
     pageviews: p.pageviews ?? 0,
+  }));
+}
+
+export function toEventPoints(series: Schemas["StatsTimeseries"]): EventPoint[] {
+  return series.points.map((p) => {
+    const { date, time } = pointTime(series, p.start);
+    return { date: time ? `${date}T${time}` : date, customEvents: p.custom_events ?? 0 };
+  });
+}
+
+/** Event names with their share of the custom events of all returned names. */
+export function toEventCounts(events: Schemas["StatsEvents"]): EventCount[] {
+  const total = events.rows.reduce((sum, row) => sum + row.custom_events, 0);
+  return events.rows.map((row) => ({
+    name: row.name,
+    customEvents: row.custom_events,
+    visitors: row.visitors,
+    share: total ? round1((row.custom_events / total) * 100) : 0,
   }));
 }
 
@@ -117,6 +142,13 @@ export function toDeviceShares(breakdown: Schemas["StatsBreakdown"]): DeviceShar
     labelKey: `devices.${row.value}`,
     share: round1(share),
   }));
+}
+
+/** The top `top` values by visitors (unknown included, as null), with their share of the returned rows. */
+export function toValueShares(breakdown: Schemas["StatsBreakdown"], top = 5): ValueShare[] {
+  return shares(breakdown.rows, "visitors")
+    .slice(0, top)
+    .map(({ row, share }) => ({ value: row.value, share: round1(share) }));
 }
 
 export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostnames">): SiteOption {

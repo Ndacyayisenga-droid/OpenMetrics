@@ -28,10 +28,10 @@ import { t } from "@/lib/messages";
 const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 
 /**
- * Pages whose data depends on the selected date range. TODO(P1, #63 and later): add Events, Goals and Reports once
- * they read the range from the URL; until then the picker would change nothing there.
+ * Pages whose data depends on the selected date range. TODO(P2, Goals and Reports): add them once they read the
+ * range from the URL; until then the picker would change nothing there.
  */
-const RANGE_PAGES = ["/"];
+const RANGE_PAGES = ["/", "/events"];
 
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";

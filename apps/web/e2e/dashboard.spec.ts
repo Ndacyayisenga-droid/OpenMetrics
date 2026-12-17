@@ -70,3 +70,15 @@ test("applies a custom range from the dialog", async ({ page }) => {
     .toBeVisible();
   await expect(visitors(page)).toHaveText("49,100");
 });
+
+test("shows visitors now and the browsers and operating systems, and no recent events", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.getByText(t("visitorsNow.label")).locator("xpath=preceding-sibling::span[1]")).toHaveText("23");
+  const browsers = page.locator("section").filter({ has: page.getByText(t("browsers.title"), { exact: true }) });
+  await expect(browsers.getByText("Chrome")).toBeVisible();
+  await expect(browsers.getByText("51.2%")).toBeVisible();
+  await browsers.getByRole("tab", { name: t("browsers.os") }).click();
+  await expect(browsers.getByText("Windows")).toBeVisible();
+  await expect(page.getByText("Recent Events")).toHaveCount(0);
+});

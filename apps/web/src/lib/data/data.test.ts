@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
-import { emptyDashboard, getDashboardData, getDashboardForRange } from "@/lib/data/stats";
+import {
+  emptyDashboard,
+  emptyEvents,
+  getDashboardData,
+  getDashboardForRange,
+  getEventsData,
+  getEventsForRange,
+  getVisitorsNow,
+} from "@/lib/data/stats";
 import { getUsageSummary } from "@/lib/data/usage";
 
 const siteId = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
@@ -44,6 +52,7 @@ describe("the dashboard for the URL's range", () => {
 
   it("is empty without a site", async () => {
     expect(await getDashboardForRange(undefined, { range: "30d" })).toEqual(emptyDashboard);
+    expect(await getEventsForRange(undefined, { range: "30d" })).toEqual(emptyEvents);
   });
 
   it("is null for a range the stats API refuses", async () => {
@@ -63,6 +72,7 @@ describe("the dashboard for the URL's range", () => {
     );
 
     expect(await getDashboardForRange(siteId, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
+    expect(await getEventsForRange(siteId, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
   });
 
   it("still fails for other errors", async () => {
@@ -76,6 +86,7 @@ describe("the dashboard for the URL's range", () => {
     );
 
     await expect(getDashboardForRange(siteId, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(getEventsForRange(siteId, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
   });
 });
 
@@ -111,7 +122,70 @@ describe("data functions on the mock source", () => {
       ["mobile", 34.1],
       ["tablet", 3.6],
     ]);
+    expect(data.browsers).toEqual([
+      { value: "Chrome", share: 51.2 },
+      { value: "Safari", share: 26.7 },
+      { value: "Firefox", share: 12.4 },
+      { value: "Edge", share: 7.1 },
+      { value: null, share: 2.6 },
+    ]);
+    expect(data.operatingSystems.map((o) => [o.value, o.share])).toEqual([
+      ["Windows", 37.9],
+      ["macOS", 24.4],
+      ["Android", 19.8],
+      ["iOS", 15.6],
+      ["Linux", 2.3],
+    ]);
     expect(data.traffic).toHaveLength(30);
+  });
+
+  it("load the Events page: custom events in total, per day and by name", async () => {
+    const data = await getEventsData(siteId);
+
+    expect(data.range).toEqual({ from: "2026-12-02", to: "2026-12-31", timezone: "Europe/Berlin" });
+    // The same total and change as the dashboard's Custom events card.
+    expect([data.total, data.change]).toEqual([23_088, 21.5]);
+    expect(data.trend).toHaveLength(30);
+    expect(data.trend[0]).toEqual({ date: "2026-12-02", customEvents: 381 });
+    expect(data.trend.reduce((sum, p) => sum + p.customEvents, 0)).toBe(data.total);
+    expect(data.names.map((n) => [n.name, n.customEvents, n.visitors, n.share])).toEqual([
+      ["signup", 8773, 8071, 38],
+      ["button_click", 7157, 4580, 31],
+      ["download", 3925, 3179, 17],
+      ["purchase", 2078, 2016, 9],
+      ["newsletter", 1154, 1142, 5],
+    ]);
+    expect(data.moreNames).toBe(false);
+  });
+
+  it("say when the API has more event names than the first page", async () => {
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/events", () =>
+        HttpResponse.json({
+          site_id: siteId,
+          environment: "production",
+          range: { preset: "30d", from: "2026-12-02", to: "2026-12-31", timezone: "Europe/Berlin", days: 30 },
+          rows: [{ name: "signup", custom_events: 4, visitors: 3 }],
+          next_cursor: "eyJyIjoxfQ",
+        }),
+      ),
+    );
+
+    expect(await getEventsData(siteId)).toMatchObject({ moreNames: true, names: [{ name: "signup", share: 100 }] });
+  });
+
+  it("load the Events page of one day by the hour", async () => {
+    const data = await getEventsData(siteId, { range: "today" });
+
+    expect(data.trend).toHaveLength(24);
+    expect(data.trend[14]).toMatchObject({ date: "2026-12-31T14:00" });
+  });
+
+  it("read the visitors now, or null when the API cannot answer", async () => {
+    expect(await getVisitorsNow(siteId)).toBe(23);
+
+    server.use(http.get("*/api/v1/sites/:site_id/stats/realtime", () => HttpResponse.json({}, { status: 503 })));
+    expect(await getVisitorsNow(siteId)).toBeNull();
   });
 
   it("select the site of the URL, or the first site", async () => {
@@ -214,6 +288,7 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
     server.use(http.get("*/api/v1/sites/:site_id/stats/*", missingRoute), http.get("*/api/v1/organizations/:id/usage", missingRoute));
 
     expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
+    expect(await getEventsData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEvents);
     expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({ eventsUsed: 0, history: [] });
   });
 

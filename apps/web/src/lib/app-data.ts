@@ -3,13 +3,7 @@
  * src/lib/data; each remaining page carries a TODO naming the phase that replaces its mocks.
  */
 
-// ── Events ────────────────────────────────────────────────────────────────
-export const eventStats = {
-  total: { value: 324829, change: 18.7 },
-  unique: { value: 271320, change: 16.1 },
-  top: { name: "page_view", share: 62.4 },
-};
-
+// ── Event Explorer (P3) ────────────────────────────────────────────────────────────
 export interface TrackedEvent {
   id: string;
   time: string;
@@ -37,46 +31,6 @@ export const trackedEvents: TrackedEvent[] = [
   { id: "t9", time: "2026-12-29T18:27:09Z", name: "page_view", website: "open-metrics.com", properties: { url: "/" }, referrer: "", userAgent: UA_IOS, ip: "192.0.2.0" },
   { id: "t10", time: "2026-12-27T11:02:44Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://google.com", userAgent: UA_MAC, ip: "203.0.113.0" },
 ];
-
-/** Daily totals for the Events Trend chart (Dec 1–30). */
-const totalEventSeries = [
-  52, 61, 66, 64, 70, 68, 75, 88, 101, 112, 108, 99, 104, 118, 131, 145, 152, 149, 161, 170,
-  176, 192, 215, 228, 236, 251, 274, 301, 318, 297,
-].map((v) => v * 1000);
-export const eventTrend = totalEventSeries.map((total, i) => ({
-  date: `2026-12-${String(i + 1).padStart(2, "0")}`,
-  total,
-  unique: Math.round(total * (0.78 + ((i * 7) % 5) / 100)),
-}));
-
-export interface Share {
-  label: string;
-  share: number;
-}
-
-export const eventBreakdown: Record<"events" | "pages" | "sources", Share[]> = {
-  events: [
-    { label: "page_view", share: 62.4 },
-    { label: "button_click", share: 16.8 },
-    { label: "sign_up", share: 8.2 },
-    { label: "download", share: 6.1 },
-    { label: "purchase", share: 3.5 },
-  ],
-  pages: [
-    { label: "/", share: 34.2 },
-    { label: "/docs", share: 21.1 },
-    { label: "/pricing", share: 16.7 },
-    { label: "/blog", share: 14.6 },
-    { label: "/about", share: 13.4 },
-  ],
-  sources: [
-    { label: "Direct", share: 41.3 },
-    { label: "Google", share: 28.9 },
-    { label: "GitHub", share: 12.4 },
-    { label: "Newsletter", share: 9.8 },
-    { label: "Mastodon", share: 7.6 },
-  ],
-};
 
 // ── Settings ──────────────────────────────────────────────────────────────
 export const retentionOptions = [6, 14, 26, 38] as const;

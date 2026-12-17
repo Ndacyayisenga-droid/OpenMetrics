@@ -1,25 +1,21 @@
 "use client";
 
 import { Panel } from "@/components/common/Panel";
-import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
-// TODO(P1-33, #63): event counts per day from the stats API.
-import { eventTrend } from "@/lib/app-data";
+import { niceTicks, TrendChart, type TrendSeries } from "@/components/common/TrendChart";
+import type { EventPoint } from "@/lib/data/types";
 import { formatCompact, t } from "@/lib/messages";
 
-const series: TrendSeries[] = [
-  { key: "total", label: t("eventsPage.totalEvents"), color: "var(--chart-1)" },
-  { key: "unique", label: t("eventsPage.uniqueEvents"), color: "var(--chart-2)" },
-];
+const series: TrendSeries[] = [{ key: "customEvents", label: t("eventsPage.customEvents"), color: "var(--chart-1)" }];
 
-export function EventsTrendCard() {
+/** Custom events per day, or per hour for a range of one day, in the site's timezone. */
+export function EventsTrendCard({ data }: { data: readonly EventPoint[] }) {
   return (
-    <Panel title={t("eventsPage.trend")} action={<TrendLegend series={series} />} contentClassName="px-3">
+    <Panel title={t("eventsPage.trend")} contentClassName="px-3">
       <TrendChart
-        data={eventTrend}
+        data={data}
         series={series}
-        yTicks={[0, 100000, 200000, 300000, 400000]}
+        yTicks={niceTicks(Math.max(0, ...data.map((p) => p.customEvents)))}
         yFormat={(v) => (v === 0 ? "0" : formatCompact(v).toLowerCase())}
-        defaultIndex={28}
         className="h-72"
       />
     </Panel>

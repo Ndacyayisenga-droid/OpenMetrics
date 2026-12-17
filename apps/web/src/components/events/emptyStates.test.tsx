@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EventBreakdown } from "@/components/events/EventBreakdown";
-import { EventExplorer } from "@/components/events/EventExplorer";
 import { ExplorerView } from "@/components/explorer/ExplorerView";
 import type { TrackedEvent } from "@/lib/app-data";
 
@@ -24,28 +23,11 @@ const pageview: TrackedEvent = {
 };
 
 describe("Events page without data", () => {
-  it("breakdown tabs show the no-data state", () => {
-    render(<EventBreakdown data={{ events: [], pages: [], sources: [] }} />);
+  it("the event names show the no-data state", () => {
+    render(<EventBreakdown names={[]} />);
 
     expect(screen.getByText("No data for this period")).toBeInTheDocument();
-  });
-
-  it("recent events table explains that no events arrived and hides the filters", () => {
-    state.events = [];
-    render(<EventExplorer />);
-
-    expect(screen.getByText("No events yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Install tracking script" })).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  });
-
-  it("recent events table says nothing matches when the search filters everything out", async () => {
-    state.events = [pageview];
-    render(<EventExplorer />);
-
-    await userEvent.type(screen.getByRole("textbox"), "zzz");
-
-    expect(screen.getByText("No matching events")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
 

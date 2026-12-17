@@ -1,65 +1,71 @@
 import type { Metadata } from "next";
-import { CircleCheck, Sparkles, Zap } from "lucide-react";
+import { Suspense } from "react";
+import { MousePointerClick, Sparkles, Tags } from "lucide-react";
 import { ChangeBadge, MetricCard } from "@/components/common/MetricCard";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
-import { SampleDataNotice } from "@/components/common/SampleData";
+import { PageSkeleton } from "@/components/common/PageSkeleton";
+import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { EventBreakdown } from "@/components/events/EventBreakdown";
-import { EventExplorer } from "@/components/events/EventExplorer";
 import { EventsTrendCard } from "@/components/events/EventsTrendCard";
-import { SendTestEventButton } from "@/components/events/SendTestEventButton";
-// TODO(P1-33, #63): event counts from the stats API; property analysis in Phase 3.
-import { eventStats } from "@/lib/app-data";
-import { toSiteOption } from "@/lib/data/mappers";
 import { getCurrentSite } from "@/lib/data/sites";
+import { getEventsForRange } from "@/lib/data/stats";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
-import { loadSiteParam } from "@/lib/search-params";
+import { loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("eventsPage.title") };
 
+// Phase 1 shows custom events by name; properties, the live feed and test events come with the Event Explorer (P3).
+
 export default async function EventsPage({ searchParams }: PageProps<"/events">) {
-  const { site: selected } = await loadSiteParam(searchParams);
+  const [{ site }, range] = await Promise.all([loadSiteParam(searchParams), loadRangeParams(searchParams)]);
+  const query = toRangeQuery(range);
+  return (
+    <Suspense key={JSON.stringify([site, query])} fallback={<PageSkeleton stats={3} />}>
+      <Events selected={site} query={query} />
+    </Suspense>
+  );
+}
+
+async function Events({ selected, query }: { selected: string | null; query: RangeQuery }) {
   const site = await getCurrentSite(selected);
+  const data = await getEventsForRange(site?.id, query);
+  if (!data) return <InvalidRange path="/events" selected={selected} />;
+  const top = data.names[0];
 
   return (
     <PageShell>
       <PageHeader
         title={t("eventsPage.title")}
-        subtitle={t("eventsPage.subtitle")}
-        actions={site && <SendTestEventButton site={toSiteOption(site).label} />}
+        subtitle={data.range ? rangeCaption(data.range) : t("eventsPage.subtitle")}
       />
-      {/* TODO(P1-33, #63; P3-11, #118): remove once the page shows real events. */}
-      <SampleDataNotice />
 
       <section className="grid gap-5 md:grid-cols-3">
         <MetricCard
-          icon={Zap}
+          icon={MousePointerClick}
           iconClassName="bg-blue-100 text-blue-600"
-          label={t("eventsPage.totalEvents")}
-          value={formatNumber(eventStats.total.value)}
-          footer={<ChangeBadge value={eventStats.total.change} />}
+          label={t("eventsPage.customEvents")}
+          value={formatNumber(data.total)}
+          footer={data.range && <ChangeBadge value={data.change} />}
         />
         <MetricCard
-          icon={CircleCheck}
+          icon={Tags}
           iconClassName="bg-emerald-100 text-emerald-600"
-          label={t("eventsPage.uniqueEvents")}
-          value={formatNumber(eventStats.unique.value)}
-          footer={<ChangeBadge value={eventStats.unique.change} />}
+          label={t("eventsPage.eventNames")}
+          value={`${formatNumber(data.names.length)}${data.moreNames ? "+" : ""}`}
         />
         <MetricCard
           icon={Sparkles}
           iconClassName="bg-violet-100 text-violet-600"
           label={t("eventsPage.topEvent")}
-          value={eventStats.top.name}
-          footer={`(${formatPercent(eventStats.top.share)})`}
+          value={top ? top.name : "–"}
+          footer={top && `(${formatPercent(top.share)})`}
         />
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
-        <EventsTrendCard />
-        <EventBreakdown />
+        <EventsTrendCard data={data.trend} />
+        <EventBreakdown names={data.names} more={data.moreNames} />
       </section>
-
-      <EventExplorer />
     </PageShell>
   );
 }
