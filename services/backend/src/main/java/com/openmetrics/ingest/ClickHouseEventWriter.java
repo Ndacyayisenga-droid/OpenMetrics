@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Component
 class ClickHouseEventWriter implements EventWriter {
 
-    private static final String INSERT = """
+    static final String INSERT = """
             INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name, visitor_id,
                 hostname, pathname, referrer_host, referrer_path, channel,
                 utm_source, utm_medium, utm_campaign, utm_term, utm_content, country_code,

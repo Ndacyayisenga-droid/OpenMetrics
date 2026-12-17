@@ -172,14 +172,15 @@ class ClickHouseEventWriterIntegrationTests extends AbstractIntegrationTest {
         // WHEN
         writer.write(source, List.of(purchase(eventId)));
 
-        // THEN: the insert's settings and text as ClickHouse logged them; the rows travel as data
+        // THEN: the insert's settings and text as ClickHouse logged them; the rows travel as data. Only the writer's
+        // inserts, by their column list: other tests insert into events too.
         jdbc.execute("SYSTEM FLUSH LOGS");
         final List<Map<String, Object>> inserts = jdbc.queryForList("""
                 SELECT query, Settings['async_insert'] AS async, Settings['wait_for_async_insert'] AS wait
                 FROM system.query_log
                 WHERE type = 'QueryFinish' AND query_kind = 'Insert' AND has(tables, currentDatabase() || '.events')
-                    AND event_time > now() - INTERVAL 1 MINUTE
-                """);
+                    AND event_time > now() - INTERVAL 1 MINUTE AND startsWith(query, ?)
+                """, ClickHouseEventWriter.INSERT.substring(0, ClickHouseEventWriter.INSERT.indexOf("SETTINGS")));
         assertThat(inserts).as("inserts into events").isNotEmpty().allSatisfy(insert -> {
             assertThat(insert).containsEntry("async", "1").containsEntry("wait", "1");
             assertThat((String) insert.get("query")).doesNotContain(eventId.toString(), "premium", "WINTER");
