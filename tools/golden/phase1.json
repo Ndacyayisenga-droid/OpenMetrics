@@ -1,0 +1,154 @@
+{
+  "description": "Phase 1 golden dataset. Every request is sent to both sites, through the tracking endpoint. Days are numbered 1 to 4; the test puts day 4 ten days back. Times are UTC and avoid 21:00-24:00 and 04:00-06:00, so each event has the same local date in winter and in summer time. See README.md for how the expected values were counted.",
+  "sites": {
+    "berlin": { "timezone": "Europe/Berlin" },
+    "new_york": { "timezone": "America/New_York" }
+  },
+  "visitors": {
+    "A": {
+      "ip": "81.2.69.142",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    },
+    "B": {
+      "ip": "89.160.20.112",
+      "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    },
+    "C": {
+      "ip": "216.160.83.56",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0"
+    },
+    "bot": {
+      "ip": "81.2.69.142",
+      "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    }
+  },
+  "requests": [
+    { "day": 1, "time": "10:00:00", "visitor": "A", "events": [{ "id": "e1", "name": "pageview", "path": "/", "referrer": "https://www.google.com/" }] },
+    { "day": 1, "time": "10:01:00", "visitor": "A", "events": [{ "id": "e2", "name": "pageview", "path": "/pricing", "referrer": "/" }] },
+    { "day": 1, "time": "10:02:00", "visitor": "A", "events": [{ "id": "e3", "name": "signup", "path": "/pricing" }] },
+    { "day": 1, "time": "12:00:00", "visitor": "B", "events": [{ "id": "e4", "name": "pageview", "path": "/?utm_source=newsletter" }] },
+    { "day": 1, "time": "12:05:00", "visitor": "B", "comment": "retry within the 15 minutes: not stored again", "events": [{ "id": "e4", "name": "pageview", "path": "/?utm_source=newsletter" }] },
+    { "day": 1, "time": "13:00:00", "visitor": "bot", "comment": "bot: stored, never counted", "events": [{ "id": "e5", "name": "pageview", "path": "/" }] },
+    { "day": 1, "time": "23:30:00", "visitor": "C", "comment": "day 2 in Berlin, day 1 in New York", "events": [{ "id": "e6", "name": "pageview", "path": "/", "referrer": "https://news.ycombinator.com/" }] },
+    { "day": 2, "time": "02:00:00", "visitor": "A", "comment": "day 2 in Berlin, day 1 in New York", "events": [{ "id": "e7", "name": "pageview", "path": "/" }] },
+    { "day": 2, "time": "09:00:00", "visitor": "B", "comment": "e9 twice in one request: stored once", "events": [
+      { "id": "e8", "name": "pageview", "path": "/pricing" },
+      { "id": "e9", "name": "click", "path": "/pricing" },
+      { "id": "e9", "name": "click", "path": "/pricing" }
+    ] },
+    { "day": 2, "time": "09:30:00", "visitor": "B", "comment": "retry after the 15 minutes: stored a second time, counted once", "events": [{ "id": "e9", "name": "click", "path": "/pricing" }] },
+    { "day": 3, "time": "10:00:00", "visitor": "C", "events": [
+      { "id": "e10", "name": "pageview", "path": "/" },
+      { "id": "e11", "name": "signup", "path": "/" }
+    ] },
+    { "day": 3, "time": "10:05:00", "visitor": "C", "events": [{ "id": "e12", "name": "pageview", "path": "/pricing" }] },
+    { "day": 4, "time": "08:00:00", "visitor": "A", "events": [{ "id": "e13", "name": "pageview", "path": "/" }] },
+    { "day": 4, "time": "08:01:00", "visitor": "A", "events": [{ "id": "e14", "name": "click", "path": "/" }] },
+    { "day": 4, "time": "17:55:00", "visitor": "A", "comment": "exactly 5 minutes before now: not a visitor now", "events": [{ "id": "e17", "name": "pageview", "path": "/pricing" }] },
+    { "day": 4, "time": "17:56:00", "visitor": "C", "events": [{ "id": "e15", "name": "click", "path": "/pricing" }] },
+    { "day": 4, "time": "17:57:00", "visitor": "B", "events": [{ "id": "e16", "name": "pageview", "path": "/" }] }
+  ],
+  "now": { "day": 4, "time": "18:00:00" },
+  "expected": {
+    "berlin": {
+      "aggregate": { "visitors": 9, "average_daily_visitors": "2.3", "pageviews": 11, "custom_events": 5 },
+      "timeseries": [
+        { "day": 1, "visitors": 2, "pageviews": 3, "custom_events": 1 },
+        { "day": 2, "visitors": 3, "pageviews": 3, "custom_events": 1 },
+        { "day": 3, "visitors": 1, "pageviews": 2, "custom_events": 1 },
+        { "day": 4, "visitors": 3, "pageviews": 3, "custom_events": 2 }
+      ],
+      "breakdowns": {
+        "page": [
+          { "value": "/", "visitors": 7, "pageviews": 7 },
+          { "value": "/pricing", "visitors": 4, "pageviews": 4 }
+        ],
+        "referrer": [
+          { "value": null, "visitors": 7, "pageviews": 9 },
+          { "value": "news.ycombinator.com", "visitors": 1, "pageviews": 1 },
+          { "value": "www.google.com", "visitors": 1, "pageviews": 1 }
+        ],
+        "source": [
+          { "value": null, "visitors": 6, "pageviews": 8 },
+          { "value": "news.ycombinator.com", "visitors": 1, "pageviews": 1 },
+          { "value": "newsletter", "visitors": 1, "pageviews": 1 },
+          { "value": "www.google.com", "visitors": 1, "pageviews": 1 }
+        ],
+        "country": [
+          { "value": "GB", "visitors": 3, "pageviews": 5 },
+          { "value": "SE", "visitors": 3, "pageviews": 3 },
+          { "value": "US", "visitors": 2, "pageviews": 3 }
+        ],
+        "device": [
+          { "value": "desktop", "visitors": 5, "pageviews": 8 },
+          { "value": "mobile", "visitors": 3, "pageviews": 3 }
+        ],
+        "browser": [
+          { "value": "Chrome", "visitors": 3, "pageviews": 5 },
+          { "value": "Safari", "visitors": 3, "pageviews": 3 },
+          { "value": "Firefox", "visitors": 2, "pageviews": 3 }
+        ],
+        "os": [
+          { "value": "Windows", "visitors": 3, "pageviews": 5 },
+          { "value": "iOS", "visitors": 3, "pageviews": 3 },
+          { "value": "macOS", "visitors": 2, "pageviews": 3 }
+        ]
+      },
+      "events": [
+        { "name": "click", "custom_events": 3, "visitors": 3 },
+        { "name": "signup", "custom_events": 2, "visitors": 2 }
+      ],
+      "visitors_now": 2
+    },
+    "new_york": {
+      "aggregate": { "visitors": 8, "average_daily_visitors": "2.0", "pageviews": 11, "custom_events": 5 },
+      "timeseries": [
+        { "day": 1, "visitors": 3, "pageviews": 5, "custom_events": 1 },
+        { "day": 2, "visitors": 1, "pageviews": 1, "custom_events": 1 },
+        { "day": 3, "visitors": 1, "pageviews": 2, "custom_events": 1 },
+        { "day": 4, "visitors": 3, "pageviews": 3, "custom_events": 2 }
+      ],
+      "breakdowns": {
+        "page": [
+          { "value": "/", "visitors": 6, "pageviews": 7 },
+          { "value": "/pricing", "visitors": 4, "pageviews": 4 }
+        ],
+        "referrer": [
+          { "value": null, "visitors": 6, "pageviews": 9 },
+          { "value": "news.ycombinator.com", "visitors": 1, "pageviews": 1 },
+          { "value": "www.google.com", "visitors": 1, "pageviews": 1 }
+        ],
+        "source": [
+          { "value": null, "visitors": 5, "pageviews": 8 },
+          { "value": "news.ycombinator.com", "visitors": 1, "pageviews": 1 },
+          { "value": "newsletter", "visitors": 1, "pageviews": 1 },
+          { "value": "www.google.com", "visitors": 1, "pageviews": 1 }
+        ],
+        "country": [
+          { "value": "SE", "visitors": 3, "pageviews": 3 },
+          { "value": "GB", "visitors": 2, "pageviews": 5 },
+          { "value": "US", "visitors": 2, "pageviews": 3 }
+        ],
+        "device": [
+          { "value": "desktop", "visitors": 4, "pageviews": 8 },
+          { "value": "mobile", "visitors": 3, "pageviews": 3 }
+        ],
+        "browser": [
+          { "value": "Safari", "visitors": 3, "pageviews": 3 },
+          { "value": "Chrome", "visitors": 2, "pageviews": 5 },
+          { "value": "Firefox", "visitors": 2, "pageviews": 3 }
+        ],
+        "os": [
+          { "value": "iOS", "visitors": 3, "pageviews": 3 },
+          { "value": "Windows", "visitors": 2, "pageviews": 5 },
+          { "value": "macOS", "visitors": 2, "pageviews": 3 }
+        ]
+      },
+      "events": [
+        { "name": "click", "custom_events": 3, "visitors": 3 },
+        { "name": "signup", "custom_events": 2, "visitors": 2 }
+      ],
+      "visitors_now": 2
+    }
+  }
+}

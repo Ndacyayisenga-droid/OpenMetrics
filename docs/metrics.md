@@ -59,4 +59,4 @@ Visits (sessions), bounce rate, visit duration, views per visit, entry and exit 
 
 ## Testing
 
-Every metric on this page will be covered by a golden-dataset test: a fixed set of events with known expected results (ARCHITECTURE.md section 16). If you change a definition, change the test, this page and section 6.4 in the same pull request.
+Every metric on this page has a golden-dataset test: a fixed set of events with expected results counted by hand ([tools/golden](../tools/golden/README.md), ARCHITECTURE.md section 16). If you change a definition, change the dataset, this page and section 6.4 in the same pull request.
