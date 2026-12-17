@@ -10,25 +10,25 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The Phase 1 metrics of docs/metrics.md (ARCHITECTURE.md section 6.4), each with the one ClickHouse expression that
- * computes it over a group of events, whatever the group: the range, a day, an hour or a dimension value. Its API name
- * is the lower-case constant name.
+ * computes it over a group of events, whatever the group: the range, a day, an hour or a dimension value; and the one
+ * that computes it over one day of the rollup {@code events_daily}. Its API name is the lower-case constant name.
  */
 enum Metric {
 
     /** Distinct {@code event_id}s named {@code pageview}. */
-    PAGEVIEWS("uniqExactIf(event_id, name = 'pageview')"),
+    PAGEVIEWS("uniqExactIf(event_id, name = 'pageview')", "sumIf(events, name = 'pageview')"),
 
     /**
      * The sum of daily unique visitors: the distinct (local date, visitor) pairs. Within one day or hour that is the
      * distinct visitors.
      */
-    VISITORS("uniqExact(local_date, visitor_id)"),
+    VISITORS("uniqExact(local_date, visitor_id)", "uniqExactMerge(visitors)"),
 
     /** Visitors divided by the number of local dates; computed from {@link #VISITORS}, so it has no expression. */
-    AVERAGE_DAILY_VISITORS(null),
+    AVERAGE_DAILY_VISITORS(null, null),
 
     /** Distinct {@code event_id}s with any other name. */
-    CUSTOM_EVENTS("uniqExactIf(event_id, name != 'pageview')");
+    CUSTOM_EVENTS("uniqExactIf(event_id, name != 'pageview')", "sumIf(events, name != 'pageview')");
 
     /** What {@code stats/aggregate} accepts. */
     static final Set<Metric> AGGREGATE = EnumSet.allOf(Metric.class);
@@ -38,13 +38,24 @@ enum Metric {
 
     private final @Nullable String expression;
 
-    Metric(final @Nullable String expression) {
+    private final @Nullable String daily;
+
+    Metric(final @Nullable String expression, final @Nullable String daily) {
         this.expression = expression;
+        this.daily = daily;
     }
 
-    /** The expression, or {@code null} for a metric computed from another. */
+    /** The expression over {@code events}, or {@code null} for a metric computed from another. */
     @Nullable String expression() {
         return expression;
+    }
+
+    /**
+     * The expression over the rows of one day of {@code events_daily}, or {@code null} for a metric computed from
+     * another. It gives the same number for that day as {@link #expression()}.
+     */
+    @Nullable String daily() {
+        return daily;
     }
 
     /** The column name in queries and the API name. */

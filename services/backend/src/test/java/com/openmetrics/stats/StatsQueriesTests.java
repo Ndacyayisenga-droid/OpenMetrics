@@ -10,6 +10,7 @@ import com.openmetrics.sites.SiteAccess.ReadableSite;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
@@ -56,26 +57,27 @@ class StatsQueriesTests {
     void shouldLimitEveryQuery() {
         final String limits = "SETTINGS max_execution_time = 5, timeout_overflow_mode = 'throw', "
                 + "max_rows_to_read = 1000000, read_overflow_mode = 'throw', max_memory_usage = 536870912";
-        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE).sql()).endsWith(limits);
-        assertThat(QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY, Metric.TIMESERIES).sql())
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE, null).sql()).endsWith(limits);
+        assertThat(QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY, Metric.TIMESERIES, null).sql())
                 .endsWith(limits);
         assertThat(QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, 10, 0).sql()).endsWith(limits);
     }
 
     @Test
     void shouldSelectOneColumnPerMetricAndComputeTheAverageFromVisitors() {
-        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE).sql()).startsWith(
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE, null).sql()).startsWith(
                 "SELECT uniqExactIf(event_id, name = 'pageview') AS pageviews, uniqExact(local_date, visitor_id) "
                         + "AS visitors, uniqExactIf(event_id, name != 'pageview') AS custom_events FROM events");
-        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), EnumSet.of(Metric.AVERAGE_DAILY_VISITORS))
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), EnumSet.of(Metric.AVERAGE_DAILY_VISITORS), null)
                 .sql()).startsWith("SELECT uniqExact(local_date, visitor_id) AS visitors FROM events");
     }
 
     @Test
-    void shouldGroupATimeseriesByTheStartOfEachIntervalInTheSitesTimezone() {
+    void shouldGroupATimeseriesByTheStartOfEachIntervalInTheSitesTimezoneAndReadHoursRaw() {
         // WHEN
         final StatsQueries.Query query = QUERIES.timeseries(SITE, "production", range("7d"), Interval.HOUR,
-                EnumSet.of(Metric.PAGEVIEWS));
+                EnumSet.of(Metric.PAGEVIEWS), new RollupWindow.Days(LocalDate.parse("2026-12-01"),
+                        LocalDate.parse("2026-12-15")));
 
         // THEN
         assertThat(query.sql()).startsWith("SELECT toUnixTimestamp(toStartOfHour(timestamp, ?)) AS start, "
@@ -86,16 +88,62 @@ class StatsQueriesTests {
     }
 
     @Test
+    void shouldReadBuiltDaysFromTheRollupAndTheOthersRaw() {
+        // GIVEN: 2026-12-11 to 2026-12-17, of which 2026-12-01 to 2026-12-15 are built
+        final RollupWindow.Days built = new RollupWindow.Days(LocalDate.parse("2026-12-01"),
+                LocalDate.parse("2026-12-15"));
+
+        // WHEN
+        final StatsQueries.Query query = QUERIES.aggregate(SITE, "production", range("7d"),
+                EnumSet.of(Metric.PAGEVIEWS, Metric.AVERAGE_DAILY_VISITORS), built);
+
+        // THEN: 2026-12-11 to 2026-12-15 from events_daily, the rest of the range from events
+        assertThat(query.sql()).startsWith("SELECT sum(pageviews) AS pageviews, sum(visitors) AS visitors FROM "
+                + "(SELECT sumIf(events, name = 'pageview') AS pageviews, uniqExactMerge(visitors) AS visitors "
+                + "FROM events_daily WHERE site_id = ? AND environment = ? AND local_date BETWEEN ? AND ? "
+                + "GROUP BY local_date UNION ALL SELECT uniqExactIf(event_id, name = 'pageview') AS pageviews, "
+                + "uniqExact(local_date, visitor_id) AS visitors FROM events WHERE site_id = ? AND environment = ? "
+                + "AND local_date BETWEEN ? AND ? AND NOT is_bot AND (local_date < ? OR local_date > ?))");
+        assertThat(query.parameters()).containsExactly(SITE.siteId().toString(), "production", "2026-12-11",
+                "2026-12-15", SITE.siteId().toString(), "production", "2026-12-11", "2026-12-17", "2026-12-11",
+                "2026-12-15");
+    }
+
+    @Test
+    void shouldGroupDailyPointsOfBothSourcesByTheirStart() {
+        // WHEN
+        final StatsQueries.Query query = QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY,
+                EnumSet.of(Metric.VISITORS), new RollupWindow.Days(LocalDate.parse("2026-12-12"),
+                        LocalDate.parse("2026-12-20")));
+
+        // THEN
+        assertThat(query.sql()).startsWith("SELECT start, sum(visitors) AS visitors FROM (SELECT "
+                + "toUnixTimestamp(toDateTime(local_date, ?)) AS start, uniqExactMerge(visitors) AS visitors FROM "
+                + "events_daily").contains("AND (local_date < ? OR local_date > ?) GROUP BY start) GROUP BY start "
+                + "ORDER BY start SETTINGS");
+        assertThat(query.parameters()).containsExactly("Europe/Berlin", SITE.siteId().toString(), "production",
+                "2026-12-12", "2026-12-17", "Europe/Berlin", SITE.siteId().toString(), "production", "2026-12-11",
+                "2026-12-17", "2026-12-12", "2026-12-17");
+    }
+
+    @Test
+    void shouldReadEverythingRawWhenNoDayOfTheRangeIsBuilt() {
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE,
+                new RollupWindow.Days(LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-10"))).sql())
+                .doesNotContain("events_daily");
+    }
+
+    @Test
     void shouldShowHoursForAtMostSevenDays() {
         assertThatThrownBy(() -> QUERIES.timeseries(SITE, "production", range("30d"), Interval.HOUR,
-                Metric.TIMESERIES)).isInstanceOfSatisfying(ValidationFailedException.class, exception ->
+                Metric.TIMESERIES, null)).isInstanceOfSatisfying(ValidationFailedException.class, exception ->
                 assertThat(exception.errors()).extracting(FieldError::pointer).containsExactly("#/query/interval"));
     }
 
     @Test
     void shouldRefuseAMetricThatIsNotATimeseries() {
         assertThatThrownBy(() -> QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY,
-                EnumSet.of(Metric.AVERAGE_DAILY_VISITORS))).isInstanceOf(IllegalArgumentException.class);
+                EnumSet.of(Metric.AVERAGE_DAILY_VISITORS), null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @ParameterizedTest

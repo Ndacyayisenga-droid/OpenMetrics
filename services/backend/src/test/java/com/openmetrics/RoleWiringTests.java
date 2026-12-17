@@ -162,6 +162,19 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"all, true", "app, false", "worker, true"})
+    void shouldBuildTheDailyRollupOnlyInTheWorkerRoles(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: the rollup job (@OnlyInRoles(WORKER)) runs where the jobs run
+            if (expected) {
+                assertThat(context).as("dailyRollup in role %s", role).hasBean("dailyRollup");
+            } else {
+                assertThat(context).as("dailyRollup in role %s", role).doesNotHaveBean("dailyRollup");
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource({"all, true", "app, true", "worker, false"})
     void shouldRunStatsQueriesOnlyInTheAppRoles(final String role, final boolean expected) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {

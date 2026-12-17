@@ -35,9 +35,13 @@ class StatsRepository {
 
     private final StatsQueries queries;
 
-    StatsRepository(@ClickHouse final DataSource clickHouse, final StatsProperties limits) {
+    private final RollupWindow rollup;
+
+    StatsRepository(@ClickHouse final DataSource clickHouse, final StatsProperties limits,
+            final RollupWindow rollup) {
         this.clickHouse = new JdbcTemplate(Objects.requireNonNull(clickHouse, "clickHouse must not be null"));
         this.queries = new StatsQueries(limits);
+        this.rollup = Objects.requireNonNull(rollup, "rollup must not be null");
     }
 
     /**
@@ -67,7 +71,8 @@ class StatsRepository {
      */
     Map<Metric, Number> aggregate(final ReadableSite site, final String environment, final StatsRange range,
             final Set<Metric> metrics) {
-        final StatsQueries.Query query = queries.aggregate(site, environment, range, metrics);
+        final StatsQueries.Query query = queries.aggregate(site, environment, range, metrics,
+                rollup.current());
         return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> {
             final Map<Metric, Number> values = new EnumMap<>(Metric.class);
             for (final Metric metric : metrics) {
@@ -83,7 +88,8 @@ class StatsRepository {
     /** The intervals of a range that have events, oldest first. */
     List<Point> timeseries(final ReadableSite site, final String environment, final StatsRange range,
             final Interval interval, final Set<Metric> metrics) {
-        final StatsQueries.Query query = queries.timeseries(site, environment, range, interval, metrics);
+        final StatsQueries.Query query = queries.timeseries(site, environment, range, interval, metrics,
+                rollup.current());
         return run(() -> clickHouse.query(query.sql(), (row, number) -> {
             final Map<Metric, Long> values = new EnumMap<>(Metric.class);
             for (final Metric metric : metrics) {

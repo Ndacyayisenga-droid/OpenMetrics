@@ -47,5 +47,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("openmetrics.clickhouse.password", CLICKHOUSE::getPassword);
         // The scheduled salt cleanup runs with the real clock; SaltsIntegrationTests run it with a fixed one.
         registry.add("openmetrics.privacy.salt-cleanup-interval", () -> "365d");
+        // Likewise the rollup job: DailyRollupIntegrationTests runs it.
+        registry.add("openmetrics.stats.rollup-interval", () -> "365d");
     }
 }

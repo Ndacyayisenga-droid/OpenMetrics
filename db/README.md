@@ -26,6 +26,7 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 | `idempotency_keys` | `Idempotency-Key` per user for Management API writes: a hash of the request and the stored response; expires after 24 hours, deleted with the user | V10 |
 | `shedlock` | Locks of the scheduled tasks (ShedLock, ADR 012): one row per task with `lock_until`, so one instance runs a task at a time | V11 |
 | `observed_event_names` | Event names seen per environment, with first and last seen; with `observed_properties` the catalogue the per-site limits count | V12 |
+| `rollup_progress` | The first and last local date each ClickHouse rollup holds; stats queries read only those days from the rollup | V13 |
 
 Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. Tables that must outlive the data they describe (`usage_daily`, `deletion_requests`, `audit_log`) hold plain IDs instead of foreign keys. `CoreSchemaIntegrationTests` and `SupportingSchemaIntegrationTests` insert and read every table and check its constraints.
 
@@ -34,6 +35,7 @@ Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `tim
 | Table | Contents | Migration |
 | --- | --- | --- |
 | `events` | One row per accepted event, with the columns of ARCHITECTURE.md section 8.2: typed property maps, revenue in the original currency, `validation_status`, `is_bot`, `ingest_version`. `PARTITION BY toYYYYMM(local_date)`, `ORDER BY (site_id, environment, local_date, name, timestamp)` (the hypothesis until the benchmark, ADR 019). Retention: `TTL local_date + INTERVAL 24 MONTH` with `ttl_only_drop_parts`, so whole monthly partitions are dropped; the query layer hides older rows at once | V2 |
+| `events_daily`, `events_daily_staging` | The daily rollup: per local date, site, environment and event name, distinct events (`events`) and the `uniqExact` state of distinct visitors (`visitors`), bots left out. Built by the job `events-daily-rollup` into the staging table and swapped in per day (`PARTITION BY local_date`, `REPLACE PARTITION`). Same 24-month TTL as `events` | V3 |
 
 `site_id` is the UUID from PostgreSQL. `EventsTableIntegrationTests` checks the keys and the TTL, stores and reads an event with every property type, and shows that an expired partition is dropped.
 
