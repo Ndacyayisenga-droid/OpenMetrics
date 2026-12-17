@@ -57,7 +57,7 @@ describe("GeneralCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The changes could not be saved.");
 
     // WHEN
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save changes" }));
 
     // THEN
     await vi.waitFor(() => expect(actions.updateWebsite).toHaveBeenCalledTimes(2));
@@ -74,7 +74,7 @@ describe("GeneralCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Your role does not allow this change.");
 
     // WHEN
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save changes" }));
 
     // THEN
     await vi.waitFor(() => expect(actions.updateWebsite).toHaveBeenCalledTimes(2));
