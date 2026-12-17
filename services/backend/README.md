@@ -154,12 +154,14 @@ Tests: `SaltsIntegrationTests` (creation, the race between instances, the cleanu
 
 ## Stats queries
 
-The stats module turns metrics, dimensions and a range into ClickHouse SQL over the raw `events` (ARCHITECTURE sections 5.5, 6.4 and 9.1). The Stats API endpoints (#59, #60) use it; Phase 1 reads raw events only, the daily rollup (#58) comes later.
+The stats module turns metrics, dimensions and a range into ClickHouse SQL (ARCHITECTURE sections 5.5, 6.4, 8.4 and 9.1). The Stats API endpoints (#59, #60) use it.
 
 - **Allow-listed names only** (`Metric`, `Dimension`, `Interval`, `StatsRange.Preset`): the query parameters `metrics`, `dimension`, `interval` and `range` are matched exactly against their API names. Anything else is `422 validation_failed` with a field error. The SQL text is built only from these constants; every value (site, environment, dates, timezone, limit, offset) is a bound parameter.
 - **The site comes from authorization:** `StatsQueries` and `StatsRepository` take a `SiteAccess.ReadableSite`, the result of `SiteAccess.readable(user, site)`, never a site id from the request.
 - **Metrics:** one expression per metric, the same for a range, a day, an hour or a dimension value. Pageviews and custom events are distinct `event_id`s, so duplicates count once. Visitors is `uniqExact(local_date, visitor_id)`, the distinct (local date, visitor) pairs, which is the sum of daily unique visitors. Average daily visitors is visitors ÷ days, rounded to one decimal. Bots and other environments are always left out; breakdowns count pageviews only, and the pageview's own host is no referrer or source.
 - **Ranges** (`StatsRange`): `today`, `yesterday`, `7d`, `30d`, `90d`, `month`, `last_month` and `custom` (`from` and `to`, both included), as local dates in the site's timezone. A range never ends after today and never starts more than 24 months back, so data past the retention period is hidden even before ClickHouse drops its partition. `interval=hour` is allowed for at most 7 days; hours are the site's local hours.
+- **Daily rollup** (`DailyRollup`, worker role, the job `events-daily-rollup`): `events_daily` holds per local date, site, environment and event name the distinct events and the `uniqExact` state of the distinct visitors, built from `events` with duplicates removed by `event_id` and bots left out. Only closed days are built: days that have ended in every timezone (UTC-12 is the last), so no site still receives events for them. Every run (each `rollup-interval`, first that long after startup) builds the closed days after the last built one and recomputes the last 7. A day is built into `events_daily_staging` and swapped in with `REPLACE PARTITION`, so queries never see half a day; a day left without events is dropped. The first and last built day are in the PostgreSQL table `rollup_progress` (`RollupWindow`).
+- **Rollup or raw:** totals and daily points read the built days of the range from `events_daily` and the others, such as today and days before the first build, from `events`; hourly points and breakdowns read `events`. For one day both give the same numbers. Each day is deduplicated on its own, so an event stored twice on both sides of a midnight counts on both days. Queries learn about newly built days within a minute.
 - **Limits:** every query carries `max_execution_time`, `max_rows_to_read` and `max_memory_usage` in its `SETTINGS`. A query over one fails with `QueryTooExpensiveException` (`query_too_expensive`).
 
 | Setting (environment variable) | Default | Meaning |
@@ -167,8 +169,9 @@ The stats module turns metrics, dimensions and a range into ClickHouse SQL over 
 | `openmetrics.stats.query-timeout` (`OPENMETRICS_STATS_QUERY_TIMEOUT`) | `5s` | Longest run of a query, in whole seconds; keep it below `openmetrics.clickhouse.timeout` |
 | `openmetrics.stats.max-rows-to-read` (`OPENMETRICS_STATS_MAX_ROWS_TO_READ`) | `1000000000` | Rows a query may read |
 | `openmetrics.stats.max-memory-usage` (`OPENMETRICS_STATS_MAX_MEMORY_USAGE`) | `2GB` | Memory a query may use on the ClickHouse server |
+| `openmetrics.stats.rollup-interval` (`OPENMETRICS_STATS_ROLLUP_INTERVAL`) | `1h` | Time between two runs of the rollup job |
 
-Tests: `StatsQueriesTests` (the SQL, bound values, limits, the allow-lists), `StatsRangeTests` (presets on the site's date, custom ranges, retention) and `StatsQueriesIntegrationTests` (every metric, interval and dimension against a known dataset in ClickHouse, an injection attempt, the row limit).
+Tests: `StatsQueriesTests` (the SQL, bound values, limits, the allow-lists, which days come from the rollup), `StatsRangeTests` (presets on the site's date, custom ranges, retention), `StatsQueriesIntegrationTests` (every metric, interval and dimension against a known dataset in ClickHouse, an injection attempt, the row limit), `DailyRollupIntegrationTests` (the rollup gives the raw numbers for the same days, built days next to today, a rebuild after deleted events, catching up missed days), `DailyRollupTests` (closed days) and `RoleWiringTests` (queries only in `app`, the job only in `worker`).
 
 ## Roles
 

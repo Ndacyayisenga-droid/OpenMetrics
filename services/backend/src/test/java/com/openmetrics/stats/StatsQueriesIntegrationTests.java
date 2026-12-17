@@ -12,40 +12,33 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.unit.DataSize;
 
 /**
- * {@link StatsQueries} run by {@link StatsRepository} against ClickHouse in Testcontainers, on a small dataset whose
- * numbers are known: one visitor on two days, duplicate events, a bot, another environment, another site and a day
- * outside the range, in Europe/Berlin.
+ * {@link StatsQueries} run by {@link StatsRepository} against ClickHouse in Testcontainers, on the raw events of
+ * {@link StatsDataset}. The same numbers from the rollup: DailyRollupIntegrationTests.
  */
 @SpringBootTest
 class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
 
-    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
-
-    private static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
-            .withZone(ZoneOffset.UTC);
+    private static final ZoneId BERLIN = StatsDataset.BERLIN;
 
     @Autowired
     @ClickHouse
     private DataSource clickHouse;
 
     @Autowired
+    private StatsProperties limits;
+
     private StatsRepository stats;
 
     private ReadableSite site;
@@ -58,52 +51,12 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
 
     @BeforeEach
     void insertEvents() {
-        site = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId());
+        stats = StatsDataset.raw(clickHouse, limits);
         final LocalDate today = LocalDate.now(BERLIN);
         first = today.minusDays(2);
         second = today.minusDays(1);
         range = StatsRange.resolve("custom", first.toString(), second.toString(), BERLIN, Clock.systemUTC());
-        final UUID signup = UUID.randomUUID();
-        // visitor, date, local time, name, path, referrer, utm_source, country, device, browser, os, bot
-        insert(site.siteId(), "production", 1, first, "20:30", "pageview", "/pricing", "google.com", "", "DE",
-                "desktop", "Firefox", "Linux", false, UUID.randomUUID());
-        insert(site.siteId(), "production", 1, first, "23:30", "pageview", "/", "shop.example.com", "", "DE",
-                "desktop", "Firefox", "Linux", false, UUID.randomUUID());
-        final UUID pageview = UUID.randomUUID();
-        insert(site.siteId(), "production", 1, second, "09:10", "pageview", "/", "", "", "DE", "desktop", "Firefox",
-                "Linux", false, pageview);
-        insert(site.siteId(), "production", 2, second, "09:50", "pageview", "/pricing", "google.com", "newsletter",
-                "", "mobile", "Safari", "iOS", false, UUID.randomUUID());
-        // Stored twice, as after a retry the deduplication missed: counted once.
-        insert(site.siteId(), "production", 1, second, "09:10", "pageview", "/", "", "", "DE", "desktop", "Firefox",
-                "Linux", false, pageview);
-        insert(site.siteId(), "production", 2, second, "14:00", "signup", "/", "", "", "", "mobile", "Safari", "iOS",
-                false, signup);
-        insert(site.siteId(), "production", 2, second, "14:00", "signup", "/", "", "", "", "mobile", "Safari", "iOS",
-                false, signup);
-        // Never counted: a bot, another environment, another site, a date before the range.
-        insert(site.siteId(), "production", 3, second, "10:00", "pageview", "/", "", "", "US", "desktop", "Chrome",
-                "Linux", true, UUID.randomUUID());
-        insert(site.siteId(), "staging", 4, second, "10:00", "pageview", "/", "", "", "US", "desktop", "Chrome",
-                "Linux", false, UUID.randomUUID());
-        insert(UUID.randomUUID(), "production", 5, second, "10:00", "pageview", "/", "", "", "US", "desktop",
-                "Chrome", "Linux", false, UUID.randomUUID());
-        insert(site.siteId(), "production", 6, first.minusDays(1), "10:00", "pageview", "/", "", "", "US", "desktop",
-                "Chrome", "Linux", false, UUID.randomUUID());
-    }
-
-    private void insert(final UUID siteId, final String environment, final long visitor, final LocalDate date,
-            final String time, final String name, final String path, final String referrer, final String utmSource,
-            final String country, final String device, final String browser, final String os, final boolean bot,
-            final UUID eventId) {
-        final String at = UTC.format(date.atTime(LocalTime.parse(time)).atZone(BERLIN).toInstant());
-        new JdbcTemplate(clickHouse).update("""
-                INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name,
-                    visitor_id, hostname, pathname, referrer_host, utm_source, country_code, device_type, browser, os,
-                    is_bot, validation_status, ingest_version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'shop.example.com', ?, ?, ?, ?, ?, ?, ?, ?, 'unvalidated', 'test')
-                """, siteId.toString(), environment, date.toString(), at, at, eventId.toString(), name, visitor, path,
-                referrer, utmSource, country, device, browser, os, bot);
+        site = StatsDataset.insert(clickHouse, first, second);
     }
 
     @Test
@@ -194,7 +147,7 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
     @Test
     void shouldRefuseAQueryOverTheRowLimit() {
         // GIVEN
-        final StatsRepository limited = new StatsRepository(clickHouse,
+        final StatsRepository limited = StatsDataset.raw(clickHouse,
                 new StatsProperties(Duration.ofSeconds(5), 1, DataSize.ofGigabytes(1)));
 
         // WHEN / THEN
