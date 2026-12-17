@@ -1,0 +1,311 @@
+package com.openmetrics.stats;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ClickHouse;
+import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.sites.SiteAccess.ReadableSite;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@code stats/aggregate} and {@code stats/timeseries} end to end, on the events of {@link StatsDataset} for a site
+ * created through the API. The dates are 100 days back, which no test builds the rollup for, so they are read from the
+ * raw events.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class StatsApiIntegrationTests extends AbstractIntegrationTest {
+
+    private static final TestIdentityProvider IDP = new TestIdentityProvider();
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @DynamicPropertySource
+    static void identityProvider(final DynamicPropertyRegistry registry) {
+        registry.add("openmetrics.identity.issuer", () -> TestIdentityProvider.ISSUER);
+        registry.add("openmetrics.identity.audience", () -> TestIdentityProvider.AUDIENCE);
+        registry.add("openmetrics.identity.jwk-set-uri", () -> IDP.url() + "/jwks");
+        registry.add("openmetrics.identity.userinfo-uri", () -> IDP.url() + "/userinfo");
+    }
+
+    private final LocalDate first = LocalDate.now(StatsDataset.BERLIN).minusDays(100);
+
+    private final LocalDate second = first.plusDays(1);
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    @ClickHouse
+    private DataSource clickHouse;
+
+    private final List<UUID> sites = new ArrayList<>();
+
+    private String user;
+
+    private ReadableSite site;
+
+    @BeforeEach
+    void signUpWithASiteAndItsEvents() throws IOException, InterruptedException {
+        user = signedUp();
+        site = site(user);
+        StatsDataset.insert(clickHouse, site, first, second);
+    }
+
+    @AfterEach
+    void deleteUsersAndTheirData() {
+        for (final UUID id : sites) {
+            new JdbcTemplate(clickHouse).update("DELETE FROM events WHERE site_id = ?", id.toString());
+        }
+        final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
+                TestIdentityProvider.ISSUER);
+        for (final UUID id : users) {
+            jdbc.update("""
+                    DELETE FROM organizations WHERE id IN (SELECT organization_id FROM memberships WHERE user_id = ?)
+                    """, id);
+        }
+        jdbc.update("DELETE FROM users WHERE idp_issuer = ?", TestIdentityProvider.ISSUER);
+    }
+
+    private static String signedUp() {
+        final String subject = "user-" + UUID.randomUUID();
+        IDP.userinfo(subject, Map.of("sub", subject, "email", subject + "@example.com", "email_verified", true,
+                "name", "Ada Lovelace"));
+        return IDP.token(subject);
+    }
+
+    private ReadableSite site(final String token) throws IOException, InterruptedException {
+        final String organization = json(get("/api/v1/organizations", token)).get("data").get(0).get("id").asString();
+        final HttpRequest request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/v1/organizations/" + organization + "/sites"))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("name", "Shop",
+                        "timezone", "Europe/Berlin", "hostnames", List.of("shop.example.com")))))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            final UUID id = UUID.fromString(
+                    json(client.send(request, HttpResponse.BodyHandlers.ofString())).get("id").asString());
+            sites.add(id);
+            return new ReadableSite(UUID.fromString(organization), id, "Europe/Berlin");
+        }
+    }
+
+    private HttpResponse<String> get(final String path, final String token) throws IOException, InterruptedException {
+        final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .GET()
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private HttpResponse<String> stats(final String operation, final String query)
+            throws IOException, InterruptedException {
+        return get("/api/v1/sites/" + site.siteId() + "/stats/" + operation + "?" + query, user);
+    }
+
+    private JsonNode ok(final String operation, final String query) throws IOException, InterruptedException {
+        final HttpResponse<String> response = stats(operation, query);
+        assertThat(response.statusCode()).as("status code of %s", response.body()).isEqualTo(200);
+        return json(response);
+    }
+
+    private String custom(final LocalDate from, final LocalDate to) {
+        return "range=custom&from=" + from + "&to=" + to;
+    }
+
+    private static JsonNode json(final HttpResponse<String> response) {
+        return JSON.readTree(response.body());
+    }
+
+    private static boolean absent(final JsonNode node, final String field) {
+        return node.path(field).isMissingNode() || node.path(field).isNull();
+    }
+
+    @Test
+    void shouldAggregateTheRange() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode aggregate = ok("aggregate", custom(first, second));
+
+        // THEN
+        assertThat(aggregate.get("site_id").asString()).as("site").isEqualTo(site.siteId().toString());
+        assertThat(aggregate.get("environment").asString()).as("environment").isEqualTo("production");
+        final JsonNode range = aggregate.get("range");
+        assertThat(List.of(range.get("preset").asString(), range.get("from").asString(), range.get("to").asString(),
+                range.get("timezone").asString(), range.get("days").asInt()))
+                .as("resolved range")
+                .containsExactly("custom", first.toString(), second.toString(), "Europe/Berlin", 2);
+        final JsonNode results = aggregate.get("results");
+        assertThat(results.get("pageviews").get("value").asLong()).as("pageviews").isEqualTo(4);
+        assertThat(results.get("visitors").get("value").asLong()).as("visitors: daily uniques summed").isEqualTo(3);
+        assertThat(results.get("average_daily_visitors").get("value").decimalValue())
+                .as("average daily visitors").isEqualByComparingTo(new BigDecimal("1.5"));
+        assertThat(results.get("custom_events").get("value").asLong()).as("custom events").isEqualTo(1);
+    }
+
+    @Test
+    void shouldReturnOnlyTheRequestedMetrics() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode results = ok("aggregate", custom(first, second) + "&metrics=visitors,custom_events")
+                .get("results");
+
+        // THEN
+        assertThat(results.get("visitors").get("value").asLong()).as("visitors").isEqualTo(3);
+        assertThat(results.get("custom_events").get("value").asLong()).as("custom events").isEqualTo(1);
+        assertThat(absent(results, "pageviews")).as("pageviews absent").isTrue();
+        assertThat(absent(results, "average_daily_visitors")).as("average absent").isTrue();
+    }
+
+    @Test
+    void shouldDefaultToTheLast30DaysInTheSiteTimezone() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode range = ok("aggregate", "").get("range");
+
+        // THEN
+        final LocalDate today = LocalDate.now(StatsDataset.BERLIN);
+        assertThat(List.of(range.get("preset").asString(), range.get("from").asString(), range.get("to").asString()))
+                .as("default range").containsExactly("30d", today.minusDays(29).toString(), today.toString());
+    }
+
+    @Test
+    void shouldFillDaysWithoutEventsWithZeros() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode timeseries = ok("timeseries", custom(first, second.plusDays(1)));
+
+        // THEN
+        assertThat(timeseries.get("interval").asString()).as("interval").isEqualTo("day");
+        final List<String> points = new ArrayList<>();
+        for (final JsonNode point : timeseries.get("points")) {
+            points.add(OffsetDateTime.parse(point.get("start").asString()).toLocalDate() + " "
+                    + point.get("pageviews").asLong() + "/" + point.get("visitors").asLong() + "/"
+                    + point.get("custom_events").asLong());
+        }
+        assertThat(points).as("date pageviews/visitors/custom events").containsExactly(first + " 2/1/0",
+                second + " 2/2/1", second.plusDays(1) + " 0/0/0");
+    }
+
+    @Test
+    void shouldReturnEveryHourOfTheDayWithTheSiteOffset() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode points = ok("timeseries", custom(first, first) + "&interval=hour&metrics=pageviews")
+                .get("points");
+
+        // THEN
+        assertThat(points).as("hours").hasSize(24);
+        final OffsetDateTime start = OffsetDateTime.parse(points.get(0).get("start").asString());
+        assertThat(start).as("first hour").isEqualTo(first.atStartOfDay(StatsDataset.BERLIN).toOffsetDateTime());
+        final List<Long> pageviews = new ArrayList<>();
+        for (final JsonNode point : points) {
+            pageviews.add(point.get("pageviews").asLong());
+            assertThat(absent(point, "visitors")).as("visitors absent").isTrue();
+        }
+        assertThat(pageviews.get(20)).as("pageviews 20:00").isEqualTo(1);
+        assertThat(pageviews.get(23)).as("pageviews 23:00").isEqualTo(1);
+        assertThat(pageviews.stream().mapToLong(Long::longValue).sum()).as("pageviews of the day").isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            aggregate  | range=week                            | #/query/range    | invalid_format
+            aggregate  | range=7d&from=2026-01-01              | #/query/from     | out_of_range
+            aggregate  | range=custom                          | #/query/from     | required
+            aggregate  | metrics=bounces                       | #/query/metrics  | invalid_format
+            timeseries | range=30d&interval=hour               | #/query/interval | out_of_range
+            timeseries | interval=minute                       | #/query/interval | invalid_format
+            timeseries | metrics=average_daily_visitors        | #/query/metrics  | invalid_format
+            """)
+    void shouldRejectAnInvalidQuery(final String operation, final String query, final String pointer,
+            final String code) throws IOException, InterruptedException {
+        // WHEN
+        final HttpResponse<String> response = stats(operation, query);
+
+        // THEN
+        assertThat(response.statusCode()).as("status code of %s", response.body()).isEqualTo(422);
+        final JsonNode problem = json(response);
+        assertThat(problem.get("code").asString()).as("code").isEqualTo("validation_failed");
+        assertThat(List.of(problem.get("errors").get(0).get("pointer").asString(),
+                problem.get("errors").get(0).get("code").asString())).as("field error").containsExactly(pointer, code);
+    }
+
+    @Test
+    void shouldRejectAMalformedSiteId() throws IOException, InterruptedException {
+        // WHEN
+        final HttpResponse<String> response = get("/api/v1/sites/not-a-uuid/stats/aggregate", user);
+
+        // THEN
+        assertThat(response.statusCode()).as("status code").isEqualTo(400);
+        assertThat(json(response).get("code").asString()).as("code").isEqualTo("bad_request");
+    }
+
+    @Test
+    void shouldNotFindAnotherEnvironment() throws IOException, InterruptedException {
+        // WHEN
+        final HttpResponse<String> response = stats("aggregate", "environment=staging");
+
+        // THEN
+        assertThat(response.statusCode()).as("status code").isEqualTo(404);
+        assertThat(json(response).get("code").asString()).as("code").isEqualTo("not_found");
+    }
+
+    @Test
+    void shouldNotFindTheSiteOfAnotherOrganization() throws IOException, InterruptedException {
+        // GIVEN
+        final ReadableSite other = site(signedUp());
+
+        // WHEN
+        final HttpResponse<String> response = get("/api/v1/sites/" + other.siteId() + "/stats/aggregate", user);
+
+        // THEN
+        assertThat(response.statusCode()).as("status code").isEqualTo(404);
+    }
+
+    @Test
+    void shouldCacheResultsPerSiteAndQuery() throws IOException, InterruptedException {
+        // GIVEN
+        final String query = custom(first, second) + "&metrics=pageviews";
+        assertThat(ok("aggregate", query).get("results").get("pageviews").get("value").asLong()).as("before")
+                .isEqualTo(4);
+        StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", 9, first, "12:00",
+                "pageview", "/", "", "", "", "desktop", "Firefox", "Linux", false, UUID.randomUUID());
+
+        // WHEN
+        final long cached = ok("aggregate", query).get("results").get("pageviews").get("value").asLong();
+        final long otherQuery = ok("aggregate", custom(first, second) + "&metrics=pageviews,visitors").get("results")
+                .get("pageviews").get("value").asLong();
+
+        // THEN
+        assertThat(cached).as("same query within the cache time").isEqualTo(4);
+        assertThat(otherQuery).as("other metrics").isEqualTo(5);
+    }
+}

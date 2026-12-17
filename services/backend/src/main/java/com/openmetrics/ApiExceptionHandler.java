@@ -8,8 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -20,6 +22,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * arrive as {@link ConstraintViolationException}; without this handler they would be answered with
  * {@code 500}. Their {@code errors} array is not filled yet; rules checked by the modules
  * ({@link ValidationFailedException}) list each invalid field.
+ *
+ * <p>A query parameter that cannot be converted to its type, such as an unknown {@code range}, is answered with
+ * {@code validation_failed} and the parameter in {@code errors}; any other parameter (a malformed path ID) with
+ * {@code bad_request}. The value is never repeated.
  *
  * <p>A path that no endpoint serves is answered with {@code unknown_endpoint} instead of Spring's default error
  * body. It differs from {@code not_found}, so clients can tell a missing endpoint from a missing resource.
@@ -45,6 +51,16 @@ class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ProblemDetail> typeMismatch(final MethodArgumentTypeMismatchException exception) {
+        if (exception.getParameter().hasParameterAnnotation(RequestParam.class)) {
+            return fieldsInvalid(new ValidationFailedException(new FieldError("#/query/" + exception.getName(),
+                    FieldError.INVALID_FORMAT, exception.getName() + " has a value that is not allowed.")));
+        }
+        return problem(HttpStatus.BAD_REQUEST, "bad_request", "Request is malformed",
+                exception.getName() + " has an invalid format.");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
