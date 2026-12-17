@@ -35,9 +35,12 @@ import tools.jackson.databind.json.JsonMapper;
  * tracking-protocol.schema.json). Runs in the roles {@code all} and {@code ingest}.
  *
  * <p>Checks the request as a whole, cheapest first, and answers every refusal with problem details and a request
- * code from contracts/reason-codes.yaml: a full bulkhead ({@code 503 service_unavailable}), no tracking key
+ * code from contracts/reason-codes.yaml: too many requests from the client ({@code 429 rate_limited}; the client
+ * address comes from {@link ClientAddresses}), a full bulkhead ({@code 503 service_unavailable}), no tracking key
  * ({@code 401 missing_key}), the content type ({@code 415}), a key that does not work ({@code 401 invalid_key};
- * resolved through the {@link TrackingKeyCache}, {@code 503 service_unavailable} if that fails), an {@code Origin}
+ * resolved through the {@link TrackingKeyCache}, {@code 503 service_unavailable} if that fails), too many requests
+ * for the key ({@code 429 rate_limited}; both limits from the {@link RateLimiter}, answered with {@code Retry-After}
+ * and {@code RateLimit-*} headers), an {@code Origin}
  * or {@code Referer} that is not an allowed hostname of the key's site ({@code 403 origin_not_allowed}), the body
  * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
  * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
@@ -50,7 +53,6 @@ import tools.jackson.databind.json.JsonMapper;
  * beacon from a page with {@code Referrer-Policy: no-referrer}), has nothing to compare: only its events' URLs are
  * checked. These headers stop casual misuse from other websites; scripts can forge them (section 7.7).
  *
- * <p>Not checked yet: rate limits (#49).
  */
 @RestController
 class TrackingController {
@@ -63,12 +65,25 @@ class TrackingController {
     /** Every path of the Tracking API. */
     static final String PATH_PATTERN = "/t/v1/**";
 
+    /** Requests allowed per window (contracts/openapi.yaml, {@code RateLimit-Limit}). */
+    static final String RATE_LIMIT_LIMIT = "RateLimit-Limit";
+
+    /** Requests left in the current window. */
+    static final String RATE_LIMIT_REMAINING = "RateLimit-Remaining";
+
+    /** Seconds until the window ends. */
+    static final String RATE_LIMIT_RESET = "RateLimit-Reset";
+
     /** At most this many events per request (tracking protocol, {@code batch_max_events}). */
     static final int MAX_EVENTS = 100;
 
     private final EventWriter writer;
 
     private final TrackingKeyCache keys;
+
+    private final RateLimiter limits;
+
+    private final ClientAddresses clients;
 
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
     private final ObjectReader json;
@@ -77,10 +92,12 @@ class TrackingController {
 
     private final Semaphore bulkhead;
 
-    TrackingController(final EventWriter writer, final TrackingKeyCache keys, final JsonMapper json,
-            final IngestProperties properties) {
+    TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
+            final ClientAddresses clients, final JsonMapper json, final IngestProperties properties) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
+        this.limits = Objects.requireNonNull(limits, "limits must not be null");
+        this.clients = Objects.requireNonNull(clients, "clients must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
@@ -92,6 +109,11 @@ class TrackingController {
             @RequestParam(name = "key", required = false) final @Nullable String queryKey,
             @RequestHeader(name = IngestSecurityConfiguration.KEY_HEADER, required = false)
             final @Nullable String headerKey) throws IOException {
+        // Before the bulkhead, so that one client cannot take every slot.
+        final RateLimiter.Decision client = limits.client(clients.of(request));
+        if (!client.allowed()) {
+            return rateLimited(client, "Too many tracking requests from this client.");
+        }
         if (!bulkhead.tryAcquire()) {
             return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
                     "Too many tracking requests are being handled. Retry after the Retry-After header.");
@@ -125,6 +147,10 @@ class TrackingController {
             return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
                     "The key is unknown, was rotated or belongs to a deleted site. Copy the current key from the "
                             + "site settings.");
+        }
+        final RateLimiter.Decision perKey = limits.key(key);
+        if (!perKey.allowed()) {
+            return rateLimited(perKey, "Too many tracking requests for this tracking key.");
         }
         final ResolvedTrackingKey site = resolved.get();
         final @Nullable String origin = origin(request);
@@ -238,6 +264,18 @@ class TrackingController {
 
     private static boolean isBlank(final @Nullable String value) {
         return value == null || value.isBlank();
+    }
+
+    private static ResponseEntity<ProblemDetail> rateLimited(final RateLimiter.Decision decision, final String what) {
+        final String seconds = Long.toString(decision.resetSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .header(HttpHeaders.RETRY_AFTER, seconds)
+                .header(RATE_LIMIT_LIMIT, Integer.toString(decision.limit()))
+                .header(RATE_LIMIT_REMAINING, Integer.toString(decision.remaining()))
+                .header(RATE_LIMIT_RESET, seconds)
+                .body(Problems.of(HttpStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests",
+                        what + " Retry after the Retry-After header."));
     }
 
     private ResponseEntity<ProblemDetail> problem(

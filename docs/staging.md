@@ -23,6 +23,8 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 
 Coolify's Traefik proxy terminates TLS (Let's Encrypt) and routes each domain to its service. No container publishes a port: each public service names its port with `expose`, because Coolify routes to the first exposed port.
 
+Traefik connects to the backend from the application's Docker network, so the backend trusts `X-Forwarded-For` from private addresses (`TRUSTED_PROXIES`) and takes the visitor's address from it for the tracking rate limits. Nothing in front of Traefik (no CDN) rewrites the address; if one is added, add its ranges too.
+
 ## How the services find each other
 
 1. `zitadel-api` initializes Zitadel on its first start and writes two tokens to the `zitadel-bootstrap` volume: one for the login UI and one for the setup user.
@@ -46,6 +48,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `CLICKHOUSE_USERNAME`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud login |
 | `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
 | `WEB_DOMAIN`, `AUTH_DOMAIN` | Optional; default to `staging.open-metrics.com` and `auth.staging.open-metrics.com` |
+| `TRUSTED_PROXIES` | Optional; the address ranges whose `X-Forwarded-For` the backend trusts. Defaults to the private ranges (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`), where Traefik connects from |
 
 The maintainer keeps a copy of all staging credentials outside Git. Ask them for access instead of sharing values in issues or chat.
 

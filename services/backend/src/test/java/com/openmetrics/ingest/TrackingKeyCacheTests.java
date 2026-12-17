@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.util.unit.DataSize;
 
 /**
  * {@link TrackingKeyCache}: lookups are cached for the configured lifetime, both working keys and keys that do not
@@ -55,9 +54,8 @@ class TrackingKeyCacheTests {
 
     private final Lookup lookup = new Lookup();
 
-    private final TrackingKeyCache cache = new TrackingKeyCache(lookup::resolve, new IngestProperties(
-            DataSize.ofKilobytes(32), 1, Duration.ofSeconds(1), Duration.ofDays(1), Duration.ofMinutes(1), 100),
-            (Ticker) nanos::get);
+    private final TrackingKeyCache cache = new TrackingKeyCache(lookup::resolve,
+            TestIngestProperties.of("key-cache-ttl", "1m"), (Ticker) nanos::get);
 
     private void advance(final Duration duration) {
         nanos.addAndGet(duration.toNanos());

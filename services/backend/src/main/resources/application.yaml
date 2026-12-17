@@ -34,6 +34,14 @@ openmetrics:
     # Tracking keys are resolved through a cache: a rotated or deleted key stops working within key-cache-ttl.
     key-cache-ttl: 1m
     key-cache-max-size: 10000
+    # Reverse proxies whose X-Forwarded-For is trusted (CIDR list, OPENMETRICS_INGEST_TRUSTED_PROXIES). Empty: the
+    # connection address is the client. Behind a proxy, set it, or every visitor shares the proxy's rate limit.
+    trusted-proxies: []
+    # In-memory rate limits per client address and per tracking key, in fixed windows.
+    rate-limit-window: 10s
+    rate-limit-per-client: 50
+    rate-limit-per-key: 1000
+    rate-limit-max-entries: 100000
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as
