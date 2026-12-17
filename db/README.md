@@ -24,6 +24,8 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 | `audit_log` | Append-only audit records: actor, dotted action, target, JSON details without personal data | V7 |
 | `observed_properties` | Property paths and types seen per environment and event name, with first and last seen (ADR 009) | V8 |
 | `idempotency_keys` | `Idempotency-Key` per user for Management API writes: a hash of the request and the stored response; expires after 24 hours, deleted with the user | V10 |
+| `shedlock` | Locks of the scheduled tasks (ShedLock, ADR 012): one row per task with `lock_until`, so one instance runs a task at a time | V11 |
+| `observed_event_names` | Event names seen per environment, with first and last seen; with `observed_properties` the catalogue the per-site limits count | V12 |
 
 Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. Tables that must outlive the data they describe (`usage_daily`, `deletion_requests`, `audit_log`) hold plain IDs instead of foreign keys. `CoreSchemaIntegrationTests` and `SupportingSchemaIntegrationTests` insert and read every table and check its constraints.
 

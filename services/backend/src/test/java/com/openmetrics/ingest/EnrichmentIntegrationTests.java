@@ -13,18 +13,17 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * Enrichment over HTTP (docs/ARCHITECTURE.md, sections 7.3 and 8.2): what reaches the {@link EventWriter} for a
@@ -42,48 +41,33 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
     private static final String CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-    /** Keeps what the endpoint writes instead of discarding it. */
-    @TestConfiguration
-    static class RecordingWriterConfiguration {
-
-        @Bean
-        @Primary
-        RecordingWriter recordingWriter() {
-            return new RecordingWriter();
-        }
-    }
-
-    /** The events written, in order. */
-    static final class RecordingWriter implements EventWriter {
-
-        private final List<EnrichedEvent> events = new CopyOnWriteArrayList<>();
-
-        @Override
-        public void write(final EventSource source, final List<EnrichedEvent> written) {
-            events.addAll(written);
-        }
-    }
-
     @LocalServerPort
     private int port;
 
     @Autowired
     private JdbcTemplate jdbc;
 
-    @Autowired
-    private RecordingWriter writer;
+    /** The real writer, watched: what reaches it is also stored in ClickHouse. */
+    @MockitoSpyBean
+    private ClickHouseEventWriter writer;
 
     private TestSite site;
 
     @BeforeEach
     void createSite() {
         site = TestSite.create(jdbc, "shop.example.com");
-        writer.events.clear();
     }
 
     @AfterEach
     void deleteSite() {
         site.delete(jdbc);
+    }
+
+    /** The events written in this test, in order. */
+    private List<EnrichedEvent> written() {
+        final ArgumentCaptor<List<EnrichedEvent>> events = ArgumentCaptor.captor();
+        Mockito.verify(writer, Mockito.atLeast(0)).write(Mockito.any(), events.capture());
+        return events.getAllValues().stream().flatMap(List::stream).toList();
     }
 
     private HttpResponse<String> send(final String body, final String userAgent)
@@ -121,8 +105,8 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
 
         // THEN
         assertThat(response.statusCode()).as(response.body()).isEqualTo(202);
-        assertThat(writer.events).hasSize(1);
-        final EnrichedEvent event = writer.events.getFirst();
+        assertThat(written()).hasSize(1);
+        final EnrichedEvent event = written().getFirst();
         assertThat(event.page()).isEqualTo(new PageUrls.Page("shop.example.com", "/pricing",
                 new PageUrls.Utm("newsletter", "email", "", "", "")));
         assertThat(event.referrer()).isEqualTo(new PageUrls.Referrer("www.google.com", "/search"));
@@ -149,7 +133,7 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
 
         // THEN
         assertThat(response.statusCode()).as(response.body()).isEqualTo(202);
-        assertThat(writer.events).singleElement().satisfies(event -> {
+        assertThat(written()).singleElement().satisfies(event -> {
             assertThat(event.agent().bot()).as("bot").isTrue();
             assertThat(event.channel()).isEqualTo("direct");
         });
@@ -164,12 +148,12 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
         send(pageview(4), CHROME + " Edg/131.0.0.0", "81.2.69.142");
 
         // THEN
-        assertThat(writer.events).hasSize(4);
-        final List<Long> visitors = writer.events.stream().map(EnrichedEvent::visitorId).toList();
+        assertThat(written()).hasSize(4);
+        final List<Long> visitors = written().stream().map(EnrichedEvent::visitorId).toList();
         assertThat(visitors.get(1)).as("the same client").isEqualTo(visitors.get(0));
         assertThat(visitors.get(2)).as("another address").isNotEqualTo(visitors.get(0));
         assertThat(visitors.get(3)).as("another user agent").isNotEqualTo(visitors.get(0));
-        final LocalDate localDate = writer.events.getFirst().localDate();
+        final LocalDate localDate = written().getFirst().localDate();
         assertThat(jdbc.queryForList("SELECT local_date FROM daily_salts WHERE site_id = ?", LocalDate.class,
                 site.site())).as("one salt for the site's local date").containsExactly(localDate);
     }

@@ -14,6 +14,12 @@ spring:
 
 server:
   port: 8080
+  tomcat:
+    # The access log is off (Spring Boot's default). Turned on, it has no client address (docs/ARCHITECTURE.md
+    # section 15.2) and skips the tracking endpoint, whose requests IngestConfiguration marks.
+    accesslog:
+      pattern: '%t %m %U %s %b %D'
+      condition-unless: openmetrics.no-access-log
 
 # Backend settings (OpenMetricsProperties). The role can also be set with OPENMETRICS_ROLE.
 openmetrics:
@@ -24,6 +30,8 @@ openmetrics:
     url: jdbc:clickhouse://localhost:8123/openmetrics
     username: openmetrics
     password: openmetrics
+    # Wait for a connection and an answer at most this long (OPENMETRICS_CLICKHOUSE_TIMEOUT).
+    timeout: 10s
   # The tracking endpoint /t/v1 (IngestProperties): request limits and the bulkhead that keeps ingestion from
   # taking every server thread. Override with OPENMETRICS_INGEST_BROWSER_BODY_MAX_SIZE, ...
   ingest:

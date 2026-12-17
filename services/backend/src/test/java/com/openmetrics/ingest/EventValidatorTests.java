@@ -341,6 +341,22 @@ class EventValidatorTests {
         }
 
         @Test
+        void shouldRecordTheCatalogueTypeOfEveryPath() {
+            // WHEN
+            final ValidatedEvent.Properties properties = accepted(withProperties("""
+                    {"s":"x","i":3,"whole":3.0,"d":2.5,"b":true,"n":null,"ss":["a"],"is":[1,2],"ds":[1,2.5,3],
+                     "bs":[false],"e":[],"o":{"i":-1}}""")).properties();
+
+            // THEN: 3.0 is an integer, as the validator's range check counts it
+            assertThat(properties.types()).isEqualTo(Map.ofEntries(Map.entry("s", "string"), Map.entry("i", "integer"),
+                    Map.entry("whole", "integer"), Map.entry("d", "decimal"), Map.entry("b", "boolean"),
+                    Map.entry("n", "null"), Map.entry("ss", "string[]"), Map.entry("is", "integer[]"),
+                    Map.entry("ds", "decimal[]"), Map.entry("bs", "boolean[]"), Map.entry("e", "string[]"),
+                    Map.entry("o.i", "integer")));
+            assertThat(properties.types()).as("one type per path").hasSize(properties.size());
+        }
+
+        @Test
         void shouldKeepNumbersOfArraysAsTheirExactText() {
             assertThat(accepted(withProperties("{\"n\":[1,2.50,-9223372036854775808,1E+2]}")).properties().arrays())
                     .isEqualTo(Map.of("n", List.of("1", "2.50", "-9223372036854775808", "100")));

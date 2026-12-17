@@ -1,9 +1,11 @@
 package com.openmetrics.privacy;
 
+import com.openmetrics.Jobs;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -12,7 +14,6 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -20,42 +21,38 @@ import org.springframework.stereotype.Component;
 /**
  * Deletes visitor-hashing salts (docs/ARCHITECTURE.md sections 6.1 and 9.3): each site keeps the salts of its current
  * and previous local date only, so a stored {@code visitor_id} cannot be recomputed after two days. Runs in the
- * worker role every {@code openmetrics.privacy.salt-cleanup-interval}, starting that long after startup.
- *
- * <p>Deleting is idempotent, so several instances running it at once do no harm; #56 moves it onto scheduled tasks
- * with a database lock.
+ * worker role every {@code openmetrics.privacy.salt-cleanup-interval}, starting that long after startup, as the job
+ * {@value #JOB} ({@link Jobs}: one instance at a time).
  */
 @Component
 @OnlyInRoles(Role.WORKER)
 class SaltCleanup {
 
+    static final String JOB = "salt-cleanup";
+
     private static final Logger LOG = LoggerFactory.getLogger(SaltCleanup.class);
 
     private final JdbcTemplate jdbc;
 
+    private final Jobs jobs;
+
     private final Clock clock;
 
     @Autowired
-    SaltCleanup(final JdbcTemplate jdbc) {
-        this(jdbc, Clock.systemUTC());
+    SaltCleanup(final JdbcTemplate jdbc, final Jobs jobs) {
+        this(jdbc, jobs, Clock.systemUTC());
     }
 
-    SaltCleanup(final JdbcTemplate jdbc, final Clock clock) {
+    SaltCleanup(final JdbcTemplate jdbc, final Jobs jobs, final Clock clock) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
+        this.jobs = Objects.requireNonNull(jobs, "jobs must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     @Scheduled(fixedDelayString = "${openmetrics.privacy.salt-cleanup-interval:15m}",
             initialDelayString = "${openmetrics.privacy.salt-cleanup-interval:15m}")
     void run() {
-        try {
-            final int deleted = deleteExpired();
-            if (deleted > 0) {
-                LOG.info("Deleted {} expired visitor salts", deleted);
-            }
-        } catch (final DataAccessException exception) {
-            LOG.warn("Expired visitor salts could not be deleted; retrying at the next run", exception);
-        }
+        jobs.run(JOB, Duration.ofMinutes(10), () -> LOG.info("Deleted {} expired visitor salts", deleteExpired()));
     }
 
     /**

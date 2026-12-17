@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Arrays;
 import java.util.List;
 import javax.sql.DataSource;
@@ -70,6 +72,16 @@ class RoleWiringTests {
         @Bean
         PlatformTransactionManager transactionManager(final SimpleDriverDataSource dataSource) {
             return new DataSourceTransactionManager(dataSource);
+        }
+
+        @Bean
+        MeterRegistry meterRegistry() {
+            return new SimpleMeterRegistry();
+        }
+
+        @Bean
+        Jobs jobs(final JdbcTemplate jdbc, final MeterRegistry meters) {
+            return new Jobs(jdbc, meters);
         }
 
         @Bean
