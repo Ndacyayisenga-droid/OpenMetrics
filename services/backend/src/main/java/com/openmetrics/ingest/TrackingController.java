@@ -5,6 +5,7 @@ import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,9 +46,10 @@ import tools.jackson.databind.json.JsonMapper;
  * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
  * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
  * ({@link EventValidator}, then the hostname of its {@code url}: {@code hostname_not_allowed}): the valid ones are
- * passed to the {@link EventWriter} with the site and environment of the key, and the answer is {@code 202} with
- * {@code accepted}, the {@code rejected} events by index with their reason codes, and {@code warnings}. If no event
- * is valid, nothing is written and the answer is {@code 422 events_rejected} with the same list.
+ * enriched ({@link EventEnricher}) and passed to the {@link EventWriter} with the site and environment of the key,
+ * and the answer is {@code 202} with {@code accepted}, the {@code rejected} events by index with their reason codes,
+ * and {@code warnings}. If no event is valid, nothing is written and the answer is {@code 422 events_rejected} with
+ * the same list.
  *
  * <p>A request without {@code Origin} and {@code Referer}, or with {@code Origin: null} and no {@code Referer} (a
  * beacon from a page with {@code Referrer-Policy: no-referrer}), has nothing to compare: only its events' URLs are
@@ -85,6 +87,8 @@ class TrackingController {
 
     private final ClientAddresses clients;
 
+    private final EventEnricher enricher;
+
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
     private final ObjectReader json;
 
@@ -93,11 +97,13 @@ class TrackingController {
     private final Semaphore bulkhead;
 
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
-            final ClientAddresses clients, final JsonMapper json, final IngestProperties properties) {
+            final ClientAddresses clients, final EventEnricher enricher, final JsonMapper json,
+            final IngestProperties properties) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
         this.clients = Objects.requireNonNull(clients, "clients must not be null");
+        this.enricher = Objects.requireNonNull(enricher, "enricher must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
@@ -110,22 +116,24 @@ class TrackingController {
             @RequestHeader(name = IngestSecurityConfiguration.KEY_HEADER, required = false)
             final @Nullable String headerKey) throws IOException {
         // Before the bulkhead, so that one client cannot take every slot.
-        final RateLimiter.Decision client = limits.client(clients.of(request));
-        if (!client.allowed()) {
-            return rateLimited(client, "Too many tracking requests from this client.");
+        final InetAddress client = clients.of(request);
+        final RateLimiter.Decision clientLimit = limits.client(client);
+        if (!clientLimit.allowed()) {
+            return rateLimited(clientLimit, "Too many tracking requests from this client.");
         }
         if (!bulkhead.tryAcquire()) {
             return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
                     "Too many tracking requests are being handled. Retry after the Retry-After header.");
         }
         try {
-            return handle(request, isBlank(queryKey) ? headerKey : queryKey);
+            return handle(request, isBlank(queryKey) ? headerKey : queryKey, client);
         } finally {
             bulkhead.release();
         }
     }
 
-    private ResponseEntity<?> handle(final HttpServletRequest request, final @Nullable String key) throws IOException {
+    private ResponseEntity<?> handle(final HttpServletRequest request, final @Nullable String key,
+            final InetAddress client) throws IOException {
         final Instant receivedAt = Instant.now();
         if (isBlank(key)) {
             return problem(HttpStatus.UNAUTHORIZED, "missing_key", "Tracking key is missing",
@@ -217,7 +225,8 @@ class TrackingController {
                     .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                     .body(problem);
         }
-        writer.write(EventSource.of(site), List.copyOf(accepted));
+        writer.write(EventSource.of(site),
+                enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), accepted));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));

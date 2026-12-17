@@ -38,27 +38,29 @@ class IngestPropertiesTests {
         assertThat(properties.rateLimitPerClient()).as("per client").isEqualTo(50);
         assertThat(properties.rateLimitPerKey()).as("per key").isEqualTo(1000);
         assertThat(properties.rateLimitMaxEntries()).as("tracked clients and keys").isEqualTo(100_000);
+        assertThat(properties.geoipDatabase()).as("GeoIP database").isEmpty();
     }
 
     @Test
     void shouldBindEverySetting() {
         // WHEN
-        final IngestProperties properties = bind(Map.of(
-                "openmetrics.ingest.browser-body-max-size", "16KB",
-                "openmetrics.ingest.max-concurrent-requests", "8",
-                "openmetrics.ingest.retry-after", "5s",
-                "openmetrics.ingest.cors-max-age", "10m",
-                "openmetrics.ingest.key-cache-ttl", "30s",
-                "openmetrics.ingest.key-cache-max-size", "500",
-                "openmetrics.ingest.trusted-proxies", "10.0.0.0/8, fc00::/7",
-                "openmetrics.ingest.rate-limit-window", "1m",
-                "openmetrics.ingest.rate-limit-per-client", "20",
-                "openmetrics.ingest.rate-limit-per-key", "200"));
+        final IngestProperties properties = bind(Map.ofEntries(
+                Map.entry("openmetrics.ingest.browser-body-max-size", "16KB"),
+                Map.entry("openmetrics.ingest.max-concurrent-requests", "8"),
+                Map.entry("openmetrics.ingest.retry-after", "5s"),
+                Map.entry("openmetrics.ingest.cors-max-age", "10m"),
+                Map.entry("openmetrics.ingest.key-cache-ttl", "30s"),
+                Map.entry("openmetrics.ingest.key-cache-max-size", "500"),
+                Map.entry("openmetrics.ingest.trusted-proxies", "10.0.0.0/8, fc00::/7"),
+                Map.entry("openmetrics.ingest.rate-limit-window", "1m"),
+                Map.entry("openmetrics.ingest.rate-limit-per-client", "20"),
+                Map.entry("openmetrics.ingest.rate-limit-per-key", "200"),
+                Map.entry("openmetrics.ingest.geoip-database", "/app/geoip/dbip-country-lite.mmdb")));
 
         // THEN
         assertThat(properties).isEqualTo(new IngestProperties(DataSize.ofKilobytes(16), 8, Duration.ofSeconds(5),
                 Duration.ofMinutes(10), Duration.ofSeconds(30), 500, List.of("10.0.0.0/8", "fc00::/7"),
-                Duration.ofMinutes(1), 20, 200, 100_000));
+                Duration.ofMinutes(1), 20, 200, 100_000, "/app/geoip/dbip-country-lite.mmdb"));
     }
 
     @ParameterizedTest

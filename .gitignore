@@ -50,3 +50,6 @@ next-env.d.ts
 
 # maven
 target/
+
+# GeoIP database for local runs (pnpm geoip:download)
+services/backend/geoip/

@@ -1,0 +1,33 @@
+package com.openmetrics.ingest;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * An accepted event with what ingest derived for it (docs/ARCHITECTURE.md, section 8.2): the columns of the
+ * {@code events} table apart from the visitor hash (#51). Text that is not known is an empty string.
+ *
+ * @param event the validated event
+ * @param localDate the site-local date at receive time
+ * @param timestamp the event time: the receive time for browser events
+ * @param page the page URL's hostname, path and campaign parameters
+ * @param referrer the referrer's host and path
+ * @param channel how the visitor arrived ({@link Channels})
+ * @param countryCode the ISO 3166-1 alpha-2 country of the client address
+ * @param agent the browser, operating system, device type and whether the client is a bot
+ */
+record EnrichedEvent(ValidatedEvent event, LocalDate localDate, Instant timestamp, PageUrls.Page page,
+        PageUrls.Referrer referrer, String channel, String countryCode, UserAgents.Agent agent) {
+
+    EnrichedEvent {
+        Objects.requireNonNull(event, "event must not be null");
+        Objects.requireNonNull(localDate, "localDate must not be null");
+        Objects.requireNonNull(timestamp, "timestamp must not be null");
+        Objects.requireNonNull(page, "page must not be null");
+        Objects.requireNonNull(referrer, "referrer must not be null");
+        Objects.requireNonNull(channel, "channel must not be null");
+        Objects.requireNonNull(countryCode, "countryCode must not be null");
+        Objects.requireNonNull(agent, "agent must not be null");
+    }
+}
