@@ -1,8 +1,10 @@
 package com.openmetrics;
 
+import com.zaxxer.hikari.HikariDataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
-import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,11 +22,15 @@ class ClickHouseConfiguration {
     @Bean(defaultCandidate = false)
     @ClickHouse
     DataSource clickHouseDataSource(final ClickHouseProperties properties) {
-        return DataSourceBuilder.create()
-                .url(properties.url())
-                .username(properties.username())
-                .password(properties.password())
-                .build();
+        final int timeout = Math.toIntExact(properties.timeout().toMillis());
+        final TimeoutDataSource dataSource = new TimeoutDataSource(timeout);
+        dataSource.setJdbcUrl(properties.url());
+        dataSource.setUsername(properties.username());
+        dataSource.setPassword(properties.password());
+        // The pool's wait for a connection, and the driver's connect timeout (milliseconds).
+        dataSource.setConnectionTimeout(timeout);
+        dataSource.addDataSourceProperty("connection_timeout", Integer.toString(timeout));
+        return dataSource;
     }
 
     @Bean(defaultCandidate = false)
@@ -38,5 +44,26 @@ class ClickHouseConfiguration {
             flyway.migrate();
         }
         return flyway;
+    }
+
+    /**
+     * Sets the read timeout on every connection it hands out. The driver's {@code socket_timeout} alone does not
+     * last: it reports a network timeout of 0, and Hikari sets that back after checking a connection, so a stalled
+     * ClickHouse would hold the request forever.
+     */
+    private static final class TimeoutDataSource extends HikariDataSource {
+
+        private final int timeout;
+
+        TimeoutDataSource(final int timeout) {
+            this.timeout = timeout;
+        }
+
+        @Override
+        public Connection getConnection() throws SQLException {
+            final Connection connection = super.getConnection();
+            connection.setNetworkTimeout(Runnable::run, timeout);
+            return connection;
+        }
     }
 }

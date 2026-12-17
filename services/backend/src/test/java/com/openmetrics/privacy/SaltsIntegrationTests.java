@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.Jobs;
 import com.openmetrics.privacy.salts.DailySalts;
 import com.openmetrics.privacy.salts.TestDailySalts;
 import java.security.SecureRandom;
@@ -42,6 +43,9 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private Jobs jobs;
 
     private final List<UUID> organizations = new ArrayList<>();
 
@@ -192,7 +196,7 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
         }
 
         // WHEN
-        final int deleted = new SaltCleanup(jdbc, CLOCK).deleteExpired();
+        final int deleted = new SaltCleanup(jdbc, jobs, CLOCK).deleteExpired();
 
         // THEN: 23:30 UTC on the 17th is the 17th in UTC, New York and Pago Pago, the 18th in Berlin and Kiritimati
         assertThat(storedDates(utc)).as("UTC").startsWith(LocalDate.of(2026, 12, 16));
@@ -208,7 +212,7 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
         // GIVEN
         final UUID site = site("Europe/Berlin");
         storeSalts(site, LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 18));
-        final SaltCleanup cleanup = new SaltCleanup(jdbc, CLOCK);
+        final SaltCleanup cleanup = new SaltCleanup(jdbc, jobs, CLOCK);
         cleanup.deleteExpired();
 
         // WHEN / THEN
@@ -224,7 +228,7 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
         storeSalts(site, LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 17));
 
         // WHEN
-        new SaltCleanup(jdbc, CLOCK).deleteExpired();
+        new SaltCleanup(jdbc, jobs, CLOCK).deleteExpired();
 
         // THEN
         assertThat(storedDates(site)).containsExactly(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 17));

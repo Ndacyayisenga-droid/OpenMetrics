@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Browser keys only (Phase 1): the event's {@code timestamp} is checked but ignored, and the receive time is
  * used; {@code context} is checked but ignored. Not checked here: the URL's hostname (by
  * {@link TrackingController}, which knows the site) and the site-wide
- * limits on event names and property paths (#53).
+ * limits on event names and property paths (by {@link ObservedProperties}).
  *
  * <p>Events must be read with {@link #reader}, so integer ranges and decimal places are checked on the JSON text,
  * not on a {@code double}.
@@ -194,6 +194,8 @@ final class EventValidator {
         private final Map<String, List<String>> arrays = new LinkedHashMap<>();
 
         private final List<String> nulls = new ArrayList<>();
+
+        private final Map<String, String> types = new LinkedHashMap<>();
 
         private Check(final int index, final @Nullable String eventId, final List<EventIssueDTO> warnings) {
             this.index = index;
@@ -353,7 +355,7 @@ final class EventValidator {
                 throw new Rejection("invalid_event", pointer("properties"), "properties must be an object.");
             }
             flatten(properties, "", pointer("properties"), 1);
-            return new ValidatedEvent.Properties(strings, numbers, booleans, arrays, nulls);
+            return new ValidatedEvent.Properties(strings, numbers, booleans, arrays, nulls, types);
         }
 
         private void flatten(final JsonNode object, final String prefix, final String at, final int depth) {
@@ -379,15 +381,19 @@ final class EventValidator {
                     continue;
                 }
                 if (value.isArray()) {
-                    arrays.put(path, array(value, memberAt));
+                    arrays.put(path, array(value, path, memberAt));
                 } else if (value.isString()) {
                     strings.put(path, truncated(value.asString(), memberAt));
+                    types.put(path, "string");
                 } else if (value.isNumber()) {
                     numbers.put(path, number(value, memberAt));
+                    types.put(path, isInteger(value.decimalValue()) ? "integer" : "decimal");
                 } else if (value.isBoolean()) {
                     booleans.put(path, value.booleanValue());
+                    types.put(path, "boolean");
                 } else {
                     nulls.add(path);
+                    types.put(path, "null");
                 }
                 if (strings.size() + numbers.size() + booleans.size() + arrays.size() + nulls.size()
                         > MAX_PROPERTIES) {
@@ -407,13 +413,14 @@ final class EventValidator {
             return number;
         }
 
-        private List<String> array(final JsonNode array, final String at) {
+        private List<String> array(final JsonNode array, final String path, final String at) {
             final String detail = "An array has at most " + MAX_ARRAY_ITEMS
                     + " items, all strings, all numbers or all booleans.";
             if (array.size() > MAX_ARRAY_ITEMS) {
                 throw new Rejection("invalid_array", at, detail);
             }
             final List<String> items = new ArrayList<>(array.size());
+            String type = "string[]";
             for (int i = 0; i < array.size(); i++) {
                 final JsonNode first = array.get(0);
                 final JsonNode item = array.get(i);
@@ -426,12 +433,15 @@ final class EventValidator {
                         throw new Rejection("invalid_array", itemAt, detail);
                     }
                     items.add(isInteger(decimal) ? decimal.toBigIntegerExact().toString() : decimal.toString());
+                    type = isInteger(decimal) && !"decimal[]".equals(type) ? "integer[]" : "decimal[]";
                 } else if (item.isBoolean() && first.isBoolean()) {
                     items.add(Boolean.toString(item.booleanValue()));
+                    type = "boolean[]";
                 } else {
                     throw new Rejection("invalid_array", itemAt, detail);
                 }
             }
+            types.put(path, type);
             return items;
         }
 

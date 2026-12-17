@@ -41,7 +41,7 @@ class EventEnricherTests {
             final Instant receivedAt) {
         return new ValidatedEvent(UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-000000000001"), name, url, referrer,
                 receivedAt, receivedAt, null, null,
-                new ValidatedEvent.Properties(Map.of(), Map.of(), Map.of(), Map.of(), List.of()), false);
+                ValidatedEvent.Properties.NONE, false);
     }
 
     @Test

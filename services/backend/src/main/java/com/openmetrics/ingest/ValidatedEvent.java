@@ -66,16 +66,20 @@ record ValidatedEvent(
      * @param booleans boolean values
      * @param arrays array values, each element as text; all elements of an array have one type
      * @param nulls paths sent as {@code null}
+     * @param types the type of every path as the observed-properties catalogue records it: {@code string},
+     *     {@code integer}, {@code decimal}, {@code boolean}, {@code null}, or an array type such as
+     *     {@code integer[]} (an empty array counts as {@code string[]})
      */
     record Properties(
             Map<String, String> strings,
             Map<String, Double> numbers,
             Map<String, Boolean> booleans,
             Map<String, List<String>> arrays,
-            List<String> nulls) {
+            List<String> nulls,
+            Map<String, String> types) {
 
         /** No properties. */
-        static final Properties NONE = new Properties(Map.of(), Map.of(), Map.of(), Map.of(), List.of());
+        static final Properties NONE = new Properties(Map.of(), Map.of(), Map.of(), Map.of(), List.of(), Map.of());
 
         Properties {
             strings = Map.copyOf(strings);
@@ -83,6 +87,7 @@ record ValidatedEvent(
             booleans = Map.copyOf(booleans);
             arrays = Map.copyOf(arrays);
             nulls = List.copyOf(nulls);
+            types = Map.copyOf(types);
         }
 
         /** The number of paths. */

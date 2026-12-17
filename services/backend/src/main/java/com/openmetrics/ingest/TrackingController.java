@@ -45,12 +45,14 @@ import tools.jackson.databind.json.JsonMapper;
  * or {@code Referer} that is not an allowed hostname of the key's site ({@code 403 origin_not_allowed}), the body
  * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
  * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
- * ({@link EventValidator}, then the hostname of its {@code url}: {@code hostname_not_allowed}): the valid ones are
- * enriched ({@link EventEnricher}, with the visitor hash; {@code 503 service_unavailable} if its salt cannot be read)
- * and passed to the {@link EventWriter} with the site and environment of the key,
- * and the answer is {@code 202} with {@code accepted}, the {@code rejected} events by index with their reason codes,
- * and {@code warnings}. If no event is valid, nothing is written and the answer is {@code 422 events_rejected} with
- * the same list.
+ * ({@link EventValidator}, the hostname of its {@code url}: {@code hostname_not_allowed}, then the site's limits of
+ * the {@link ObservedProperties} catalogue: {@code event_name_limit}, {@code property_limit_site}). Events stored
+ * within the last minutes ({@link RecentEvents}) are acknowledged again without being stored; the others are enriched
+ * ({@link EventEnricher}) and stored by the {@link EventWriter} with the site and environment of the key. The answer
+ * is {@code 202} with {@code accepted}, the {@code rejected} events by index with their reason codes, and
+ * {@code warnings}, sent only once the events are stored. If no event is valid, nothing is written and the answer is
+ * {@code 422 events_rejected} with the same list. If salts, the catalogue or ClickHouse fail, nothing is acknowledged
+ * and the answer is {@code 503 service_unavailable} with {@code Retry-After}.
  *
  * <p>A request without {@code Origin} and {@code Referer}, or with {@code Origin: null} and no {@code Referer} (a
  * beacon from a page with {@code Referrer-Policy: no-referrer}), has nothing to compare: only its events' URLs are
@@ -90,6 +92,10 @@ class TrackingController {
 
     private final EventEnricher enricher;
 
+    private final RecentEvents recent;
+
+    private final ObservedProperties catalogue;
+
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
     private final ObjectReader json;
 
@@ -98,13 +104,15 @@ class TrackingController {
     private final Semaphore bulkhead;
 
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
-            final ClientAddresses clients, final EventEnricher enricher, final JsonMapper json,
-            final IngestProperties properties) {
+            final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
+            final ObservedProperties catalogue, final JsonMapper json, final IngestProperties properties) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
         this.clients = Objects.requireNonNull(clients, "clients must not be null");
         this.enricher = Objects.requireNonNull(enricher, "enricher must not be null");
+        this.recent = Objects.requireNonNull(recent, "recent must not be null");
+        this.catalogue = Objects.requireNonNull(catalogue, "catalogue must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
@@ -128,6 +136,11 @@ class TrackingController {
         }
         try {
             return handle(request, isBlank(queryKey) ? headerKey : queryKey, client);
+        } catch (final DataAccessException exception) {
+            // Salts, the catalogue or ClickHouse: nothing of the request is acknowledged (section 7.3).
+            LOG.warn("Tracking events cannot be stored", exception);
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
+                    "The events could not be stored. Retry after the Retry-After header.");
         } finally {
             bulkhead.release();
         }
@@ -208,6 +221,10 @@ class TrackingController {
                         rejected.add(new EventIssueDTO(index, events.get(index).get("event_id").asString(),
                                 "hostname_not_allowed", "/events/" + index + "/url",
                                 "The hostname of url is not an allowed hostname of the site."));
+                    } else if (catalogue.admit(site.siteId(), valid.event())
+                            instanceof ObservedProperties.Limit limit) {
+                        rejected.add(new EventIssueDTO(index, events.get(index).get("event_id").asString(),
+                                limit.code(), "/events/" + index + "/" + limit.member(), limit.detail()));
                     } else {
                         accepted.add(valid.event());
                         warnings.addAll(valid.warnings());
@@ -226,15 +243,14 @@ class TrackingController {
                     .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                     .body(problem);
         }
-        final List<EnrichedEvent> enriched;
-        try {
-            enriched = enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), accepted);
-        } catch (final DataAccessException exception) {
-            LOG.warn("Visitor salts cannot be read", exception);
-            return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
-                    "The events could not be processed. Retry after the Retry-After header.");
+        // Retries of events stored within the window are acknowledged again without being stored (section 7.4).
+        final EventSource source = EventSource.of(site);
+        final List<ValidatedEvent> unseen = recent.unseen(source, accepted);
+        if (!unseen.isEmpty()) {
+            writer.write(source, enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), unseen));
+            recent.stored(source, unseen);
+            catalogue.record(source, unseen);
         }
-        writer.write(EventSource.of(site), enriched);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));

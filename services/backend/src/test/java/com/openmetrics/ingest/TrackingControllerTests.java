@@ -1,6 +1,7 @@
 package com.openmetrics.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
@@ -20,8 +21,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.ProblemDetail;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.util.unit.DataSize;
@@ -48,11 +51,17 @@ class TrackingControllerTests {
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
-            final Function<String, Optional<ResolvedTrackingKey>> lookup, final VisitorIds.Salts salts) {
+            final Function<String, Optional<ResolvedTrackingKey>> lookup, final VisitorIds.Salts salts,
+            final ObservedProperties catalogue) {
         return new TrackingController(writer, new TrackingKeyCache(lookup, properties, Ticker.systemTicker()),
                 new RateLimiter(properties), new ClientAddresses(properties),
                 new EventEnricher(UserAgentsTests.USER_AGENTS, new Countries(""), new VisitorIds(salts)),
-                JsonMapper.builder().build(), properties);
+                new RecentEvents(new SimpleMeterRegistry()), catalogue, JsonMapper.builder().build(), properties);
+    }
+
+    private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
+            final Function<String, Optional<ResolvedTrackingKey>> lookup, final VisitorIds.Salts salts) {
+        return controller(writer, properties, lookup, salts, ObservedPropertiesTests.catalogue(Set.of(), Set.of()));
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
@@ -321,13 +330,14 @@ class TrackingControllerTests {
         final TrackingController controller = controller(
                 (source, events) -> events.forEach(enriched -> written.add(enriched.event())),
                 TestIngestProperties.of("rate-limit-per-client", "2", "rate-limit-window", "30s"));
-        call(controller);
-        call(controller);
+        final List<Integer> allowed = List.of(call(controller).getStatusCode().value(),
+                call(controller, request(BODY.replace("4d5e", "4d5f"))).getStatusCode().value());
 
         // WHEN
         final ResponseEntity<?> response = call(controller);
 
         // THEN
+        assertThat(allowed).as("the first two requests").containsExactly(202, 202);
         assertThat(response.getStatusCode().value()).as("status").isEqualTo(429);
         assertThat(response.getHeaders().getFirst("Retry-After")).as("Retry-After").isEqualTo("30");
         assertThat(response.getHeaders().getFirst("RateLimit-Limit")).as("RateLimit-Limit").isEqualTo("2");
@@ -371,6 +381,117 @@ class TrackingControllerTests {
 
         // THEN: the key counted only the first request
         assertThat(status).as("another client").isEqualTo(202);
+    }
+
+    private static MockHttpServletRequest request(final String body) {
+        final MockHttpServletRequest request = request();
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        return request;
+    }
+
+    @Test
+    void shouldAnswer503AndAcknowledgeNothingWhenStorageFails() {
+        // GIVEN: ClickHouse fails once, then works
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final List<Boolean> failing = new ArrayList<>(List.of(true));
+        final TrackingController controller = controller((source, events) -> {
+            if (failing.remove(true)) {
+                throw new DataAccessResourceFailureException("ClickHouse is down");
+            }
+            events.forEach(enriched -> written.add(enriched.event()));
+        }, properties(1, Duration.ofSeconds(4)));
+
+        // WHEN
+        final ResponseEntity<?> failed = call(controller);
+        final ResponseEntity<?> retried = call(controller);
+
+        // THEN: the retry is stored, because the failed attempt was not remembered as stored
+        assertThat(failed.getStatusCode().value()).as("status").isEqualTo(503);
+        assertThat(failed.getHeaders().getFirst("Retry-After")).as("Retry-After").isEqualTo("4");
+        assertThat(((ProblemDetail) failed.getBody()).getProperties()).containsEntry("code", "service_unavailable");
+        assertThat(retried.getStatusCode().value()).as("retry").isEqualTo(202);
+        assertThat(written).as("written events").hasSize(1);
+    }
+
+    @Test
+    void shouldAcknowledgeARetryOfAStoredEventWithoutStoringItAgain() {
+        // GIVEN
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())));
+
+        // WHEN
+        final ResponseEntity<?> first = call(controller);
+        final ResponseEntity<?> retry = call(controller);
+
+        // THEN
+        assertThat(first.getBody()).isEqualTo(new TrackingController.TrackingAcceptedDTO(1, List.of(), List.of()));
+        assertThat(retry.getStatusCode().value()).as("retry").isEqualTo(202);
+        assertThat(retry.getBody()).as("retry").isEqualTo(first.getBody());
+        assertThat(written).as("written events").hasSize(1);
+    }
+
+    @Test
+    void shouldStoreAnEventSentTwiceInOneRequestOnce() {
+        // GIVEN
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())));
+
+        // WHEN
+        final ResponseEntity<?> response = call(controller, request("""
+                {"events":[{"event_id":"0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e","name":"signup"},
+                           {"event_id":"0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e","name":"signup"}]}"""));
+
+        // THEN
+        assertThat(response.getBody()).isEqualTo(new TrackingController.TrackingAcceptedDTO(2, List.of(), List.of()));
+        assertThat(written).as("written events").hasSize(1);
+    }
+
+    @Test
+    void shouldRejectEventsBeyondTheSiteLimitsAndStoreTheOthers() {
+        // GIVEN: the site is at both limits (1 name, 1 path)
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())),
+                properties(1, Duration.ofSeconds(1)), key -> Optional.of(SITE), VisitorIdsTests::salt,
+                ObservedPropertiesTests.catalogue(Set.of("signup"), Set.of("plan"), 1, 1));
+
+        // WHEN
+        final ResponseEntity<?> response = call(controller, request("""
+                {"events":[
+                 {"event_id":"0193b9e2-6c1d-7c4a-9f2e-000000000001","name":"signup","properties":{"plan":"pro"}},
+                 {"event_id":"0193b9e2-6c1d-7c4a-9f2e-000000000002","name":"purchase"},
+                 {"event_id":"0193b9e2-6c1d-7c4a-9f2e-000000000003","name":"signup","properties":{"coupon":"X"}}]}"""));
+
+        // THEN
+        assertThat(response.getStatusCode().value()).as("status").isEqualTo(202);
+        assertThat(response.getBody()).asInstanceOf(InstanceOfAssertFactories.type(
+                TrackingController.TrackingAcceptedDTO.class)).satisfies(body -> {
+                    assertThat(body.accepted()).as("accepted").isEqualTo(1);
+                    assertThat(body.rejected()).extracting(EventIssueDTO::index, EventIssueDTO::code,
+                            EventIssueDTO::pointer).containsExactly(
+                                    tuple(1, "event_name_limit", "/events/1/name"),
+                                    tuple(2, "property_limit_site", "/events/2/properties"));
+                });
+        assertThat(written).extracting(ValidatedEvent::name).containsExactly("signup");
+    }
+
+    @Test
+    void shouldAnswer503WhenTheCatalogueCannotBeRead() {
+        // GIVEN
+        final TrackingController controller = controller((source, events) -> { },
+                properties(1, Duration.ofSeconds(2)), key -> Optional.of(SITE), VisitorIdsTests::salt,
+                new ObservedProperties(new JdbcTemplate(), siteId -> {
+                    throw new DataAccessResourceFailureException("PostgreSQL is down");
+                }, 500, 2000));
+
+        // WHEN
+        final ResponseEntity<?> response = call(controller);
+
+        // THEN
+        assertThat(response.getStatusCode().value()).as("status").isEqualTo(503);
+        assertThat(response.getHeaders().getFirst("Retry-After")).as("Retry-After").isEqualTo("2");
     }
 
     private static ResponseEntity<?> call(final TrackingController controller) {

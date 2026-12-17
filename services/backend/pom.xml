@@ -35,6 +35,8 @@
         <!-- Ingest enrichment (#50): user-agent parsing and the GeoIP database reader (MMDB format). -->
         <yauaa.version>8.3.0</yauaa.version>
         <maxmind-db.version>4.2.0</maxmind-db.version>
+        <!-- Scheduled tasks with a PostgreSQL lock (#56, ADR 012). -->
+        <shedlock.version>7.12.0</shedlock.version>
         <!-- The contract the API interfaces are generated from (docs/ARCHITECTURE.md, section 10.3). -->
         <openapi.contract>${project.basedir}/../../contracts/openapi.yaml</openapi.contract>
     </properties>
@@ -88,6 +90,11 @@
             <artifactId>clickhouse-jdbc</artifactId>
             <version>${clickhouse-jdbc.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
         <!-- OIDC resource server: validates the access tokens of the identity provider (identity module). -->
         <dependency>
