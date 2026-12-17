@@ -3,9 +3,11 @@ package com.openmetrics.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import java.lang.reflect.RecordComponent;
 import java.net.InetAddress;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,7 +22,8 @@ class EventEnricherTests {
 
     private static final Countries COUNTRIES = new Countries(CountriesTests.DATABASE);
 
-    private static final EventEnricher ENRICHER = new EventEnricher(UserAgentsTests.USER_AGENTS, COUNTRIES);
+    private static final EventEnricher ENRICHER = new EventEnricher(UserAgentsTests.USER_AGENTS, COUNTRIES,
+            VisitorIdsTests.visitorIds());
 
     private static final String FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 
@@ -104,5 +107,60 @@ class EventEnricherTests {
         // THEN
         assertThat(enriched.getFirst().agent().bot()).as("bot").isTrue();
         assertThat(enriched.getFirst().countryCode()).as("country").isEmpty();
+    }
+
+    private static long visitorId(final ResolvedTrackingKey site, final Instant received) {
+        return ENRICHER.enrich(site, InetAddress.ofLiteral("81.2.69.142"), FIREFOX,
+                List.of(event("pageview", "https://shop.example.com/", null, received))).getFirst().visitorId();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        Europe/Berlin    | 2026-12-17T00:00:00Z | 2026-12-17T22:59:59Z | 2026-12-17T23:00:00Z
+        America/New_York | 2026-12-17T05:00:00Z | 2026-12-18T04:59:59Z | 2026-12-18T05:00:00Z
+        Asia/Kolkata     | 2026-12-16T18:30:00Z | 2026-12-17T18:29:59Z | 2026-12-17T18:30:00Z
+        Europe/Berlin    | 2026-03-29T00:00:00Z | 2026-03-29T21:59:59Z | 2026-03-29T22:00:00Z
+        """)
+    void shouldChangeTheVisitorIdAtMidnightInTheSiteTimezone(final String timezone, final Instant startOfDay,
+            final Instant endOfDay, final Instant nextDay) {
+        // GIVEN
+        final ResolvedTrackingKey site = site(timezone);
+
+        // WHEN
+        final long first = visitorId(site, startOfDay);
+
+        // THEN
+        assertThat(visitorId(site, endOfDay)).as("the same local day").isEqualTo(first);
+        assertThat(visitorId(site, nextDay)).as("the next local day").isNotEqualTo(first);
+    }
+
+    @Test
+    void shouldHashTheVisitorWithTheSiteAndLocalDateOfTheEvent() {
+        // GIVEN: 23:30 UTC is already the next day in Berlin
+        final ResolvedTrackingKey site = site("Europe/Berlin");
+        final Instant received = Instant.parse("2026-12-17T23:30:00Z");
+
+        // WHEN
+        final EnrichedEvent event = ENRICHER.enrich(site, InetAddress.ofLiteral("81.2.69.142"), FIREFOX,
+                List.of(event("pageview", "https://shop.example.com/", null, received))).getFirst();
+
+        // THEN
+        assertThat(event.visitorId()).isEqualTo(VisitorIdsTests.visitorIds().of(site.siteId(),
+                LocalDate.of(2026, 12, 18), InetAddress.ofLiteral("81.2.69.142"), FIREFOX));
+    }
+
+    @Test
+    void shouldPassNoAddressOrUserAgentOn() {
+        // GIVEN
+        final InetAddress client = InetAddress.ofLiteral("2001:218::7");
+
+        // WHEN
+        final EnrichedEvent event = ENRICHER.enrich(site("UTC"), client, FIREFOX,
+                List.of(event("pageview", "https://shop.example.com/", null, Instant.now()))).getFirst();
+
+        // THEN: no component can hold an address, and the event does not mention it or the user agent
+        assertThat(Arrays.stream(EnrichedEvent.class.getRecordComponents()).map(RecordComponent::getType))
+                .doesNotContain(InetAddress.class, Object.class, String[].class);
+        assertThat(event.toString()).doesNotContain("2001:218", "Mozilla", "X11");
     }
 }

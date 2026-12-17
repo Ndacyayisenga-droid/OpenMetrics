@@ -45,6 +45,9 @@ openmetrics:
     # The MMDB country database (OPENMETRICS_INGEST_GEOIP_DATABASE); the Docker image sets it to the pinned DB-IP
     # Country Lite file, `pnpm geoip:download` fetches it for local runs. Empty: events get no country.
     geoip-database: ""
+  privacy:
+    # How often the worker deletes visitor salts older than each site's previous local date (SaltCleanup).
+    salt-cleanup-interval: 15m
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as

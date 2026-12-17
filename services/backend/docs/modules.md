@@ -31,6 +31,7 @@ flowchart LR
     stats["Stats"]
     usage["Usage"]
     identity --> api
+    ingest --> privacy
     ingest --> sites
     ingest -. tracking-keys .-> sites
     ingest -. salts .-> privacy

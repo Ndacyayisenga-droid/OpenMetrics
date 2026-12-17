@@ -135,6 +135,20 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"all, true", "app, false", "ingest, false", "worker, true"})
+    void shouldCleanUpSaltsOnlyInTheWorkerRoles(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: the privacy module runs in every role, its salt cleanup (@OnlyInRoles(WORKER)) only in worker
+            assertThat(context).as("privacy module in role %s", role).hasBean(beanName("privacy"));
+            if (expected) {
+                assertThat(context).as("saltCleanup in role %s", role).hasBean("saltCleanup");
+            } else {
+                assertThat(context).as("saltCleanup in role %s", role).doesNotHaveBean("saltCleanup");
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "all    | audit identity ingest organizations privacy sites stats usage",
         "app    | audit identity organizations privacy sites stats usage",

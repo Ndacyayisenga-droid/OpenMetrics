@@ -45,5 +45,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("openmetrics.clickhouse.url", CLICKHOUSE::getJdbcUrl);
         registry.add("openmetrics.clickhouse.username", CLICKHOUSE::getUsername);
         registry.add("openmetrics.clickhouse.password", CLICKHOUSE::getPassword);
+        // The scheduled salt cleanup runs with the real clock; SaltsIntegrationTests run it with a fixed one.
+        registry.add("openmetrics.privacy.salt-cleanup-interval", () -> "365d");
     }
 }

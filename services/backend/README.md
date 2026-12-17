@@ -108,6 +108,7 @@ Hostnames match exactly, ignoring case, port and a trailing dot (`example.com` d
 - **Bots** (`UserAgents`): `is_bot` is set for crawlers, monitoring and HTTP libraries as Yauaa classifies them, headless and automated browsers (`HeadlessChrome`, PhantomJS, Puppeteer, Playwright, Selenium, Lighthouse) and requests without a `User-Agent`. Bot events are accepted and stored with `is_bot` (and only the agent's name), so the dashboard can leave them out and still count them.
 - **Country** (`Countries`): the ISO 3166-1 alpha-2 code of the client address in the MMDB database at `geoip-database`, empty if the address is private, not found, or no database is configured (a warning is logged at startup). The address itself is not stored. The image ships DB-IP Country Lite (see "Container image").
 - **Local date**: the receive time as a date in the site's timezone (UTC if the timezone is not valid), so daily numbers follow the site's day.
+- **Visitor** (`VisitorIds`, ARCHITECTURE section 6.1): `visitor_id` is the first 64 bits of `HMAC-SHA256(salt[site, local_date], ip ‖ user_agent)`, with the address as 16 bytes (IPv4 mapped to IPv6). The same client gets the same id on one local date of one site, and a different one on the next date or another site. The salt comes from the privacy module (`privacy :: salts`, below). Ingest keeps a salt in memory until it has not been used for an hour. If the salt cannot be read or created, the request is answered `503 service_unavailable` with `Retry-After` and nothing is written. The address and the user agent go no further than this step: `EnrichedEvent` has no field that could hold them.
 
 **Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: the site-wide limits on event names and property paths (#53).
 
@@ -130,7 +131,20 @@ Settings, in their own namespace so ingest can run on its own instances (`Ingest
 | `openmetrics.ingest.rate-limit-max-entries` (`OPENMETRICS_INGEST_RATE_LIMIT_MAX_ENTRIES`) | `100000` | Clients and keys counted at most; the least used are dropped first |
 | `openmetrics.ingest.geoip-database` (`OPENMETRICS_INGEST_GEOIP_DATABASE`) | empty (image: `/app/geoip/dbip-country-lite.mmdb`) | Path of the MMDB country database; empty: events get no country. A file that cannot be read stops the application at startup |
 
-The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `RateLimitIntegrationTests` (429 and its headers over HTTP), `TrackingKeyCacheTests`, `HostnamesTests`, `RateLimiterTests`, `ClientAddressesTests`, `AddressRangeTests`, `EventValidatorTests`, `IngestPropertiesTests`, and for enrichment `EnrichmentIntegrationTests` (what reaches the `EventWriter` over HTTP), `EventEnricherTests`, `PageUrlsTests`, `ChannelsTests`, `UserAgentsTests` and `CountriesTests` (against MaxMind's test database in `src/test/resources/geoip`).
+The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `RateLimitIntegrationTests` (429 and its headers over HTTP), `TrackingKeyCacheTests`, `HostnamesTests`, `RateLimiterTests`, `ClientAddressesTests`, `AddressRangeTests`, `EventValidatorTests`, `IngestPropertiesTests`, and for enrichment `EnrichmentIntegrationTests` (what reaches the `EventWriter` over HTTP), `EventEnricherTests`, `PageUrlsTests`, `ChannelsTests`, `UserAgentsTests` and `CountriesTests` (against MaxMind's test database in `src/test/resources/geoip`), and for the visitor hash `VisitorIdsTests`.
+
+## Visitor salts
+
+The privacy module owns the salts of the visitor hash (ARCHITECTURE sections 6.1 and 9.3, ADR 008), in the PostgreSQL table `daily_salts`:
+
+- **`privacy :: salts`** (`DailySalts`): the salt of a site for a local date, 32 random bytes from `SecureRandom`, created on first use. Instances that create it at the same time all get the one stored first (`INSERT ... ON CONFLICT DO NOTHING`, then read). Dates more than two days before or one day after today in UTC are refused, so a deleted salt is never created again.
+- **Cleanup** (`SaltCleanup`, worker role): deletes every salt older than the previous local date of its site, computed per timezone like ingest computes `local_date`. Each site therefore keeps two salts at most, and after two days nobody can recompute a stored `visitor_id` from an IP address and user agent. It runs every `salt-cleanup-interval`, first that long after startup. Deleting is idempotent, so several workers may run it at once until #56 adds a lock.
+
+| Setting (environment variable) | Default | Meaning |
+| --- | --- | --- |
+| `openmetrics.privacy.salt-cleanup-interval` (`OPENMETRICS_PRIVACY_SALT_CLEANUP_INTERVAL`) | `15m` | Time between two cleanups; an expired salt is deleted at most this long after it expires |
+
+Tests: `SaltsIntegrationTests` (creation, the race between instances, the cleanup across timezones), `VisitorIdsTests` and `EventEnricherTests` (same day, next day, midnight in the site's timezone), and `RoleWiringTests` (the cleanup runs only in `worker` and `all`).
 
 ## Roles
 
@@ -144,6 +158,8 @@ The same application and image run in one of four roles, set with `openmetrics.r
 | `worker` | Background jobs (rollups, metering, retention, deletion) | audit, privacy, stats, usage |
 
 An unknown value stops the application at startup. The role is logged once the application is ready.
+
+Scheduled tasks (`@Scheduled`, `SchedulingConfiguration`) run in the roles their component is marked for with `@OnlyInRoles`. Until #56 adds a database lock, every instance of such a role runs them, so each task must be safe to run on several instances at once.
 
 Each module has one Spring configuration annotated with `@EnabledForRoles(...)` and `@ComponentScan`. The application's own component scan skips module packages (`ModuleComponentsExcludeFilter`), so a module's components (controllers, services) load only through that configuration, in the roles that enable the module. In the `ingest` role, for example, `/api/v1/me` does not exist. The mapping is a stub until the modules have content; `RoleWiringTests` pins it.
 
