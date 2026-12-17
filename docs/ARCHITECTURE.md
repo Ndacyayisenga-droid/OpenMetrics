@@ -911,7 +911,7 @@ A test suite checks that every Stats and Management endpoint refuses public trac
 - A **daily metering job** runs for each **closed UTC day** (with a grace period of a few hours). It counts distinct `event_id`s by `received_at` per site and environment, excluding bots. It writes **immutable** rows to `usage_daily` in PostgreSQL: organization, site, environment, day, accepted count, duplicate count, rejected count (from ingest counters), job run ID.
 - Rows for a closed day are not changed afterwards. Corrections are new, explicit adjustment rows with a reason.
 - Before a deletion request runs, the metering job **closes any open day** for the affected site, so deletions cannot reduce usage that has not been recorded yet.
-- **Reconciliation:** ingest keeps an in-process counter of accepted events per site, exported as a metric. A daily check compares it with the ledger and alerts on a deviation above a threshold (for example 0.5%).
+- **Reconciliation:** ingest counts the events it stored per UTC day, site and environment (with the rejected events and acknowledged retries) and adds them to PostgreSQL every few seconds (`ingest_daily_counts`); it also exports the stored events as a metric. When a day is metered, its counts are compared with the events in ClickHouse, and a deviation above 0.5% raises an alert (an error log and a metric).
 - Using `received_at` (not event time) means late server-side events count in the period in which we received them.
 
 ### 11.3 Billing on top of the ledger (Phase 5)

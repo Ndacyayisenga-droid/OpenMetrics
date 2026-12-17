@@ -64,6 +64,9 @@ openmetrics:
     max-memory-usage: 2GB
     # Time between two runs of the events_daily rollup job (DailyRollup, worker role).
     rollup-interval: 1h
+  usage:
+    # Time between two runs of the usage metering job (UsageMetering, worker role).
+    metering-interval: 1h
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as

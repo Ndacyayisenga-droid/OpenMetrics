@@ -57,7 +57,8 @@ class TrackingControllerTests {
         return new TrackingController(writer, new TrackingKeyCache(lookup, properties, Ticker.systemTicker()),
                 new RateLimiter(properties), new ClientAddresses(properties),
                 new EventEnricher(UserAgentsTests.USER_AGENTS, new Countries(""), new VisitorIds(salts)),
-                new RecentEvents(new SimpleMeterRegistry()), catalogue, JsonMapper.builder().build(), properties,
+                new RecentEvents(new SimpleMeterRegistry()), catalogue, new IngestCounts(new JdbcTemplate()),
+                JsonMapper.builder().build(), properties,
                 Clock.systemUTC());
     }
 

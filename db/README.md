@@ -27,8 +27,9 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 | `shedlock` | Locks of the scheduled tasks (ShedLock, ADR 012): one row per task with `lock_until`, so one instance runs a task at a time | V11 |
 | `observed_event_names` | Event names seen per environment, with first and last seen; with `observed_properties` the catalogue the per-site limits count | V12 |
 | `rollup_progress` | The first and last local date each ClickHouse rollup holds; stats queries read only those days from the rollup | V13 |
+| `ingest_daily_counts` | Ingest's counts per UTC day, site and environment: stored, bot, retried and rejected events. The usage ledger takes its rejected events from it, and reconciliation compares its stored events with the ledger (ADR 016). No foreign keys, like `usage_daily` | V15 |
 
-Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. Tables that must outlive the data they describe (`usage_daily`, `deletion_requests`, `audit_log`) hold plain IDs instead of foreign keys. `CoreSchemaIntegrationTests` and `SupportingSchemaIntegrationTests` insert and read every table and check its constraints.
+Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `timestamptz` columns, `created_at` on every table and `updated_at` (kept current by the `set_updated_at()` trigger) where rows change. Child rows are removed with their parent (`ON DELETE CASCADE`), so the deletion lifecycle (section 9.2) deletes a site or an organization with one statement. Tables that must outlive the data they describe (`usage_daily`, `ingest_daily_counts`, `deletion_requests`, `audit_log`) hold plain IDs instead of foreign keys. `CoreSchemaIntegrationTests` and `SupportingSchemaIntegrationTests` insert and read every table and check its constraints.
 
 ## ClickHouse schema
 

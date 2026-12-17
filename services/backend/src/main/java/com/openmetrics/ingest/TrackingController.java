@@ -97,6 +97,8 @@ class TrackingController {
 
     private final ObservedProperties catalogue;
 
+    private final IngestCounts counts;
+
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
     private final ObjectReader json;
 
@@ -108,8 +110,8 @@ class TrackingController {
 
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
-            final ObservedProperties catalogue, final JsonMapper json, final IngestProperties properties,
-            final Clock clock) {
+            final ObservedProperties catalogue, final IngestCounts counts, final JsonMapper json,
+            final IngestProperties properties, final Clock clock) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
@@ -117,6 +119,7 @@ class TrackingController {
         this.enricher = Objects.requireNonNull(enricher, "enricher must not be null");
         this.recent = Objects.requireNonNull(recent, "recent must not be null");
         this.catalogue = Objects.requireNonNull(catalogue, "catalogue must not be null");
+        this.counts = Objects.requireNonNull(counts, "counts must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
@@ -238,7 +241,9 @@ class TrackingController {
                 case EventValidator.Result.Rejected invalid -> rejected.add(invalid.issue());
             }
         }
+        final EventSource source = EventSource.of(site);
         if (accepted.isEmpty()) {
+            counts.count(source, receivedAt, new IngestCounts.Counts(0, 0, 0, rejected.size()));
             final ProblemDetail problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "events_rejected",
                     "No event was accepted", "Every event of the request was rejected; see rejected.");
             problem.setProperty("accepted", 0);
@@ -249,13 +254,18 @@ class TrackingController {
                     .body(problem);
         }
         // Retries of events stored within the window are acknowledged again without being stored (section 7.4).
-        final EventSource source = EventSource.of(site);
         final List<ValidatedEvent> unseen = recent.unseen(source, accepted);
+        long bots = 0;
         if (!unseen.isEmpty()) {
-            writer.write(source, enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), unseen));
+            final List<EnrichedEvent> enriched =
+                    enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), unseen);
+            writer.write(source, enriched);
             recent.stored(source, unseen);
             catalogue.record(source, unseen);
+            bots = enriched.stream().filter(event -> event.agent().bot()).count();
         }
+        counts.count(source, receivedAt, new IngestCounts.Counts(unseen.size() - bots, bots,
+                accepted.size() - unseen.size(), rejected.size()));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));

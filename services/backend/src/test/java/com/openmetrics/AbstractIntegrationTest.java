@@ -49,5 +49,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("openmetrics.privacy.salt-cleanup-interval", () -> "365d");
         // Likewise the rollup job: DailyRollupIntegrationTests runs it.
         registry.add("openmetrics.stats.rollup-interval", () -> "365d");
+        // And the usage metering job: UsageMeteringIntegrationTests runs it.
+        registry.add("openmetrics.usage.metering-interval", () -> "365d");
     }
 }
