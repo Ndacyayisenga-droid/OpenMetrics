@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MousePointerClick, Sparkles, Tags } from "lucide-react";
 import { ChangeBadge, MetricCard } from "@/components/common/MetricCard";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
@@ -44,6 +45,7 @@ async function Events({ selected, query }: { selected: string | null; query: Ran
           icon={MousePointerClick}
           iconClassName="bg-blue-100 text-blue-600"
           label={t("eventsPage.customEvents")}
+          info={<MetricInfo ids={["custom-events"]} label={t("eventsPage.customEvents")} />}
           value={formatNumber(data.total)}
           footer={data.range && <ChangeBadge value={data.change} />}
         />
@@ -51,12 +53,14 @@ async function Events({ selected, query }: { selected: string | null; query: Ran
           icon={Tags}
           iconClassName="bg-emerald-100 text-emerald-600"
           label={t("eventsPage.eventNames")}
+          info={<MetricInfo ids={["custom-events-by-name"]} label={t("eventsPage.eventNames")} />}
           value={`${formatNumber(data.names.length)}${data.moreNames ? "+" : ""}`}
         />
         <MetricCard
           icon={Sparkles}
           iconClassName="bg-violet-100 text-violet-600"
           label={t("eventsPage.topEvent")}
+          info={<MetricInfo ids={["custom-events-by-name"]} label={t("eventsPage.topEvent")} />}
           value={top ? top.name : "–"}
           footer={top && `(${formatPercent(top.share)})`}
         />

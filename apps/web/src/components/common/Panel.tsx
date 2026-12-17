@@ -8,17 +8,22 @@ import { cn } from "@/lib/utils";
 interface PanelProps {
   title: string;
   action?: ReactNode;
+  /** Shown right after the title, for example a {@link MetricInfo} button. */
+  info?: ReactNode;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
 }
 
 /** Standard titled card used across every page. */
-export function Panel({ title, action, children, className, contentClassName }: PanelProps) {
+export function Panel({ title, action, info, children, className, contentClassName }: PanelProps) {
   return (
     <Card className={cn("gap-5 py-6 compact:gap-3 compact:py-4", className)}>
       <CardHeader className="px-6">
-        <CardTitle className="text-base font-medium">{title}</CardTitle>
+        <CardTitle className="flex items-center gap-1 text-base font-medium">
+          {title}
+          {info}
+        </CardTitle>
         {action && <CardAction className="self-center">{action}</CardAction>}
       </CardHeader>
       <CardContent className={cn("px-6", contentClassName)}>{children}</CardContent>

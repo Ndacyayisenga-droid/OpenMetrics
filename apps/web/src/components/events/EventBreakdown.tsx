@@ -1,5 +1,6 @@
 import { ChartBar } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import type { EventCount } from "@/lib/data/types";
@@ -9,7 +10,10 @@ import { formatNumber, formatPercent, t } from "@/lib/messages";
 export function EventBreakdown({ names, more = false }: { names: readonly EventCount[]; more?: boolean }) {
   const max = Math.max(0, ...names.map((n) => n.share));
   return (
-    <Panel title={t("eventsPage.breakdown")}>
+    <Panel
+      title={t("eventsPage.breakdown")}
+      info={<MetricInfo ids={["custom-events-by-name"]} label={t("eventsPage.breakdown")} />}
+    >
       {names.length === 0 ? (
         <EmptyState icon={ChartBar} title={t("empty.noData.title")} description={t("empty.noData.text")} />
       ) : (

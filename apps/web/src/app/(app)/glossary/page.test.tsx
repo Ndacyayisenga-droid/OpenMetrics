@@ -1,0 +1,39 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import GlossaryPage from "@/app/(app)/glossary/page";
+import { GLOSSARY_IDS } from "@/lib/glossary";
+
+describe("Metric glossary page", () => {
+  it("has an entry with an anchor for every glossary ID, holding its term, definition and where it is shown", () => {
+    const { container } = render(<GlossaryPage />);
+
+    for (const id of GLOSSARY_IDS) expect(container.querySelector(`#${id}`)).not.toBeNull();
+    const visitors = container.querySelector<HTMLElement>("#visitors")!;
+    expect(within(visitors).getByRole("term")).toHaveTextContent("Visitors");
+    expect(within(visitors).getAllByRole("definition").map((d) => d.textContent)).toEqual([
+      "Sum of daily unique visitors over the local dates in the range. A person who visits on three different days counts three times.",
+      "Shown on: Dashboard card, traffic chart",
+    ]);
+  });
+
+  it("links to every entry from the top of the page", () => {
+    render(<GlossaryPage />);
+
+    const links = within(screen.getByRole("navigation", { name: "Metrics" })).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(GLOSSARY_IDS.map((id) => `#${id}`));
+  });
+
+  it("explains the ground rules, visitor recognition and the limits of visitor counts", () => {
+    render(<GlossaryPage />);
+
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Definitions",
+      "Ground rules",
+      "How visitors are recognised",
+      "Why “Visitors” and not “Unique visitors”",
+      "Known limitations",
+    ]);
+    expect(screen.getByRole("rowheader", { name: "One person using two browsers or devices counts as two." })).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(5);
+  });
+});

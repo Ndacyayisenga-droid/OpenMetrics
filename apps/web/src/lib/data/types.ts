@@ -1,3 +1,4 @@
+import type { GlossaryId } from "@/lib/glossary";
 import type { MessageKey } from "@/lib/messages";
 
 /**
@@ -11,8 +12,8 @@ export type StatTone = "violet" | "blue" | "green" | "orange";
 export interface StatMetric {
   id: "visitors" | "avgDailyVisitors" | "pageviews" | "customEvents";
   labelKey: MessageKey;
-  /** Short glossary definition shown in the card's info popover (docs/metrics.md). */
-  definitionKey: MessageKey;
+  /** The card's glossary entry, shown in its info popover (docs/metrics.md). */
+  glossary: GlossaryId;
   value: number;
   /** Change against the previous period of the same length, in percent. */
   change: number;

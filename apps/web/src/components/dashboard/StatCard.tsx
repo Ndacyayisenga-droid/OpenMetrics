@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, Info, MousePointerClick, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, MousePointerClick, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Card } from "@/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import { tones } from "@/components/dashboard/tones";
 import type { StatMetric } from "@/lib/data/types";
@@ -31,20 +31,7 @@ export function StatCard({ metric }: { metric: StatMetric }) {
           <Icon className={cn("size-4", tone.iconFg)} strokeWidth={2} aria-hidden />
         </span>
         <h2 className="text-sm text-muted-foreground">{label}</h2>
-        <Popover>
-          {/* openOnHover keeps the desktop tooltip feel; a tap or Enter opens it everywhere else. */}
-          <PopoverTrigger
-            openOnHover
-            delay={150}
-            aria-label={t("stats.about", { metric: label })}
-            className="-ml-2 grid size-6 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <Info className="size-3.5" strokeWidth={2} aria-hidden />
-          </PopoverTrigger>
-          <PopoverContent side="top" className="w-64 text-xs leading-relaxed">
-            {t(metric.definitionKey)}
-          </PopoverContent>
-        </Popover>
+        <MetricInfo ids={[metric.glossary]} label={label} className="-ml-2" />
       </div>
       <div className="flex items-baseline gap-3">
         <p className="text-[28px] leading-none font-normal tracking-tight tabular-nums compact:text-2xl">

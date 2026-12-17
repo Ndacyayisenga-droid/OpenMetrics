@@ -82,3 +82,15 @@ test("shows visitors now and the browsers and operating systems, and no recent e
   await expect(browsers.getByText("Windows")).toBeVisible();
   await expect(page.getByText("Recent Events")).toHaveCount(0);
 });
+
+test("links a card's info button to the metric's glossary entry", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: t("glossary.about", { metric: t("stats.avgDailyVisitors") }) }).click();
+  await page.getByRole("link", { name: t("glossary.average-daily-visitors.term") }).click();
+
+  await expect(page).toHaveURL(/\/glossary#average-daily-visitors$/);
+  const entry = page.locator("#average-daily-visitors");
+  await expect(entry).toBeInViewport();
+  await expect(entry).toContainText(t("glossary.average-daily-visitors.definition"));
+});

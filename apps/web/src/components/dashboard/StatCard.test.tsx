@@ -11,7 +11,7 @@ vi.mock("@/components/dashboard/Sparkline", () => ({ Sparkline: () => null }));
 const metric: StatMetric = {
   id: "pageviews",
   labelKey: "stats.pageviews",
-  definitionKey: "stats.pageviews.definition",
+  glossary: "pageviews",
   value: 48750,
   change: 12.5,
   tone: "violet",
@@ -49,12 +49,13 @@ describe("StatCard", () => {
     expect(screen.getByText("0.0%").querySelector("svg")).toBeNull();
   });
 
-  it("explains the metric in a popover opened from the info button", async () => {
+  it("explains the metric in a popover opened from the info button, linking to its glossary entry", async () => {
     render(<StatCard metric={metric} />);
 
     await userEvent.click(screen.getByRole("button", { name: "About Pageviews" }));
 
-    expect(await screen.findByText("Number of pages viewed in the selected range. Bots are excluded.")).toBeVisible();
+    expect(await screen.findByText(/Number of distinct events named pageview\./)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Pageviews" })).toHaveAttribute("href", "/glossary#pageviews");
   });
 });
 
@@ -83,6 +84,10 @@ describe("dashboard stat cards", () => {
     await userEvent.click(screen.getByRole("button", { name: "About Visitors" }));
 
     expect(await screen.findByText(/counts three times/)).toBeVisible();
+  });
+
+  it("link each card to its own glossary entry", () => {
+    expect(stats.map((s) => s.glossary)).toEqual(["visitors", "average-daily-visitors", "pageviews", "custom-events"]);
   });
 
   it("keep average daily visitors consistent with visitors over 30 days", () => {

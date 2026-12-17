@@ -20,6 +20,10 @@ test("shows custom events by name for the range in the URL", async ({ page }) =>
   await expect(metric(page, t("eventsPage.topEvent"))).toHaveText("signup");
   await expect(page.getByRole("row", { name: /^signup/ }).getByRole("cell").first()).toHaveText("8,773 (38.0%)");
 
+  for (const label of ["eventsPage.customEvents", "eventsPage.eventNames", "eventsPage.topEvent"] as const) {
+    await expect(page.getByRole("button", { name: t("glossary.about", { metric: t(label) }) })).toBeVisible();
+  }
+
   const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });

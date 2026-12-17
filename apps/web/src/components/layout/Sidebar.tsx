@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
 import {
   BookOpen,
+  BookText,
   ChartColumnBig,
   CodeXml,
   CreditCard,
@@ -46,6 +47,7 @@ const primaryNav: NavItem[] = [
 
 const secondaryNav: NavItem[] = [
   { href: "/docs", labelKey: "nav.documentation", icon: BookOpen },
+  { href: "/glossary", labelKey: "nav.glossary", icon: BookText },
   { href: "/community", labelKey: "nav.community", icon: Users },
 ];
 
