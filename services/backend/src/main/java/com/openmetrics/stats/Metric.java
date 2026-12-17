@@ -1,0 +1,77 @@
+package com.openmetrics.stats;
+
+import com.openmetrics.FieldError;
+import com.openmetrics.ValidationFailedException;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The Phase 1 metrics of docs/metrics.md (ARCHITECTURE.md section 6.4), each with the one ClickHouse expression that
+ * computes it over a group of events, whatever the group: the range, a day, an hour or a dimension value. Its API name
+ * is the lower-case constant name.
+ */
+enum Metric {
+
+    /** Distinct {@code event_id}s named {@code pageview}. */
+    PAGEVIEWS("uniqExactIf(event_id, name = 'pageview')"),
+
+    /**
+     * The sum of daily unique visitors: the distinct (local date, visitor) pairs. Within one day or hour that is the
+     * distinct visitors.
+     */
+    VISITORS("uniqExact(local_date, visitor_id)"),
+
+    /** Visitors divided by the number of local dates; computed from {@link #VISITORS}, so it has no expression. */
+    AVERAGE_DAILY_VISITORS(null),
+
+    /** Distinct {@code event_id}s with any other name. */
+    CUSTOM_EVENTS("uniqExactIf(event_id, name != 'pageview')");
+
+    /** What {@code stats/aggregate} accepts. */
+    static final Set<Metric> AGGREGATE = EnumSet.allOf(Metric.class);
+
+    /** What {@code stats/timeseries} accepts. */
+    static final Set<Metric> TIMESERIES = EnumSet.of(PAGEVIEWS, VISITORS, CUSTOM_EVENTS);
+
+    private final @Nullable String expression;
+
+    Metric(final @Nullable String expression) {
+        this.expression = expression;
+    }
+
+    /** The expression, or {@code null} for a metric computed from another. */
+    @Nullable String expression() {
+        return expression;
+    }
+
+    /** The column name in queries and the API name. */
+    String apiName() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Reads the {@code metrics} query parameter.
+     *
+     * @param names comma-separated API names, or {@code null} for all allowed metrics
+     * @param allowed the metrics the endpoint offers
+     * @return the metrics, in declaration order
+     * @throws ValidationFailedException if a name is unknown or not allowed, or the list is empty
+     */
+    static Set<Metric> parse(final @Nullable String names, final Set<Metric> allowed) {
+        if (names == null) {
+            return EnumSet.copyOf(allowed);
+        }
+        final Set<Metric> metrics = EnumSet.noneOf(Metric.class);
+        for (final String name : names.split(",", -1)) {
+            metrics.add(Arrays.stream(values()).filter(allowed::contains)
+                    .filter(metric -> metric.apiName().equals(name)).findFirst()
+                    .orElseThrow(() -> new ValidationFailedException(new FieldError("#/query/metrics",
+                            FieldError.INVALID_FORMAT, "metrics takes a comma-separated list of "
+                                    + String.join(", ", allowed.stream().map(Metric::apiName).toList()) + "."))));
+        }
+        return metrics;
+    }
+}

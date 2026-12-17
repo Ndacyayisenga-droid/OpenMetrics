@@ -1,0 +1,116 @@
+package com.openmetrics.stats;
+
+import com.openmetrics.ClickHouse;
+import com.openmetrics.OnlyInRoles;
+import com.openmetrics.Role;
+import com.openmetrics.sites.SiteAccess.ReadableSite;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
+import javax.sql.DataSource;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Runs the queries of {@link StatsQueries} against ClickHouse. A query over a limit of {@link StatsProperties} fails
+ * with {@link QueryTooExpensiveException}; any other failure is a {@link DataAccessException}.
+ */
+@Repository
+@OnlyInRoles(Role.APP)
+class StatsRepository {
+
+    /** ClickHouse's error codes for a query over a limit: rows, time, memory, bytes, rows or bytes. */
+    private static final Set<Integer> LIMIT_ERRORS = Set.of(158, 159, 241, 307, 396);
+
+    private final JdbcTemplate clickHouse;
+
+    private final StatsQueries queries;
+
+    StatsRepository(@ClickHouse final DataSource clickHouse, final StatsProperties limits) {
+        this.clickHouse = new JdbcTemplate(Objects.requireNonNull(clickHouse, "clickHouse must not be null"));
+        this.queries = new StatsQueries(limits);
+    }
+
+    /**
+     * A point of a timeseries.
+     *
+     * @param start when the interval starts
+     * @param values the metrics
+     */
+    record Point(Instant start, Map<Metric, Long> values) {
+    }
+
+    /**
+     * A row of a breakdown.
+     *
+     * @param value the dimension's value, or {@code null} for none or unknown
+     * @param visitors the visitors
+     * @param pageviews the pageviews
+     */
+    record Row(@Nullable String value, long visitors, long pageviews) {
+    }
+
+    /**
+     * The totals of a range.
+     *
+     * @return each metric's value: a {@code Long}, and for average daily visitors a {@code BigDecimal} with one
+     *     decimal place
+     */
+    Map<Metric, Number> aggregate(final ReadableSite site, final String environment, final StatsRange range,
+            final Set<Metric> metrics) {
+        final StatsQueries.Query query = queries.aggregate(site, environment, range, metrics);
+        return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> {
+            final Map<Metric, Number> values = new EnumMap<>(Metric.class);
+            for (final Metric metric : metrics) {
+                values.put(metric, metric == Metric.AVERAGE_DAILY_VISITORS
+                        ? BigDecimal.valueOf(row.getLong(Metric.VISITORS.apiName()))
+                                .divide(BigDecimal.valueOf(range.days()), 1, RoundingMode.HALF_UP)
+                        : row.getLong(metric.apiName()));
+            }
+            return values;
+        }, query.parameters().toArray()));
+    }
+
+    /** The intervals of a range that have events, oldest first. */
+    List<Point> timeseries(final ReadableSite site, final String environment, final StatsRange range,
+            final Interval interval, final Set<Metric> metrics) {
+        final StatsQueries.Query query = queries.timeseries(site, environment, range, interval, metrics);
+        return run(() -> clickHouse.query(query.sql(), (row, number) -> {
+            final Map<Metric, Long> values = new EnumMap<>(Metric.class);
+            for (final Metric metric : metrics) {
+                values.put(metric, row.getLong(metric.apiName()));
+            }
+            return new Point(Instant.ofEpochSecond(row.getLong("start")), values);
+        }, query.parameters().toArray()));
+    }
+
+    /** One page of a dimension's values. */
+    List<Row> breakdown(final ReadableSite site, final String environment, final StatsRange range,
+            final Dimension dimension, final int limit, final long offset) {
+        final StatsQueries.Query query = queries.breakdown(site, environment, range, dimension, limit, offset);
+        return run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
+                row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray()));
+    }
+
+    private static <T> T run(final Supplier<@Nullable T> query) {
+        try {
+            return Objects.requireNonNull(query.get());
+        } catch (final DataAccessException exception) {
+            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+                if (cause instanceof final SQLException sql && LIMIT_ERRORS.contains(sql.getErrorCode())) {
+                    throw new QueryTooExpensiveException(exception);
+                }
+            }
+            throw exception;
+        }
+    }
+}

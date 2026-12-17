@@ -56,6 +56,12 @@ openmetrics:
   privacy:
     # How often the worker deletes visitor salts older than each site's previous local date (SaltCleanup).
     salt-cleanup-interval: 15m
+  # Limits of every stats query, enforced by ClickHouse (StatsProperties); over a limit: 422 query_too_expensive.
+  # Keep query-timeout below openmetrics.clickhouse.timeout.
+  stats:
+    query-timeout: 5s
+    max-rows-to-read: 1000000000
+    max-memory-usage: 2GB
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as

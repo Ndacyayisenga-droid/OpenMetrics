@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
+import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Arrays;
@@ -49,7 +50,7 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class})
+    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, StatsProperties.class})
     static class Infrastructure {
 
         @Bean
@@ -156,6 +157,20 @@ class RoleWiringTests {
                 assertThat(context).as("saltCleanup in role %s", role).hasBean("saltCleanup");
             } else {
                 assertThat(context).as("saltCleanup in role %s", role).doesNotHaveBean("saltCleanup");
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"all, true", "app, true", "worker, false"})
+    void shouldRunStatsQueriesOnlyInTheAppRoles(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: the stats module runs in app and worker, its queries (@OnlyInRoles(APP)) only in app
+            assertThat(context).as("stats module in role %s", role).hasBean(beanName("stats"));
+            if (expected) {
+                assertThat(context).as("statsRepository in role %s", role).hasBean("statsRepository");
+            } else {
+                assertThat(context).as("statsRepository in role %s", role).doesNotHaveBean("statsRepository");
             }
         });
     }
