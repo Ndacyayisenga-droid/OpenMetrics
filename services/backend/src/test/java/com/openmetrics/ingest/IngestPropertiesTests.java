@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,6 +33,11 @@ class IngestPropertiesTests {
         assertThat(properties.corsMaxAge()).as("preflight cache").isEqualTo(Duration.ofDays(1));
         assertThat(properties.keyCacheTtl()).as("key cache lifetime").isEqualTo(Duration.ofMinutes(1));
         assertThat(properties.keyCacheMaxSize()).as("key cache size").isEqualTo(10_000);
+        assertThat(properties.trustedProxies()).as("trusted proxies").isEmpty();
+        assertThat(properties.rateLimitWindow()).as("rate-limit window").isEqualTo(Duration.ofSeconds(10));
+        assertThat(properties.rateLimitPerClient()).as("per client").isEqualTo(50);
+        assertThat(properties.rateLimitPerKey()).as("per key").isEqualTo(1000);
+        assertThat(properties.rateLimitMaxEntries()).as("tracked clients and keys").isEqualTo(100_000);
     }
 
     @Test
@@ -43,11 +49,16 @@ class IngestPropertiesTests {
                 "openmetrics.ingest.retry-after", "5s",
                 "openmetrics.ingest.cors-max-age", "10m",
                 "openmetrics.ingest.key-cache-ttl", "30s",
-                "openmetrics.ingest.key-cache-max-size", "500"));
+                "openmetrics.ingest.key-cache-max-size", "500",
+                "openmetrics.ingest.trusted-proxies", "10.0.0.0/8, fc00::/7",
+                "openmetrics.ingest.rate-limit-window", "1m",
+                "openmetrics.ingest.rate-limit-per-client", "20",
+                "openmetrics.ingest.rate-limit-per-key", "200"));
 
         // THEN
         assertThat(properties).isEqualTo(new IngestProperties(DataSize.ofKilobytes(16), 8, Duration.ofSeconds(5),
-                Duration.ofMinutes(10), Duration.ofSeconds(30), 500));
+                Duration.ofMinutes(10), Duration.ofSeconds(30), 500, List.of("10.0.0.0/8", "fc00::/7"),
+                Duration.ofMinutes(1), 20, 200, 100_000));
     }
 
     @ParameterizedTest
@@ -59,7 +70,15 @@ class IngestPropertiesTests {
         "cors-max-age, -1s",
         "key-cache-ttl, 0s",
         "key-cache-ttl, 2h",
-        "key-cache-max-size, 0"
+        "key-cache-max-size, 0",
+        "trusted-proxies, proxy.example.com",
+        "trusted-proxies, 10.0.0.0/33",
+        "trusted-proxies, 10.0.0.0/x",
+        "rate-limit-window, 0s",
+        "rate-limit-window, 2h",
+        "rate-limit-per-client, 0",
+        "rate-limit-per-key, 0",
+        "rate-limit-max-entries, 0"
     })
     void shouldRejectInvalidSettings(final String name, final String value) {
         // GIVEN

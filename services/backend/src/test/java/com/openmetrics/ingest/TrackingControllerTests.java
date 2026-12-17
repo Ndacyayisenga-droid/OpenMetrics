@@ -43,14 +43,15 @@ class TrackingControllerTests {
             "Europe/Berlin");
 
     private static IngestProperties properties(final int maxConcurrentRequests, final Duration retryAfter) {
-        return new IngestProperties(DataSize.ofKilobytes(32), maxConcurrentRequests, retryAfter, Duration.ofDays(1),
-                Duration.ofMinutes(1), 100);
+        return TestIngestProperties.of("max-concurrent-requests", Integer.toString(maxConcurrentRequests),
+                "retry-after", retryAfter.toSeconds() + "s");
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
             final Function<String, Optional<ResolvedTrackingKey>> lookup) {
         return new TrackingController(writer, new TrackingKeyCache(lookup, properties, Ticker.systemTicker()),
-                JsonMapper.builder().build(), properties);
+                new RateLimiter(properties), new ClientAddresses(properties), JsonMapper.builder().build(),
+                properties);
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties) {
@@ -281,6 +282,64 @@ class TrackingControllerTests {
         // THEN
         assertThat(status).as("status").isEqualTo(415);
         assertThat(lookups).as("lookups").isEmpty();
+    }
+
+    @Test
+    void shouldAnswer429WithRetryAfterAndRateLimitHeadersOverTheClientLimit() {
+        // GIVEN
+        final List<ValidatedEvent> written = new ArrayList<>();
+        final TrackingController controller = controller((source, events) -> written.addAll(events),
+                TestIngestProperties.of("rate-limit-per-client", "2", "rate-limit-window", "30s"));
+        call(controller);
+        call(controller);
+
+        // WHEN
+        final ResponseEntity<?> response = call(controller);
+
+        // THEN
+        assertThat(response.getStatusCode().value()).as("status").isEqualTo(429);
+        assertThat(response.getHeaders().getFirst("Retry-After")).as("Retry-After").isEqualTo("30");
+        assertThat(response.getHeaders().getFirst("RateLimit-Limit")).as("RateLimit-Limit").isEqualTo("2");
+        assertThat(response.getHeaders().getFirst("RateLimit-Remaining")).as("RateLimit-Remaining").isEqualTo("0");
+        assertThat(response.getHeaders().getFirst("RateLimit-Reset")).as("RateLimit-Reset").isEqualTo("30");
+        assertThat(((ProblemDetail) response.getBody()).getProperties()).containsEntry("code", "rate_limited");
+        assertThat(written).as("written events of the first two requests").hasSize(2);
+    }
+
+    @Test
+    void shouldAnswer429OverTheKeyLimitFromManyClients() {
+        // GIVEN
+        final TrackingController controller = controller((source, events) -> { },
+                TestIngestProperties.of("rate-limit-per-key", "2"));
+        final List<Integer> statuses = new ArrayList<>();
+
+        // WHEN: three clients
+        for (final String address : List.of("203.0.113.1", "203.0.113.2", "203.0.113.3")) {
+            final MockHttpServletRequest request = request();
+            request.setRemoteAddr(address);
+            statuses.add(call(controller, request).getStatusCode().value());
+        }
+
+        // THEN
+        assertThat(statuses).containsExactly(202, 202, 429);
+    }
+
+    @Test
+    void shouldNotCountTheKeyOfARequestRefusedForItsClient() {
+        // GIVEN: one client is over its limit
+        final TrackingController controller = controller((source, events) -> { },
+                TestIngestProperties.of("rate-limit-per-client", "1", "rate-limit-per-key", "2"));
+        call(controller);
+        call(controller);
+        call(controller);
+
+        // WHEN
+        final MockHttpServletRequest other = request();
+        other.setRemoteAddr("203.0.113.1");
+        final int status = call(controller, other).getStatusCode().value();
+
+        // THEN: the key counted only the first request
+        assertThat(status).as("another client").isEqualTo(202);
     }
 
     private static ResponseEntity<?> call(final TrackingController controller) {

@@ -172,6 +172,9 @@ services:
       OPENMETRICS_CLICKHOUSE_USERNAME: ${CLICKHOUSE_USERNAME}
       OPENMETRICS_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
       OPENMETRICS_IDENTITY_ISSUER: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}
+      # Traefik reaches the backend from the Docker network Coolify creates for the application (a private range
+      # that may change on redeploy), so X-Forwarded-For is trusted from private addresses only.
+      OPENMETRICS_INGEST_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
     # The API audience is the Zitadel project ID, which zitadel-setup writes to the bootstrap volume.
     entrypoint:
       - sh

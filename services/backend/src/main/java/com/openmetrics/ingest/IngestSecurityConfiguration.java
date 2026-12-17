@@ -40,7 +40,8 @@ class IngestSecurityConfiguration {
         cors.setAllowedOrigins(List.of(CorsConfiguration.ALL));
         cors.setAllowedMethods(List.of(HttpMethod.POST.name()));
         cors.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, KEY_HEADER));
-        cors.setExposedHeaders(List.of(RequestIds.HEADER, HttpHeaders.RETRY_AFTER));
+        cors.setExposedHeaders(List.of(RequestIds.HEADER, HttpHeaders.RETRY_AFTER, TrackingController.RATE_LIMIT_LIMIT,
+                TrackingController.RATE_LIMIT_REMAINING, TrackingController.RATE_LIMIT_RESET));
         cors.setAllowCredentials(false);
         cors.setMaxAge(properties.corsMaxAge());
         final UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

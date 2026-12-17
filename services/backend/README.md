@@ -72,10 +72,12 @@ The integration tests sign their own tokens with a fake identity provider (`Test
 
 | Check | Answer |
 | --- | --- |
+| More requests from the client than `rate-limit-per-client` in the window | `429 rate_limited` with `Retry-After` and `RateLimit-*` |
 | More requests in flight than `max-concurrent-requests` (the bulkhead) | `503 service_unavailable` with `Retry-After` |
 | No key in the `key` query parameter or the `X-OM-Key` header | `401 missing_key` |
 | `Content-Type` other than `application/json` or `text/plain` (sent by `sendBeacon` and the tracker, to avoid a CORS preflight) | `415 unsupported_media_type` |
 | The key is unknown, rotated out, expired or belongs to a site being deleted | `401 invalid_key` (`503 service_unavailable` with `Retry-After` if the key cannot be looked up) |
+| More requests with the key than `rate-limit-per-key` in the window, from all clients together | `429 rate_limited` with `Retry-After` and `RateLimit-*` |
 | The `Origin` header, or the `Referer` if there is no `Origin` or it is `null`, is not an allowed hostname of the key's site | `403 origin_not_allowed` |
 | Body over `browser-body-max-size`, by `Content-Length` or while reading (never more than one byte over the limit is read) | `413 payload_too_large` |
 | Not JSON | `400 invalid_json` |
@@ -95,9 +97,11 @@ The answer is `202` with `{ "accepted": n, "rejected": [...], "warnings": [...] 
 
 Hostnames match exactly, ignoring case, port and a trailing dot (`example.com` does not allow `www.example.com`). A request without `Origin` and `Referer` (a server, or a beacon from a page with `Referrer-Policy: no-referrer`, which sends `Origin: null`) has no header to compare; its events' URLs are still checked. These headers stop casual misuse from other websites; scripts can forge them.
 
-**Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: rate limits (#49), and the site-wide limits on event names and property paths (#53).
+**Client address and rate limits** (ARCHITECTURE sections 7.7 and 15.2): `ingest/ClientAddresses` takes the client address from `X-Forwarded-For` only when the connection comes from a range in `trusted-proxies`, reading from the right and skipping trusted proxies, so a client cannot choose its address; otherwise the connection address is the client. **Behind a reverse proxy, set `trusted-proxies`**, or every visitor counts as the proxy. `ingest/RateLimiter` counts requests per client and per key in fixed windows that start with the first request; an IPv6 address counts by its /64 network. Client addresses are held only as an HMAC-SHA-256 with a secret created at startup, never logged or stored. The counts are per process. A `429` carries `Retry-After` and `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the window ends); the tracker retries it with backoff.
 
-`/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): CSRF checks exempt its path (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id` and `Retry-After`. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
+**Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: the site-wide limits on event names and property paths (#53).
+
+`/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): CSRF checks exempt its path (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id`, `Retry-After` and the `RateLimit-*` headers. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
 
 Settings, in their own namespace so ingest can run on its own instances (`IngestProperties`):
 
@@ -109,8 +113,13 @@ Settings, in their own namespace so ingest can run on its own instances (`Ingest
 | `openmetrics.ingest.cors-max-age` (`OPENMETRICS_INGEST_CORS_MAX_AGE`) | `1d` | How long browsers cache a preflight answer |
 | `openmetrics.ingest.key-cache-ttl` (`OPENMETRICS_INGEST_KEY_CACHE_TTL`) | `1m` | How long a key lookup is cached (1 second to 1 hour); a rotated or deleted key stops working within this time |
 | `openmetrics.ingest.key-cache-max-size` (`OPENMETRICS_INGEST_KEY_CACHE_MAX_SIZE`) | `10000` | Keys cached at most; the least used are dropped first |
+| `openmetrics.ingest.trusted-proxies` (`OPENMETRICS_INGEST_TRUSTED_PROXIES`) | empty | Comma-separated address ranges (CIDR) of the reverse proxies whose `X-Forwarded-For` is trusted |
+| `openmetrics.ingest.rate-limit-window` (`OPENMETRICS_INGEST_RATE_LIMIT_WINDOW`) | `10s` | Length of a rate-limit window (1 second to 1 hour) |
+| `openmetrics.ingest.rate-limit-per-client` (`OPENMETRICS_INGEST_RATE_LIMIT_PER_CLIENT`) | `50` | Tracking requests per client address (IPv6: /64) and window |
+| `openmetrics.ingest.rate-limit-per-key` (`OPENMETRICS_INGEST_RATE_LIMIT_PER_KEY`) | `1000` | Tracking requests per key and window, from all clients |
+| `openmetrics.ingest.rate-limit-max-entries` (`OPENMETRICS_INGEST_RATE_LIMIT_MAX_ENTRIES`) | `100000` | Clients and keys counted at most; the least used are dropped first |
 
-The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `TrackingKeyCacheTests`, `HostnamesTests`, `EventValidatorTests` and `IngestPropertiesTests`.
+The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `RateLimitIntegrationTests` (429 and its headers over HTTP), `TrackingKeyCacheTests`, `HostnamesTests`, `RateLimiterTests`, `ClientAddressesTests`, `AddressRangeTests`, `EventValidatorTests` and `IngestPropertiesTests`.
 
 ## Roles
 

@@ -42,9 +42,12 @@ import tools.jackson.databind.json.JsonMapper;
  * request checks, tracking keys, origins and hostnames, problem details, CORS and the {@code 202} body.
  *
  * <p>Each test gets its own site (hostname {@code shop.example.com}) with a new tracking key, written straight to
- * PostgreSQL and deleted afterwards. Keys are cached for one second here, so a rotation takes effect quickly.
+ * PostgreSQL and deleted afterwards. Keys are cached for one second here, so a rotation takes effect quickly. The
+ * rate limits are raised, since every request comes from one address; they are tested in
+ * {@link RateLimitIntegrationTests}.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "openmetrics.ingest.key-cache-ttl=1s")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"openmetrics.ingest.key-cache-ttl=1s",
+    "openmetrics.ingest.rate-limit-per-client=1000000", "openmetrics.ingest.rate-limit-per-key=1000000"})
 class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -66,23 +69,19 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
     /** The tracking key of {@link #site}'s production environment. */
     private String key;
 
+    private TestSite testSite;
+
     @BeforeEach
     void createSite() {
-        organization = jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Ingest tests') RETURNING id",
-                UUID.class);
-        site = jdbc.queryForObject("INSERT INTO sites (organization_id, name, timezone) "
-                + "VALUES (?, 'Shop', 'Europe/Berlin') RETURNING id", UUID.class, organization);
-        jdbc.update("INSERT INTO site_hostnames (site_id, organization_id, hostname) VALUES (?, ?, 'shop.example.com')",
-                site, organization);
-        final UUID environment = jdbc.queryForObject(
-                "INSERT INTO environments (site_id, name) VALUES (?, 'production') RETURNING id", UUID.class, site);
-        key = "om_pk_" + UUID.randomUUID().toString().replace("-", "");
-        jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", environment, key);
+        testSite = TestSite.create(jdbc, "shop.example.com");
+        organization = testSite.organization();
+        site = testSite.site();
+        key = testSite.key();
     }
 
     @AfterEach
     void deleteSite() {
-        jdbc.update("DELETE FROM organizations WHERE id = ?", organization);
+        testSite.delete(jdbc);
     }
 
     private static String event(final int index) {
