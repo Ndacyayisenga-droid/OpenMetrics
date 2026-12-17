@@ -40,8 +40,8 @@ public class DailySalts {
     private final Clock clock;
 
     @Autowired
-    DailySalts(final JdbcTemplate jdbc) {
-        this(jdbc, new SecureRandom(), Clock.systemUTC());
+    DailySalts(final JdbcTemplate jdbc, final Clock clock) {
+        this(jdbc, new SecureRandom(), clock);
     }
 
     DailySalts(final JdbcTemplate jdbc, final SecureRandom random, final Clock clock) {

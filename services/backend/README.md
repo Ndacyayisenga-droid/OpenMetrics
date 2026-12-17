@@ -42,6 +42,9 @@ Inject the ClickHouse beans with the `@ClickHouse` qualifier; unqualified `DataS
   - Neither changes A's data.
   - A's owner then gets the contract's success status with the same request, so the refusals come from authorization, not from an invalid request.
   - Every operation needs an entry in the test's `CASES`, so the build fails until a new operation is covered. An operation the backend does not serve yet is listed as pending with its issue; once it is served, the test fails until its entry gives a valid request.
+- **Golden dataset:** `stats/GoldenDatasetIntegrationTests` checks every Phase 1 metric against the hand-checked dataset in [tools/golden](../../tools/golden/README.md):
+  - It sends the dataset through `POST /t/v1/events` to two sites in different timezones, and sets the application's `Clock` bean (`ClockConfiguration`) to each request's time, so the events land on several days.
+  - Every metric must equal the dataset's expected value. It is read twice: from the raw events, and from the daily rollup for the built days.
 - All other tests are unit tests and must not need Docker.
 
 CI runs three backend jobs in parallel when `services/`, `db/` or `contracts/` change: **build, unit and boundary tests** (`verify -DskipITs`), **integration tests** (`verify -DskipUnitTests`) and **image, smoke test** (the image against the local stack). The CodeQL workflow (`.github/workflows/codeql.yml`) analyses the backend on every pull request and fails on findings.

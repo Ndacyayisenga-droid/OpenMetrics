@@ -7,6 +7,7 @@ import com.openmetrics.ingest.IngestProperties;
 import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import javax.sql.DataSource;
@@ -78,6 +79,12 @@ class RoleWiringTests {
         @Bean
         MeterRegistry meterRegistry() {
             return new SimpleMeterRegistry();
+        }
+
+        /** Like the real one (ClockConfiguration). */
+        @Bean
+        Clock clock() {
+            return Clock.systemUTC();
         }
 
         @Bean

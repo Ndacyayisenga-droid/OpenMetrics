@@ -1,0 +1,375 @@
+package com.openmetrics.stats;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ClickHouse;
+import com.openmetrics.Jobs;
+import com.openmetrics.MutableClock;
+import com.openmetrics.ingest.RecentEventsOnTheClock;
+import com.openmetrics.sites.SiteAccess.ReadableSite;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Golden-dataset tests of every Phase 1 metric (docs/ARCHITECTURE.md sections 6.4 and 16). The hand-checked dataset
+ * in {@code tools/golden/phase1.json} is sent through the tracking endpoint to two sites in different timezones, with
+ * the application's clock set to each request's time. Every metric must then equal the expected value of the dataset,
+ * read from the raw events and, once the daily rollup is built, from the rollup for the built days and from the raw
+ * events for the last day.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
+    "openmetrics.ingest.trusted-proxies=127.0.0.1,::1",
+    "openmetrics.ingest.geoip-database=src/test/resources/geoip/GeoIP2-Country-Test.mmdb"})
+@Import({GoldenDatasetIntegrationTests.GoldenClock.class, RecentEventsOnTheClock.class})
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
+
+    private static final Path DATASET = Path.of("../../tools/golden/phase1.json");
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private static final String ENVIRONMENT = "production";
+
+    /** Day 4 of the dataset: ten days back, within the retention period and before today in every timezone. */
+    private static final LocalDate LAST_DAY = LocalDate.now(ZoneOffset.UTC).minusDays(10);
+
+    /**
+     * The clock of ingest and the daily salts, set by the test. Not a {@code @TestConfiguration}, which component
+     * scanning would add to every test's application: only {@code @Import} adds it.
+     */
+    static class GoldenClock {
+
+        @Bean
+        @Primary
+        MutableClock goldenClock() {
+            return new MutableClock(Instant.now());
+        }
+    }
+
+    /**
+     * The days built by this test's rollup run, and nothing else: the window in PostgreSQL is shared with the other
+     * test classes, whose days this test must not mark as built.
+     */
+    private static final class BuiltDays extends RollupWindow {
+
+        private @Nullable LocalDate from;
+
+        private @Nullable LocalDate through;
+
+        BuiltDays() {
+            super(new JdbcTemplate());
+        }
+
+        @Override
+        RollupWindow.@Nullable Days read() {
+            return null;
+        }
+
+        @Override
+        RollupWindow.@Nullable Days current() {
+            return from == null || through == null ? null : new RollupWindow.Days(from, through);
+        }
+
+        @Override
+        void built(final LocalDate day) {
+            from = from == null || day.isBefore(from) ? day : from;
+            through = through == null || day.isAfter(through) ? day : through;
+        }
+    }
+
+    /** A site of the dataset, created for this test. */
+    private record GoldenSite(String name, ReadableSite site, String hostname, String key) {
+    }
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    @ClickHouse
+    private DataSource clickHouse;
+
+    @Autowired
+    private StatsProperties limits;
+
+    @Autowired
+    private Jobs jobs;
+
+    @Autowired
+    private MutableClock clock;
+
+    private JsonNode dataset;
+
+    private final List<GoldenSite> sites = new ArrayList<>();
+
+    /** The event IDs sent, by site and the event's ID in the dataset. */
+    private final Map<String, UUID> eventIds = new HashMap<>();
+
+    private Instant now;
+
+    private final BuiltDays built = new BuiltDays();
+
+    /** The repositories the metrics are read from: all raw, and built days from the rollup. */
+    private final Map<String, StatsRepository> sources = new LinkedHashMap<>();
+
+    @BeforeAll
+    void sendTheDatasetAndBuildTheRollup() throws IOException, InterruptedException {
+        dataset = JSON.readTree(DATASET.toFile());
+        for (final Map.Entry<String, JsonNode> site : dataset.get("sites").properties()) {
+            sites.add(create(site.getKey(), site.getValue().get("timezone").asString()));
+        }
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            for (final JsonNode request : dataset.get("requests")) {
+                clock.set(at(request));
+                for (final GoldenSite site : sites) {
+                    final HttpResponse<String> response = client.send(tracking(site, request),
+                            HttpResponse.BodyHandlers.ofString());
+                    assertThat(response.statusCode()).as("%s on day %s at %s: %s", site.name(),
+                            request.get("day").asInt(), request.get("time").asString(), response.body())
+                            .isEqualTo(202);
+                }
+            }
+        }
+        now = at(dataset.get("now"));
+        clock.set(now);
+        sources.put("raw", StatsDataset.raw(clickHouse, limits));
+        new DailyRollup(clickHouse, built, jobs, clock).build();
+        sources.put("rollup", new StatsRepository(clickHouse, limits, built));
+    }
+
+    @AfterAll
+    void deleteTheSites() {
+        final JdbcTemplate events = new JdbcTemplate(clickHouse);
+        for (final GoldenSite site : sites) {
+            events.update("DELETE FROM events WHERE site_id = ?", site.site().siteId().toString());
+            events.update("DELETE FROM events_daily WHERE site_id = ?", site.site().siteId().toString());
+            jdbc.update("DELETE FROM organizations WHERE id = ?", site.site().organizationId());
+        }
+    }
+
+    private GoldenSite create(final String name, final String timezone) {
+        final UUID organization = jdbc.queryForObject(
+                "INSERT INTO organizations (name) VALUES ('Golden dataset') RETURNING id", UUID.class);
+        final UUID site = jdbc.queryForObject(
+                "INSERT INTO sites (organization_id, name, timezone) VALUES (?, ?, ?) RETURNING id", UUID.class,
+                organization, name, timezone);
+        final String hostname = name.replace('_', '-') + "-" + site.toString().substring(0, 8) + ".example.com";
+        jdbc.update("INSERT INTO site_hostnames (site_id, organization_id, hostname) VALUES (?, ?, ?)", site,
+                organization, hostname);
+        final UUID environment = jdbc.queryForObject(
+                "INSERT INTO environments (site_id, name) VALUES (?, ?) RETURNING id", UUID.class, site, ENVIRONMENT);
+        final String key = "om_pk_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", environment, key);
+        return new GoldenSite(name, new ReadableSite(organization, site, timezone), hostname, key);
+    }
+
+    /** The request of the dataset to the site, as the browser script sends it. */
+    private HttpRequest tracking(final GoldenSite site, final JsonNode request) {
+        final String origin = "https://" + site.hostname();
+        final ArrayNode events = JSON.createArrayNode();
+        for (final JsonNode event : request.get("events")) {
+            final ObjectNode sent = events.addObject()
+                    .put("event_id", eventId(site, event.get("id").asString()).toString())
+                    .put("name", event.get("name").asString())
+                    .put("url", origin + event.get("path").asString());
+            if (event.has("referrer")) {
+                final String referrer = event.get("referrer").asString();
+                sent.put("referrer", referrer.startsWith("/") ? origin + referrer : referrer);
+            }
+        }
+        final JsonNode visitor = dataset.get("visitors").get(request.get("visitor").asString());
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/t/v1/events?key=" + site.key()))
+                .header("Content-Type", "text/plain")
+                .header("Origin", origin)
+                .header("User-Agent", visitor.get("user_agent").asString())
+                .header("X-Forwarded-For", visitor.get("ip").asString())
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        JSON.writeValueAsString(JSON.createObjectNode().set("events", events))))
+                .build();
+    }
+
+    /** The same UUIDv7 for every request that sends the dataset's event to the site, as a retry does. */
+    private UUID eventId(final GoldenSite site, final String id) {
+        return eventIds.computeIfAbsent(site.name() + "/" + id, key -> {
+            final UUID random = UUID.randomUUID();
+            return new UUID((random.getMostSignificantBits() & ~0xF000L) | 0x7000L,
+                    random.getLeastSignificantBits());
+        });
+    }
+
+    private static LocalDate date(final JsonNode day) {
+        return LAST_DAY.minusDays(4 - day.asInt());
+    }
+
+    private static Instant at(final JsonNode moment) {
+        return date(moment.get("day")).atTime(LocalTime.parse(moment.get("time").asString()))
+                .toInstant(ZoneOffset.UTC);
+    }
+
+    /** Days 1 to 4 of the dataset in the site's timezone. */
+    private StatsRange range(final GoldenSite site) {
+        return StatsRange.resolve("custom", LAST_DAY.minusDays(3).toString(), LAST_DAY.toString(),
+                ZoneId.of(site.site().timezone()), clock);
+    }
+
+    private JsonNode expected(final GoldenSite site) {
+        return dataset.get("expected").get(site.name());
+    }
+
+    private long aggregate(final StatsRepository source, final GoldenSite site, final Metric metric) {
+        return (Long) source.aggregate(site.site(), ENVIRONMENT, range(site), Metric.AGGREGATE).get(metric);
+    }
+
+    private long stored(final GoldenSite site, final String id, final String condition) {
+        return new JdbcTemplate(clickHouse).queryForObject("SELECT count() FROM events WHERE site_id = ? "
+                + "AND event_id = ? AND " + condition, Long.class, site.site().siteId().toString(),
+                eventId(site, id).toString());
+    }
+
+    @Test
+    void shouldStoreTheDuplicatesAndTheBotTheMetricsLeaveOutAndBuildDaysOneToThree() {
+        for (final GoldenSite site : sites) {
+            assertThat(stored(site, "e4", "1")).as("%s: retry within the window", site.name()).isEqualTo(1);
+            assertThat(stored(site, "e9", "1")).as("%s: twice in one request, then retried after the window",
+                    site.name()).isEqualTo(2);
+            assertThat(stored(site, "e5", "is_bot")).as("%s: bot", site.name()).isEqualTo(1);
+        }
+        // Days 1 to 3 are read from the rollup, day 4 (not closed yet at the dataset's now) from the raw events.
+        assertThat(built.current()).as("built days").isEqualTo(new RollupWindow.Days(
+                LAST_DAY.minusDays(DailyRollup.RECOMPUTED_DAYS), LAST_DAY.minusDays(1)));
+    }
+
+    @Test
+    void shouldCountPageviews() {
+        for (final GoldenSite site : sites) {
+            sources.forEach((name, source) -> assertThat(aggregate(source, site, Metric.PAGEVIEWS))
+                    .as("%s from %s", site.name(), name)
+                    .isEqualTo(expected(site).get("aggregate").get("pageviews").asLong()));
+        }
+    }
+
+    @Test
+    void shouldCountVisitors() {
+        for (final GoldenSite site : sites) {
+            sources.forEach((name, source) -> assertThat(aggregate(source, site, Metric.VISITORS))
+                    .as("%s from %s", site.name(), name)
+                    .isEqualTo(expected(site).get("aggregate").get("visitors").asLong()));
+        }
+    }
+
+    @Test
+    void shouldAverageTheDailyVisitors() {
+        for (final GoldenSite site : sites) {
+            sources.forEach((name, source) -> assertThat(source.aggregate(site.site(), ENVIRONMENT, range(site),
+                    Metric.AGGREGATE).get(Metric.AVERAGE_DAILY_VISITORS))
+                    .as("%s from %s", site.name(), name)
+                    .isEqualTo(new BigDecimal(expected(site).get("aggregate").get("average_daily_visitors")
+                            .asString())));
+        }
+    }
+
+    @Test
+    void shouldCountCustomEvents() {
+        for (final GoldenSite site : sites) {
+            sources.forEach((name, source) -> assertThat(aggregate(source, site, Metric.CUSTOM_EVENTS))
+                    .as("%s from %s", site.name(), name)
+                    .isEqualTo(expected(site).get("aggregate").get("custom_events").asLong()));
+        }
+    }
+
+    @Test
+    void shouldCountTheDailyUniqueVisitorsPageviewsAndCustomEventsOfEachDay() {
+        for (final GoldenSite site : sites) {
+            final ZoneId zone = ZoneId.of(site.site().timezone());
+            final List<StatsRepository.Point> points = new ArrayList<>();
+            for (final JsonNode day : expected(site).get("timeseries")) {
+                final Map<Metric, Long> values = new EnumMap<>(Metric.class);
+                for (final Metric metric : Metric.TIMESERIES) {
+                    values.put(metric, day.get(metric.apiName()).asLong());
+                }
+                points.add(new StatsRepository.Point(date(day.get("day")).atStartOfDay(zone).toInstant(), values));
+            }
+            sources.forEach((name, source) -> assertThat(source.timeseries(site.site(), ENVIRONMENT, range(site),
+                    Interval.DAY, Metric.TIMESERIES)).as("%s from %s", site.name(), name).isEqualTo(points));
+        }
+    }
+
+    @Test
+    void shouldCountTheVisitorsNow() {
+        for (final GoldenSite site : sites) {
+            sources.forEach((name, source) -> assertThat(source.realtime(site.site(), ENVIRONMENT,
+                    now.minus(StatsController.REALTIME_WINDOW), now)).as("%s from %s", site.name(), name)
+                    .isEqualTo(expected(site).get("visitors_now").asLong()));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Dimension.class)
+    void shouldBreakDownPageviewsAndVisitors(final Dimension dimension) {
+        final String key = dimension.name().toLowerCase(Locale.ROOT);
+        for (final GoldenSite site : sites) {
+            final List<StatsRepository.Row> rows = new ArrayList<>();
+            for (final JsonNode row : expected(site).get("breakdowns").get(key)) {
+                rows.add(new StatsRepository.Row(row.get("value").isNull() ? null : row.get("value").asString(),
+                        row.get("visitors").asLong(), row.get("pageviews").asLong()));
+            }
+            sources.forEach((name, source) -> assertThat(source.breakdown(site.site(), ENVIRONMENT, range(site),
+                    dimension, 100, 0)).as("%s by %s from %s", site.name(), key, name)
+                    .isEqualTo(new StatsRepository.Page<>(rows, false)));
+        }
+    }
+
+    @Test
+    void shouldCountCustomEventsByName() {
+        for (final GoldenSite site : sites) {
+            final List<StatsRepository.EventRow> rows = new ArrayList<>();
+            for (final JsonNode row : expected(site).get("events")) {
+                rows.add(new StatsRepository.EventRow(row.get("name").asString(), row.get("custom_events").asLong(),
+                        row.get("visitors").asLong()));
+            }
+            sources.forEach((name, source) -> assertThat(source.events(site.site(), ENVIRONMENT, range(site), 100,
+                    0)).as("%s from %s", site.name(), name).isEqualTo(new StatsRepository.Page<>(rows, false)));
+        }
+    }
+}

@@ -56,11 +56,13 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.nvmrc'
               - '.github/workflows/ci.yml'
-            # The backend is built from services/, the contract (API interfaces) and db/ (migrations).
+            # The backend is built from services/, the contract (API interfaces) and db/ (migrations);
+            # its golden-dataset tests read tools/golden/.
             backend:
               - 'services/**'
               - 'db/**'
               - 'contracts/**'
+              - 'tools/golden/**'
               - '.github/workflows/ci.yml'
             # The image is also smoke-tested against the local stack.
             backend-image:

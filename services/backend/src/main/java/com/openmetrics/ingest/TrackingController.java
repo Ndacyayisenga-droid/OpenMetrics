@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -103,9 +104,12 @@ class TrackingController {
 
     private final Semaphore bulkhead;
 
+    private final Clock clock;
+
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
-            final ObservedProperties catalogue, final JsonMapper json, final IngestProperties properties) {
+            final ObservedProperties catalogue, final JsonMapper json, final IngestProperties properties,
+            final Clock clock) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
@@ -116,6 +120,7 @@ class TrackingController {
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     @PostMapping(PATH)
@@ -148,7 +153,7 @@ class TrackingController {
 
     private ResponseEntity<?> handle(final HttpServletRequest request, final @Nullable String key,
             final InetAddress client) throws IOException {
-        final Instant receivedAt = Instant.now();
+        final Instant receivedAt = clock.instant();
         if (isBlank(key)) {
             return problem(HttpStatus.UNAUTHORIZED, "missing_key", "Tracking key is missing",
                     "Send the site's tracking key in the key query parameter or the X-OM-Key header.");
