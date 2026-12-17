@@ -64,6 +64,34 @@ class StatsRepository {
     }
 
     /**
+     * A row of the custom events by name.
+     *
+     * @param name the event name
+     * @param customEvents the distinct events
+     * @param visitors the visitors
+     */
+    record EventRow(String name, long customEvents, long visitors) {
+    }
+
+    /**
+     * One page of rows.
+     *
+     * @param rows the rows, at most the requested number
+     * @param more whether there are rows after these
+     */
+    record Page<T>(List<T> rows, boolean more) {
+
+        Page {
+            rows = List.copyOf(rows);
+        }
+
+        /** The first {@code limit} rows of one more than a page. */
+        static <T> Page<T> of(final List<T> rows, final int limit) {
+            return rows.size() > limit ? new Page<>(rows.subList(0, limit), true) : new Page<>(rows, false);
+        }
+    }
+
+    /**
      * The totals of a range.
      *
      * @return each metric's value: a {@code Long}, and for average daily visitors a {@code BigDecimal} with one
@@ -100,11 +128,25 @@ class StatsRepository {
     }
 
     /** One page of a dimension's values. */
-    List<Row> breakdown(final ReadableSite site, final String environment, final StatsRange range,
+    Page<Row> breakdown(final ReadableSite site, final String environment, final StatsRange range,
             final Dimension dimension, final int limit, final long offset) {
         final StatsQueries.Query query = queries.breakdown(site, environment, range, dimension, limit, offset);
-        return run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
-                row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray()));
+        return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
+                row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray())), limit);
+    }
+
+    /** One page of the custom events by name. */
+    Page<EventRow> events(final ReadableSite site, final String environment, final StatsRange range,
+            final int limit, final long offset) {
+        final StatsQueries.Query query = queries.events(site, environment, range, limit, offset, rollup.current());
+        return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new EventRow(row.getString("name"),
+                row.getLong("custom_events"), row.getLong("visitors")), query.parameters().toArray())), limit);
+    }
+
+    /** The distinct visitors with an event after {@code from} up to {@code to}. */
+    long realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        final StatsQueries.Query query = queries.realtime(site, environment, from, to);
+        return run(() -> clickHouse.queryForObject(query.sql(), Long.class, query.parameters().toArray()));
     }
 
     private static <T> T run(final Supplier<@Nullable T> query) {

@@ -7,6 +7,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,7 +26,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  *
  * <p>A query parameter that cannot be converted to its type, such as an unknown {@code range}, is answered with
  * {@code validation_failed} and the parameter in {@code errors}; any other parameter (a malformed path ID) with
- * {@code bad_request}. The value is never repeated.
+ * {@code bad_request}. The value is never repeated. A missing required query parameter is {@code validation_failed}
+ * with the code {@code required}.
  *
  * <p>A path that no endpoint serves is answered with {@code unknown_endpoint} instead of Spring's default error
  * body. It differs from {@code not_found}, so clients can tell a missing endpoint from a missing resource.
@@ -61,6 +63,12 @@ class ApiExceptionHandler {
         }
         return problem(HttpStatus.BAD_REQUEST, "bad_request", "Request is malformed",
                 exception.getName() + " has an invalid format.");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<ProblemDetail> parameterMissing(final MissingServletRequestParameterException exception) {
+        return fieldsInvalid(new ValidationFailedException(new FieldError("#/query/" + exception.getParameterName(),
+                "required", exception.getParameterName() + " is required.")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

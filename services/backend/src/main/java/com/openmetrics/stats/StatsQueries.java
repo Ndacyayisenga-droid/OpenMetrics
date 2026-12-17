@@ -3,7 +3,11 @@ package com.openmetrics.stats;
 import com.openmetrics.FieldError;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -15,8 +19,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The query builder of the Stats API (docs/ARCHITECTURE.md sections 5.5 and 8.4): turns metrics, dimensions and a
  * range into parameterized ClickHouse SQL. Totals and daily points read the days built into the rollup
- * {@code events_daily} from there and every other day, such as today, from the raw {@code events}; hourly points and
- * breakdowns read only raw events. Each day is read from one of the two, and both give the same numbers for a day.
+ * {@code events_daily} from there and every other day, such as today, from the raw {@code events}, and so do custom
+ * events by name; hourly points, breakdowns and visitors now read only raw events. Each day is read from one of the two, and both give the same numbers for a day.
  *
  * <ul>
  *   <li>SQL text comes only from the allow-listed {@link Metric}, {@link Dimension} and {@link Interval} constants;
@@ -33,6 +37,10 @@ final class StatsQueries {
 
     private static final String FILTER =
             "site_id = ? AND environment = ? AND local_date BETWEEN ? AND ? AND NOT is_bot";
+
+    /** The {@code DateTime64(3, 'UTC')} text of an instant. */
+    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
+            .withZone(ZoneOffset.UTC);
 
     /**
      * A query and its parameters, in order.
@@ -142,20 +150,79 @@ final class StatsQueries {
 
     /**
      * One page of a dimension's values over pageviews: {@code value} ({@code NULL} for none or unknown),
-     * {@code visitors} and {@code pageviews}, by visitors, then pageviews, both descending, then by value.
+     * {@code visitors} and {@code pageviews}, by visitors, then pageviews, both descending, then by value. Reads one
+     * row more than {@code limit}, which tells whether there is a next page.
      */
     Query breakdown(final ReadableSite site, final String environment, final StatsRange range,
             final Dimension dimension, final int limit, final long offset) {
-        if (limit < 1 || limit > MAX_BREAKDOWN_ROWS || offset < 0) {
-            throw new IllegalArgumentException("limit must be 1 to " + MAX_BREAKDOWN_ROWS + ", offset not negative");
-        }
+        page(limit, offset);
         final List<Object> parameters = filter(site, environment, range);
-        parameters.add(limit);
+        parameters.add(limit + 1);
         parameters.add(offset);
         return new Query("SELECT " + dimension.expression() + " AS value, " + Metric.VISITORS.expression()
                 + " AS visitors, uniqExact(event_id) AS pageviews FROM events WHERE " + FILTER
                 + " AND name = 'pageview' GROUP BY value ORDER BY visitors DESC, pageviews DESC, value ASC"
                 + " LIMIT ? OFFSET ? " + settings, parameters);
+    }
+
+    /**
+     * One page of the custom events by name: {@code name}, {@code custom_events} and {@code visitors}, by custom
+     * events, then visitors, both descending, then by name. Reads one row more than {@code limit}, which tells
+     * whether there is a next page.
+     *
+     * @param rollup the days built into {@code events_daily}, or {@code null} for none
+     */
+    Query events(final ReadableSite site, final String environment, final StatsRange range, final int limit,
+            final long offset, final RollupWindow.@Nullable Days rollup) {
+        page(limit, offset);
+        final String raw = "SELECT name, " + Metric.CUSTOM_EVENTS.expression() + " AS custom_events, "
+                + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER
+                + " AND name != 'pageview'";
+        final String order = " ORDER BY custom_events DESC, visitors DESC, name ASC LIMIT ? OFFSET ? " + settings;
+        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        final List<Object> parameters = new ArrayList<>();
+        final String sql;
+        if (days == null) {
+            parameters.addAll(filter(site, environment, range));
+            sql = raw + " GROUP BY name" + order;
+        } else {
+            // Visitors of a name are summed over days, as for the totals: one row per built day and name.
+            parameters.addAll(List.of(site.siteId().toString(), environment, days.from().toString(),
+                    days.through().toString()));
+            parameters.addAll(filter(site, environment, range));
+            parameters.addAll(List.of(days.from().toString(), days.through().toString()));
+            sql = "SELECT name, sum(custom_events) AS custom_events, sum(visitors) AS visitors FROM (SELECT name, "
+                    + Metric.CUSTOM_EVENTS.daily() + " AS custom_events, " + Metric.VISITORS.daily()
+                    + " AS visitors FROM events_daily WHERE site_id = ? AND environment = ? AND local_date BETWEEN ?"
+                    + " AND ? AND name != 'pageview' GROUP BY local_date, name UNION ALL " + raw
+                    + " AND (local_date < ? OR local_date > ?) GROUP BY name) GROUP BY name" + order;
+        }
+        parameters.add(limit + 1);
+        parameters.add(offset);
+        return new Query(sql, parameters);
+    }
+
+    /**
+     * Visitors now: the distinct visitors with an event after {@code from} up to {@code to}, in one column
+     * {@code visitors}. The local dates of the two instants narrow the parts read.
+     */
+    Query realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        Objects.requireNonNull(site, "site must not be null");
+        Objects.requireNonNull(environment, "environment must not be null");
+        if (!from.isBefore(to)) {
+            throw new IllegalArgumentException("from must be before to");
+        }
+        final ZoneId zone = ZoneId.of(site.timezone());
+        return new Query("SELECT uniqExact(visitor_id) AS visitors FROM events WHERE " + FILTER
+                + " AND timestamp > ? AND timestamp <= ? " + settings, List.of(site.siteId().toString(), environment,
+                LocalDate.ofInstant(from, zone).toString(), LocalDate.ofInstant(to, zone).toString(),
+                TIMESTAMP.format(from), TIMESTAMP.format(to)));
+    }
+
+    private static void page(final int limit, final long offset) {
+        if (limit < 1 || limit > MAX_BREAKDOWN_ROWS || offset < 0) {
+            throw new IllegalArgumentException("limit must be 1 to " + MAX_BREAKDOWN_ROWS + ", offset not negative");
+        }
     }
 
     /** A column per metric, named by its API name; average daily visitors is the {@code visitors} column. */

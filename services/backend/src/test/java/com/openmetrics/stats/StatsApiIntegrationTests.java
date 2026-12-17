@@ -12,7 +12,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -235,6 +237,89 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         assertThat(pageviews.stream().mapToLong(Long::longValue).sum()).as("pageviews of the day").isEqualTo(2);
     }
 
+    @Test
+    void shouldBreakDownPageviewsPageByPage() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode first = ok("breakdown", custom(this.first, second) + "&dimension=page&limit=1");
+        final JsonNode next = ok("breakdown", custom(this.first, second) + "&dimension=page&limit=1&cursor="
+                + first.get("next_cursor").asString());
+
+        // THEN
+        assertThat(first.get("dimension").asString()).as("dimension").isEqualTo("page");
+        assertThat(row(first.get("rows").get(0), "value", "visitors", "pageviews")).as("first page")
+                .isEqualTo("/ 2 2");
+        assertThat(row(next.get("rows").get(0), "value", "visitors", "pageviews")).as("second page")
+                .isEqualTo("/pricing 2 2");
+        assertThat(next.get("rows")).as("rows of the last page").hasSize(1);
+        assertThat(next.get("next_cursor").isNull()).as("no page after the last").isTrue();
+    }
+
+    @Test
+    void shouldReturnNullForAnUnknownValue() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode rows = ok("breakdown", custom(first, second) + "&dimension=country").get("rows");
+
+        // THEN
+        assertThat(row(rows.get(0), "value", "visitors", "pageviews")).as("known").isEqualTo("DE 2 3");
+        assertThat(rows.get(1).has("value") && rows.get(1).get("value").isNull()).as("unknown is null").isTrue();
+    }
+
+    @Test
+    void shouldListCustomEventsByName() throws IOException, InterruptedException {
+        // GIVEN: a click by visitor 1 on both days, next to the dataset's signup
+        for (final LocalDate day : List.of(first, second)) {
+            StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", 1, day, "12:00",
+                    "click", "/", "", "", "", "", "", "", false, UUID.randomUUID());
+        }
+
+        // WHEN
+        final JsonNode events = ok("events", custom(first, second));
+
+        // THEN
+        final List<String> rows = new ArrayList<>();
+        for (final JsonNode row : events.get("rows")) {
+            rows.add(row(row, "name", "custom_events", "visitors"));
+        }
+        assertThat(rows).as("name custom_events visitors").containsExactly("click 2 2", "signup 1 1");
+        assertThat(events.get("next_cursor").isNull()).as("one page").isTrue();
+    }
+
+    @Test
+    void shouldCountVisitorsNow() throws IOException, InterruptedException {
+        // GIVEN: visitor 11 two minutes ago, visitor 12 ten minutes ago
+        final Instant now = Instant.now();
+        recent(11, now.minusSeconds(120));
+        recent(12, now.minusSeconds(600));
+
+        // WHEN
+        final JsonNode realtime = ok("realtime", "");
+
+        // THEN
+        assertThat(realtime.get("visitors_now").asLong()).as("visitors now").isEqualTo(1);
+        assertThat(realtime.get("window_minutes").asInt()).as("window").isEqualTo(5);
+        assertThat(OffsetDateTime.parse(realtime.get("as_of").asString()).toInstant()).as("as of")
+                .isBetween(now.minusSeconds(5), Instant.now());
+    }
+
+    @Test
+    void shouldNotFindAnotherEnvironmentForVisitorsNow() throws IOException, InterruptedException {
+        assertThat(stats("realtime", "environment=staging").statusCode()).as("status code").isEqualTo(404);
+    }
+
+    private void recent(final long visitor, final Instant at) {
+        final LocalDateTime local = LocalDateTime.ofInstant(at, StatsDataset.BERLIN);
+        StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", visitor, local.toLocalDate(),
+                local.toLocalTime().toString(), "pageview", "/", "", "", "", "", "", "", false, UUID.randomUUID());
+    }
+
+    private static String row(final JsonNode row, final String... fields) {
+        final List<String> values = new ArrayList<>();
+        for (final String field : fields) {
+            values.add(row.get(field).asString());
+        }
+        return String.join(" ", values);
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             aggregate  | range=week                            | #/query/range    | invalid_format
@@ -244,6 +329,11 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             timeseries | range=30d&interval=hour               | #/query/interval | out_of_range
             timeseries | interval=minute                       | #/query/interval | invalid_format
             timeseries | metrics=average_daily_visitors        | #/query/metrics  | invalid_format
+            breakdown  | range=7d                              | #/query/dimension | required
+            breakdown  | dimension=city                        | #/query/dimension | invalid_format
+            breakdown  | dimension=page&cursor=bm9wZQ          | #/query/cursor   | invalid_format
+            events     | cursor=bzo5OTk5OTk                    | #/query/cursor   | invalid_format
+            events     | range=custom&from=2026-01-01          | #/query/to       | required
             """)
     void shouldRejectAnInvalidQuery(final String operation, final String query, final String pointer,
             final String code) throws IOException, InterruptedException {

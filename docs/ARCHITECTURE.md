@@ -571,6 +571,7 @@ All definitions are for one site and environment over the selected range, using 
 | **Custom events** | Number of distinct `event_id`s with a name other than `pageview` | 1 |
 | **Visitors now** | Distinct `visitor_id`s with an event in the last 5 minutes | 1 |
 | **Top pages / referrers / countries / devices / browsers / OS** | Pageviews and visitors (as defined above) grouped by the dimension | 1 |
+| **Custom events by name** | Custom events and visitors (as defined above) grouped by event name, without `pageview` | 1 |
 | **Visits** | Number of sessions started in the range | 2 |
 | **Bounce rate** | Share of visits with exactly one pageview and no engagement event | 2 |
 | **Visit duration** | Average of (last event time − first event time) over visits with more than one event; single-event visits are excluded from the average and the rule is stated | 2 |

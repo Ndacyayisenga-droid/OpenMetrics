@@ -403,6 +403,37 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsBreakdown", 200>,
     },
   },
+  getStatsEvents: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/events",
+    status: 200,
+    examples: {
+      "events": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "30d",
+          "from": "2026-11-14",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 30
+        },
+        "rows": [
+          {
+            "name": "signup",
+            "custom_events": 412,
+            "visitors": 398
+          },
+          {
+            "name": "button_click",
+            "custom_events": 120,
+            "visitors": 77
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"getStatsEvents", 200>,
+    },
+  },
   getStatsRealtime: {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/realtime",
@@ -510,6 +541,7 @@ export type OperationSuccessBody = {
   getStatsAggregate: JsonBody<"getStatsAggregate", 200>;
   getStatsTimeseries: JsonBody<"getStatsTimeseries", 200>;
   getStatsBreakdown: JsonBody<"getStatsBreakdown", 200>;
+  getStatsEvents: JsonBody<"getStatsEvents", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;

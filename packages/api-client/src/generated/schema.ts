@@ -424,6 +424,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/stats/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get custom events by name
+         * @description The Events page: Custom events and Visitors grouped by event name, for every name other
+         *     than `pageview`. Rows are sorted by Custom events, then Visitors, both descending, then
+         *     by name. Each row counts on its own: a visitor who sent two event names on one day
+         *     appears in both rows, so rows do not add up to the total.
+         */
+        get: operations["getStatsEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/stats/realtime": {
         parameters: {
             query?: never;
@@ -800,6 +829,20 @@ export interface components {
             value: string | null;
             visitors: number;
             pageviews: number;
+        };
+        StatsEvents: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            rows: components["schemas"]["EventRow"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        EventRow: {
+            /** @description The event name, as sent by the tracker or SDK (tracking protocol, `name`). */
+            name: string;
+            /** @description Distinct events with this name. */
+            custom_events: number;
+            visitors: number;
         };
         StatsRealtime: {
             /** @description Distinct visitors with at least one event in the window. */
@@ -1880,6 +1923,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsBreakdown"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsEvents: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /** @description Maximum number of rows on the page. */
+                limit?: components["parameters"]["BreakdownLimit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rows. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsEvents"];
                 };
             };
             400: components["responses"]["BadRequest"];

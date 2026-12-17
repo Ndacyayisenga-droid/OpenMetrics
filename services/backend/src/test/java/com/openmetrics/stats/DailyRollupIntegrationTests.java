@@ -104,6 +104,30 @@ class DailyRollupIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldGiveTheSameEventsByNameFromTheRollupAsFromTheRawEvents() {
+        // GIVEN: the dataset's signup and a click by visitor 1 on both days, built, and a click today
+        final ReadableSite site = StatsDataset.insert(clickHouse, first, second);
+        final JdbcTemplate events = new JdbcTemplate(clickHouse);
+        for (final LocalDate day : List.of(first, second)) {
+            StatsDataset.insert(events, site.siteId(), "production", 1, day, "12:00", "click", "/", "", "", "", "",
+                    "", "", false, UUID.randomUUID());
+        }
+        build();
+        final LocalDate today = LocalDate.now(StatsDataset.BERLIN);
+        StatsDataset.insert(events, site.siteId(), "production", 1, today, "00:01", "click", "/", "", "", "", "",
+                "", "", false, UUID.randomUUID());
+
+        // WHEN
+        final StatsRange range = range(first.minusDays(1), today);
+
+        // THEN: visitors of a name are summed over the days, built or not, as in the raw events
+        assertThat(fromRollup().events(site, "production", range, 10, 0))
+                .isEqualTo(StatsDataset.raw(clickHouse, limits).events(site, "production", range, 10, 0))
+                .isEqualTo(new StatsRepository.Page<>(List.of(new StatsRepository.EventRow("click", 3, 3),
+                        new StatsRepository.EventRow("signup", 1, 1)), false));
+    }
+
+    @Test
     void shouldReadTodayRawNextToBuiltDays() {
         // GIVEN: the dataset, built, and a pageview today
         final ReadableSite site = StatsDataset.insert(clickHouse, first, second);

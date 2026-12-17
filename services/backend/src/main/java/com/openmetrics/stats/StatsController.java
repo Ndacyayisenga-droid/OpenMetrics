@@ -3,18 +3,20 @@ package com.openmetrics.stats;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.openmetrics.OnlyInRoles;
-import com.openmetrics.RequestIds;
 import com.openmetrics.Role;
 import com.openmetrics.api.StatsApi;
 import com.openmetrics.api.model.AggregateMetric;
+import com.openmetrics.api.model.BreakdownRow;
 import com.openmetrics.api.model.CountResult;
 import com.openmetrics.api.model.Dimension;
+import com.openmetrics.api.model.EventRow;
 import com.openmetrics.api.model.RangePreset;
 import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.StatsAggregate;
 import com.openmetrics.api.model.StatsAggregateResults;
 import com.openmetrics.api.model.StatsAggregateResultsAverageDailyVisitors;
 import com.openmetrics.api.model.StatsBreakdown;
+import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsRealtime;
 import com.openmetrics.api.model.StatsTimeseries;
 import com.openmetrics.api.model.TimeseriesMetric;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,20 +41,17 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The Stats API for the dashboard cards and the traffic chart: {@code stats/aggregate} and {@code stats/timeseries}
- * (contracts/openapi.yaml, docs/metrics.md).
+ * The Stats API (contracts/openapi.yaml, docs/metrics.md): {@code stats/aggregate} and {@code stats/timeseries} for
+ * the dashboard cards and the traffic chart, {@code stats/breakdown} for the breakdown cards, {@code stats/events}
+ * for the Events page and {@code stats/realtime} for visitors now.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
  * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
- * {@code 404}. Results are cached for {@value #CACHE_SECONDS} seconds per site, environment, range and metrics.
+ * {@code 404}. Results are cached for {@value #CACHE_SECONDS} seconds per site, environment and query.
  */
 @RestController
 @OnlyInRoles(Role.APP)
@@ -61,11 +61,27 @@ class StatsController implements StatsApi {
 
     private static final String ENVIRONMENT = "production";
 
+    /** The window of visitors now. */
+    static final Duration REALTIME_WINDOW = Duration.ofMinutes(5);
+
     private record AggregateKey(UUID siteId, String environment, StatsRange range, Set<Metric> metrics) {
     }
 
     private record TimeseriesKey(UUID siteId, String environment, StatsRange range, Interval interval,
             Set<Metric> metrics) {
+    }
+
+    private record BreakdownKey(UUID siteId, String environment, StatsRange range,
+            com.openmetrics.stats.Dimension dimension, int limit, long offset) {
+    }
+
+    private record EventsKey(UUID siteId, String environment, StatsRange range, int limit, long offset) {
+    }
+
+    private record RealtimeKey(UUID siteId, String environment) {
+    }
+
+    private record Realtime(long visitors, Instant asOf) {
     }
 
     private final UserProfiles userProfiles;
@@ -79,6 +95,12 @@ class StatsController implements StatsApi {
     private final Cache<AggregateKey, Map<Metric, Number>> totals = cache();
 
     private final Cache<TimeseriesKey, List<StatsRepository.Point>> series = cache();
+
+    private final Cache<BreakdownKey, StatsRepository.Page<StatsRepository.Row>> breakdowns = cache();
+
+    private final Cache<EventsKey, StatsRepository.Page<StatsRepository.EventRow>> events = cache();
+
+    private final Cache<RealtimeKey, Realtime> realtime = cache();
 
     @Autowired
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats) {
@@ -170,27 +192,47 @@ class StatsController implements StatsApi {
     public ResponseEntity<StatsBreakdown> getStatsBreakdown(final Dimension dimension, final UUID siteId,
             final @Nullable String environment, final RangePreset range, final @Nullable LocalDate from,
             final @Nullable LocalDate to, final Integer limit, final @Nullable String cursor) {
-        siteAccess.readable(userProfiles.current().id(), siteId);
-        return notImplemented("stats/breakdown");
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final StatsRange resolved = range(site, range, from, to);
+        final com.openmetrics.stats.Dimension grouped = com.openmetrics.stats.Dimension.parse(dimension.getValue());
+        final long offset = RowCursor.offset(cursor);
+        final StatsRepository.Page<StatsRepository.Row> page = breakdowns.get(
+                new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset),
+                key -> stats.breakdown(site, name, resolved, grouped, limit, offset));
+        return ResponseEntity.ok(new StatsBreakdown(site.siteId(), name, resolved(resolved), dimension,
+                page.rows().stream().map(row -> new BreakdownRow(row.value(), integer(row.visitors()),
+                        integer(row.pageviews()))).toList(),
+                RowCursor.next(offset, page.rows().size(), page.more())));
+    }
+
+    @Override
+    public ResponseEntity<StatsEvents> getStatsEvents(final UUID siteId, final @Nullable String environment,
+            final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
+            final Integer limit, final @Nullable String cursor) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final StatsRange resolved = range(site, range, from, to);
+        final long offset = RowCursor.offset(cursor);
+        final StatsRepository.Page<StatsRepository.EventRow> page = events.get(
+                new EventsKey(site.siteId(), name, resolved, limit, offset),
+                key -> stats.events(site, name, resolved, limit, offset));
+        return ResponseEntity.ok(new StatsEvents(site.siteId(), name, resolved(resolved),
+                page.rows().stream().map(row -> new EventRow(row.name(), integer(row.customEvents()),
+                        integer(row.visitors()))).toList(),
+                RowCursor.next(offset, page.rows().size(), page.more())));
     }
 
     @Override
     public ResponseEntity<StatsRealtime> getStatsRealtime(final UUID siteId, final @Nullable String environment) {
-        siteAccess.readable(userProfiles.current().id(), siteId);
-        return notImplemented("stats/realtime");
-    }
-
-    /**
-     * For a user who may read the site, until #60 implements the operation; no reason code, as the catalogue has
-     * none for 501.
-     */
-    private static <T> ResponseEntity<T> notImplemented(final String operation) {
-        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_IMPLEMENTED,
-                operation + " is not implemented yet.");
-        RequestIds.current().ifPresent(id -> problem.setProperty("request_id", id));
-        return ResponseEntity.of(problem)
-                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
-                .build();
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final Realtime now = realtime.get(new RealtimeKey(site.siteId(), name), key -> {
+            final Instant asOf = clock.instant();
+            return new Realtime(stats.realtime(site, name, asOf.minus(REALTIME_WINDOW), asOf), asOf);
+        });
+        return ResponseEntity.ok(new StatsRealtime(integer(now.visitors()), StatsRealtime.WindowMinutesEnum.NUMBER_5,
+                now.asOf().atOffset(ZoneOffset.UTC)));
     }
 
     private static String environment(final @Nullable String environment) {
