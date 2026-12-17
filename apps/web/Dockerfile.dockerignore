@@ -5,9 +5,13 @@
 !pnpm-workspace.yaml
 !contracts/package.json
 !packages/api-client/
+!packages/tracker/
 !apps/web/
 **/node_modules
 **/.next
 **/.env*
 apps/web/playwright-report
 apps/web/test-results
+# Built inside the image.
+packages/tracker/dist
+apps/web/public/om.js

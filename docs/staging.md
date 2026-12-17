@@ -47,7 +47,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `CLICKHOUSE_URL` | JDBC URL, `jdbc:clickhouse:https://<host>:8443/openmetrics` |
 | `CLICKHOUSE_USERNAME`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud login |
 | `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
-| `WEB_DOMAIN`, `AUTH_DOMAIN` | Optional; default to `staging.open-metrics.com` and `auth.staging.open-metrics.com` |
+| `WEB_DOMAIN`, `AUTH_DOMAIN`, `API_DOMAIN` | Optional; default to `staging.open-metrics.com`, `auth.staging.open-metrics.com` and `api.staging.open-metrics.com`. The tracking snippet in the app sends events to `https://$API_DOMAIN` |
 | `TRUSTED_PROXIES` | Optional; the address ranges whose `X-Forwarded-For` the backend trusts. Defaults to the private ranges (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`), where Traefik connects from |
 
 The maintainer keeps a copy of all staging credentials outside Git. Ask them for access instead of sharing values in issues or chat.

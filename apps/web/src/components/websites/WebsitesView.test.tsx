@@ -32,7 +32,7 @@ describe("WebsitesView", () => {
     expect(screen.getAllByRole("button", { name: "Add Website" }).length).toBeGreaterThan(0);
   });
 
-  it("shows each website with its name, installation status and links that select it", () => {
+  it("shows each website with its name, installation status and links that select it, to its setup while it waits", () => {
     renderView([shop, { ...shop, id: "site-2", label: "blog.example.com", name: "blog.example.com", installation: "receiving" }]);
 
     expect(screen.queryByRole("heading", { name: "No websites yet" })).not.toBeInTheDocument();
@@ -40,8 +40,9 @@ describe("WebsitesView", () => {
     expect(screen.getByText("Waiting for events")).toBeInTheDocument();
     expect(screen.getByText("Receiving events")).toBeInTheDocument();
     expect(screen.getByText(/^Shop ·/)).toBeInTheDocument();
+    // A site still waiting for its first event links to its setup instead of an empty dashboard.
+    expect(screen.getByRole("link", { name: "Finish setup" })).toHaveAttribute("href", "/onboarding?site=site-1");
     expect(screen.getAllByRole("link", { name: "View Analytics" }).map((link) => link.getAttribute("href"))).toEqual([
-      "/?site=site-1",
       "/?site=site-2",
     ]);
   });

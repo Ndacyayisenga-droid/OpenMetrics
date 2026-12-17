@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { BrowsersCard } from "@/components/dashboard/BrowsersCard";
 import { CountryCard } from "@/components/dashboard/CountryCard";
 import { DevicesCard } from "@/components/dashboard/DevicesCard";
@@ -11,13 +12,15 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { getCurrentUser } from "@/lib/data/me";
-import { getCurrentSite } from "@/lib/data/sites";
+import { getCurrentSite, getSites } from "@/lib/data/sites";
 import { getDashboardForRange, getVisitorsNow } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
 import { loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
-  const [{ site }, range] = await Promise.all([loadSiteParam(searchParams), loadRangeParams(searchParams)]);
+  const [{ site }, range, sites] = await Promise.all([loadSiteParam(searchParams), loadRangeParams(searchParams), getSites()]);
+  // A new organization starts with onboarding: add a website, install the script, see the first event.
+  if (sites.length === 0) redirect("/onboarding");
   const query = toRangeQuery(range);
   // A new key for another site or range shows the skeleton while that data loads, instead of the old numbers.
   return (

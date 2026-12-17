@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "API_MOCKING=enabled next dev",
-    "build": "next build",
+    "dev": "node scripts/tracker.mjs && API_MOCKING=enabled next dev",
+    "build": "node scripts/tracker.mjs && next build",
     "start": "API_MOCKING=enabled next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@openmetrics/tracker": "workspace:*",
     "@playwright/test": "1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",

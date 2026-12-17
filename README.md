@@ -132,6 +132,13 @@ Without a backend, [Mock Service Worker](https://mswjs.io) answers those calls. 
 
 Tests use the same handlers (`vitest.setup.ts`); override them per test with `server.use(...createHandlers({ ... }))`. To use the real backend, start the web app without `API_MOCKING`, signed in with Zitadel, for example `BACKEND_URL=http://localhost:8080 pnpm --filter @openmetrics/web exec next dev` next to `pnpm dev:all`'s backend. Pages whose API the backend does not serve yet (stats, usage) then show no data instead of the fixtures.
 
+### Tracking snippet
+
+The web app serves the tracking script at `/om.js` until it moves to a CDN (#76): `pnpm build` and `pnpm dev` first build `packages/tracker` and copy it to `apps/web/public/om.js` (`apps/web/scripts/tracker.mjs`; git-ignored). Onboarding (`/onboarding`) and API & SDKs show the selected site's snippet with its production tracking key. Two runtime settings of the web server shape it:
+
+- `TRACKER_SCRIPT_URL`: where the snippet loads the script from. Defaults to `/om.js` on `AUTH_URL` (`http://localhost:3000` without it).
+- `TRACKING_API_URL`: the public origin of the backend, which receives the events (`data-api`). Development falls back to `BACKEND_URL` or `http://localhost:8080`; in production the snippet has no `data-api` without it, and the script then sends to its own origin.
+
 Data the contract does not cover yet (recent events, plan, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 
 ## Backend

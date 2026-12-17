@@ -16,12 +16,14 @@ export function normalise(input: string): string {
  * The browser's IANA timezones and the user's own. `current`, a site's saved timezone, is listed even if
  * the browser does not know it, so the select never shows a different value than the one saved.
  */
-export function timezones(current?: string): { zones: string[]; own: string } {
-  const own = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+function timezones(current?: string): string[] {
   const zones = Intl.supportedValuesOf("timeZone");
-  const extra = [own, current].filter((zone): zone is string => !!zone && !zones.includes(zone));
-  return { zones: [...new Set([...extra, ...zones])], own };
+  const extra = [ownTimezone(), current].filter((zone): zone is string => !!zone && !zones.includes(zone));
+  return [...new Set([...extra, ...zones])];
 }
+
+/** The user's own timezone, as the browser knows it. */
+export const ownTimezone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 const noSubscription = () => () => {};
 const clientLists = new Map<string, string[]>();
@@ -40,9 +42,14 @@ const cached = (lists: Map<string, string[]>, current: string, make: () => strin
 export function useTimezoneOptions(current: string): string[] {
   return useSyncExternalStore(
     noSubscription,
-    () => cached(clientLists, current, () => timezones(current).zones),
+    () => cached(clientLists, current, () => timezones(current)),
     () => cached(serverLists, current, () => [current]),
   );
+}
+
+/** The user's own timezone, for a form also rendered on the server: UTC there and until hydration. */
+export function useOwnTimezone(): string {
+  return useSyncExternalStore(noSubscription, ownTimezone, () => "UTC");
 }
 
 export const selectClass =

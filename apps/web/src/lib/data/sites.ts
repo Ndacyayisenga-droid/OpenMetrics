@@ -3,6 +3,7 @@ import { ApiError, type Schemas } from "@openmetrics/api-client";
 import { toWebsite } from "@/lib/data/mappers";
 import { getDataSource } from "@/lib/data/source";
 import type { Website } from "@/lib/data/types";
+import { productionKey, snippetConfig, trackingSnippets, type TrackingSnippet } from "@/lib/tracking-snippet";
 
 /**
  * The organization shown in the app: the user's first one. Phase 1 users have exactly one.
@@ -63,3 +64,9 @@ export const getSiteSettings = cache(
     }
   },
 );
+
+/** The tracking snippets with the site's production key, or `null` when the site or its key cannot be found. */
+export async function getTrackingSnippets(siteId: string): Promise<TrackingSnippet[] | null> {
+  const key = productionKey((await getSiteSettings(siteId))?.trackingKeys ?? []);
+  return key ? trackingSnippets(key, snippetConfig()) : null;
+}

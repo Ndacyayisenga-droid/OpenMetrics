@@ -56,37 +56,6 @@ export const notificationSettings = [
 ];
 
 // ── Developers ────────────────────────────────────────────────────────────
-const SCRIPT_URL = "https://open-metrics.com/js/script.js";
-const SITE_ID = "om_123456";
-
-export const codeSnippets = [
-  {
-    id: "js",
-    label: "JavaScript",
-    code: `<script defer\n  data-website-id="${SITE_ID}"\n  src="${SCRIPT_URL}">\n</script>`,
-  },
-  {
-    id: "react",
-    label: "React",
-    code: `import { useEffect } from "react";\n\nexport function Analytics() {\n  useEffect(() => {\n    const s = document.createElement("script");\n    s.defer = true;\n    s.dataset.websiteId = "${SITE_ID}";\n    s.src = "${SCRIPT_URL}";\n    document.head.appendChild(s);\n  }, []);\n  return null;\n}`,
-  },
-  {
-    id: "next",
-    label: "Next.js",
-    code: `import Script from "next/script";\n\n<Script\n  defer\n  data-website-id="${SITE_ID}"\n  src="${SCRIPT_URL}"\n/>`,
-  },
-  {
-    id: "vue",
-    label: "Vue",
-    code: `// main.ts\nconst s = document.createElement("script");\ns.defer = true;\ns.dataset.websiteId = "${SITE_ID}";\ns.src = "${SCRIPT_URL}";\ndocument.head.appendChild(s);`,
-  },
-  {
-    id: "wordpress",
-    label: "WordPress",
-    code: `// functions.php\nadd_action('wp_head', function () {\n  echo '<script defer data-website-id="${SITE_ID}"\n    src="${SCRIPT_URL}"></script>';\n});`,
-  },
-];
-
 export const apiEndpoints = [
   { method: "GET", path: "/api/v1/sites", description: "List your websites" },
   { method: "GET", path: "/api/v1/stats", description: "Get website statistics" },
