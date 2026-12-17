@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.net.InetAddress;
+import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class RateLimiterTests {
     private final AtomicLong nanos = new AtomicLong(1_000_000_000L);
 
     private final RateLimiter limiter = new RateLimiter(TestIngestProperties.of("rate-limit-window", "10s",
-            "rate-limit-per-client", "3", "rate-limit-per-key", "5"), (Ticker) nanos::get, new Random(1));
+            "rate-limit-per-client", "3", "rate-limit-per-key", "5"), (Ticker) nanos::get, new SecureRandom());
 
     private void advance(final Duration duration) {
         nanos.addAndGet(duration.toNanos());

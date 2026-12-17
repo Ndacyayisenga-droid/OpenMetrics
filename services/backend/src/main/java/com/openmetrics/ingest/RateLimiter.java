@@ -10,7 +10,6 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
-import java.util.Random;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,9 +67,9 @@ class RateLimiter {
      *
      * @param properties the window and the limits
      * @param ticker the clock of the windows
-     * @param random the source of the hashing secret
+     * @param random the source of the hashing secret; a secure one, since the secret keeps addresses unguessable
      */
-    RateLimiter(final IngestProperties properties, final Ticker ticker, final Random random) {
+    RateLimiter(final IngestProperties properties, final Ticker ticker, final SecureRandom random) {
         Objects.requireNonNull(properties, "properties must not be null");
         this.ticker = Objects.requireNonNull(ticker, "ticker must not be null");
         this.windowNanos = properties.rateLimitWindow().toNanos();
