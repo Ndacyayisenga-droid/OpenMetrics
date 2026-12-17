@@ -205,8 +205,11 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
             jdbc.update("DELETE FROM organizations WHERE id = ?", organization);
 
             // THEN
-            assertThat(count("sites")).as("sites").isZero();
-            assertThat(count("usage_daily")).as("ledger rows").isEqualTo(1);
+            // Other tests' ledger rows stay (they cannot be deleted), so count this site's only.
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM sites WHERE id = ?", Integer.class, site)).as("sites")
+                    .isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM usage_daily WHERE site_id = ?", Integer.class, site))
+                    .as("ledger rows").isEqualTo(1);
         }
     }
 

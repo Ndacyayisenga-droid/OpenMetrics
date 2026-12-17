@@ -117,6 +117,8 @@ Hostnames match exactly, ignoring case, port and a trailing dot (`example.com` d
 
 **Duplicates** (`RecentEvents`): the `event_id`s stored per environment in the last 15 minutes are kept in memory (250,000 at most). A retried event within that time, or an id repeated in one request, is acknowledged and not stored again. Later or across instances a duplicate can still be stored; the stats count `uniqExact(event_id)`. The counter `openmetrics.ingest.events.accepted` (tag `site`) counts stored events.
 
+**Ingest counts** (`IngestCounts`): per UTC day of receipt, site and environment, the events stored (bots left out), stored as bots, acknowledged as retries without storing, and rejected with a reason code in requests with a valid key. They are kept in memory and added to the PostgreSQL table `ingest_daily_counts` (V15) every 10 seconds and on shutdown; a failed write is retried at the next flush. The usage ledger takes its rejected events from them and reconciles its days with them (Usage metering).
+
 **Observed-properties catalogue** (`ObservedProperties`, ARCHITECTURE section 7.2): stored events are collected in memory and written every 10 seconds (and on shutdown) to `observed_event_names` (V12) and `observed_properties` (V8), per environment, with the type of each path (`string`, `integer`, `decimal`, `boolean`, `null`, or an array of one of the first four). The first seen time stays, the last seen time moves. A site has at most 500 distinct event names and 2,000 distinct property paths: an event that would add more is rejected with `event_name_limit` or `property_limit_site` (pointing at `/events/i/name` or `/events/i/properties`); events with known names and paths still pass. Each instance knows a site's names and paths from PostgreSQL for a minute plus those it admitted since, so several instances can go slightly over a limit.
 
 **IP-free logs** (ARCHITECTURE section 15.2): the backend access log is off by default (`server.tomcat.accesslog.enabled`); its pattern has no remote address, and requests to `/t/` are never in it (`IngestConfiguration` marks them for `condition-unless`). The application log pattern has no remote address either. `PrivacyIntegrationTests` sends known addresses through a trusted proxy and fails if one appears in any ClickHouse table or the query log, a PostgreSQL dump, either database's log, the application log at DEBUG or the access log.
@@ -175,6 +177,24 @@ The stats module turns metrics, dimensions and a range into ClickHouse SQL (ARCH
 | `openmetrics.stats.rollup-interval` (`OPENMETRICS_STATS_ROLLUP_INTERVAL`) | `1h` | Time between two runs of the rollup job |
 
 Tests: `StatsQueriesTests` (the SQL, bound values, limits, the allow-lists, which days come from the rollup), `StatsRangeTests` (presets on the site's date, custom ranges, retention), `StatsQueriesIntegrationTests` (every metric, interval and dimension, custom events by name and visitors now against a known dataset in ClickHouse, an injection attempt, the row limit), `DailyRollupIntegrationTests` (the rollup gives the raw numbers for the same days, also by event name, built days next to today, a rebuild after deleted events, catching up missed days), `DailyRollupTests` (closed days) and `RoleWiringTests` (queries only in `app`, the job only in `worker`).
+
+## Usage metering
+
+The usage ledger `usage_daily` (V5, ADR 016, ARCHITECTURE section 11.2) is the only basis for billing. `UsageMetering` (worker role, the job `usage-metering`, each `metering-interval`) writes one `metered` row per UTC day, site and environment once the day is closed, 3 hours after it ends; each run meters the last 3 closed days, so days missed while the job did not run are caught up. From the events `received_at` that day, bots left out:
+
+- **billable events**: distinct `event_id`s, except those also received in the hour before the day (a retry across midnight, billed the day before). Late server-side events count on the day they were received;
+- **duplicate events**: the other stored copies, plus the retries ingest acknowledged without storing them;
+- **rejected events**: from `ingest_daily_counts`.
+
+A row is written only where a count is not zero, and only if the day, site and environment has none yet: a re-run never changes a metered day (the table refuses updates and deletes; corrections are `adjustment` rows). The organization comes from the ingest counts, or from the site. `closeOpenDays(siteId)` meters a site's days without a row up to and including today, for a deletion to call before it removes events; events received later on a day closed this way are not billed.
+
+**Reconciliation:** for each new row, the events ingest counted as stored must match the copies in ClickHouse. A deviation above 0.5% of the larger count is logged as an error and counted in `openmetrics.usage.reconciliation.deviations`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `openmetrics.usage.metering-interval` (`OPENMETRICS_USAGE_METERING_INTERVAL`) | `1h` | Time between two runs of the metering job |
+
+Tests: `UsageMeteringIntegrationTests` (billable, duplicate, bot and rejected events, late events and a retry across midnight, a metered day never changes, closing a site's open days, reconciliation), `IngestCountsIntegrationTests` (tracking requests through to the ledger row), `IngestCountsTests`, `UsageMeteringTests` (closed days, the threshold) and `RoleWiringTests` (the job only in `worker`).
 
 ## Stats API
 

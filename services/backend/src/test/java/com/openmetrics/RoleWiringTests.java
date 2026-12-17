@@ -182,6 +182,24 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"all, true", "app, false", "ingest, false", "worker, true"})
+    void shouldMeterUsageOnlyInTheWorkerRoles(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: the metering job (@OnlyInRoles(WORKER)) runs where the jobs run; ingest counts where ingest runs
+            if (expected) {
+                assertThat(context).as("usageMetering in role %s", role).hasBean("usageMetering");
+            } else {
+                assertThat(context).as("usageMetering in role %s", role).doesNotHaveBean("usageMetering");
+            }
+            if (List.of("all", "ingest").contains(role)) {
+                assertThat(context).as("ingestCounts in role %s", role).hasBean("ingestCounts");
+            } else {
+                assertThat(context).as("ingestCounts in role %s", role).doesNotHaveBean("ingestCounts");
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource({"all, true", "app, true", "worker, false"})
     void shouldRunStatsQueriesOnlyInTheAppRoles(final String role, final boolean expected) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
