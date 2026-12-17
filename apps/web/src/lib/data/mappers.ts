@@ -64,9 +64,10 @@ export function toStatMetrics(
 }
 
 export function toTrafficPoints(series: Schemas["StatsTimeseries"]): TrafficPoint[] {
-  // `start` is local midnight with the site's offset, so its date part is the local date.
+  // `start` is a local time with the site's offset, so its date and time parts are the local date and hour.
   return series.points.map((p) => ({
     date: p.start.slice(0, 10),
+    ...(series.interval === "hour" && { time: p.start.slice(11, 16) }),
     visitors: p.visitors ?? 0,
     pageviews: p.pageviews ?? 0,
   }));

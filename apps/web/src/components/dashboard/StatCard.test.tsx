@@ -34,8 +34,19 @@ describe("StatCard", () => {
   it("shows the change with one decimal place and an explanatory title", () => {
     render(<StatCard metric={metric} />);
 
-    const change = screen.getByText("12.5%");
+    const change = screen.getByText("+12.5%");
     expect(change).toHaveAttribute("title", "+12.5% compared to previous period");
+  });
+
+  it("shows a drop with a minus sign and no change without a sign", () => {
+    const { unmount } = render(<StatCard metric={{ ...metric, change: -3 }} />);
+    expect(screen.getByText("−3.0%")).toHaveAttribute("title", "−3.0% compared to previous period");
+    expect(screen.getByText("−3.0%")).toHaveClass("text-destructive");
+    unmount();
+
+    render(<StatCard metric={{ ...metric, change: 0 }} />);
+    expect(screen.getByText("0.0%")).toHaveClass("text-muted-foreground");
+    expect(screen.getByText("0.0%").querySelector("svg")).toBeNull();
   });
 
   it("explains the metric in a popover opened from the info button", async () => {
@@ -76,7 +87,7 @@ describe("dashboard stat cards", () => {
 
   it("keep average daily visitors consistent with visitors over 30 days", () => {
     const [visitors, average] = stats;
-    expect(average.value).toBe(Math.round(visitors.value / 30));
+    expect(average.value).toBe(Math.round((visitors.value / 30) * 10) / 10);
     expect(visitors.trend).toHaveLength(30);
   });
 });

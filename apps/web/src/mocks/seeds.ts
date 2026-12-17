@@ -58,53 +58,87 @@ const installation: Schemas["Installation"] = {
   checked_at: "2026-12-31T22:00:00Z",
 };
 
-// "Last 30 days" ending 31 December: 2 to 31 December.
-const days = 30;
-const dailyVisitors = visitorSeries.slice(-days);
-const dailyPageviews = pageviewSeries.slice(-days);
-const range = (from: string, to: string, preset: Schemas["RangePreset"]): Schemas["ResolvedRange"] => ({
-  preset,
-  from,
-  to,
-  timezone,
-  days,
-});
-const currentRange = range("2026-12-02", "2026-12-31", "30d");
-const previousRange = range("2026-11-02", "2026-12-01", "custom");
+/** The mock's today in the site's timezone: the stats ranges end here, as the API's do. */
+const today = "2026-12-31";
 
-const aggregate = (
-  r: Schemas["ResolvedRange"],
-  visitors: number,
-  averageDailyVisitors: number,
-  pageviews: number,
-  customEvents: number,
-): Schemas["StatsAggregate"] => ({
-  site_id: siteId,
-  environment: "production",
-  range: r,
-  results: {
-    visitors: { value: visitors },
-    average_daily_visitors: { value: averageDailyVisitors },
-    pageviews: { value: pageviews },
-    custom_events: { value: customEvents },
-  },
-});
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const addDays = (date: string, days: number) =>
+  isoDate(new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10) + days)));
+const firstOfMonth = (date: string, monthsBack = 0) =>
+  isoDate(new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1 - monthsBack, 1)));
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 
-const currentAggregate = aggregate(currentRange, 48_750, 1625, 142_320, 4892);
-const previousAggregate = aggregate(previousRange, 43_333, 1421.7, 121_849, 4073);
+/** The range of a stats request, resolved as the API does (StatsRange in the backend), or undefined if invalid. */
+function resolveRange(query: URLSearchParams): Schemas["ResolvedRange"] | undefined {
+  const preset = (query.get("range") ?? "30d") as Schemas["RangePreset"];
+  const presets: Record<Exclude<Schemas["RangePreset"], "custom">, [string, string]> = {
+    today: [today, today],
+    yesterday: [addDays(today, -1), addDays(today, -1)],
+    "7d": [addDays(today, -6), today],
+    "30d": [addDays(today, -29), today],
+    "90d": [addDays(today, -89), today],
+    month: [firstOfMonth(today), today],
+    last_month: [firstOfMonth(today, 1), addDays(firstOfMonth(today), -1)],
+  };
+  const [from, to] =
+    preset === "custom" ? [query.get("from") ?? "", query.get("to") ?? ""] : (presets[preset] ?? ["", ""]);
+  if (!from || !to || from > to || to > today) return undefined;
+  return { preset, from, to, timezone, days: daysBetween(from, to) };
+}
 
-const timeseries: Schemas["StatsTimeseries"] = {
-  site_id: siteId,
-  environment: "production",
-  range: currentRange,
-  interval: "day",
-  points: dailyVisitors.map((visitors, i) => ({
-    start: `2026-12-${String(i + 2).padStart(2, "0")}T00:00:00+01:00`,
-    visitors,
-    pageviews: dailyPageviews[i],
-    custom_events: Math.round(dailyPageviews[i] * 0.034),
-  })),
-};
+/**
+ * Daily unique visitors and pageviews on a date: December from the series, each month before it 15% lower than the
+ * next, so the dashboard's change values are positive.
+ */
+function dailyTotals(date: string) {
+  const months = (2026 - +date.slice(0, 4)) * 12 + (12 - +date.slice(5, 7));
+  const scale = 0.85 ** months;
+  const index = +date.slice(8, 10) - 1;
+  const visitors = Math.round(visitorSeries[index] * scale);
+  const pageviews = Math.round(pageviewSeries[index] * scale);
+  return { visitors, pageviews, custom_events: Math.round(pageviews * 0.034) };
+}
+
+const datesOf = (range: Schemas["ResolvedRange"]) =>
+  Array.from({ length: range.days }, (_, i) => addDays(range.from, i));
+
+function aggregate(range: Schemas["ResolvedRange"]): Schemas["StatsAggregate"] {
+  const days = datesOf(range).map(dailyTotals);
+  const sum = (key: keyof ReturnType<typeof dailyTotals>) => days.reduce((total, d) => total + d[key], 0);
+  const visitors = sum("visitors");
+  return {
+    site_id: siteId,
+    environment: "production",
+    range,
+    results: {
+      visitors: { value: visitors },
+      average_daily_visitors: { value: Math.round((visitors / range.days) * 10) / 10 },
+      pageviews: { value: sum("pageviews") },
+      custom_events: { value: sum("custom_events") },
+    },
+  };
+}
+
+/** Berlin's offset in December, the month the mock's data is about. */
+const OFFSET = "+01:00";
+
+/** Hourly share of a day's traffic: quiet at night, busiest in the afternoon; the 24 shares add up to 1. */
+const hourlyWeights = Array.from({ length: 24 }, (_, hour) => 1 + Math.sin(((hour - 9) / 24) * 2 * Math.PI));
+const weightSum = hourlyWeights.reduce((a, b) => a + b, 0);
+
+function timeseries(range: Schemas["ResolvedRange"], interval: Schemas["StatsTimeseries"]["interval"]): Schemas["StatsTimeseries"] {
+  const points = datesOf(range).flatMap((date) => {
+    const totals = dailyTotals(date);
+    if (interval === "day") return [{ start: `${date}T00:00:00${OFFSET}`, ...totals }];
+    return hourlyWeights.map((weight, hour) => ({
+      start: `${date}T${String(hour).padStart(2, "0")}:00:00${OFFSET}`,
+      visitors: Math.round((totals.visitors * weight) / weightSum),
+      pageviews: Math.round((totals.pageviews * weight) / weightSum),
+      custom_events: Math.round((totals.custom_events * weight) / weightSum),
+    }));
+  });
+  return { site_id: siteId, environment: "production", range, interval, points };
+}
 
 const row = (value: string | null, visitors: number, pageviews: number): Schemas["BreakdownRow"] => ({
   value,
@@ -170,6 +204,8 @@ function usage({ from = "2026-12-01", to = "2026-12-31" }: { from?: string; to?:
   };
 }
 
+const thirtyDayVisitors = aggregate(resolveRange(new URLSearchParams({ range: "30d" }))!).results.visitors!.value;
+
 /** Per operation, a response built from the request; see SeedResolvers. */
 export const seeds: SeedResolvers = {
   getMe: () => user,
@@ -178,19 +214,25 @@ export const seeds: SeedResolvers = {
   listSites: ({ params }) => ({ data: params.organization_id === organizationId ? [site] : [], next_cursor: null }),
   getSite: ({ params }) => (params.site_id === siteId ? site : undefined),
   getInstallation: ({ params }) => (params.site_id === siteId ? installation : undefined),
-  // A custom range is the previous period, which the dashboard asks for to compute the change values.
-  getStatsAggregate: ({ query }) => (query.get("range") === "custom" ? previousAggregate : currentAggregate),
-  getStatsTimeseries: () => timeseries,
+  // An invalid range answers 404 here, where the API answers 422; the mock does not tell them apart.
+  getStatsAggregate: ({ query }) => {
+    const range = resolveRange(query);
+    return range && aggregate(range);
+  },
+  getStatsTimeseries: ({ query }) => {
+    const range = resolveRange(query);
+    return range && timeseries(range, (query.get("interval") ?? "day") as Schemas["StatsTimeseries"]["interval"]);
+  },
   getStatsBreakdown: ({ query }) => {
+    const range = resolveRange(query);
+    if (!range) return undefined;
     const dimension = query.get("dimension") as Schemas["Dimension"];
-    return {
-      site_id: siteId,
-      environment: "production",
-      range: currentRange,
-      dimension,
-      rows: breakdownRows[dimension] ?? [],
-      next_cursor: null,
-    };
+    // The rows are for the last 30 days; other ranges get them scaled by their visitors.
+    const scale = aggregate(range).results.visitors!.value / thirtyDayVisitors;
+    const rows = (breakdownRows[dimension] ?? []).map((r) =>
+      row(r.value, Math.round(r.visitors * scale), Math.round(r.pageviews * scale)),
+    );
+    return { site_id: siteId, environment: "production", range, dimension, rows, next_cursor: null };
   },
   getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),
 };

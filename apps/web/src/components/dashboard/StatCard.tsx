@@ -1,4 +1,4 @@
-import { ArrowUp, CalendarDays, Eye, FileText, Info, MousePointerClick, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, Info, MousePointerClick, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,7 +18,10 @@ const icons: Record<string, LucideIcon> = {
 export function StatCard({ metric }: { metric: StatMetric }) {
   const tone = tones[metric.tone];
   const Icon = icons[metric.id] ?? Eye;
-  const change = `+${metric.change.toFixed(1)}%`;
+  // Signed, with a typographic minus: "+12.5%", "−3.0%", "0.0%".
+  const sign = metric.change > 0 ? "+" : metric.change < 0 ? "−" : "";
+  const change = `${sign}${Math.abs(metric.change).toFixed(1)}%`;
+  const Trend = metric.change > 0 ? ArrowUp : metric.change < 0 ? ArrowDown : null;
   const label = t(metric.labelKey);
 
   return (
@@ -48,11 +51,14 @@ export function StatCard({ metric }: { metric: StatMetric }) {
           {formatNumber(metric.value)}
         </p>
         <p
-          className="flex items-center gap-0.5 text-[13px] text-success tabular-nums"
+          className={cn(
+            "flex items-center gap-0.5 text-[13px] tabular-nums",
+            metric.change > 0 ? "text-success" : metric.change < 0 ? "text-destructive" : "text-muted-foreground",
+          )}
           title={t("stats.changeLabel", { change })}
         >
-          <ArrowUp className="size-3.5" strokeWidth={2} aria-hidden />
-          {metric.change.toFixed(1)}%
+          {Trend && <Trend className="size-3.5" strokeWidth={2} aria-hidden />}
+          {change}
         </p>
       </div>
       <Sparkline data={metric.trend} color={tone.stroke} />

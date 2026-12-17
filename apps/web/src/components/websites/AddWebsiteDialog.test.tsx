@@ -118,7 +118,7 @@ describe("AddWebsiteDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The website could not be added. Try again in a moment.");
 
     // WHEN
-    await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add Website" }));
 
     // THEN
     expect(await screen.findByText("Another website of your organization already uses this domain.")).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("AddWebsiteDialog", () => {
     await screen.findByRole("alert");
 
     // WHEN
-    await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add Website" }));
 
     // THEN
     await vi.waitFor(() => expect(actions.addWebsite).toHaveBeenCalledTimes(2));
@@ -151,7 +151,7 @@ describe("AddWebsiteDialog", () => {
 
     // WHEN
     await userEvent.type(screen.getByLabelText("Name"), "Shop");
-    await userEvent.click(screen.getByRole("button", { name: "Add Website" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add Website" }));
 
     // THEN
     await vi.waitFor(() => expect(actions.addWebsite).toHaveBeenCalledTimes(2));

@@ -99,6 +99,22 @@ describe("toTrafficPoints", () => {
       { date: "2026-12-13", visitors: 20, pageviews: 50 },
     ]);
   });
+
+  it("adds the local hour to hourly points", () => {
+    const hourly: Schemas["StatsTimeseries"] = {
+      ...series,
+      interval: "hour",
+      points: [
+        { start: "2026-12-13T00:00:00+01:00", visitors: 1, pageviews: 2 },
+        { start: "2026-12-13T23:00:00+01:00", visitors: 3, pageviews: 4 },
+      ],
+    };
+
+    expect(toTrafficPoints(hourly)).toEqual([
+      { date: "2026-12-13", time: "00:00", visitors: 1, pageviews: 2 },
+      { date: "2026-12-13", time: "23:00", visitors: 3, pageviews: 4 },
+    ]);
+  });
 });
 
 describe("toCountryShares", () => {

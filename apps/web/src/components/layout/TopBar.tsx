@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useQueryState } from "nuqs";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, CalendarDays, ChevronDown, Globe, LogOut } from "lucide-react";
+import { Bell, ChevronDown, Globe, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,29 +18,28 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MobileNav } from "@/components/layout/MobileNav";
+import { RangePicker } from "@/components/layout/RangePicker";
 import { logout } from "@/lib/auth/actions";
 import type { CurrentUser, SiteOption } from "@/lib/data/types";
 import { siteParser, withSite } from "@/lib/search-params";
-import { t, type MessageKey } from "@/lib/messages";
-
-const ranges: { value: string; labelKey: MessageKey }[] = [
-  { value: "7", labelKey: "topbar.range.7" },
-  { value: "30", labelKey: "topbar.range.30" },
-  { value: "90", labelKey: "topbar.range.90" },
-];
+import { t } from "@/lib/messages";
 
 /** `/websites/{id}/settings`, the settings page of one site. */
 const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 
-/** Pages whose data depends on the selected date range. */
-const RANGE_PAGES = ["/", "/events", "/goals", "/reports"];
+/**
+ * Pages whose data depends on the selected date range. TODO(P1, #63 and later): add Events, Goals and Reports once
+ * they read the range from the URL; until then the picker would change nothing there.
+ */
+const RANGE_PAGES = ["/"];
 
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
 
 /**
- * The site picker, the date range and the account menu. The selected site is the `site` URL parameter; without
- * one, or with one that names no site of the organization, the first site is shown, as the pages do.
+ * The site picker, the date range ({@link RangePicker}) and the account menu. The selected site is the `site` URL
+ * parameter; without one, or with one that names no site of the organization, the first site is shown, as the pages
+ * do.
  */
 export function TopBar({
   user,
@@ -58,8 +57,6 @@ export function TopBar({
   const choose = (id: string) =>
     settingsOf && settingsOf !== id ? router.push(withSite(`/websites/${id}/settings`, id)) : void setSite(id);
   const selected = sites.find((s) => s.id === (settingsOf ?? site)) ?? sites[0];
-  const [range, setRange] = useState("30");
-  const rangeLabel = ranges.find((r) => r.value === range)?.labelKey ?? "topbar.range.30";
 
   return (
     <header className="flex items-center justify-between gap-4 border-b border-border/70 px-4 py-4 sm:px-6 lg:px-10 compact:py-3">
@@ -91,25 +88,7 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-        {RANGE_PAGES.includes(pathname) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" className={pillClass} />}>
-              <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
-              {/* sr-only below sm so the icon-only button still has a name. */}
-              <span className="sr-only sm:not-sr-only">{t(rangeLabel)}</span>
-              <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuRadioGroup value={range} onValueChange={(v: string) => setRange(v)}>
-                {ranges.map((r) => (
-                  <DropdownMenuRadioItem key={r.value} value={r.value}>
-                    {t(r.labelKey)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        {RANGE_PAGES.includes(pathname) && <RangePicker className={pillClass} />}
 
         <Button variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("topbar.notifications")}>
           <Bell className="size-[18px] text-foreground/80" strokeWidth={1.75} />

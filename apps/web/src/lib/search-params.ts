@@ -1,4 +1,4 @@
-import { createLoader, parseAsString } from "nuqs/server";
+import { createLoader, createParser, parseAsString, parseAsStringLiteral } from "nuqs/server";
 
 // URL state shared by server and client components (docs/ARCHITECTURE.md, section 5.7).
 
@@ -14,4 +14,60 @@ export const loadSiteParam = createLoader({ site: siteParser });
 /** `href` with the selected site kept, so navigating does not lose it. */
 export function withSite(href: string, site: string | null): string {
   return site ? `${href}?${new URLSearchParams({ site })}` : href;
+}
+
+/** The range presets of the stats API (`RangePreset` in contracts/openapi.yaml), in the picker's order. */
+export const RANGE_PRESETS = ["today", "yesterday", "7d", "30d", "90d", "month", "last_month", "custom"] as const;
+
+export type RangePreset = (typeof RANGE_PRESETS)[number];
+
+/** The range without `?range=`, and for a custom range whose dates are missing or out of order. */
+export const DEFAULT_RANGE = "30d" satisfies RangePreset;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether `value` is a real calendar date written as YYYY-MM-DD. */
+export function isIsoDate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/** A date as YYYY-MM-DD; anything else reads as absent. */
+const parseAsIsoDate = createParser({
+  parse: (value: string) => (isIsoDate(value) ? value : null),
+  serialize: (value: string) => value,
+});
+
+/**
+ * `?range=<preset>`, with `?from=` and `?to=` for `custom`. Changing them reloads the page's server data. The default
+ * range is left out of the URL.
+ */
+export const rangeParsers = {
+  range: parseAsStringLiteral(RANGE_PRESETS).withDefault(DEFAULT_RANGE).withOptions({ shallow: false }),
+  from: parseAsIsoDate.withOptions({ shallow: false }),
+  to: parseAsIsoDate.withOptions({ shallow: false }),
+};
+
+/** Reads `?range=`, `?from=` and `?to=` from a page's `searchParams`. */
+export const loadRangeParams = createLoader(rangeParsers);
+
+/** The range of a stats request: a preset, or a custom range with both dates. */
+export type RangeQuery =
+  | { range: Exclude<RangePreset, "custom"> }
+  | { range: "custom"; from: string; to: string };
+
+/**
+ * The stats request for the URL's range. A custom range without both dates, or with `from` after `to`, falls back to
+ * the default range; the API checks the rest (no future dates, the retention period).
+ */
+export function toRangeQuery(params: { range: RangePreset; from: string | null; to: string | null }): RangeQuery {
+  if (params.range !== "custom") return { range: params.range };
+  const { from, to } = params;
+  return from && to && from <= to ? { range: "custom", from, to } : { range: DEFAULT_RANGE };
+}
+
+/** Whether the range is one local day, which the dashboard shows by the hour. */
+export function isSingleDay(query: RangeQuery): boolean {
+  return query.range === "today" || query.range === "yesterday" || (query.range === "custom" && query.from === query.to);
 }
