@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
         </h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground">{subtitle}</p>
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{actions}</div>}
     </section>
   );
 }

@@ -18,7 +18,12 @@ const phase1Files = [
   "components/dashboard/CountryCard.tsx",
   "components/dashboard/TopPagesCard.tsx",
   "components/dashboard/DevicesCard.tsx",
-  "components/dashboard/RecentEventsCard.tsx",
+  "components/dashboard/BrowsersCard.tsx",
+  "components/dashboard/VisitorsNow.tsx",
+  "app/(app)/events/page.tsx",
+  "components/events/EventsTrendCard.tsx",
+  "components/events/EventBreakdown.tsx",
+  "components/common/StatsRange.tsx",
   "components/websites/WebsitesView.tsx",
   "components/websites/AddWebsiteDialog.tsx",
   "components/websites/RemoveWebsiteDialog.tsx",
@@ -31,5 +36,15 @@ describe("Phase 1 pages", () => {
   it.each(phase1Files)("%s does not import the mock data modules", (file) => {
     const source = readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
     expect(source).not.toMatch(/from "@\/lib\/(dashboard-data|app-data)"/);
+  });
+});
+
+// The Dashboard and the Events page show only data from the stats API: no samples, and no data the contract lacks.
+const statsFiles = phase1Files.filter((file) => /^(app\/\(app\)\/(page|events\/page)|components\/(dashboard|events))/.test(file));
+
+describe("Dashboard and Events page", () => {
+  it.each(statsFiles)("%s reads no sample data", (file) => {
+    const source = readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
+    expect(source).not.toMatch(/from "@\/(lib\/data\/mock-only|components\/common\/SampleData)"/);
   });
 });

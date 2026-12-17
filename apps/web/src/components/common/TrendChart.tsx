@@ -30,6 +30,18 @@ interface TrendChartProps<T extends { date: string }> {
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
 
+/** "Dec 17" for a date; "14:00" for a local date and hour (YYYY-MM-DDTHH:mm) on the axis, with the date in the tooltip. */
+const axisLabel = (x: string) => (x.length > 10 ? x.slice(11) : formatShortDate(x));
+const tooltipLabel = (x: string) => (x.length > 10 ? `${formatShortDate(x.slice(0, 10))}, ${x.slice(11)}` : formatShortDate(x));
+
+/** Ticks from 0 in `count` equal steps of 1, 2 or 5 times a power of ten (at least 1), the last one at or above `max`. */
+export function niceTicks(max: number, count = 4): number[] {
+  const rough = Math.max(max / count, 1);
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1, 2, 5, 10].find((m) => m * power >= rough) ?? 10) * power;
+  return Array.from({ length: count + 1 }, (_, i) => i * step);
+}
+
 export function TrendLegend({ series }: { series: Pick<TrendSeries, "key" | "label" | "color">[] }) {
   return (
     <ul className="flex items-center gap-4 text-[13px] text-muted-foreground">
@@ -43,7 +55,10 @@ export function TrendLegend({ series }: { series: Pick<TrendSeries, "key" | "lab
   );
 }
 
-/** Daily time-series chart (areas and/or lines) with a light, consistent style. */
+/**
+ * Time-series chart (areas and/or lines) with a light, consistent style. `date` is a local date, or a local date and
+ * hour (YYYY-MM-DDTHH:mm) for hourly points.
+ */
 export function TrendChart<T extends { date: string }>({
   data,
   series,
@@ -86,7 +101,7 @@ export function TrendChart<T extends { date: string }>({
         <XAxis
           dataKey="date"
           ticks={ticks.length ? ticks : [first, last].filter(Boolean) as string[]}
-          tickFormatter={formatShortDate}
+          tickFormatter={axisLabel}
           tickLine={false}
           axisLine={false}
           tickMargin={12}
@@ -123,7 +138,7 @@ export function TrendChart<T extends { date: string }>({
             if (!active || !point) return null;
             return (
               <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
-                <p className="mb-1 text-muted-foreground">{formatShortDate(String(point.date))}</p>
+                <p className="mb-1 text-muted-foreground">{tooltipLabel(String(point.date))}</p>
                 {series.map((s) => (
                   <p key={s.key} className="flex items-center gap-2">
                     <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />

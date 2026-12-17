@@ -3,16 +3,6 @@
  * Each export names the phase and issue that replaces it. Safe to import from client components.
  */
 import { billing, billingFeatures, integrations, notificationSettings, retentionOptions, teamMembers } from "@/lib/app-data";
-import type { RecentEvent } from "@/lib/data/types";
-
-/** TODO(P3, Event Explorer feed): the dashboard's latest events. */
-export const recentEvents: RecentEvent[] = [
-  { id: "e1", name: "signup", kind: "conversion", minutesAgo: 2 },
-  { id: "e2", name: "page_view", kind: "pageview", minutesAgo: 3 },
-  { id: "e3", name: "custom_event", kind: "custom", minutesAgo: 5 },
-  { id: "e4", name: "purchase", kind: "conversion", minutesAgo: 7 },
-  { id: "e5", name: "page_view", kind: "pageview", minutesAgo: 8 },
-];
 
 /** TODO(P5, plans and subscriptions): the trial shown in the sidebar. */
 export const trialPlan = { daysLeft: 12 };

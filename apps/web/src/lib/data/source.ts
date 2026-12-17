@@ -8,6 +8,7 @@ type Query<Op extends keyof operations> = NonNullable<operations[Op]["parameters
 export type AggregateQuery = Query<"getStatsAggregate">;
 export type TimeseriesQuery = Query<"getStatsTimeseries">;
 export type BreakdownQuery = Query<"getStatsBreakdown">;
+export type EventsQuery = Query<"getStatsEvents">;
 export type UsageQuery = Query<"getUsage">;
 
 /**
@@ -41,6 +42,9 @@ export interface DataSource {
   getAggregate(siteId: string, query: AggregateQuery): Promise<Schemas["StatsAggregate"]>;
   getTimeseries(siteId: string, query: TimeseriesQuery): Promise<Schemas["StatsTimeseries"]>;
   getBreakdown(siteId: string, query: BreakdownQuery): Promise<Schemas["StatsBreakdown"]>;
+  /** One page of custom events by name. */
+  getEvents(siteId: string, query: EventsQuery): Promise<Schemas["StatsEvents"]>;
+  getRealtime(siteId: string): Promise<Schemas["StatsRealtime"]>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
 }
 

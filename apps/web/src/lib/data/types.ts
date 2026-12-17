@@ -48,13 +48,26 @@ export interface DeviceShare {
   share: number;
 }
 
-export type EventKind = "conversion" | "pageview" | "custom";
+/** A breakdown value (a browser, an operating system) and its share of visitors; null for unknown. */
+export interface ValueShare {
+  value: string | null;
+  share: number;
+}
 
-export interface RecentEvent {
-  id: string;
+/** A custom event name with its counts over the range. */
+export interface EventCount {
   name: string;
-  kind: EventKind;
-  minutesAgo: number;
+  customEvents: number;
+  visitors: number;
+  /** Share of all custom events of the listed names, in percent. */
+  share: number;
+}
+
+/** Custom events per day or hour, for the Events trend. */
+export interface EventPoint {
+  /** Local date, YYYY-MM-DD; for hourly points the local date and hour, YYYY-MM-DDTHH:mm. */
+  date: string;
+  customEvents: number;
 }
 
 /** A site in the site picker: its ID (the `site` URL parameter) and the name shown. */
@@ -111,4 +124,20 @@ export interface DashboardData {
   countries: CountryShare[];
   topPages: PageShare[];
   devices: DeviceShare[];
+  browsers: ValueShare[];
+  operatingSystems: ValueShare[];
+}
+
+export interface EventsData {
+  /** The resolved range; null without data (no site, or no stats API). */
+  range: DashboardRange | null;
+  /** Custom events over the range. */
+  total: number;
+  /** Change of `total` against the period of the same length just before the range, in percent. */
+  change: number;
+  /** Event names by custom events, the most first. */
+  names: EventCount[];
+  /** Whether the API has more names than `names` holds. */
+  moreNames: boolean;
+  trend: EventPoint[];
 }

@@ -161,9 +161,28 @@ const breakdownRows: Record<Schemas["Dimension"], Schemas["BreakdownRow"][]> = {
   device: [row("desktop", 6230, 11300), row("mobile", 3410, 6200), row("tablet", 360, 650)],
   referrer: [],
   source: [],
-  browser: [],
-  os: [],
+  browser: [row("Chrome", 5120, 9300), row("Safari", 2670, 4850), row("Firefox", 1240, 2250), row("Edge", 710, 1290), row(null, 260, 460)],
+  os: [row("Windows", 3790, 6880), row("macOS", 2440, 4430), row("Android", 1980, 3600), row("iOS", 1560, 2830), row("Linux", 230, 410)],
 };
+
+/** Each event name's part of the custom events, and the visitors per event of that name. */
+const eventNames: [name: string, share: number, visitorsPerEvent: number][] = [
+  ["signup", 0.38, 0.92],
+  ["button_click", 0.31, 0.64],
+  ["download", 0.17, 0.81],
+  ["purchase", 0.09, 0.97],
+  ["newsletter", 0.05, 0.99],
+];
+
+/** Custom events by name over the range; the shares split the custom events of the aggregate. */
+function events(range: Schemas["ResolvedRange"]): Schemas["StatsEvents"] {
+  const total = aggregate(range).results.custom_events!.value;
+  const rows = eventNames.map(([name, share, visitorsPerEvent]) => {
+    const count = Math.round(total * share);
+    return { name, custom_events: count, visitors: Math.round(count * visitorsPerEvent) };
+  });
+  return { site_id: siteId, environment: "production", range, rows, next_cursor: null };
+}
 
 /** Billable events per month (December up to the 12th, the last day the ledger has closed). */
 const monthlyUsage: [month: string, daysInLedger: number, events: number][] = [
@@ -234,5 +253,11 @@ export const seeds: SeedResolvers = {
     );
     return { site_id: siteId, environment: "production", range, dimension, rows, next_cursor: null };
   },
+  getStatsEvents: ({ params, query }) => {
+    const range = resolveRange(query);
+    return params.site_id === siteId && range ? events(range) : undefined;
+  },
+  getStatsRealtime: ({ params }) =>
+    params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,
   getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),
 };

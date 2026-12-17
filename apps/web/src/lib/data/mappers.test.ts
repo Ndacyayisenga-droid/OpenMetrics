@@ -5,11 +5,14 @@ import {
   toCountryShares,
   toCurrentUser,
   toDeviceShares,
+  toEventCounts,
+  toEventPoints,
   toPageShares,
   toStatMetrics,
   toTrafficPoints,
   toUsageSummary,
   toSiteOption,
+  toValueShares,
   toWebsite,
 } from "@/lib/data/mappers";
 
@@ -152,6 +155,49 @@ describe("toPageShares and toDeviceShares", () => {
       { key: "desktop", labelKey: "devices.desktop", share: 60 },
       { key: "mobile", labelKey: "devices.mobile", share: 40 },
     ]);
+  });
+});
+
+describe("toValueShares", () => {
+  it("lists the top values by visitors, unknown included, with their share of all rows", () => {
+    const rows = breakdown("browser", [["Chrome", 50, 0], [null, 30, 0], ["Firefox", 15, 0], ["Edge", 5, 0]]);
+
+    expect(toValueShares(rows, 3)).toEqual([
+      { value: "Chrome", share: 50 },
+      { value: null, share: 30 },
+      { value: "Firefox", share: 15 },
+    ]);
+  });
+
+  it("is empty without data", () => {
+    expect(toValueShares(breakdown("os", []))).toEqual([]);
+  });
+});
+
+describe("toEventCounts and toEventPoints", () => {
+  const events = (rows: [string, number, number][]): Schemas["StatsEvents"] => ({
+    site_id: siteId,
+    environment: "production",
+    range,
+    rows: rows.map(([name, custom_events, visitors]) => ({ name, custom_events, visitors })),
+    next_cursor: null,
+  });
+
+  it("keep each name's counts and add its share of the custom events", () => {
+    expect(toEventCounts(events([["signup", 3, 2], ["download", 1, 1]]))).toEqual([
+      { name: "signup", customEvents: 3, visitors: 2, share: 75 },
+      { name: "download", customEvents: 1, visitors: 1, share: 25 },
+    ]);
+    expect(toEventCounts(events([["signup", 0, 0]]))[0].share).toBe(0);
+  });
+
+  it("count custom events per local date, or per local date and hour", () => {
+    expect(toEventPoints(series)).toEqual([
+      { date: "2026-12-12", customEvents: 2 },
+      { date: "2026-12-13", customEvents: 0 },
+    ]);
+    const hourly = { ...series, interval: "hour" as const, points: [{ start: "2026-12-13T09:00:00+01:00", custom_events: 4 }] };
+    expect(toEventPoints(hourly)).toEqual([{ date: "2026-12-13T09:00", customEvents: 4 }]);
   });
 });
 

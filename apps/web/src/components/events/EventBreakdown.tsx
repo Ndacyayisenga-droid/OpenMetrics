@@ -1,59 +1,43 @@
-"use client";
-
 import { ChartBar } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-// TODO(P1-33, #63): breakdowns from the stats API.
-import { eventBreakdown, type Share } from "@/lib/app-data";
-import { formatPercent, t, type MessageKey } from "@/lib/messages";
+import type { EventCount } from "@/lib/data/types";
+import { formatNumber, formatPercent, t } from "@/lib/messages";
 
-const tabs: { value: keyof typeof eventBreakdown; labelKey: MessageKey }[] = [
-  { value: "events", labelKey: "eventsPage.tabTopEvents" },
-  { value: "pages", labelKey: "eventsPage.tabTopPages" },
-  { value: "sources", labelKey: "eventsPage.tabSources" },
-];
-
-function ShareList({ items }: { items: Share[] }) {
-  if (items.length === 0) {
-    return <EmptyState icon={ChartBar} title={t("empty.noData.title")} description={t("empty.noData.text")} />;
-  }
-  const max = Math.max(...items.map((i) => i.share));
-  return (
-    <ul className="flex flex-col gap-5 pt-2">
-      {items.map((item) => (
-        <li key={item.label} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
-          <span className="text-sm">{item.label}</span>
-          <span className="row-span-2 text-sm text-foreground/80 tabular-nums">{formatPercent(item.share)}</span>
-          <ShareBar value={item.share} max={max} label={item.label} indicatorClassName="bg-violet-500/80" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function EventBreakdown({ data = eventBreakdown }: { data?: typeof eventBreakdown }) {
+/** Custom events and visitors by event name, the most first. `more` says that the API has further names. */
+export function EventBreakdown({ names, more = false }: { names: readonly EventCount[]; more?: boolean }) {
+  const max = Math.max(0, ...names.map((n) => n.share));
   return (
     <Panel title={t("eventsPage.breakdown")}>
-      <Tabs defaultValue="events" className="gap-4">
-        <TabsList variant="line" className="h-9 w-full justify-start gap-4 border-b border-border px-0">
-          {tabs.map((tab) => (
-            <TabsTrigger
-              key={tab.value}
-              value={tab.value}
-              className="flex-none px-0 font-normal data-active:text-violet-600 after:bg-violet-600!"
-            >
-              {t(tab.labelKey)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {tabs.map((tab) => (
-          <TabsContent key={tab.value} value={tab.value}>
-            <ShareList items={data[tab.value]} />
-          </TabsContent>
-        ))}
-      </Tabs>
+      {names.length === 0 ? (
+        <EmptyState icon={ChartBar} title={t("empty.noData.title")} description={t("empty.noData.text")} />
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-[13px] text-muted-foreground">
+            <tr>
+              <th scope="col" className="pb-3 font-normal">{t("eventsPage.colName")}</th>
+              <th scope="col" className="pb-3 text-right font-normal">{t("eventsPage.customEvents")}</th>
+              <th scope="col" className="pb-3 text-right font-normal">{t("eventsPage.visitors")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {names.map((n) => (
+              <tr key={n.name} className="border-t border-border/60">
+                <th scope="row" className="py-2.5 pr-4 text-left font-normal">
+                  <span className="block truncate">{n.name}</span>
+                  <ShareBar value={n.share} max={max} label={n.name} className="mt-1.5 max-w-48" indicatorClassName="bg-violet-500/80" />
+                </th>
+                <td className="py-2.5 text-right tabular-nums">
+                  {formatNumber(n.customEvents)} <span className="text-muted-foreground">({formatPercent(n.share)})</span>
+                </td>
+                <td className="py-2.5 pl-4 text-right tabular-nums">{formatNumber(n.visitors)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {more && <p className="mt-3 text-[13px] text-muted-foreground">{t("eventsPage.moreNames", { count: names.length })}</p>}
     </Panel>
   );
 }

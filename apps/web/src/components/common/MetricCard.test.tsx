@@ -34,6 +34,14 @@ describe("ChangeBadge", () => {
   it("shows the change with one decimal place", () => {
     render(<ChangeBadge value={7} />);
 
-    expect(screen.getByText("↑ 7.0%")).toBeInTheDocument();
+    expect(screen.getByText("↑ 7.0%")).toHaveClass("text-success");
+  });
+
+  it("shows a drop with a down arrow and no change without one", () => {
+    const { rerender } = render(<ChangeBadge value={-3} />);
+    expect(screen.getByText("↓ 3.0%")).toHaveClass("text-destructive");
+
+    rerender(<ChangeBadge value={0} />);
+    expect(screen.getByText("0.0%")).toHaveClass("text-muted-foreground");
   });
 });
