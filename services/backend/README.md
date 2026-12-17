@@ -152,6 +152,24 @@ The privacy module owns the salts of the visitor hash (ARCHITECTURE sections 6.1
 
 Tests: `SaltsIntegrationTests` (creation, the race between instances, the cleanup across timezones), `VisitorIdsTests` and `EventEnricherTests` (same day, next day, midnight in the site's timezone), and `RoleWiringTests` (the cleanup runs only in `worker` and `all`).
 
+## Stats queries
+
+The stats module turns metrics, dimensions and a range into ClickHouse SQL over the raw `events` (ARCHITECTURE sections 5.5, 6.4 and 9.1). The Stats API endpoints (#59, #60) use it; Phase 1 reads raw events only, the daily rollup (#58) comes later.
+
+- **Allow-listed names only** (`Metric`, `Dimension`, `Interval`, `StatsRange.Preset`): the query parameters `metrics`, `dimension`, `interval` and `range` are matched exactly against their API names. Anything else is `422 validation_failed` with a field error. The SQL text is built only from these constants; every value (site, environment, dates, timezone, limit, offset) is a bound parameter.
+- **The site comes from authorization:** `StatsQueries` and `StatsRepository` take a `SiteAccess.ReadableSite`, the result of `SiteAccess.readable(user, site)`, never a site id from the request.
+- **Metrics:** one expression per metric, the same for a range, a day, an hour or a dimension value. Pageviews and custom events are distinct `event_id`s, so duplicates count once. Visitors is `uniqExact(local_date, visitor_id)`, the distinct (local date, visitor) pairs, which is the sum of daily unique visitors. Average daily visitors is visitors ÷ days, rounded to one decimal. Bots and other environments are always left out; breakdowns count pageviews only, and the pageview's own host is no referrer or source.
+- **Ranges** (`StatsRange`): `today`, `yesterday`, `7d`, `30d`, `90d`, `month`, `last_month` and `custom` (`from` and `to`, both included), as local dates in the site's timezone. A range never ends after today and never starts more than 24 months back, so data past the retention period is hidden even before ClickHouse drops its partition. `interval=hour` is allowed for at most 7 days; hours are the site's local hours.
+- **Limits:** every query carries `max_execution_time`, `max_rows_to_read` and `max_memory_usage` in its `SETTINGS`. A query over one fails with `QueryTooExpensiveException` (`query_too_expensive`).
+
+| Setting (environment variable) | Default | Meaning |
+| --- | --- | --- |
+| `openmetrics.stats.query-timeout` (`OPENMETRICS_STATS_QUERY_TIMEOUT`) | `5s` | Longest run of a query, in whole seconds; keep it below `openmetrics.clickhouse.timeout` |
+| `openmetrics.stats.max-rows-to-read` (`OPENMETRICS_STATS_MAX_ROWS_TO_READ`) | `1000000000` | Rows a query may read |
+| `openmetrics.stats.max-memory-usage` (`OPENMETRICS_STATS_MAX_MEMORY_USAGE`) | `2GB` | Memory a query may use on the ClickHouse server |
+
+Tests: `StatsQueriesTests` (the SQL, bound values, limits, the allow-lists), `StatsRangeTests` (presets on the site's date, custom ranges, retention) and `StatsQueriesIntegrationTests` (every metric, interval and dimension against a known dataset in ClickHouse, an injection attempt, the row limit).
+
 ## Roles
 
 The same application and image run in one of four roles, set with `openmetrics.role` (environment variable `OPENMETRICS_ROLE`):
