@@ -12,15 +12,18 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -121,7 +124,7 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
     }
 
     private List<StatsRepository.Row> rows(final Dimension dimension) {
-        return stats.breakdown(site, "production", range, dimension, StatsQueries.MAX_BREAKDOWN_ROWS, 0);
+        return stats.breakdown(site, "production", range, dimension, StatsQueries.MAX_BREAKDOWN_ROWS, 0).rows();
     }
 
     private static StatsRepository.Row row(final String value, final long visitors, final long pageviews) {
@@ -130,8 +133,67 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
 
     @Test
     void shouldReturnOnePageOfABreakdown() {
+        assertThat(stats.breakdown(site, "production", range, Dimension.PAGE, 1, 0))
+                .isEqualTo(new StatsRepository.Page<>(List.of(row("/", 2, 2)), true));
         assertThat(stats.breakdown(site, "production", range, Dimension.PAGE, 1, 1))
-                .containsExactly(row("/pricing", 2, 2));
+                .isEqualTo(new StatsRepository.Page<>(List.of(row("/pricing", 2, 2)), false));
+    }
+
+    @Test
+    void shouldCountCustomEventsByName() {
+        // GIVEN: besides the dataset's signup (stored twice), a click by visitor 1 on both days and by visitor 2
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        event(jdbc, 1, first, "click");
+        event(jdbc, 1, second, "click");
+        event(jdbc, 2, second, "click");
+        event(jdbc, 3, second, "a_bot_click", true);
+
+        // WHEN
+        final StatsRepository.Page<StatsRepository.EventRow> page = stats.events(site, "production", range,
+                StatsQueries.MAX_BREAKDOWN_ROWS, 0);
+
+        // THEN: no pageview row, no bot, visitors summed over days
+        assertThat(page).isEqualTo(new StatsRepository.Page<>(List.of(new StatsRepository.EventRow("click", 3, 3),
+                new StatsRepository.EventRow("signup", 1, 1)), false));
+        assertThat(stats.events(site, "production", range, 1, 1))
+                .isEqualTo(new StatsRepository.Page<>(List.of(new StatsRepository.EventRow("signup", 1, 1)), false));
+    }
+
+    @Test
+    void shouldCountVisitorsWithAnEventInTheWindow() {
+        // GIVEN: events received 1 and 4 minutes ago by visitor 7, 2 minutes ago by visitor 8, 6 minutes ago by
+        // visitor 9, and 1 minute ago by a bot
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        final Instant now = Instant.now();
+        recent(jdbc, 7, now.minusSeconds(60), false);
+        recent(jdbc, 7, now.minusSeconds(240), false);
+        recent(jdbc, 8, now.minusSeconds(120), false);
+        recent(jdbc, 9, now.minusSeconds(360), false);
+        recent(jdbc, 10, now.minusSeconds(60), true);
+
+        // WHEN
+        final long visitors = stats.realtime(site, "production", now.minusSeconds(300), now);
+
+        // THEN
+        assertThat(visitors).isEqualTo(2);
+        assertThat(stats.realtime(site, "staging", now.minusSeconds(300), now)).isZero();
+    }
+
+    private void event(final JdbcTemplate jdbc, final long visitor, final LocalDate date, final String name) {
+        event(jdbc, visitor, date, name, false);
+    }
+
+    private void event(final JdbcTemplate jdbc, final long visitor, final LocalDate date, final String name,
+            final boolean bot) {
+        StatsDataset.insert(jdbc, site.siteId(), "production", visitor, date, "12:00", name, "/", "", "", "",
+                "desktop", "Firefox", "Linux", bot, UUID.randomUUID());
+    }
+
+    private void recent(final JdbcTemplate jdbc, final long visitor, final Instant at, final boolean bot) {
+        final LocalDateTime local = LocalDateTime.ofInstant(at, BERLIN);
+        StatsDataset.insert(jdbc, site.siteId(), "production", visitor, local.toLocalDate(),
+                local.toLocalTime().toString(), "pageview", "/", "", "", "", "desktop", "Firefox", "Linux", bot,
+                UUID.randomUUID());
     }
 
     @Test

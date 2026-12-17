@@ -1031,6 +1031,54 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/stats/events:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getStatsEvents
+      tags: [Stats]
+      summary: Get custom events by name
+      description: |
+        The Events page: Custom events and Visitors grouped by event name, for every name other
+        than `pageview`. Rows are sorted by Custom events, then Visitors, both descending, then
+        by name. Each row counts on its own: a visitor who sent two event names on one day
+        appears in both rows, so rows do not add up to the total.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/BreakdownLimit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of rows.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsEvents"
+              examples:
+                events:
+                  $ref: "#/components/examples/StatsEvents"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidStatsQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/stats/realtime:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -1799,6 +1847,41 @@ components:
           type: integer
           minimum: 0
 
+    StatsEvents:
+      type: object
+      required: [site_id, environment, range, rows, next_cursor]
+      properties:
+        site_id:
+          $ref: "#/components/schemas/Id"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        range:
+          $ref: "#/components/schemas/ResolvedRange"
+        rows:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/EventRow"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    EventRow:
+      type: object
+      required: [name, custom_events, visitors]
+      properties:
+        name:
+          description: The event name, as sent by the tracker or SDK (tracking protocol, `name`).
+          type: string
+          minLength: 1
+          maxLength: 120
+        custom_events:
+          description: Distinct events with this name.
+          type: integer
+          minimum: 0
+        visitors:
+          type: integer
+          minimum: 0
+
     StatsRealtime:
       type: object
       required: [visitors_now, window_minutes, as_of]
@@ -2339,6 +2422,25 @@ components:
             pageviews: 1204
             visitors: 611
             custom_events: 88
+    StatsEvents:
+      summary: Custom events by name, on the last page
+      value:
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        environment: production
+        range:
+          preset: 30d
+          from: "2026-11-14"
+          to: "2026-12-13"
+          timezone: Europe/Berlin
+          days: 30
+        rows:
+          - name: signup
+            custom_events: 412
+            visitors: 398
+          - name: button_click
+            custom_events: 120
+            visitors: 77
+        next_cursor: null
     StatsBreakdownPages:
       summary: Top pages, with more rows to come
       value:

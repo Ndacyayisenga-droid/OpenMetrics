@@ -3,12 +3,14 @@ package com.openmetrics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.http.MockHttpInputMessage;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 class ApiExceptionHandlerTests {
 
@@ -46,5 +48,20 @@ class ApiExceptionHandlerTests {
         assertThat(problem).isNotNull();
         assertThat(problem.getType()).as("type").isEqualTo(URI.create("https://docs.open-metrics.com/problems/bad_request"));
         assertThat(problem.getProperties()).as("extension members").containsEntry("code", "bad_request");
+    }
+
+    @Test
+    void shouldAnswerAMissingQueryParameterWithItsPointer() {
+        // WHEN
+        final ResponseEntity<ProblemDetail> response =
+                handler.parameterMissing(new MissingServletRequestParameterException("dimension", "Dimension"));
+
+        // THEN
+        assertThat(response.getStatusCode().value()).as("status").isEqualTo(422);
+        final ProblemDetail problem = response.getBody();
+        assertThat(problem).isNotNull();
+        assertThat(problem.getProperties()).as("extension members").containsEntry("code", "validation_failed")
+                .containsEntry("errors", List.of(new FieldError("#/query/dimension", "required",
+                        "dimension is required.")));
     }
 }

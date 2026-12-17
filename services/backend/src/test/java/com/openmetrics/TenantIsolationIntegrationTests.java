@@ -145,9 +145,9 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getInstallation", Case.tenant()),
             Map.entry("getStatsAggregate", Case.tenant()),
             Map.entry("getStatsTimeseries", Case.tenant()),
-            // Stubs that answer 501 to users who may read the site until #60.
-            Map.entry("getStatsBreakdown", Case.tenant().withQuery("dimension=page").withOwnerStatus(501)),
-            Map.entry("getStatsRealtime", Case.tenant().withOwnerStatus(501)),
+            Map.entry("getStatsBreakdown", Case.tenant().withQuery("dimension=page")),
+            Map.entry("getStatsEvents", Case.tenant()),
+            Map.entry("getStatsRealtime", Case.tenant()),
             Map.entry("getUsage", Case.pending("#67")),
             Map.entry("getDeletionRequest", Case.pending("issues.md entry 2")));
 

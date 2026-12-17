@@ -31,6 +31,7 @@ The IP address and user agent are only used in memory to compute the hash. They 
 | **Average daily visitors** | Visitors ÷ number of local dates in the range. | Dashboard card |
 | **Custom events** | Number of distinct events with any name other than `pageview`, such as `signup` or `button_click`. | Dashboard card, Events page |
 | **Visitors now** | Distinct visitors with at least one event in the last 5 minutes. | Live indicator on the dashboard (added with the real-time API) |
+| **Custom events by name** | Custom events and Visitors, as defined above, grouped by event name, for every name other than `pageview`. Each row counts on its own: a visitor who sent two event names on one day appears in both rows. | Events page |
 | **Top pages, referrers, countries, devices, browsers, operating systems** | Pageviews and Visitors, as defined above, grouped by that dimension and sorted by count. Each row counts on its own: a visitor who used two browsers on one day appears in both browser rows. | Dashboard breakdown cards |
 
 ### Why "Visitors" and not "Unique visitors"

@@ -50,7 +50,7 @@ class StatsQueriesTests {
                 .contains("site_id = ? AND environment = ? AND local_date BETWEEN ? AND ? AND NOT is_bot",
                         "AND name = 'pageview'", Dimension.REFERRER.expression(), "LIMIT ? OFFSET ?");
         assertThat(query.parameters()).containsExactly(SITE.siteId().toString(), environment, "2026-12-11",
-                "2026-12-17", 10, 20L);
+                "2026-12-17", 11, 20L);
     }
 
     @Test
@@ -61,6 +61,12 @@ class StatsQueriesTests {
         assertThat(QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY, Metric.TIMESERIES, null).sql())
                 .endsWith(limits);
         assertThat(QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, 10, 0).sql()).endsWith(limits);
+        assertThat(QUERIES.events(SITE, "production", range("7d"), 10, 0, null).sql()).endsWith(limits);
+        assertThat(QUERIES.events(SITE, "production", range("7d"), 10, 0,
+                new RollupWindow.Days(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-15"))).sql())
+                .endsWith(limits);
+        assertThat(QUERIES.realtime(SITE, "production", Instant.parse("2026-12-17T09:55:00Z"),
+                Instant.parse("2026-12-17T10:00:00Z")).sql()).endsWith(limits);
     }
 
     @Test
@@ -148,8 +154,64 @@ class StatsQueriesTests {
 
     @ParameterizedTest
     @ValueSource(ints = {0, StatsQueries.MAX_BREAKDOWN_ROWS + 1})
-    void shouldRefuseABreakdownPageOfAnInvalidSize(final int limit) {
+    void shouldRefuseAPageOfAnInvalidSize(final int limit) {
         assertThatThrownBy(() -> QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, limit, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> QUERIES.events(SITE, "production", range("7d"), limit, 0, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldRefuseANegativeOffset() {
+        assertThatThrownBy(() -> QUERIES.events(SITE, "production", range("7d"), 10, -1, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldReadEventsByNameFromRawEventsWithoutBuiltDays() {
+        // WHEN
+        final StatsQueries.Query query = QUERIES.events(SITE, "production", range("7d"), 10, 20, null);
+
+        // THEN
+        assertThat(query.sql()).doesNotContain("events_daily").contains("AND name != 'pageview' GROUP BY name",
+                "ORDER BY custom_events DESC, visitors DESC, name ASC LIMIT ? OFFSET ?");
+        assertThat(query.parameters()).containsExactly(SITE.siteId().toString(), "production", "2026-12-11",
+                "2026-12-17", 11, 20L);
+    }
+
+    @Test
+    void shouldReadEventsByNameOfBuiltDaysFromTheRollup() {
+        // GIVEN: 2026-12-01 to 12-15 are built; the range is 12-11 to 12-17
+        final RollupWindow.Days built = new RollupWindow.Days(LocalDate.parse("2026-12-01"),
+                LocalDate.parse("2026-12-15"));
+
+        // WHEN
+        final StatsQueries.Query query = QUERIES.events(SITE, "production", range("7d"), 10, 0, built);
+
+        // THEN
+        assertThat(query.sql()).contains("FROM events_daily", "GROUP BY local_date, name UNION ALL",
+                "AND (local_date < ? OR local_date > ?) GROUP BY name) GROUP BY name");
+        assertThat(query.parameters()).containsExactly(SITE.siteId().toString(), "production", "2026-12-11",
+                "2026-12-15", SITE.siteId().toString(), "production", "2026-12-11", "2026-12-17", "2026-12-11",
+                "2026-12-15", 11, 0L);
+    }
+
+    @Test
+    void shouldCountVisitorsNowBetweenTwoInstantsOnTheirLocalDates() {
+        // WHEN: 23:58 to 00:03 in Berlin
+        final StatsQueries.Query query = QUERIES.realtime(SITE, "production", Instant.parse("2026-12-16T22:58:00Z"),
+                Instant.parse("2026-12-16T23:03:00.250Z"));
+
+        // THEN
+        assertThat(query.sql()).contains("uniqExact(visitor_id)", "NOT is_bot", "timestamp > ? AND timestamp <= ?");
+        assertThat(query.parameters()).containsExactly(SITE.siteId().toString(), "production", "2026-12-16",
+                "2026-12-17", "2026-12-16 22:58:00.000", "2026-12-16 23:03:00.250");
+    }
+
+    @Test
+    void shouldRefuseAnEmptyRealtimeWindow() {
+        final Instant now = Instant.parse("2026-12-17T10:00:00Z");
+        assertThatThrownBy(() -> QUERIES.realtime(SITE, "production", now, now))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
