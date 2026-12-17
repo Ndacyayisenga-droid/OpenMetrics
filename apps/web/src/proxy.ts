@@ -8,8 +8,9 @@
  *
  * - Requests that can change something must come from this site (src/lib/csrf.ts).
  *
- * Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files and the sign-in
- * page are not matched; the sign-in form is a server action, which Next.js checks itself.
+ * Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files, the tracking script
+ * (`/om.js`, loaded by the tracked websites) and the sign-in page are not matched; the sign-in form is a
+ * server action, which Next.js checks itself.
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { encode } from "next-auth/jwt";
@@ -76,5 +77,5 @@ function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: s
 }
 
 export const config = {
-  matcher: ["/((?!api/auth/|login(?:$|/)|_next/static|_next/image|favicon\\.ico|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
+  matcher: ["/((?!api/auth/|login(?:$|/)|_next/static|_next/image|favicon\\.ico|om\\.js$|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
 };

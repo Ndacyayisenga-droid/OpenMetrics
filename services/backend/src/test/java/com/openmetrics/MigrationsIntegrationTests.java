@@ -68,4 +68,45 @@ class MigrationsIntegrationTests extends AbstractIntegrationTest {
                 .isIn(true, 1, (short) 1, (byte) 1, 1L);
         assertThat(clickHouseFlyway.info().pending()).as("pending ClickHouse migrations").isEmpty();
     }
+
+    @Test
+    void shouldFillInTheFirstEventOfEnvironmentsThatAlreadyReceivedEvents() {
+        // GIVEN a schema at V13 with a site that sent events and one that did not
+        final String schema = "v14_backfill";
+        final JdbcTemplate jdbc = new JdbcTemplate(postgres);
+        final Flyway flyway = Flyway.configure()
+                .configuration(postgresFlyway.getConfiguration())
+                .schemas(schema)
+                .defaultSchema(schema)
+                .createSchemas(true)
+                .target("13")
+                .load();
+        try {
+            flyway.migrate();
+            jdbc.update("""
+                    INSERT INTO v14_backfill.organizations (id, name) VALUES ('0193b9e2-0000-7000-8000-00000000000a', 'O');
+                    INSERT INTO v14_backfill.sites (id, organization_id, name, timezone) VALUES
+                        ('0193b9e2-0000-7000-8000-00000000000b', '0193b9e2-0000-7000-8000-00000000000a', 'Sent', 'UTC'),
+                        ('0193b9e2-0000-7000-8000-00000000000c', '0193b9e2-0000-7000-8000-00000000000a', 'Quiet', 'UTC');
+                    INSERT INTO v14_backfill.environments (id, site_id, name) VALUES
+                        ('0193b9e2-0000-7000-8000-00000000000d', '0193b9e2-0000-7000-8000-00000000000b', 'production'),
+                        ('0193b9e2-0000-7000-8000-00000000000e', '0193b9e2-0000-7000-8000-00000000000c', 'production');
+                    INSERT INTO v14_backfill.observed_event_names (environment_id, event_name, first_seen_at, last_seen_at) VALUES
+                        ('0193b9e2-0000-7000-8000-00000000000d', 'pageview', '2026-12-02T10:00:00Z', '2026-12-17T10:00:00Z'),
+                        ('0193b9e2-0000-7000-8000-00000000000d', 'signup', '2026-12-01T09:30:00Z', '2026-12-01T09:30:00Z');
+                    """);
+
+            // WHEN
+            Flyway.configure().configuration(flyway.getConfiguration()).target("14").load().migrate();
+
+            // THEN
+            assertThat(jdbc.queryForList("""
+                    SELECT s.name || ': ' || coalesce(to_char(e.first_event_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), 'none')
+                    FROM v14_backfill.environments e JOIN v14_backfill.sites s ON s.id = e.site_id ORDER BY s.name
+                    """, String.class)).as("first event per site")
+                    .containsExactly("Quiet: none", "Sent: 2026-12-01 09:30");
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS v14_backfill CASCADE");
+        }
+    }
 }

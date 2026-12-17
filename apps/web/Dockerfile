@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 #
 # Web app image (Next.js standalone server). Build from the repository root, because the app uses the
-# workspace package @openmetrics/api-client:
+# workspace packages @openmetrics/api-client and @openmetrics/tracker (served at /om.js):
 #   docker build -f apps/web/Dockerfile -t openmetrics-web .
 # Runtime settings (docs/identity.md, README "Data in the web app"): AUTH_URL, AUTH_SECRET,
-# AUTH_ZITADEL_ISSUER, AUTH_ZITADEL_ID, AUTH_ZITADEL_SECRET, BACKEND_URL or API_MOCKING=enabled.
+# AUTH_ZITADEL_ISSUER, AUTH_ZITADEL_ID, AUTH_ZITADEL_SECRET, BACKEND_URL or API_MOCKING=enabled, and for
+# the tracking snippet TRACKING_API_URL and TRACKER_SCRIPT_URL.
 
 FROM node:24-alpine AS build
 WORKDIR /workspace
@@ -14,11 +15,13 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/api-client/package.json packages/api-client/
+COPY packages/tracker/package.json packages/tracker/
 COPY contracts/package.json contracts/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @openmetrics/web...
 
 COPY packages/api-client packages/api-client
+COPY packages/tracker packages/tracker
 COPY apps/web apps/web
 RUN pnpm --filter @openmetrics/web build
 
@@ -29,6 +32,7 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 
 COPY --from=build --chown=node:node /workspace/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /workspace/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=node:node /workspace/apps/web/public ./apps/web/public
 
 USER node
 EXPOSE 3000

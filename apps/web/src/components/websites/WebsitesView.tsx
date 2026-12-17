@@ -51,9 +51,15 @@ function WebsiteCard({ site }: { site: Website }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href={withSite("/", site.id)} className={cn(buttonVariants(), primaryBtn, "px-3")}>
-            {t("websitesPage.viewAnalytics")}
-          </Link>
+          {site.installation === "waiting_for_events" ? (
+            <Link href={withSite("/onboarding", site.id)} className={cn(buttonVariants(), primaryBtn, "px-3")}>
+              {t("websitesPage.finishSetup")}
+            </Link>
+          ) : (
+            <Link href={withSite("/", site.id)} className={cn(buttonVariants(), primaryBtn, "px-3")}>
+              {t("websitesPage.viewAnalytics")}
+            </Link>
+          )}
           <Link
             href={withSite(`/websites/${site.id}/settings`, site.id)}
             className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3 font-normal")}

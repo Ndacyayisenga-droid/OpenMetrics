@@ -15,6 +15,8 @@ const dashboardHeading = new RegExp(
 const pages: { name: string; path: string; heading: string | RegExp; status?: number }[] = [
   { name: "Dashboard", path: "/", heading: dashboardHeading },
   { name: "Websites", path: "/websites", heading: t("websitesPage.title") },
+  { name: "Onboarding", path: "/onboarding", heading: t("onboarding.title") },
+  { name: "Onboarding of a site", path: "/onboarding?site=0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01", heading: t("onboarding.title") },
   {
     name: "Website settings",
     path: "/websites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/settings",

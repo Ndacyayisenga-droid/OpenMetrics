@@ -1,0 +1,26 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import DevelopersPage from "@/app/(app)/developers/page";
+import { createHandlers } from "@/mocks/handlers";
+import { server } from "@/mocks/node";
+
+async function renderPage() {
+  render(await DevelopersPage({ searchParams: Promise.resolve({}), params: Promise.resolve({}) }));
+}
+
+describe("API & SDKs page", () => {
+  it("shows the selected site's tracking snippet with its key", async () => {
+    await renderPage();
+
+    expect(screen.getByLabelText("Tracking snippet: HTML")).toHaveTextContent('data-key="om_pk_7Hq2Lx9RtV4mNc8Ws3Jd"');
+  });
+
+  it("links to adding a website when there is none", async () => {
+    server.use(...createHandlers({ listSites: () => ({ data: [], next_cursor: null }) }));
+
+    await renderPage();
+
+    expect(screen.queryByLabelText("Tracking snippet: HTML")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a website" })).toHaveAttribute("href", "/onboarding");
+  });
+});

@@ -201,6 +201,8 @@ services:
     environment:
       AUTH_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
       BACKEND_URL: http://backend:8080
+      # Where the tracking snippet shown in the app sends events.
+      TRACKING_API_URL: https://${API_DOMAIN:-api.staging.open-metrics.com}
       API_MOCKING: ${API_MOCKING:-}
     # The identity provider settings and AUTH_SECRET come from zitadel-setup (bootstrap volume).
     command: ["sh", "-c", "set -a && . /zitadel/bootstrap/web.env && set +a && exec node apps/web/server.js"]

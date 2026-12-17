@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ClickHouse;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.sites.FirstEvents;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -62,6 +63,9 @@ class InstallationIntegrationTests extends AbstractIntegrationTest {
     private DataSource clickHouseDataSource;
 
     private JdbcTemplate clickHouse;
+
+    @Autowired
+    private FirstEvents firstEvents;
 
     private String user;
 
@@ -205,5 +209,49 @@ class InstallationIntegrationTests extends AbstractIntegrationTest {
         // THEN
         assertThat(response.statusCode()).as("status code").isEqualTo(404);
         assertThat(json(response).get("code").asString()).as("reason code").isEqualTo("not_found");
+    }
+
+    private UUID production() {
+        return jdbc.queryForObject("SELECT id FROM environments WHERE site_id = ?::uuid AND name = 'production'",
+                UUID.class, site);
+    }
+
+    /** Adds an event name to ingest's catalogue, as its flush does for a name's first stored event. */
+    private void catalogued(final String name, final Instant firstSeenAt) {
+        jdbc.update("""
+                INSERT INTO observed_event_names (environment_id, event_name, first_seen_at, last_seen_at)
+                VALUES (?, ?, ?, ?)
+                """, production(), name, java.sql.Timestamp.from(firstSeenAt), java.sql.Timestamp.from(firstSeenAt));
+    }
+
+    @Test
+    void shouldRecordTheFirstEventWhenIngestCataloguesTheFirstEventName() throws IOException, InterruptedException {
+        // GIVEN
+        final Instant first = Instant.parse("2026-12-18T09:00:00Z");
+        assertThat(firstEvents.of(UUID.fromString(site))).as("first event before any").isEmpty();
+
+        // WHEN
+        catalogued("pageview", first);
+        catalogued("signup", first.plusSeconds(600));
+
+        // THEN
+        assertThat(firstEvents.of(UUID.fromString(site))).as("recorded first event").contains(first);
+        // The events are gone (retention), the recorded first event stays.
+        final JsonNode installation = installation();
+        assertThat(installation.get("status").asString()).as("status").isEqualTo("no_recent_events");
+        assertThat(instant(installation.get("first_event_at"))).as("first event").isEqualTo(first);
+    }
+
+    @Test
+    void shouldMoveTheFirstEventToAnEarlierNameOfTheSameFlush() {
+        // GIVEN
+        final Instant first = Instant.parse("2026-12-18T09:00:00Z");
+        catalogued("signup", first.plusSeconds(4));
+
+        // WHEN
+        catalogued("pageview", first);
+
+        // THEN
+        assertThat(firstEvents.of(UUID.fromString(site))).as("recorded first event").contains(first);
     }
 }

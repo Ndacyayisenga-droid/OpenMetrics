@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Playwright's generated report and results (git-ignored).
     "playwright-report/**",
     "test-results/**",
+    // The built tracking script, copied by scripts/tracker.mjs (git-ignored).
+    "public/om.js",
   ]),
 ]);
 

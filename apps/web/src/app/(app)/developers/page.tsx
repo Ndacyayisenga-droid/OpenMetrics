@@ -3,12 +3,14 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
-import { SampleDataNotice } from "@/components/common/SampleData";
+import { SampleDataBadge } from "@/components/common/SampleData";
 import { CodeSnippets } from "@/components/developers/CodeSnippets";
 import { buttonVariants } from "@/components/ui/button";
-// TODO(P1-35, #65): snippet per site; API keys in Phase 3 (P3-08, #115).
+// TODO(P3-08, #115): API keys and the real endpoint list.
 import { apiEndpoints } from "@/lib/app-data";
+import { getCurrentSite, getTrackingSnippets } from "@/lib/data/sites";
 import { t, type MessageKey } from "@/lib/messages";
+import { loadSiteParam } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: t("nav.developers") };
@@ -34,12 +36,12 @@ function DocsSwitch() {
   );
 }
 
-export default function DevelopersPage() {
+export default async function DevelopersPage({ searchParams }: PageProps<"/developers">) {
+  const site = await getCurrentSite((await loadSiteParam(searchParams)).site);
+  const snippets = site ? await getTrackingSnippets(site.id) : null;
   return (
     <PageShell>
       <PageHeader title={t("devPage.title")} subtitle={t("devPage.subtitle")} actions={<DocsSwitch />} />
-      {/* TODO(P3-15, #122): remove once the snippet carries the site's tracking key. */}
-      <SampleDataNotice />
 
       <section className="grid gap-5 xl:grid-cols-[1fr_1.4fr_1fr]">
         <Panel title={t("devPage.quickStart")} contentClassName="flex flex-1 flex-col">
@@ -62,9 +64,9 @@ export default function DevelopersPage() {
           </Link>
         </Panel>
 
-        <CodeSnippets />
+        <CodeSnippets snippets={snippets} />
 
-        <Panel title={t("devPage.endpoints")} contentClassName="flex flex-1 flex-col">
+        <Panel title={t("devPage.endpoints")} action={<SampleDataBadge />} contentClassName="flex flex-1 flex-col">
           <ul className="flex flex-col gap-4">
             {apiEndpoints.map((e) => (
               <li key={`${e.method} ${e.path}`}>

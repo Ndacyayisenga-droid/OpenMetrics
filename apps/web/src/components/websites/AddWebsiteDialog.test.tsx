@@ -85,6 +85,22 @@ describe("AddWebsiteDialog", () => {
     expect(screen.getByRole("button", { name: "Add Website" })).toBeEnabled();
   });
 
+  it("starts again empty, in the browser's timezone, after cancelling", async () => {
+    // GIVEN
+    renderDialog();
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    await userEvent.type(await screen.findByLabelText("Domain"), "shop.example.com");
+    await userEvent.selectOptions(screen.getByLabelText("Timezone"), "Pacific/Auckland");
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    // THEN
+    expect(await screen.findByLabelText("Domain")).toHaveValue("");
+    expect(screen.getByLabelText("Timezone")).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+
   it("checks the domain before sending it", async () => {
     // GIVEN
     renderDialog();
