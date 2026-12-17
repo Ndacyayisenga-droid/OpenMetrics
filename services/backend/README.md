@@ -173,6 +173,20 @@ The stats module turns metrics, dimensions and a range into ClickHouse SQL (ARCH
 
 Tests: `StatsQueriesTests` (the SQL, bound values, limits, the allow-lists, which days come from the rollup), `StatsRangeTests` (presets on the site's date, custom ranges, retention), `StatsQueriesIntegrationTests` (every metric, interval and dimension against a known dataset in ClickHouse, an injection attempt, the row limit), `DailyRollupIntegrationTests` (the rollup gives the raw numbers for the same days, built days next to today, a rebuild after deleted events, catching up missed days), `DailyRollupTests` (closed days) and `RoleWiringTests` (queries only in `app`, the job only in `worker`).
 
+## Stats API
+
+`StatsController` (app role) serves `GET /api/v1/sites/{site_id}/stats/aggregate` and `/stats/timeseries` as in `contracts/openapi.yaml` and `docs/metrics.md`, on the stats queries above.
+
+- **Authorization first:** every request, the unimplemented ones included, starts with `SiteAccess.readable`, so a site the user may not read is `404` before anything else is looked at.
+- **Aggregate:** pageviews, visitors (the sum of daily unique visitors), average daily visitors and custom events over the range; `metrics` picks a subset, by default all. The answer carries the resolved range: preset, local dates, timezone and number of days.
+- **Timeseries:** one point per local day (`interval=day`, the default) or local hour (`interval=hour`, ranges of at most 7 days) in the site's timezone, with zeros where there were no events. Hours stop at the current one. Each `start` carries the site's UTC offset at that moment, so on a daylight-saving change the repeated hour appears twice and the skipped hour not at all.
+- **Environment:** sites have only `production` in Phase 1; any other `environment` is `404 not_found`.
+- **Cache:** results are kept in process for 10 seconds, keyed by site, environment, resolved range, interval and metrics, so a dashboard that asks again shortly reads no ClickHouse rows.
+- **Errors:** an unknown or misplaced query value is `422 validation_failed` with a field error pointing at the parameter (`#/query/range`, …), including values that are not one of the contract's enum values (`StatsQueryConverters` binds them by their contract names); a query over the limits is `422 query_too_expensive`; ClickHouse unavailable is `503 service_unavailable` with `Retry-After: 5`.
+- **Not yet:** `stats/breakdown` and `stats/realtime` authorize the request and then answer `501` until #60.
+
+Tests: `StatsApiIntegrationTests` (the numbers of a known dataset over HTTP, a metrics subset, the default range, days with zeros, hours with the site's offset, validation errors, other environments and organizations, the cache), `StatsControllerTests` (gap filling, daylight-saving days, hours up to now), `StatsExceptionHandlerTests` and `TenantIsolationIntegrationTests` (all four stats operations).
+
 ## Roles
 
 The same application and image run in one of four roles, set with `openmetrics.role` (environment variable `OPENMETRICS_ROLE`):

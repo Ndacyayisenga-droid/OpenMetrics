@@ -36,7 +36,17 @@ final class StatsDataset {
      * @return the site
      */
     static ReadableSite insert(final DataSource clickHouse, final LocalDate first, final LocalDate second) {
-        final ReadableSite site = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId());
+        return insert(clickHouse, new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId()), first,
+                second);
+    }
+
+    /**
+     * Inserts the events of the given site, which is in Europe/Berlin.
+     *
+     * @return the site
+     */
+    static ReadableSite insert(final DataSource clickHouse, final ReadableSite site, final LocalDate first,
+            final LocalDate second) {
         final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
         final UUID signup = UUID.randomUUID();
         // visitor, date, local time, name, path, referrer, utm_source, country, device, browser, os, bot

@@ -178,12 +178,14 @@ class RoleWiringTests {
     @CsvSource({"all, true", "app, true", "worker, false"})
     void shouldRunStatsQueriesOnlyInTheAppRoles(final String role, final boolean expected) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
-            // THEN: the stats module runs in app and worker, its queries (@OnlyInRoles(APP)) only in app
+            // THEN: the stats module runs in app and worker, its queries and API (@OnlyInRoles(APP)) only in app
             assertThat(context).as("stats module in role %s", role).hasBean(beanName("stats"));
-            if (expected) {
-                assertThat(context).as("statsRepository in role %s", role).hasBean("statsRepository");
-            } else {
-                assertThat(context).as("statsRepository in role %s", role).doesNotHaveBean("statsRepository");
+            for (final String bean : List.of("statsRepository", "statsController", "statsQueryConverters")) {
+                if (expected) {
+                    assertThat(context).as("%s in role %s", bean, role).hasBean(bean);
+                } else {
+                    assertThat(context).as("%s in role %s", bean, role).doesNotHaveBean(bean);
+                }
             }
         });
     }

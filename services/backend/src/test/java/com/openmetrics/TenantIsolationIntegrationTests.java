@@ -93,28 +93,33 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
      * @param pending why the backend does not serve the operation yet (the issue), or {@code null} when it does. A
      *     pending operation must not be mapped by a controller and must answer 401 or 404; once it is served, this test fails until the
      *     case gives a valid request instead.
+     * @param query the query string of a valid request, without {@code ?}, or {@code null}
      */
     private record Case(Scope scope, @Nullable Function<Fixture, String> body, @Nullable Integer ownerStatus,
-            @Nullable String pending) {
+            @Nullable String pending, @Nullable String query) {
 
         static Case tenant() {
-            return new Case(Scope.TENANT, null, null, null);
+            return new Case(Scope.TENANT, null, null, null, null);
         }
 
         static Case tenant(final Function<Fixture, String> body) {
-            return new Case(Scope.TENANT, body, null, null);
+            return new Case(Scope.TENANT, body, null, null, null);
         }
 
         static Case account() {
-            return new Case(Scope.ACCOUNT, null, null, null);
+            return new Case(Scope.ACCOUNT, null, null, null, null);
         }
 
         static Case pending(final String issue) {
-            return new Case(Scope.TENANT, null, null, issue);
+            return new Case(Scope.TENANT, null, null, issue, null);
         }
 
         Case withOwnerStatus(final int status) {
-            return new Case(scope, body, status, pending);
+            return new Case(scope, body, status, pending, query);
+        }
+
+        Case withQuery(final String query) {
+            return new Case(scope, body, ownerStatus, pending, query);
         }
     }
 
@@ -138,10 +143,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("listTrackingKeys", Case.tenant()),
             Map.entry("rotateTrackingKey", Case.tenant(fixture -> json(Map.of("previous_key_grace_hours", 24)))),
             Map.entry("getInstallation", Case.tenant()),
-            Map.entry("getStatsAggregate", Case.pending("#59")),
-            Map.entry("getStatsTimeseries", Case.pending("#59")),
-            Map.entry("getStatsBreakdown", Case.pending("#60")),
-            Map.entry("getStatsRealtime", Case.pending("#60")),
+            Map.entry("getStatsAggregate", Case.tenant()),
+            Map.entry("getStatsTimeseries", Case.tenant()),
+            // Stubs that answer 501 to users who may read the site until #60.
+            Map.entry("getStatsBreakdown", Case.tenant().withQuery("dimension=page").withOwnerStatus(501)),
+            Map.entry("getStatsRealtime", Case.tenant().withOwnerStatus(501)),
             Map.entry("getUsage", Case.pending("#67")),
             Map.entry("getDeletionRequest", Case.pending("issues.md entry 2")));
 
@@ -204,7 +210,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
     private void check(final Operation operation, final Case testCase) throws IOException, InterruptedException {
         // GIVEN
         final Fixture fixture = fixture();
-        final String path = path(operation.template(), fixture);
+        final String path = path(operation.template(), fixture)
+                + (testCase.query() == null ? "" : "?" + testCase.query());
         final @Nullable String body = testCase.body() == null ? null : testCase.body().apply(fixture);
         final String label = operation.method() + " " + path;
         final String before = stateOf(fixture);
