@@ -50,7 +50,8 @@ class TrackingControllerTests {
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,
             final Function<String, Optional<ResolvedTrackingKey>> lookup) {
         return new TrackingController(writer, new TrackingKeyCache(lookup, properties, Ticker.systemTicker()),
-                new RateLimiter(properties), new ClientAddresses(properties), JsonMapper.builder().build(),
+                new RateLimiter(properties), new ClientAddresses(properties),
+                new EventEnricher(UserAgentsTests.USER_AGENTS, new Countries("")), JsonMapper.builder().build(),
                 properties);
     }
 
@@ -73,7 +74,7 @@ class TrackingControllerTests {
         private final CountDownLatch release = new CountDownLatch(1);
 
         @Override
-        public void write(final EventSource source, final List<ValidatedEvent> events) {
+        public void write(final EventSource source, final List<EnrichedEvent> events) {
             entered.countDown();
             try {
                 release.await(10, TimeUnit.SECONDS);
@@ -132,7 +133,8 @@ class TrackingControllerTests {
     void shouldPassOnlyTheValidEventsToTheWriterTyped() {
         // GIVEN
         final List<ValidatedEvent> written = new ArrayList<>();
-        final TrackingController controller = controller((source, events) -> written.addAll(events));
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())));
         final MockHttpServletRequest request = request();
         request.setContent("""
                 {"events":[
@@ -161,7 +163,8 @@ class TrackingControllerTests {
     void shouldWriteNothingWhenNoEventIsValid() {
         // GIVEN
         final List<ValidatedEvent> written = new ArrayList<>();
-        final TrackingController controller = controller((source, events) -> written.addAll(events));
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())));
         final MockHttpServletRequest request = request();
         request.setContent("{\"events\":[{\"name\":\"signup\"}]}".getBytes(StandardCharsets.UTF_8));
 
@@ -192,7 +195,8 @@ class TrackingControllerTests {
     void shouldRefuseAKeyThatDoesNotWorkWithoutWriting() throws IOException {
         // GIVEN
         final List<ValidatedEvent> written = new ArrayList<>();
-        final TrackingController controller = controller((source, events) -> written.addAll(events));
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())));
 
         // WHEN
         final ResponseEntity<?> response = controller.events(request(), "om_pk_ffffffffffffffff", null);
@@ -224,7 +228,8 @@ class TrackingControllerTests {
     void shouldRejectOnlyTheEventsOnOtherHostnames() {
         // GIVEN
         final List<ValidatedEvent> written = new ArrayList<>();
-        final TrackingController controller = controller((source, events) -> written.addAll(events));
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())));
         final MockHttpServletRequest request = request();
         request.setContent("""
                 {"events":[
@@ -288,7 +293,8 @@ class TrackingControllerTests {
     void shouldAnswer429WithRetryAfterAndRateLimitHeadersOverTheClientLimit() {
         // GIVEN
         final List<ValidatedEvent> written = new ArrayList<>();
-        final TrackingController controller = controller((source, events) -> written.addAll(events),
+        final TrackingController controller = controller(
+                (source, events) -> events.forEach(enriched -> written.add(enriched.event())),
                 TestIngestProperties.of("rate-limit-per-client", "2", "rate-limit-window", "30s"));
         call(controller);
         call(controller);

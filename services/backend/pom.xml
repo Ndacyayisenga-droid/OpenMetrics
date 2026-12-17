@@ -32,6 +32,9 @@
         <clickhouse-jdbc.version>0.11.3</clickhouse-jdbc.version>
         <!-- Flyway's community ClickHouse support (github.com/flyway/flyway-community-db-support). -->
         <flyway-database-clickhouse.version>10.26.5</flyway-database-clickhouse.version>
+        <!-- Ingest enrichment (#50): user-agent parsing and the GeoIP database reader (MMDB format). -->
+        <yauaa.version>8.3.0</yauaa.version>
+        <maxmind-db.version>4.2.0</maxmind-db.version>
         <!-- The contract the API interfaces are generated from (docs/ARCHITECTURE.md, section 10.3). -->
         <openapi.contract>${project.basedir}/../../contracts/openapi.yaml</openapi.contract>
     </properties>
@@ -100,6 +103,18 @@
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
+        </dependency>
+        <!-- Ingest enrichment: browser, operating system, device and bots from the user agent. -->
+        <dependency>
+            <groupId>nl.basjes.parse.useragent</groupId>
+            <artifactId>yauaa</artifactId>
+            <version>${yauaa.version}</version>
+        </dependency>
+        <!-- Ingest enrichment: reads the country from the GeoIP database (DB-IP Country Lite, MMDB). -->
+        <dependency>
+            <groupId>com.maxmind.db</groupId>
+            <artifactId>maxmind-db</artifactId>
+            <version>${maxmind-db.version}</version>
         </dependency>
         <!-- @ApplicationModule and @NamedInterface on the module packages. -->
         <dependency>
@@ -244,8 +259,12 @@
                         </path>
                     </annotationProcessorPaths>
                     <failOnWarning>true</failOnWarning>
+                    <!--
+                        -classfile: Yauaa's classes carry annotations of Kryo, an optional dependency we leave out;
+                        javac would warn that it cannot find them (Yauaa's own build ignores this lint for the same reason).
+                    -->
                     <compilerArgs>
-                        <arg>-Xlint:all,-processing</arg>
+                        <arg>-Xlint:all,-processing,-classfile</arg>
                     </compilerArgs>
                 </configuration>
             </plugin>

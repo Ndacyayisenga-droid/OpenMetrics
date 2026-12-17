@@ -7,14 +7,15 @@
 //    provider (deploy/zitadel/setup.mjs).
 // 3. Runs the backend (services/backend, `mvnw spring-boot:run`) and the web app (`next dev`) side by
 //    side with prefixed output, and prints the URLs once both answer. The backend gets the project ID
-//    of the identity provider as its token audience.
+//    of the identity provider as its token audience, and the country database of `pnpm geoip:download`
+//    if it was downloaded.
 // 4. Ctrl+C stops the backend and the web app; the stack keeps running (`pnpm stack:down` stops it).
 //
 // Users sign in to the web app with the local Zitadel. The web app keeps answering from the contract
 // fixtures (Mock Service Worker) until it calls the backend's API. No dependencies: Node.js built-ins only.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -205,6 +206,15 @@ ${green("✔")} ${bold("Everything is running.")}
 `);
 }
 
+// The country database from `pnpm geoip:download`, if it was downloaded; without it, events have no country.
+function geoipDatabase() {
+  if (process.env.OPENMETRICS_INGEST_GEOIP_DATABASE !== undefined) return {};
+  const file = join(root, "services", "backend", "geoip", "dbip-country-lite.mmdb");
+  if (existsSync(file)) return { OPENMETRICS_INGEST_GEOIP_DATABASE: file };
+  console.log("No country database: events get no country. `pnpm geoip:download` downloads it.");
+  return {};
+}
+
 checkPrerequisites();
 await checkPorts();
 checkWebDevServer();
@@ -217,7 +227,7 @@ process.on("SIGTERM", () => stop(0));
 console.log(bold("Starting the backend and the web app…"));
 run("backend", windows ? "mvnw.cmd" : "./mvnw", ["-q", "spring-boot:run"], {
   cwd: join(root, "services", "backend"),
-  env: { ...process.env, SERVER_PORT: String(backendPort), OPENMETRICS_IDENTITY_AUDIENCE: identityAudience() },
+  env: { ...process.env, SERVER_PORT: String(backendPort), OPENMETRICS_IDENTITY_AUDIENCE: identityAudience(), ...geoipDatabase() },
 });
 run("web", "pnpm", ["--filter", "@openmetrics/web", "dev"], { cwd: root, env: { ...process.env, PORT: String(webPort) } });
 await waitUntilReady();

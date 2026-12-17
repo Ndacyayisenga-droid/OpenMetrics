@@ -7,6 +7,7 @@
     "stack:up": "docker compose -f deploy/docker-compose.yml up -d --wait",
     "stack:down": "docker compose -f deploy/docker-compose.yml down",
     "identity:setup": "node deploy/zitadel/setup.mjs",
+    "geoip:download": "node tools/geoip-download.mjs",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",

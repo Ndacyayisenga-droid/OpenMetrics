@@ -99,6 +99,16 @@ Hostnames match exactly, ignoring case, port and a trailing dot (`example.com` d
 
 **Client address and rate limits** (ARCHITECTURE sections 7.7 and 15.2): `ingest/ClientAddresses` takes the client address from `X-Forwarded-For` only when the connection comes from a range in `trusted-proxies`, reading from the right and skipping trusted proxies, so a client cannot choose its address; otherwise the connection address is the client. **Behind a reverse proxy, set `trusted-proxies`**, or every visitor counts as the proxy. `ingest/RateLimiter` counts requests per client and per key in fixed windows that start with the first request; an IPv6 address counts by its /64 network. Client addresses are held only as an HMAC-SHA-256 with a secret created at startup, never logged or stored. The counts are per process. A `429` carries `Retry-After` and `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the window ends); the tracker retries it with backoff.
 
+**Enrichment** (ARCHITECTURE sections 7.3 and 8.2): `ingest/EventEnricher` turns each accepted event into what the events table stores, before it reaches the `EventWriter`. Each step is a small class with its own tests:
+
+- **Page** (`PageUrls`): the hostname, and the path without query string and fragment (kept as sent, at most 1,024 characters). Of the query string only `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` are kept (decoded, trimmed, at most 256 characters; the first of a repeated parameter counts). Everything else in it, such as email addresses, tokens or search terms, is dropped.
+- **Referrer** (`PageUrls`): host and path, the same way; for `android-app://` referrers the app's package name. Other schemes are dropped.
+- **Channel** (`Channels`), from the UTM parameters and the referrer, first match wins: `paid` (`utm_medium` such as `cpc`, `ppc`, `display`, `paid…`), `email`, `social`, `organic_search`, `referral` (any other referrer or `utm_source`), else `direct`. A referrer on one of the site's own hostnames counts as no referrer.
+- **User agent** (`UserAgents`, [Yauaa](https://yauaa.basjes.nl), Apache-2.0): browser and OS with their major versions, and the device type `desktop`, `mobile` or `tablet` (empty if unknown). Yauaa is loaded once at startup (about 1 second and 120 MB of heap) and caches 10,000 user agents.
+- **Bots** (`UserAgents`): `is_bot` is set for crawlers, monitoring and HTTP libraries as Yauaa classifies them, headless and automated browsers (`HeadlessChrome`, PhantomJS, Puppeteer, Playwright, Selenium, Lighthouse) and requests without a `User-Agent`. Bot events are accepted and stored with `is_bot` (and only the agent's name), so the dashboard can leave them out and still count them.
+- **Country** (`Countries`): the ISO 3166-1 alpha-2 code of the client address in the MMDB database at `geoip-database`, empty if the address is private, not found, or no database is configured (a warning is logged at startup). The address itself is not stored. The image ships DB-IP Country Lite (see "Container image").
+- **Local date**: the receive time as a date in the site's timezone (UTC if the timezone is not valid), so daily numbers follow the site's day.
+
 **Events are not stored yet**: `DiscardingEventWriter` stands in for ClickHouse until #52. Not checked yet: the site-wide limits on event names and property paths (#53).
 
 `/t/v1/**` has its own security chain (`ingest/IngestSecurityConfiguration`): CSRF checks exempt its path (no session or cookie to protect; the key authorizes), and CORS for every origin without credentials, exposing `X-Request-Id`, `Retry-After` and the `RateLimit-*` headers. Preflights (for `application/json` or `X-OM-Key`) are cached for `cors-max-age`.
@@ -118,8 +128,9 @@ Settings, in their own namespace so ingest can run on its own instances (`Ingest
 | `openmetrics.ingest.rate-limit-per-client` (`OPENMETRICS_INGEST_RATE_LIMIT_PER_CLIENT`) | `50` | Tracking requests per client address (IPv6: /64) and window |
 | `openmetrics.ingest.rate-limit-per-key` (`OPENMETRICS_INGEST_RATE_LIMIT_PER_KEY`) | `1000` | Tracking requests per key and window, from all clients |
 | `openmetrics.ingest.rate-limit-max-entries` (`OPENMETRICS_INGEST_RATE_LIMIT_MAX_ENTRIES`) | `100000` | Clients and keys counted at most; the least used are dropped first |
+| `openmetrics.ingest.geoip-database` (`OPENMETRICS_INGEST_GEOIP_DATABASE`) | empty (image: `/app/geoip/dbip-country-lite.mmdb`) | Path of the MMDB country database; empty: events get no country. A file that cannot be read stops the application at startup |
 
-The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `RateLimitIntegrationTests` (429 and its headers over HTTP), `TrackingKeyCacheTests`, `HostnamesTests`, `RateLimiterTests`, `ClientAddressesTests`, `AddressRangeTests`, `EventValidatorTests` and `IngestPropertiesTests`.
+The module's own tests are in `src/test/java/.../ingest`: `TrackingEndpointIntegrationTests` (over HTTP, with a real site and key), `TrackingControllerTests` (the bulkhead, the writer, a failed key lookup), `RateLimitIntegrationTests` (429 and its headers over HTTP), `TrackingKeyCacheTests`, `HostnamesTests`, `RateLimiterTests`, `ClientAddressesTests`, `AddressRangeTests`, `EventValidatorTests`, `IngestPropertiesTests`, and for enrichment `EnrichmentIntegrationTests` (what reaches the `EventWriter` over HTTP), `EventEnricherTests`, `PageUrlsTests`, `ChannelsTests`, `UserAgentsTests` and `CountriesTests` (against MaxMind's test database in `src/test/resources/geoip`).
 
 ## Roles
 
@@ -184,3 +195,5 @@ scripts/smoke-test.sh openmetrics-backend all   # against the local stack: waits
 ```
 
 The image has a `HEALTHCHECK` on the liveness probe. Base images are pinned by digest.
+
+**Country database:** the image contains [DB-IP Country Lite](https://db-ip.com/db/lite.php) at `/app/geoip/dbip-country-lite.mmdb` and sets `OPENMETRICS_INGEST_GEOIP_DATABASE` to it. The release and the SHA-256 of the download are pinned in the `Dockerfile` (`DBIP_RELEASE`, `DBIP_SHA256`), so a build fails if the file changes. DB-IP publishes a new release each month; to update, change both arguments and run `pnpm geoip:download`, which reads them and fetches the same file into `geoip/` (ignored by git) for local runs; `pnpm dev:all` passes it to the backend. The database is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): pages that show country data link to https://db-ip.com ("IP Geolocation by DB-IP"), as the dashboard's country card does.

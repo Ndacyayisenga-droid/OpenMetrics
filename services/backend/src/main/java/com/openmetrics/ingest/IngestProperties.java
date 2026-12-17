@@ -31,6 +31,9 @@ import org.springframework.util.unit.DataSize;
  * @param rateLimitPerKey tracking requests one tracking key may receive per window, from all clients together
  * @param rateLimitMaxEntries how many clients and keys the rate limiter tracks at most; the least used are dropped
  *     first, so that many addresses cannot fill the memory
+ * @param geoipDatabase the path of the GeoIP database (MMDB, for example DB-IP IP to Country Lite) for the events'
+ *     country; empty for none, which leaves every country unknown. The Docker image sets it to the database it
+ *     contains.
  */
 @ConfigurationProperties("openmetrics.ingest")
 public record IngestProperties(
@@ -44,7 +47,8 @@ public record IngestProperties(
         @DefaultValue("10s") Duration rateLimitWindow,
         @DefaultValue("50") int rateLimitPerClient,
         @DefaultValue("1000") int rateLimitPerKey,
-        @DefaultValue("100000") int rateLimitMaxEntries) {
+        @DefaultValue("100000") int rateLimitMaxEntries,
+        @DefaultValue("") String geoipDatabase) {
 
     /**
      * Creates the settings.
@@ -60,6 +64,7 @@ public record IngestProperties(
      * @param rateLimitPerClient requests per client and window; positive
      * @param rateLimitPerKey requests per key and window; positive
      * @param rateLimitMaxEntries clients and keys tracked at most; positive
+     * @param geoipDatabase the GeoIP database's path, or empty
      */
     public IngestProperties {
         Objects.requireNonNull(browserBodyMaxSize, "browserBodyMaxSize must not be null");
@@ -68,6 +73,7 @@ public record IngestProperties(
         Objects.requireNonNull(keyCacheTtl, "keyCacheTtl must not be null");
         trustedProxies = List.copyOf(Objects.requireNonNull(trustedProxies, "trustedProxies must not be null"));
         Objects.requireNonNull(rateLimitWindow, "rateLimitWindow must not be null");
+        Objects.requireNonNull(geoipDatabase, "geoipDatabase must not be null");
         if (browserBodyMaxSize.toBytes() <= 0 || browserBodyMaxSize.toBytes() > Integer.MAX_VALUE - 1) {
             throw new IllegalArgumentException("browserBodyMaxSize must be positive and below 2 GB");
         }

@@ -13,7 +13,7 @@ interface EventWriter {
      * Stores events.
      *
      * @param source the site and environment of the events, from the request's tracking key
-     * @param events the events of one request that passed validation
+     * @param events the events of one request that passed validation, enriched
      */
-    void write(EventSource source, List<ValidatedEvent> events);
+    void write(EventSource source, List<EnrichedEvent> events);
 }

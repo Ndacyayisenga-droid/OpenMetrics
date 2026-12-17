@@ -105,6 +105,8 @@ export const messages = {
   "traffic.pageviews": "Pageviews",
   "countries.title": "Visitors by Country",
   "countries.others": "Others",
+  // DB-IP Country Lite (CC BY 4.0) requires this link wherever its country data is shown.
+  "countries.attribution": "IP Geolocation by DB-IP",
   "topPages.title": "Top Pages",
   "devices.title": "Devices",
   "devices.desktop": "Desktop",

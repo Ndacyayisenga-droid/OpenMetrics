@@ -22,6 +22,7 @@ export function CountryCard({ items }: { items: readonly CountryShare[] }) {
   return (
     <Panel
       title={t("countries.title")}
+      action={<Attribution />}
       className="fit:min-h-0"
       contentClassName="grid items-center gap-8 sm:grid-cols-[1fr_12rem] fit:min-h-0 fit:flex-1"
     >
@@ -41,5 +42,22 @@ export function CountryCard({ items }: { items: readonly CountryShare[] }) {
         })}
       </ul>
     </Panel>
+  );
+}
+
+/**
+ * Countries come from DB-IP Country Lite, licensed under CC BY 4.0, which requires this link wherever its
+ * data is shown (services/backend/README.md, "Container image").
+ */
+function Attribution() {
+  return (
+    <a
+      href="https://db-ip.com"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-xs text-muted-foreground hover:underline"
+    >
+      {t("countries.attribution")}
+    </a>
   );
 }

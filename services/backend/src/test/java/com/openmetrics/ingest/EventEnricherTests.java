@@ -1,0 +1,108 @@
+package com.openmetrics.ingest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import java.net.InetAddress;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/** {@link EventEnricher}: the steps together, and the local date in the site's timezone. */
+class EventEnricherTests {
+
+    private static final Countries COUNTRIES = new Countries(CountriesTests.DATABASE);
+
+    private static final EventEnricher ENRICHER = new EventEnricher(UserAgentsTests.USER_AGENTS, COUNTRIES);
+
+    private static final String FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
+
+    @AfterAll
+    static void close() throws Exception {
+        COUNTRIES.close();
+    }
+
+    private static ResolvedTrackingKey site(final String timezone) {
+        return new ResolvedTrackingKey(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "production",
+                Set.of("shop.example.com"), timezone);
+    }
+
+    private static ValidatedEvent event(final String name, final String url, final String referrer,
+            final Instant receivedAt) {
+        return new ValidatedEvent(UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-000000000001"), name, url, referrer,
+                receivedAt, receivedAt, null, null,
+                new ValidatedEvent.Properties(Map.of(), Map.of(), Map.of(), Map.of(), List.of()), false);
+    }
+
+    @Test
+    void shouldEnrichEveryEventOfARequest() {
+        // GIVEN
+        final Instant received = Instant.parse("2026-12-17T10:15:30Z");
+        final List<ValidatedEvent> events = List.of(
+                event("pageview", "https://shop.example.com/pricing?utm_source=newsletter&utm_medium=email&id=7",
+                        "https://mail.google.com/mail/u/0/", received),
+                event("signup", null, null, received));
+
+        // WHEN
+        final List<EnrichedEvent> enriched = ENRICHER.enrich(site("Europe/Berlin"),
+                InetAddress.ofLiteral("81.2.69.142"), FIREFOX, events);
+
+        // THEN
+        assertThat(enriched).hasSize(2);
+        final EnrichedEvent pageview = enriched.getFirst();
+        assertThat(pageview.event()).as("event").isSameAs(events.getFirst());
+        assertThat(pageview.page()).as("page").isEqualTo(new PageUrls.Page("shop.example.com", "/pricing",
+                new PageUrls.Utm("newsletter", "email", "", "", "")));
+        assertThat(pageview.referrer()).as("referrer")
+                .isEqualTo(new PageUrls.Referrer("mail.google.com", "/mail/u/0/"));
+        assertThat(pageview.channel()).as("channel").isEqualTo("email");
+        assertThat(pageview.countryCode()).as("country").isEqualTo("GB");
+        assertThat(pageview.agent()).as("agent")
+                .isEqualTo(new UserAgents.Agent("Firefox", "133", "Linux", "", "desktop", false));
+        assertThat(pageview.timestamp()).as("timestamp").isEqualTo(received);
+        assertThat(pageview.localDate()).as("local date").isEqualTo(LocalDate.of(2026, 12, 17));
+        final EnrichedEvent signup = enriched.get(1);
+        assertThat(signup.page()).as("custom event without url").isEqualTo(PageUrls.Page.NONE);
+        assertThat(signup.channel()).as("channel without referrer").isEqualTo("direct");
+        assertThat(signup.countryCode()).as("country").isEqualTo("GB");
+    }
+
+    @ParameterizedTest(name = "{0} in {1} -> {2}")
+    @CsvSource({
+        "2026-12-16T22:59:59Z, Europe/Berlin, 2026-12-16",
+        "2026-12-16T23:00:00Z, Europe/Berlin, 2026-12-17",
+        "2026-12-17T04:59:59Z, America/New_York, 2026-12-16",
+        "2026-12-17T05:00:00Z, America/New_York, 2026-12-17",
+        "2026-12-16T10:00:00Z, Pacific/Kiritimati, 2026-12-17",
+        "2026-12-16T23:59:59Z, UTC, 2026-12-16",
+        "2026-03-29T00:59:59Z, Europe/Berlin, 2026-03-29",
+        "2026-12-16T23:00:00Z, Not/A_Zone, 2026-12-16"
+    })
+    void shouldTakeTheLocalDateInTheSiteTimezone(final Instant received, final String timezone,
+            final LocalDate localDate) {
+        // WHEN
+        final EnrichedEvent enriched = ENRICHER.enrich(site(timezone), InetAddress.ofLiteral("10.0.0.1"), FIREFOX,
+                List.of(event("pageview", "https://shop.example.com/", null, received))).getFirst();
+
+        // THEN
+        assertThat(enriched.localDate()).isEqualTo(localDate);
+    }
+
+    @Test
+    void shouldMarkEveryEventOfABotAndKeepItsCountryUnknownForPrivateAddresses() {
+        // WHEN
+        final List<EnrichedEvent> enriched = ENRICHER.enrich(site("UTC"), InetAddress.ofLiteral("10.0.0.1"),
+                "curl/8.7.1", List.of(event("pageview", "https://shop.example.com/", null, Instant.now())));
+
+        // THEN
+        assertThat(enriched.getFirst().agent().bot()).as("bot").isTrue();
+        assertThat(enriched.getFirst().countryCode()).as("country").isEmpty();
+    }
+}
