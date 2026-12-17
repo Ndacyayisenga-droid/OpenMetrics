@@ -31,6 +31,9 @@ openmetrics:
     max-concurrent-requests: 64
     retry-after: 1s
     cors-max-age: 1d
+    # Tracking keys are resolved through a cache: a rotated or deleted key stops working within key-cache-ttl.
+    key-cache-ttl: 1m
+    key-cache-max-size: 10000
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as

@@ -30,6 +30,8 @@ class IngestPropertiesTests {
         assertThat(properties.maxConcurrentRequests()).as("bulkhead").isEqualTo(64);
         assertThat(properties.retryAfter()).as("Retry-After").isEqualTo(Duration.ofSeconds(1));
         assertThat(properties.corsMaxAge()).as("preflight cache").isEqualTo(Duration.ofDays(1));
+        assertThat(properties.keyCacheTtl()).as("key cache lifetime").isEqualTo(Duration.ofMinutes(1));
+        assertThat(properties.keyCacheMaxSize()).as("key cache size").isEqualTo(10_000);
     }
 
     @Test
@@ -39,11 +41,13 @@ class IngestPropertiesTests {
                 "openmetrics.ingest.browser-body-max-size", "16KB",
                 "openmetrics.ingest.max-concurrent-requests", "8",
                 "openmetrics.ingest.retry-after", "5s",
-                "openmetrics.ingest.cors-max-age", "10m"));
+                "openmetrics.ingest.cors-max-age", "10m",
+                "openmetrics.ingest.key-cache-ttl", "30s",
+                "openmetrics.ingest.key-cache-max-size", "500"));
 
         // THEN
         assertThat(properties).isEqualTo(new IngestProperties(DataSize.ofKilobytes(16), 8, Duration.ofSeconds(5),
-                Duration.ofMinutes(10)));
+                Duration.ofMinutes(10), Duration.ofSeconds(30), 500));
     }
 
     @ParameterizedTest
@@ -52,7 +56,10 @@ class IngestPropertiesTests {
         "browser-body-max-size, 4GB",
         "max-concurrent-requests, 0",
         "retry-after, 500ms",
-        "cors-max-age, -1s"
+        "cors-max-age, -1s",
+        "key-cache-ttl, 0s",
+        "key-cache-ttl, 2h",
+        "key-cache-max-size, 0"
     })
     void shouldRejectInvalidSettings(final String name, final String value) {
         // GIVEN
