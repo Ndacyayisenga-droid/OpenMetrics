@@ -13,8 +13,26 @@ const chartConfig = {
   pageviews: { label: t("traffic.pageviews"), color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
-const tickDates = new Set(["2026-12-02", "2026-12-09", "2026-12-16", "2026-12-23", "2026-12-30"]);
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
+
+/** At most this many labels on the time axis. */
+const MAX_TICKS = 6;
+
+/** A point with its position on the time axis: the date, or the date and hour for hourly points. */
+type ChartPoint = TrafficPoint & { x: string };
+
+const pointKey = (point: TrafficPoint) => (point.time ? `${point.date}T${point.time}` : point.date);
+
+/** "Dec 17" for a day, "14:00" for an hour on the axis; the tooltip adds the date to the hour. */
+const axisLabel = (x: string) => (x.length > 10 ? x.slice(11) : formatShortDate(x));
+const pointLabel = (point: TrafficPoint) =>
+  point.time ? `${formatShortDate(point.date)}, ${point.time}` : formatShortDate(point.date);
+
+/** Evenly spaced axis labels, the first point always among them. */
+function ticksOf(points: readonly ChartPoint[]): string[] {
+  const step = Math.max(1, Math.ceil(points.length / MAX_TICKS));
+  return points.filter((_, i) => i % step === 0).map((point) => point.x);
+}
 
 interface TooltipProps {
   active?: boolean;
@@ -26,7 +44,7 @@ function TrafficTooltip({ active, payload }: TooltipProps) {
   if (!active || !point) return null;
   return (
     <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
-      <p className="mb-1 text-muted-foreground">{formatShortDate(point.date)}</p>
+      <p className="mb-1 text-muted-foreground">{pointLabel(point)}</p>
       <p className="flex items-center gap-2">
         <span className="size-1.5 rounded-full bg-chart-1" aria-hidden />
         {t("traffic.visitors")}: <span className="font-medium tabular-nums">{formatNumber(point.visitors)}</span>
@@ -52,8 +70,9 @@ function Legend() {
   );
 }
 
+/** Visitors and pageviews per day, or per hour for a range of one day, in the site's timezone. */
 export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] }) {
-  const ticks = data.filter((p) => tickDates.has(p.date)).map((p) => p.date);
+  const points: ChartPoint[] = data.map((point) => ({ ...point, x: pointKey(point) }));
 
   return (
     <Panel
@@ -75,7 +94,7 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
           config={chartConfig}
           className="aspect-auto h-64 w-full fit:absolute fit:inset-x-3 fit:inset-y-0 fit:h-auto fit:w-auto"
         >
-          <AreaChart data={data as TrafficPoint[]} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
+          <AreaChart data={points} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="fill-visitors" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--color-visitors)" stopOpacity={0.1} />
@@ -88,24 +107,23 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
             </defs>
             <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} />
             <XAxis
-              dataKey="date"
-              ticks={ticks}
-              tickFormatter={formatShortDate}
+              dataKey="x"
+              ticks={ticksOf(points)}
+              tickFormatter={axisLabel}
               tickLine={false}
               axisLine={false}
               tickMargin={12}
               tick={axisTick}
             />
             <YAxis
-              domain={[0, 40000]}
-              ticks={[0, 10000, 20000, 30000, 40000]}
+              allowDecimals={false}
               tickFormatter={(v: number) => (v === 0 ? "0" : formatCompact(v).toLowerCase())}
               tickLine={false}
               axisLine={false}
               width={44}
               tick={axisTick}
             />
-            <ChartTooltip cursor={{ stroke: "var(--border)", strokeWidth: 1 }} content={<TrafficTooltip />} defaultIndex={28} />
+            <ChartTooltip cursor={{ stroke: "var(--border)", strokeWidth: 1 }} content={<TrafficTooltip />} />
             <Area
               type="monotone"
               dataKey="pageviews"

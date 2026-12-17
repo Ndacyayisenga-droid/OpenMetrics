@@ -24,6 +24,8 @@ export interface StatMetric {
 export interface TrafficPoint {
   /** Local date in the site's timezone, YYYY-MM-DD. */
   date: string;
+  /** Local start time of the hour, HH:mm, for hourly points; absent for daily ones. */
+  time?: string;
   visitors: number;
   pageviews: number;
 }
@@ -91,7 +93,19 @@ export interface UsageSummary {
   history: UsageMonth[];
 }
 
+/** The dates a dashboard shows, as the API resolved them. */
+export interface DashboardRange {
+  /** First local date, YYYY-MM-DD. */
+  from: string;
+  /** Last local date, YYYY-MM-DD. */
+  to: string;
+  /** The site's IANA timezone, in which the dates and hours are local. */
+  timezone: string;
+}
+
 export interface DashboardData {
+  /** The resolved range; null without data (no site, or no stats API). */
+  range: DashboardRange | null;
   stats: StatMetric[];
   traffic: TrafficPoint[];
   countries: CountryShare[];

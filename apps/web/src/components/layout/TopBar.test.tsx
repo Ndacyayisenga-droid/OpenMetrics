@@ -74,7 +74,7 @@ describe("TopBar", () => {
   it("gives the date range button a name even when its text is visually hidden", () => {
     renderTopBar();
 
-    expect(screen.getByRole("button", { name: "Last 30 days" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Date range:\s*Last 30 days$/ })).toBeInTheDocument();
   });
 
   it("shows the signed-in user and signs out from the account menu", async () => {

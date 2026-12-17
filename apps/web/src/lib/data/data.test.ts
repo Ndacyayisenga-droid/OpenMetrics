@@ -3,21 +3,94 @@ import { describe, expect, it } from "vitest";
 import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
-import { emptyDashboard, getDashboardData } from "@/lib/data/stats";
+import { emptyDashboard, getDashboardData, getDashboardForRange } from "@/lib/data/stats";
 import { getUsageSummary } from "@/lib/data/usage";
 
-// The data functions against the mock API (src/mocks). The prototype showed these values
-// before the data layer existed; the pages must keep showing them.
+const siteId = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
+
+// The mock's today is 31 December 2026 in Europe/Berlin; its daily visitors are visitorSeries in src/mocks/seeds.ts.
+describe("the dashboard for the URL's range", () => {
+  it("shows today by the hour, compared with yesterday", async () => {
+    const data = await getDashboardData(siteId, { range: "today" });
+
+    expect(data.range).toEqual({ from: "2026-12-31", to: "2026-12-31", timezone: "Europe/Berlin" });
+    expect(data.stats[0]).toMatchObject({ id: "visitors", value: 27_500, change: -15.6 });
+    expect(data.traffic).toHaveLength(24);
+    expect(data.traffic.map((p) => p.time)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`),
+    );
+    expect(data.traffic.every((p) => p.date === "2026-12-31")).toBe(true);
+  });
+
+  it("shows a custom range by day, compared with the days just before it", async () => {
+    const data = await getDashboardData(siteId, { range: "custom", from: "2026-12-01", to: "2026-12-07" });
+
+    expect(data.range).toEqual({ from: "2026-12-01", to: "2026-12-07", timezone: "Europe/Berlin" });
+    expect(data.stats.slice(0, 2).map((s) => [s.id, s.value, s.change])).toEqual([
+      ["visitors", 49_100, -70.8],
+      ["avgDailyVisitors", 7014.3, -70.8],
+    ]);
+    expect(data.traffic.map((p) => p.date)).toEqual([
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+      "2026-12-07",
+    ]);
+    expect(data.traffic[0]).toEqual({ date: "2026-12-01", visitors: 5200, pageviews: 9400 });
+  });
+
+  it("is empty without a site", async () => {
+    expect(await getDashboardForRange(undefined, { range: "30d" })).toEqual(emptyDashboard);
+  });
+
+  it("is null for a range the stats API refuses", async () => {
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/*", () =>
+        HttpResponse.json(
+          {
+            type: "https://docs.open-metrics.com/problems/validation_failed",
+            title: "Request is not valid",
+            status: 422,
+            code: "validation_failed",
+            errors: [{ pointer: "#/query/to", code: "out_of_range", detail: "to cannot be after today (2026-12-31)." }],
+          },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+
+    expect(await getDashboardForRange(siteId, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
+  });
+
+  it("still fails for other errors", async () => {
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/*", () =>
+        HttpResponse.json(
+          { type: "https://docs.open-metrics.com/problems/not_found", title: "Resource not found", status: 404, code: "not_found" },
+          { status: 404, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+
+    await expect(getDashboardForRange(siteId, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+// The data functions against the mock API (src/mocks). The mock's stats add up its daily series
+// (src/mocks/seeds.ts) for the requested range, so the cards, the trend and every range agree.
 describe("data functions on the mock source", () => {
   it("load the dashboard of the current site", async () => {
     const site = await getCurrentSite();
     const data = await getDashboardData(site!.id);
 
     expect(data.stats.map((s) => [s.id, s.value, s.change])).toEqual([
-      ["visitors", 48_750, 12.5],
-      ["avgDailyVisitors", 1625, 14.3],
-      ["pageviews", 142_320, 16.8],
-      ["customEvents", 4892, 20.1],
+      ["visitors", 484_084, 23.1],
+      ["avgDailyVisitors", 16_136.1, 23.1],
+      ["pageviews", 679_100, 21.5],
+      ["customEvents", 23_088, 21.5],
     ]);
     expect(data.countries.map((c) => [c.name, c.share])).toEqual([
       ["United States", 32.4],
