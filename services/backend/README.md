@@ -260,6 +260,31 @@ The generated module overview (table and Mermaid diagram) is [docs/modules.md](d
 
 To add a module: create the package with a `package-info.java` (`@ApplicationModule`, `@NullMarked`), add a package-private `<Name>Configuration` annotated with `@EnabledForRoles` and `@ComponentScan`, add it to the module lists in `ModuleBoundaryTests` and `RoleWiringTests`, and run `./mvnw test` to regenerate `docs/modules.md`.
 
+## Audit records
+
+A module records an action with the audit module's published interface:
+
+```java
+auditLog.record(Actor.user(userId), "site.created", Target.of(organizationId, "site", siteId), Map.of("timezone", timezone));
+```
+
+- **Same transaction:** `record` runs only inside the caller's transaction (`Propagation.MANDATORY`). Without one, it throws `IllegalTransactionStateException`. So a record exists exactly when the change it describes was committed, and a rolled-back change leaves none.
+- **Actor:** `Actor.user(id)`, `Actor.staff(id)` or `Actor.system()` for scheduled tasks.
+- **Target:** the resource and the organization it belongs to, or `null` for actions outside an organization.
+- **Action:** dotted, lowercase and in the past tense, for example `tracking_key.rotated`. The format is checked before anything is written.
+- **Details:** must not contain personal data, IP addresses or secrets. Audit records outlive the resources they describe, so site names and hostnames are left out too.
+- **Stored with each record:** the request's `X-Request-Id` and the transaction's time.
+- **Append-only:** rows in `audit_log` are never updated (a trigger refuses it).
+
+| Action | Target | Details | Recorded by |
+| --- | --- | --- | --- |
+| `site.created` | `site` | `timezone` | `sites` |
+| `site.timezone_changed` | `site` | `from`, `to`, `effective_at` | `sites` |
+| `tracking_key.rotated` | `site` | `environment`, `previous_key_grace_hours` (never the keys) | `sites` |
+| `deletion_request.created` | `deletion_request` | `scope`, `site_id`, `delete_by` | `privacy` (`DeletionRequests`, so every deletion request is recorded, whoever makes it) |
+
+`DeletionRequests` loads only in the `app` and `worker` roles, the roles where the audit module runs. The ingest role never requests deletions.
+
 ## Health
 
 Only the health endpoint is exposed:

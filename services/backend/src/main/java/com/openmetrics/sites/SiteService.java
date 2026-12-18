@@ -4,7 +4,9 @@ import com.openmetrics.FieldError;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.ValidationFailedException;
+import com.openmetrics.audit.Actor;
 import com.openmetrics.audit.AuditLog;
+import com.openmetrics.audit.Target;
 import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.Membership;
 import com.openmetrics.organizations.OrganizationNotFoundException;
@@ -78,6 +80,8 @@ class SiteService {
         } catch (final DuplicateKeyException exception) {
             throw inUse(validHostnames);
         }
+        auditLog.record(Actor.user(userId), "site.created",
+                Target.of(membership.organizationId(), "site", siteId), Map.of("timezone", timezone));
         return sites.find(membership.organizationId(), siteId).orElseThrow();
     }
 
@@ -105,7 +109,8 @@ class SiteService {
         final String newTimezone = timezone == null ? current.timezone() : timezone;
         final Instant effectiveAt = sites.update(siteId, newName == null ? current.name() : newName, newTimezone);
         if (!newTimezone.equals(current.timezone())) {
-            auditLog.recordUserAction(membership.organizationId(), userId, "site.timezone_changed", "site", siteId,
+            auditLog.record(Actor.user(userId), "site.timezone_changed",
+                    Target.of(membership.organizationId(), "site", siteId),
                     Map.of("from", current.timezone(), "to", newTimezone, "effective_at", effectiveAt.toString()));
         }
         return sites.find(membership.organizationId(), siteId).orElseThrow();
@@ -173,7 +178,8 @@ class SiteService {
         locked(membership, siteId);
         final StoredTrackingKey rotated = sites.rotateTrackingKey(siteId, environment, TrackingKeys.newKey(), graceHours)
                 .orElseThrow(() -> new SiteNotFoundException("The site has no environment with this name."));
-        auditLog.recordUserAction(membership.organizationId(), userId, "tracking_key.rotated", "site", siteId,
+        auditLog.record(Actor.user(userId), "tracking_key.rotated",
+                Target.of(membership.organizationId(), "site", siteId),
                 Map.of("environment", environment, "previous_key_grace_hours", Integer.toString(graceHours)));
         return rotated;
     }

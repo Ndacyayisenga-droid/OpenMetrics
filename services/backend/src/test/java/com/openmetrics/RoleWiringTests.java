@@ -169,6 +169,21 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
+    @CsvSource({"all, true", "app, true", "ingest, false", "worker, true"})
+    void shouldRequestDeletionsOnlyWhereTheAuditModuleRuns(final String role, final boolean expected) {
+        runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
+            // THEN: deletion requests (@OnlyInRoles(APP, WORKER)) write audit records, so they load with the audit module
+            assertThat(context).as("privacy module in role %s", role).hasBean(beanName("privacy"));
+            if (expected) {
+                assertThat(context).as("deletionRequests in role %s", role).hasBean("deletionRequests")
+                        .hasBean(beanName("audit"));
+            } else {
+                assertThat(context).as("deletionRequests in role %s", role).doesNotHaveBean("deletionRequests");
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource({"all, true", "app, false", "worker, true"})
     void shouldBuildTheDailyRollupOnlyInTheWorkerRoles(final String role, final boolean expected) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {

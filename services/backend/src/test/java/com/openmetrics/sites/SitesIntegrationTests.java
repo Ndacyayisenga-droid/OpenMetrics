@@ -32,7 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The Sites and Hostnames endpoints end to end: signed-in users of a {@link TestIdentityProvider}, their personal
  * organizations and PostgreSQL. Covers creation (with the production environment and its tracking key), listing,
- * changes, the timezone audit record, deletion requests, hostname rules and the role each endpoint needs.
+ * changes, the audit records of creations, timezone changes and deletion requests, hostname rules and the role each
+ * endpoint needs.
  *
  * <p>Requests commit in the server's threads, so the users of the test provider and everything they created are
  * deleted after each test.
@@ -159,6 +160,28 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
                     SELECT k.key FROM tracking_keys k JOIN environments e ON e.id = k.environment_id
                     WHERE e.site_id = ?::uuid AND k.expires_at IS NULL
                     """, String.class, id)).as("current tracking key").singleElement().asString().matches("om_pk_[A-Za-z0-9]{32}");
+            assertThat(jdbc.queryForMap("""
+                    SELECT actor_type, actor_id, organization_id, details::text AS details FROM audit_log
+                    WHERE action = 'site.created' AND target_type = 'site' AND target_id = ?::uuid
+                    """, id)).as("audit record")
+                    .containsEntry("actor_type", "user")
+                    .containsEntry("organization_id", organization)
+                    .containsEntry("details", "{\"timezone\": \"Europe/Berlin\"}");
+        }
+
+        @Test
+        void shouldNotRecordARefusedSite() throws IOException, InterruptedException {
+            // GIVEN
+            createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response = createSite(owner, "Other shop", "UTC", "shop.example.com");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(409);
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM audit_log WHERE organization_id = ? AND action = 'site.created'",
+                    Integer.class, organization)).as("site.created records").isOne();
         }
 
         @Test
@@ -285,8 +308,9 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(response.statusCode()).as("status code").isEqualTo(200);
             assertThat(json(response).get("name").asString()).as("name").isEqualTo("Store");
             assertThat(json(response).get("timezone").asString()).as("timezone unchanged").isEqualTo("Europe/Berlin");
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE target_id = ?::uuid", Integer.class, site))
-                    .as("audit records").isZero();
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action <> 'site.created'",
+                    Integer.class, site)).as("audit records besides the creation").isZero();
         }
 
         @Test
@@ -306,7 +330,7 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
                            a.details->>'to' AS new_timezone, (a.details->>'effective_at')::timestamptz AS effective_at,
                            s.updated_at
                     FROM audit_log a JOIN sites s ON s.id = a.target_id
-                    WHERE a.target_type = 'site' AND a.target_id = ?::uuid
+                    WHERE a.target_type = 'site' AND a.target_id = ?::uuid AND a.action = 'site.timezone_changed'
                     """, site);
             assertThat(record.get("action")).as("action").isEqualTo("site.timezone_changed");
             assertThat(record.get("actor_type")).as("actor").isEqualTo("user");
@@ -327,8 +351,9 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             send("PATCH", "/api/v1/sites/" + site, owner, "{\"timezone\":\"Europe/Berlin\"}");
 
             // THEN
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE target_id = ?::uuid", Integer.class, site))
-                    .as("audit records").isZero();
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action <> 'site.created'",
+                    Integer.class, site)).as("audit records besides the creation").isZero();
         }
 
         @Test
@@ -371,6 +396,21 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
                     SELECT count(*) FROM tracking_keys k JOIN environments e ON e.id = k.environment_id
                     WHERE e.site_id = ?::uuid AND (k.expires_at IS NULL OR k.expires_at > now())
                     """, Integer.class, site)).as("working tracking keys").isZero();
+            assertThat(jdbc.queryForMap("""
+                    SELECT a.actor_type, a.organization_id, a.details ->> 'scope' AS scope,
+                           a.details ->> 'site_id' AS site_id,
+                           (a.details ->> 'delete_by')::timestamptz = r.delete_by AS same_deadline,
+                           a.occurred_at = r.requested_at AS same_time
+                    FROM audit_log a JOIN deletion_requests r ON r.id = a.target_id
+                    WHERE a.action = 'deletion_request.created' AND a.target_type = 'deletion_request'
+                      AND a.target_id = ?::uuid
+                    """, request.get("id").asString())).as("audit record")
+                    .containsEntry("actor_type", "user")
+                    .containsEntry("organization_id", organization)
+                    .containsEntry("scope", "site")
+                    .containsEntry("site_id", site)
+                    .containsEntry("same_deadline", true)
+                    .containsEntry("same_time", true);
             assertThat(createSite(owner, "New shop", "UTC", "shop.example.com").statusCode())
                     .as("the hostname is free again").isEqualTo(201);
             assertProblem(send("DELETE", "/api/v1/sites/" + site, owner, null), 404, "not_found");
