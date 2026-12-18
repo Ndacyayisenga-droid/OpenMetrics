@@ -156,14 +156,16 @@ class RoleWiringTests {
 
     @ParameterizedTest
     @CsvSource({"all, true", "app, false", "ingest, false", "worker, true"})
-    void shouldCleanUpSaltsOnlyInTheWorkerRoles(final String role, final boolean expected) {
+    void shouldRunThePrivacyJobsOnlyInTheWorkerRoles(final String role, final boolean expected) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
-            // THEN: the privacy module runs in every role, its salt cleanup (@OnlyInRoles(WORKER)) only in worker
+            // THEN: the privacy module runs in every role, its jobs (@OnlyInRoles(WORKER)) only in worker
             assertThat(context).as("privacy module in role %s", role).hasBean(beanName("privacy"));
             if (expected) {
-                assertThat(context).as("saltCleanup in role %s", role).hasBean("saltCleanup");
+                assertThat(context).as("saltCleanup in role %s", role).hasBean("saltCleanup")
+                        .hasBean("deletionScheduling");
             } else {
-                assertThat(context).as("saltCleanup in role %s", role).doesNotHaveBean("saltCleanup");
+                assertThat(context).as("saltCleanup in role %s", role).doesNotHaveBean("saltCleanup")
+                        .doesNotHaveBean("deletionScheduling");
             }
         });
     }
@@ -179,6 +181,13 @@ class RoleWiringTests {
                         .hasBean(beanName("audit"));
             } else {
                 assertThat(context).as("deletionRequests in role %s", role).doesNotHaveBean("deletionRequests");
+            }
+            if (List.of("all", "app").contains(role)) {
+                assertThat(context).as("deletionRequestsController in role %s", role)
+                        .hasBean("deletionRequestsController").hasBean("privacyExceptionHandler");
+            } else {
+                assertThat(context).as("deletionRequestsController in role %s", role)
+                        .doesNotHaveBean("deletionRequestsController").doesNotHaveBean("privacyExceptionHandler");
             }
         });
     }

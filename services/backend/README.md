@@ -157,6 +157,22 @@ The privacy module owns the salts of the visitor hash (ARCHITECTURE sections 6.1
 
 Tests: `SaltsIntegrationTests` (creation, the race between instances, the cleanup across timezones), `VisitorIdsTests` and `EventEnricherTests` (same day, next day, midnight in the site's timezone), and `RoleWiringTests` (the cleanup runs only in `worker` and `all`).
 
+## Deletion lifecycle
+
+A deletion request (ARCHITECTURE section 9.2, ADR 015) is stored in `deletion_requests`, with one row per store in `deletion_tasks`:
+
+- **States** (`DeletionStatus`): `requested → scheduled → running → verifying → completed`. `running` and `verifying` can end as `failed`, and a failed request runs again. A request can be cancelled only before it runs (`requested` or `scheduled`). `completed` and `cancelled` are final.
+- **Site deletion** (`DELETE /api/v1/sites/{id}`, owner only): in one transaction, the site is marked deleted, its tracking keys stop working, and the request is created with one `pending` task each for `postgresql`, `clickhouse` and `query_cache`. The answer is `202` with the request and a `Location` to read it. From then on, the site is not served anywhere: the management API, the Stats API and installation answer `404`. Ingest accepts no event for it after its key cache expires (one minute at most).
+- **Moves** (`DeletionRequests.move(id, from, to, actor)`): only allowed moves, only from the state the request is in (a second caller moving the same request gets `false`), and only inside the caller's transaction. Each move writes `deletion_request.status_changed`. `completed_at` and `cancelled_at` are set by the move that ends the request.
+- **Scheduling** (`DeletionScheduling`, worker role, the job `deletion-scheduling`): moves `requested` requests to `scheduled`, the oldest 100 per run, after closing the site's open usage days (`UsageMetering.closeOpenDays`), so its events are in the usage ledger before they are deleted (ADR 016). A request whose days cannot be closed stays `requested` and is tried again at the next run. Running the tasks and verifying them follow with the deletion job (#70).
+- **Reading** (`GET /api/v1/deletion-requests/{id}`): site requests are readable by every member of the organization (viewer and above) until 90 days after they ended. Account requests, and requests of other organizations, answer `404`.
+
+| Setting (environment variable) | Default | Meaning |
+| --- | --- | --- |
+| `openmetrics.privacy.deletion-scheduling-interval` (`OPENMETRICS_PRIVACY_DELETION_SCHEDULING_INTERVAL`) | `5m` | Time between two runs of the scheduling job |
+
+Tests: `DeletionStatusTests` (every pair of states), `DeletionLifecycleIntegrationTests` (tasks, every move with its audit record, concurrent and refused moves, scheduling with the usage ledger and a failing site), `DeletionRequestsControllerTests` and `SitesIntegrationTests` (reading the request, the 90 days, account requests), and `RoleWiringTests` (the job only in `worker`, the endpoint only in `app`).
+
 ## Stats queries
 
 The stats module turns metrics, dimensions and a range into ClickHouse SQL (ARCHITECTURE sections 5.5, 6.4, 8.4 and 9.1). The Stats API below uses it.
@@ -282,6 +298,7 @@ auditLog.record(Actor.user(userId), "site.created", Target.of(organizationId, "s
 | `site.timezone_changed` | `site` | `from`, `to`, `effective_at` | `sites` |
 | `tracking_key.rotated` | `site` | `environment`, `previous_key_grace_hours` (never the keys) | `sites` |
 | `deletion_request.created` | `deletion_request` | `scope`, `site_id`, `delete_by` | `privacy` (`DeletionRequests`, so every deletion request is recorded, whoever makes it) |
+| `deletion_request.status_changed` | `deletion_request` | `from`, `to` | `privacy` (`DeletionRequests.move`, for every state change; the actor is the system for the jobs) |
 
 `DeletionRequests` loads only in the `app` and `worker` roles, the roles where the audit module runs. The ingest role never requests deletions.
 

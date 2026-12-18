@@ -37,7 +37,11 @@ flowchart LR
     ingest -. salts .-> privacy
     organizations --> api
     organizations --> identity
+    privacy --> api
     privacy --> audit
+    privacy --> identity
+    privacy --> organizations
+    privacy --> usage
     sites --> api
     sites --> audit
     sites --> identity

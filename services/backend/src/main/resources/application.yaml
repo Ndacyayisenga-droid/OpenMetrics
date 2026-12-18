@@ -56,6 +56,9 @@ openmetrics:
   privacy:
     # How often the worker deletes visitor salts older than each site's previous local date (SaltCleanup).
     salt-cleanup-interval: 15m
+    # How often the worker schedules new deletion requests, after closing the site's open usage days
+    # (DeletionScheduling).
+    deletion-scheduling-interval: 5m
   # Limits of every stats query, enforced by ClickHouse (StatsProperties); over a limit: 422 query_too_expensive.
   # Keep query-timeout below openmetrics.clickhouse.timeout.
   stats:

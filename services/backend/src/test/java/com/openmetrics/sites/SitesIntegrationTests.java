@@ -76,6 +76,9 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
         final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
                 TestIdentityProvider.ISSUER);
         for (final UUID user : users) {
+            jdbc.update("""
+                    DELETE FROM deletion_tasks WHERE request_id IN (SELECT id FROM deletion_requests WHERE requested_by = ?)
+                    """, user);
             jdbc.update("DELETE FROM deletion_requests WHERE requested_by = ?", user);
             jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
             jdbc.update("""
@@ -414,6 +417,56 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(createSite(owner, "New shop", "UTC", "shop.example.com").statusCode())
                     .as("the hostname is free again").isEqualTo(201);
             assertProblem(send("DELETE", "/api/v1/sites/" + site, owner, null), 404, "not_found");
+            assertProblem(send("GET", "/api/v1/sites/" + site + "/stats/aggregate", owner, null), 404, "not_found");
+            assertProblem(send("GET", "/api/v1/sites/" + site + "/installation", owner, null), 404, "not_found");
+        }
+
+        @Test
+        void shouldLetMembersReadTheDeletionRequest() throws IOException, InterruptedException {
+            // GIVEN
+            final HttpResponse<String> deleted = send("DELETE", "/api/v1/sites/" + createdSite("Shop", "shop.example.com"), owner, null);
+            final String location = deleted.headers().firstValue("Location").orElseThrow();
+            final String viewer = member("viewer");
+
+            // WHEN
+            final HttpResponse<String> read = send("GET", location, viewer, null);
+
+            // THEN
+            assertThat(read.statusCode()).as("status code").isEqualTo(200);
+            assertThat(json(read)).as("request").isEqualTo(json(deleted));
+            assertProblem(send("GET", location, signedUp("Alan Turing"), null), 404, "not_found");
+            assertProblem(send("GET", "/api/v1/deletion-requests/" + UUID.randomUUID(), owner, null), 404,
+                    "not_found");
+        }
+
+        @Test
+        void shouldHideADeletionRequest90DaysAfterItEnded() throws IOException, InterruptedException {
+            // GIVEN
+            final String location = send("DELETE", "/api/v1/sites/" + createdSite("Shop", "shop.example.com"), owner, null).headers()
+                    .firstValue("Location").orElseThrow();
+            final UUID request = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
+            final String endedDaysAgo = """
+                    UPDATE deletion_requests SET status = 'completed', completed_at = now() - make_interval(days => ?)
+                    WHERE id = ?
+                    """;
+
+            // WHEN / THEN
+            jdbc.update(endedDaysAgo, 89, request);
+            assertThat(send("GET", location, owner, null).statusCode()).as("89 days after it ended").isEqualTo(200);
+            jdbc.update(endedDaysAgo, 91, request);
+            assertProblem(send("GET", location, owner, null), 404, "not_found");
+        }
+
+        @Test
+        void shouldHideAccountDeletionRequests() throws IOException, InterruptedException {
+            // GIVEN: an account request by the owner, which has no organization
+            final UUID user = UUID.fromString(json(send("GET", "/api/v1/me", owner, null)).get("id").asString());
+            final UUID request = jdbc.queryForObject("""
+                    INSERT INTO deletion_requests (scope, requested_by) VALUES ('account', ?) RETURNING id
+                    """, UUID.class, user);
+
+            // WHEN / THEN
+            assertProblem(send("GET", "/api/v1/deletion-requests/" + request, owner, null), 404, "not_found");
         }
     }
 

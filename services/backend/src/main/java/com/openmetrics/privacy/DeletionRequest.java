@@ -1,6 +1,7 @@
 package com.openmetrics.privacy;
 
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -10,26 +11,20 @@ import org.jspecify.annotations.Nullable;
  *
  * @param id the request's ID
  * @param scope {@code account} or {@code site}
+ * @param organizationId the deleted site's organization, or {@code null} for an account deletion
  * @param siteId the deleted site, or {@code null} for an account deletion
- * @param status {@code requested}, {@code scheduled}, {@code running}, {@code verifying}, {@code completed},
- *     {@code failed} or {@code cancelled}
+ * @param status the request's state
  * @param requestedAt when the request was made
  * @param deleteBy the promised deadline for deletion from live systems
  * @param completedAt when deletion from live systems was verified, or {@code null}
+ * @param cancelledAt when the request was cancelled, or {@code null}
  */
-public record DeletionRequest(UUID id, String scope, @Nullable UUID siteId, String status, Instant requestedAt,
-        Instant deleteBy, @Nullable Instant completedAt) {
+public record DeletionRequest(UUID id, String scope, @Nullable UUID organizationId, @Nullable UUID siteId,
+        DeletionStatus status, Instant requestedAt, Instant deleteBy, @Nullable Instant completedAt,
+        @Nullable Instant cancelledAt) {
 
     /**
-     * Creates a deletion request.
-     *
-     * @param id the ID
-     * @param scope the scope
-     * @param siteId the site, or {@code null}
-     * @param status the status
-     * @param requestedAt when it was requested
-     * @param deleteBy the deadline
-     * @param completedAt when it was completed, or {@code null}
+     * Checks that the required values are present.
      */
     public DeletionRequest {
         Objects.requireNonNull(id, "id must not be null");
@@ -37,5 +32,21 @@ public record DeletionRequest(UUID id, String scope, @Nullable UUID siteId, Stri
         Objects.requireNonNull(status, "status must not be null");
         Objects.requireNonNull(requestedAt, "requestedAt must not be null");
         Objects.requireNonNull(deleteBy, "deleteBy must not be null");
+    }
+
+    /**
+     * Returns the request as the contract's {@code DeletionRequest}.
+     *
+     * @return the API representation
+     */
+    public com.openmetrics.api.model.DeletionRequest toApi() {
+        return new com.openmetrics.api.model.DeletionRequest(
+                id,
+                com.openmetrics.api.model.DeletionRequest.ScopeEnum.fromValue(scope),
+                siteId,
+                com.openmetrics.api.model.DeletionRequest.StatusEnum.fromValue(status.stored()),
+                requestedAt.atOffset(ZoneOffset.UTC),
+                deleteBy.atOffset(ZoneOffset.UTC),
+                completedAt == null ? null : completedAt.atOffset(ZoneOffset.UTC));
     }
 }
