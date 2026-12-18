@@ -155,12 +155,18 @@ export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostna
   return { id: site.id, label: site.hostnames[0] ?? site.name };
 }
 
-export function toWebsite(site: Schemas["Site"], installation: Schemas["Installation"] | undefined): Website {
+export function toWebsite(
+  site: Schemas["Site"],
+  installation: Schemas["Installation"] | undefined,
+  usage: Schemas["Usage"] | undefined,
+): Website {
   return {
     ...toSiteOption(site),
     name: site.name,
     addedOn: site.created_at.slice(0, 10),
     installation: installation?.status ?? "unknown",
+    // The ledger lists only sites with usage in the range.
+    eventsThisMonth: usage ? (usage.sites.find(({ site_id }) => site_id === site.id)?.billable_events ?? 0) : null,
   };
 }
 
@@ -174,6 +180,7 @@ export function toUsageSummary(usage: Schemas["Usage"]): UsageSummary {
   const history = [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, events]) => ({ month, events }));
   return {
     eventsUsed: months.get(`${usage.to.slice(0, 7)}-01`) ?? 0,
+    countedThrough: usage.ledger_complete_through,
     history,
   };
 }

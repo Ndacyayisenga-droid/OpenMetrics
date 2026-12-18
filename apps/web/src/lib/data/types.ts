@@ -84,6 +84,8 @@ export interface Website extends SiteOption {
   addedOn: string;
   /** Whether accepted events arrive (the API's installation status), or `unknown` when it could not be read. */
   installation: "waiting_for_events" | "receiving" | "no_recent_events" | "unknown";
+  /** Billable events this month in the days the ledger has closed, or null when the usage could not be read. */
+  eventsThisMonth: number | null;
 }
 
 export interface CurrentUser {
@@ -101,8 +103,10 @@ export interface UsageMonth {
 }
 
 export interface UsageSummary {
-  /** Billable events in the current month so far. */
+  /** Billable events in the current month so far, in the days the ledger has closed. */
   eventsUsed: number;
+  /** The last UTC day the ledger has closed (YYYY-MM-DD), or null if none of the range is closed yet. */
+  countedThrough: string | null;
   /** Billable events per month, oldest first. */
   history: UsageMonth[];
 }

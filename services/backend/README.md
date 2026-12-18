@@ -194,7 +194,9 @@ A row is written only where a count is not zero, and only if the day, site and e
 | --- | --- | --- |
 | `openmetrics.usage.metering-interval` (`OPENMETRICS_USAGE_METERING_INTERVAL`) | `1h` | Time between two runs of the metering job |
 
-Tests: `UsageMeteringIntegrationTests` (billable, duplicate, bot and rejected events, late events and a retry across midnight, a metered day never changes, closing a site's open days, reconciliation), `IngestCountsIntegrationTests` (tracking requests through to the ledger row), `IngestCountsTests`, `UsageMeteringTests` (closed days, the threshold) and `RoleWiringTests` (the job only in `worker`).
+**Usage API** (`UsageController`, app role): `GET /api/v1/organizations/{organization_id}/usage` reads the ledger (`UsageLedger`) for viewers and above. The range is `from` to `to` in UTC dates (default: the current month up to today), at most 366 days; a range that ends before it starts or is longer answers `422 validation_failed`. Only closed days are included: `ledger_complete_through` is the last one (or `null`), and a day a deletion closed early is left out until it would be closed anyway. Every closed day of the range has an entry, zero without ledger rows; days and sites sum metered and adjustment rows over every environment, and a site deleted since has `site_name: null`.
+
+Tests: `UsageApiIntegrationTests` (the API end to end), `UsageControllerTests`, `UsageMeteringIntegrationTests` (billable, duplicate, bot and rejected events, late events and a retry across midnight, a metered day never changes, closing a site's open days, reconciliation), `IngestCountsIntegrationTests` (tracking requests through to the ledger row), `IngestCountsTests`, `UsageMeteringTests` (closed days, the threshold) and `RoleWiringTests` (the job only in `worker`, the API only in `app`).
 
 ## Stats API
 

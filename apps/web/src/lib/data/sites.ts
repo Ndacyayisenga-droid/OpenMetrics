@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { ApiError, type Schemas } from "@openmetrics/api-client";
+import { isoDate } from "@/lib/data/dates";
 import { toWebsite } from "@/lib/data/mappers";
 import { getDataSource } from "@/lib/data/source";
 import type { Website } from "@/lib/data/types";
@@ -32,21 +33,29 @@ export const getCurrentSite = cache(async (selected?: string | null): Promise<Sc
 });
 
 /**
- * The organization's sites with their installation status, for the Websites page. Cached per request. A status the
- * backend cannot read (a server error, for example while ClickHouse is down) shows as unknown on its card instead of
- * failing the page; other failures, such as an expired session, still fail it.
+ * The organization's sites with their installation status and billable events this month, for the Websites page.
+ * Cached per request. A status or usage the backend cannot read (a server error, for example while ClickHouse is
+ * down) shows as unknown on its card instead of failing the page; other failures, such as an expired session, still
+ * fail it.
  */
 export const getWebsites = cache(async (): Promise<Website[]> => {
-  const sites = await getSites();
+  const [organization, sites] = await Promise.all([getCurrentOrganization(), getSites()]);
   const source = await getDataSource();
-  const installations = await Promise.allSettled(sites.map((site) => source.getInstallation(site.id)));
-  return sites.map((site, i) => {
-    const installation = installations[i]!;
-    if (installation.status === "fulfilled") return toWebsite(site, installation.value);
-    if (installation.reason instanceof ApiError && installation.reason.status >= 500) return toWebsite(site, undefined);
-    throw installation.reason;
-  });
+  const today = isoDate(new Date());
+  const [[usage], installations] = await Promise.all([
+    Promise.allSettled([organization && source.getUsage(organization.id, { from: `${today.slice(0, 7)}-01`, to: today })]),
+    Promise.allSettled(sites.map((site) => source.getInstallation(site.id))),
+  ]);
+  const usageThisMonth = readable(usage!) ?? undefined;
+  return sites.map((site, i) => toWebsite(site, readable(installations[i]!), usageThisMonth));
 });
+
+/** A result the page can do without: `undefined` when the backend could not read it (a server error). */
+function readable<T>(result: PromiseSettledResult<T>): T | undefined {
+  if (result.status === "fulfilled") return result.value;
+  if (result.reason instanceof ApiError && result.reason.status >= 500) return undefined;
+  throw result.reason;
+}
 
 /**
  * A site with its tracking keys, for its settings page, or `undefined` when the user cannot see it

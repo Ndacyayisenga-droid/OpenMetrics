@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Website } from "@/lib/data/types";
 import { withSite } from "@/lib/search-params";
-import { formatLongDate, t, type MessageKey } from "@/lib/messages";
+import { formatLongDate, formatNumber, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const primaryBtn = "h-9 bg-violet-600 font-normal text-white hover:bg-violet-700";
@@ -48,6 +48,7 @@ function WebsiteCard({ site }: { site: Website }) {
           <p className="mt-1 text-[13px] text-muted-foreground">
             {site.name !== site.label && <>{site.name} · </>}
             {t("websitesPage.added", { date: formatLongDate(site.addedOn) })}
+            {site.eventsThisMonth !== null && <> · {t("websitesPage.eventsThisMonth", { count: formatNumber(site.eventsThisMonth) })}</>}
           </p>
         </div>
         <div className="flex items-center gap-2">

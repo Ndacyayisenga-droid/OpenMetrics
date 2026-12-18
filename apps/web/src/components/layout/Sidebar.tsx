@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense } from "react";
-import { SampleDataBadge } from "@/components/common/SampleData";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
@@ -20,9 +19,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ComingSoonBadge } from "@/components/billing/ComingSoonBadge";
 import { Logo } from "@/components/layout/Logo";
-import { trialPlan } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 import { siteParser, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
@@ -149,17 +147,12 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </nav>
 
         <div className="rounded-xl bg-white/5 p-3.5 ring-1 ring-white/5">
-          {/* TODO(P5, plans and subscriptions): a real plan, or hide the card until there is one. */}
+          {/* TODO(P5, plans and subscriptions): the organization's plan. */}
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-white">{t("plan.name")}</p>
-            <SampleDataBadge className="border-amber-300/40 bg-amber-300/10 text-amber-200" />
+            <p className="text-sm font-medium text-white">{t("plan.earlyAccess")}</p>
+            <ComingSoonBadge className="border-violet-300/40 bg-violet-300/10 text-violet-200" />
           </div>
-          <p className="mb-3 text-[13px] text-sidebar-foreground/80">
-            {t("plan.daysLeft", { days: trialPlan.daysLeft })}
-          </p>
-          <Button className="h-9 w-full bg-linear-to-r from-violet-500 to-indigo-400 font-normal hover:from-violet-400 hover:to-indigo-300">
-            {t("plan.upgrade")}
-          </Button>
+          <p className="mt-1 text-[13px] text-sidebar-foreground/80">{t("plan.text")}</p>
         </div>
       </div>
     </>

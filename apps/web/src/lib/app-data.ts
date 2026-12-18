@@ -64,21 +64,6 @@ export const apiEndpoints = [
 ] as const;
 
 // ── Billing ───────────────────────────────────────────────────────────────
-export const billing = {
-  plan: "Starter Plan",
-  price: 7,
-  renewsOn: "2027-01-30",
-  events: { used: 640_000, limit: 1_000_000 },
-  websites: { used: 3, limit: 3 },
-  history: [
-    { month: "2026-08-01", events: 520_000 },
-    { month: "2026-09-01", events: 600_000 },
-    { month: "2026-10-01", events: 650_000 },
-    { month: "2026-11-01", events: 690_000 },
-    { month: "2026-12-01", events: 770_000 },
-  ],
-};
-
 // ── Goals ─────────────────────────────────────────────────────────────────
 export type GoalKind = "signup" | "purchase" | "download" | "video" | "custom";
 
@@ -138,4 +123,3 @@ export const engagementStats = {
   avgDurationSeconds: { value: 204, change: 8.4 },
 };
 
-export const billingFeatures = ["3 websites", "1M events/month", "Email support"];
