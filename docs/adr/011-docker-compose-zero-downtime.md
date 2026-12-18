@@ -35,6 +35,6 @@ Decision 7 in section 21.1 chose Hetzner as the hosting provider and no Coolify.
 
 ## Amendment (2026-12-15): staging on Coolify
 
-Staging runs on an existing VM managed by **Coolify**, which deploys [`deploy/docker-compose.staging.yml`](../../deploy/docker-compose.staging.yml) from Git and terminates TLS ([docs/staging.md](../staging.md)). It was available at once and gives every service a public HTTPS URL without a deploy script. Its VM cannot run ClickHouse (its virtual CPU lacks SSE4.2), so staging uses ClickHouse Cloud until the CPU type is changed.
+Staging runs on an existing VM managed by **Coolify**, which deploys [`deploy/docker-compose.staging.yml`](../../deploy/docker-compose.staging.yml) from Git and terminates TLS ([docs/staging.md](../staging.md)). It was available at once and gives every service a public HTTPS URL without a deploy script. Until December 2026 its VM could not run ClickHouse (its virtual CPU lacked SSE4.2), so staging used ClickHouse Cloud until the provider changed the CPU type.
 
 The production decision is unchanged: plain Docker Compose on Hetzner with the zero-downtime deploy script, and no Coolify. Staging therefore does not yet exercise that script; it is tested on a production-like VM when it is written (issue #75).

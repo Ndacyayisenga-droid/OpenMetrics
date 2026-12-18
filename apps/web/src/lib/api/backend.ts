@@ -30,7 +30,7 @@ export function backendUrl(env: Record<string, string | undefined> = process.env
 
 /**
  * A successful call that took at least this long is logged as slow (milliseconds), with its duration: the pages wait
- * for these calls, so the log shows which backend paths make them slow (in staging, ClickHouse Cloud's latency).
+ * for these calls, so the log shows which backend paths make them slow.
  */
 export const SLOW_CALL_MS = 1000;
 
