@@ -91,6 +91,9 @@ class TrackingKeysIntegrationTests extends AbstractIntegrationTest {
         final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
                 TestIdentityProvider.ISSUER);
         for (final UUID user : users) {
+            jdbc.update("""
+                    DELETE FROM deletion_tasks WHERE request_id IN (SELECT id FROM deletion_requests WHERE requested_by = ?)
+                    """, user);
             jdbc.update("DELETE FROM deletion_requests WHERE requested_by = ?", user);
             jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
             jdbc.update("""

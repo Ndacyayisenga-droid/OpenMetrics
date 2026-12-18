@@ -77,14 +77,7 @@ class SitesController implements SitesApi {
                 sites.requestDeletion(userProfiles.current().id(), siteId);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .location(URI.create("/api/v1/deletion-requests/" + request.id()))
-                .body(new DeletionRequest(
-                        request.id(),
-                        DeletionRequest.ScopeEnum.fromValue(request.scope()),
-                        request.siteId(),
-                        DeletionRequest.StatusEnum.fromValue(request.status()),
-                        request.requestedAt().atOffset(ZoneOffset.UTC),
-                        request.deleteBy().atOffset(ZoneOffset.UTC),
-                        request.completedAt() == null ? null : request.completedAt().atOffset(ZoneOffset.UTC)));
+                .body(request.toApi());
     }
 
     private static Site site(final StoredSite site) {

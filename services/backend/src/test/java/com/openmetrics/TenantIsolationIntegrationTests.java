@@ -149,7 +149,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getStatsEvents", Case.tenant()),
             Map.entry("getStatsRealtime", Case.tenant()),
             Map.entry("getUsage", Case.tenant()),
-            Map.entry("getDeletionRequest", Case.pending("issues.md entry 2")));
+            Map.entry("getDeletionRequest", Case.tenant()));
 
     /** An operation of the contract. */
     private record Operation(String id, String method, String template, int successStatus) {
@@ -178,6 +178,9 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
                 TestIdentityProvider.ISSUER);
         for (final UUID user : users) {
+            jdbc.update("""
+                    DELETE FROM deletion_tasks WHERE request_id IN (SELECT id FROM deletion_requests WHERE requested_by = ?)
+                    """, user);
             jdbc.update("DELETE FROM deletion_requests WHERE requested_by = ?", user);
             jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
             jdbc.update("""
@@ -305,9 +308,12 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         return state.toString();
     }
 
-    /** Organization A with its owner, a site with two hostnames and its tracking key, and an unrelated user. */
+    /**
+     * Organization A with its owner, a site with two hostnames and its tracking key, the deletion request of a second
+     * site, and an unrelated user.
+     */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
-            String hostname, String trackingKey, String other, String suffix) {
+            String hostname, String trackingKey, String deletionRequest, String other, String suffix) {
     }
 
     private Fixture fixture() throws IOException, InterruptedException {
@@ -324,11 +330,15 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final String site = json(created).get("id").asString();
         final String trackingKey = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null))
                 .get("data").get(0).get("key").asString();
+        final String deleted = json(send("POST", "/api/v1/organizations/" + organization + "/sites", owner,
+                json(Map.of("name", "Old shop", "timezone", "UTC", "hostnames", List.of("old-" + hostname)))))
+                .get("id").asString();
+        final String deletionRequest = json(send("DELETE", "/api/v1/sites/" + deleted, owner, null)).get("id").asString();
         final String other = signedUp("other-" + UUID.randomUUID(), "Grace Hopper");
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
-                hostname, trackingKey, other, suffix);
+                hostname, trackingKey, deletionRequest, other, suffix);
     }
 
     private static String path(final String template, final Fixture fixture) {
@@ -338,6 +348,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             case "environment" -> "production";
             // The second hostname, so A's owner may remove it.
             case "hostname" -> "www." + fixture.hostname;
+            case "deletion_request_id" -> fixture.deletionRequest;
             default -> UUID.randomUUID().toString();
         });
     }
