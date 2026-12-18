@@ -45,4 +45,7 @@ flowchart LR
     stats --> api
     stats --> identity
     stats --> sites
+    usage --> api
+    usage --> identity
+    usage --> organizations
 ```

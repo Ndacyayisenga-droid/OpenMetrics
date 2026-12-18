@@ -219,6 +219,7 @@ describe("toUsageSummary", () => {
   it("sums days per month and reports the month of the range end as used", () => {
     expect(toUsageSummary(usage)).toEqual({
       eventsUsed: 50,
+      countedThrough: "2026-12-12",
       history: [
         { month: "2026-11-01", events: 10 },
         { month: "2026-12-01", events: 50 },
@@ -246,14 +247,20 @@ describe("toWebsite", () => {
   });
 
   it("shows the first hostname, the name and whether events arrive", () => {
-    expect(toWebsite(site, installation("receiving"))).toEqual({
+    expect(toWebsite(site, installation("receiving"), usage)).toEqual({
       id: siteId,
       label: "shop.example.com",
       name: "Shop",
       addedOn: "2026-12-10",
       installation: "receiving",
+      eventsThisMonth: 60,
     });
-    expect(toWebsite(site, installation("waiting_for_events"))).toMatchObject({ installation: "waiting_for_events" });
+    expect(toWebsite(site, installation("waiting_for_events"), usage)).toMatchObject({ installation: "waiting_for_events" });
+  });
+
+  it("counts no events for a site the ledger does not list, and none known without usage", () => {
+    expect(toWebsite({ ...site, id: "other" }, undefined, usage)).toMatchObject({ installation: "unknown", eventsThisMonth: 0 });
+    expect(toWebsite(site, installation("receiving"), undefined)).toMatchObject({ eventsThisMonth: null });
   });
 
   it("labels a site without hostnames with its name", () => {

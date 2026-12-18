@@ -14,6 +14,7 @@ const shop: Website = {
   name: "Shop",
   addedOn: "2026-12-01",
   installation: "waiting_for_events",
+  eventsThisMonth: 1234,
 };
 
 function renderView(sites: Website[], { site, onUrlUpdate }: { site?: string; onUrlUpdate?: OnUrlUpdateFunction } = {}) {
@@ -33,13 +34,15 @@ describe("WebsitesView", () => {
   });
 
   it("shows each website with its name, installation status and links that select it, to its setup while it waits", () => {
-    renderView([shop, { ...shop, id: "site-2", label: "blog.example.com", name: "blog.example.com", installation: "receiving" }]);
+    renderView([shop, { ...shop, id: "site-2", label: "blog.example.com", name: "blog.example.com", installation: "receiving", eventsThisMonth: null }]);
 
     expect(screen.queryByRole("heading", { name: "No websites yet" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "shop.example.com" })).toBeInTheDocument();
     expect(screen.getByText("Waiting for events")).toBeInTheDocument();
     expect(screen.getByText("Receiving events")).toBeInTheDocument();
-    expect(screen.getByText(/^Shop ·/)).toBeInTheDocument();
+    expect(screen.getByText(/^Shop ·/)).toHaveTextContent("Shop · Added: Dec 1, 2026 · 1,234 events this month");
+    // Usage that could not be read is left out.
+    expect(screen.getByText(/^Added:/)).not.toHaveTextContent("events this month");
     // A site still waiting for its first event links to its setup instead of an empty dashboard.
     expect(screen.getByRole("link", { name: "Finish setup" })).toHaveAttribute("href", "/onboarding?site=site-1");
     expect(screen.getAllByRole("link", { name: "View Analytics" }).map((link) => link.getAttribute("href"))).toEqual([

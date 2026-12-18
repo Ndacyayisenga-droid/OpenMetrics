@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
@@ -196,17 +196,25 @@ describe("data functions on the mock source", () => {
 
   it("load the user, websites and usage", async () => {
     expect(await getCurrentUser()).toEqual({ name: "Noah", fullName: "Noah Tayebwa", email: "noah@example.com", initial: "N" });
-    expect(await getWebsites()).toEqual([
-      {
-        id: "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
-        label: "open-metrics.com",
-        name: "Open Metrics",
-        addedOn: "2026-12-10",
-        installation: "receiving",
-      },
-    ]);
+    // The cards count this month by today's date; the mock's ledger has December up to the 12th.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-13T10:00:00Z") });
+    try {
+      expect(await getWebsites()).toEqual([
+        {
+          id: "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          label: "open-metrics.com",
+          name: "Open Metrics",
+          addedOn: "2026-12-10",
+          installation: "receiving",
+          eventsThisMonth: 640_000,
+        },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({
       eventsUsed: 640_000,
+      countedThrough: "2026-12-12",
       history: [
         { month: "2026-08-01", events: 520_000 },
         { month: "2026-09-01", events: 600_000 },
@@ -236,8 +244,20 @@ describe("getWebsites", () => {
     expect(websites.map((w) => [w.name, w.installation])).toEqual([["Open Metrics", "unknown"]]);
   });
 
+  it("shows the sites without events this month when the backend cannot read the usage", async () => {
+    server.use(http.get("*/api/v1/organizations/:id/usage", () => problem(500, "internal_error")));
+
+    expect((await getWebsites()).map((w) => [w.installation, w.eventsThisMonth])).toEqual([["receiving", null]]);
+  });
+
   it("still fails for other errors", async () => {
     server.use(http.get("*/api/v1/sites/:site_id/installation", () => problem(403, "forbidden")));
+
+    await expect(getWebsites()).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("still fails for other errors of the usage", async () => {
+    server.use(http.get("*/api/v1/organizations/:id/usage", () => problem(403, "forbidden")));
 
     await expect(getWebsites()).rejects.toMatchObject({ code: "forbidden" });
   });
@@ -284,19 +304,17 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
       { status: 404, headers: { "Content-Type": "application/problem+json" } },
     );
 
-  it("show an empty dashboard and no usage", async () => {
-    server.use(http.get("*/api/v1/sites/:site_id/stats/*", missingRoute), http.get("*/api/v1/organizations/:id/usage", missingRoute));
+  it("show an empty dashboard", async () => {
+    server.use(http.get("*/api/v1/sites/:site_id/stats/*", missingRoute));
 
     expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
     expect(await getEventsData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEvents);
-    expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({ eventsUsed: 0, history: [] });
   });
 
   it("also treat a 404 without a reason code as a missing endpoint", async () => {
-    server.use(http.get("*/api/v1/sites/:site_id/stats/*", plainMissingRoute), http.get("*/api/v1/organizations/:id/usage", plainMissingRoute));
+    server.use(http.get("*/api/v1/sites/:site_id/stats/*", plainMissingRoute));
 
     expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
-    expect(await getUsageSummary(new Date("2026-12-13T10:00:00Z"))).toEqual({ eventsUsed: 0, history: [] });
   });
 
   it("still fail for a site that does not exist", async () => {

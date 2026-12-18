@@ -1,0 +1,58 @@
+package com.openmetrics.usage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.openmetrics.api.model.Usage;
+import com.openmetrics.api.model.UsageCounts;
+import com.openmetrics.api.model.UsageDaysInner;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** {@link UsageController#usage}: the contract's usage from the ledger's days and sites. */
+class UsageControllerTests {
+
+    private static final UUID ORGANIZATION = UUID.fromString("0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80");
+
+    private static final LocalDate FROM = LocalDate.parse("2026-12-01");
+
+    @Test
+    void shouldListEveryClosedDayAndSumThem() {
+        // WHEN
+        final Usage usage = UsageController.usage(ORGANIZATION, FROM, LocalDate.parse("2026-12-31"),
+                LocalDate.parse("2026-12-03"), List.of(
+                        new UsageLedger.Day(FROM, new UsageLedger.Counts(10, 1, 2)),
+                        new UsageLedger.Day(LocalDate.parse("2026-12-03"), new UsageLedger.Counts(5, 0, 1))),
+                List.of());
+
+        // THEN
+        assertThat(usage.days()).containsExactly(new UsageDaysInner(10, 1, 2, FROM),
+                new UsageDaysInner(0, 0, 0, LocalDate.parse("2026-12-02")),
+                new UsageDaysInner(5, 0, 1, LocalDate.parse("2026-12-03")));
+        assertThat(usage.totals()).isEqualTo(new UsageCounts(15, 1, 3));
+        assertThat(usage.ledgerCompleteThrough()).isEqualTo(LocalDate.parse("2026-12-03"));
+    }
+
+    @Test
+    void shouldShowADayThatAnAdjustmentTookBelowZeroAsZero() {
+        // WHEN
+        final Usage usage = UsageController.usage(ORGANIZATION, FROM, FROM, FROM,
+                List.of(new UsageLedger.Day(FROM, new UsageLedger.Counts(-3, 0, 0))), List.of());
+
+        // THEN
+        assertThat(usage.days()).containsExactly(new UsageDaysInner(0, 0, 0, FROM));
+        assertThat(usage.totals().billableEvents()).isZero();
+    }
+
+    @Test
+    void shouldHaveNoDaysBeforeTheFirstClosedDay() {
+        // WHEN
+        final Usage usage = UsageController.usage(ORGANIZATION, FROM, FROM, null, List.of(), List.of());
+
+        // THEN
+        assertThat(usage.days()).isEmpty();
+        assertThat(usage.ledgerCompleteThrough()).isNull();
+        assertThat(usage.totals()).isEqualTo(new UsageCounts(0, 0, 0));
+    }
+}
