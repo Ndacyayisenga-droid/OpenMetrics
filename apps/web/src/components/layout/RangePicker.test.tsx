@@ -4,6 +4,10 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/test
 import { describe, expect, it, vi } from "vitest";
 import { RangePicker } from "@/components/layout/RangePicker";
 
+// Updates that reload the page's data run in the page transition, which keeps the current page on screen meanwhile.
+const pageTransition = vi.hoisted(() => vi.fn((update: () => unknown) => void update()));
+vi.mock("@/components/layout/PageTransition", () => ({ usePageTransition: () => pageTransition }));
+
 function renderPicker(searchParams: Record<string, string> = {}) {
   const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
   render(
@@ -62,12 +66,15 @@ describe("RangePicker", () => {
     // GIVEN
     const onUrlUpdate = renderPicker({ range: "custom", from: "2026-12-01", to: "2026-12-07" });
 
+    pageTransition.mockClear();
+
     // WHEN
     await userEvent.click(screen.getByRole("button", { name: /^Date range:/ }));
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Last 7 days" }));
 
     // THEN
     expect(lastQuery(onUrlUpdate)).toBe("?range=7d");
+    expect(pageTransition).toHaveBeenCalled();
   });
 
   it("leaves the default range out of the URL", async () => {

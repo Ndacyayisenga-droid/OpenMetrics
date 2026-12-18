@@ -96,6 +96,7 @@ To call the API, get an access token from the staging Zitadel (for example with 
 - **The login page shows texts naming Zitadel:** restart `zitadel-login` once after `zitadel-setup` changed the texts. The password step of the sign-up still says "Create your Zitadel account" even then: the hosted login does not apply the custom text on that step.
 - **A domain has no valid certificate:** Traefik requests it on the first request after the service is healthy; a service that never starts never gets one.
 - **Check the server's CPU:** `grep -c sse4_2 /proc/cpuinfo` prints `0` when ClickHouse cannot run there.
+- **Pages with stats load slowly:** each ClickHouse query goes from the server to ClickHouse Cloud and back, which takes about 0.5–1.3 s; the backend's PostgreSQL-only calls take a few milliseconds. The web service's log names every backend call that took a second or more (`Backend GET /api/... → 200 took 1234 ms`). Moving ClickHouse back onto the server removes that round trip.
 
 ## Moving ClickHouse back onto the server
 

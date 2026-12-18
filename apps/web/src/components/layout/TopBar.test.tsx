@@ -4,6 +4,10 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/test
 import { describe, expect, it, vi } from "vitest";
 import { TopBar } from "@/components/layout/TopBar";
 
+// Updates that reload the page's data run in the page transition, which keeps the current page on screen meanwhile.
+const pageTransition = vi.hoisted(() => vi.fn((update: () => unknown) => void update()));
+vi.mock("@/components/layout/PageTransition", () => ({ usePageTransition: () => pageTransition }));
+
 const navigation = vi.hoisted(() => ({ pathname: "/", push: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname, useRouter: () => ({ push: navigation.push }) }));
 vi.mock("@/components/layout/MobileNav", () => ({ MobileNav: () => null }));
@@ -37,6 +41,7 @@ describe("TopBar", () => {
     // GIVEN
     const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
     renderTopBar({ site: "site-2", onUrlUpdate });
+    pageTransition.mockClear();
     expect(screen.getByRole("button", { name: /^Select website:\s*blog\.example\.com$/ })).toBeInTheDocument();
 
     // WHEN
@@ -46,6 +51,7 @@ describe("TopBar", () => {
     // THEN
     await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("site")).toBe("site-1");
+    expect(pageTransition).toHaveBeenCalled();
     await vi.waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 

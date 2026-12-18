@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { backendUrl, callBackend, createBackendClient } from "@/lib/api/backend";
+import { backendUrl, callBackend, createBackendClient, SLOW_CALL_MS } from "@/lib/api/backend";
 import { parseApiErrorDigest } from "@/lib/api/errors";
 
 const SITE_ID = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
@@ -30,6 +30,27 @@ describe("createBackendClient and callBackend", () => {
     expect(fetch.mock.calls[0][0].headers.get("Authorization")).toBe("Bearer access-1");
     expect(log.warn).not.toHaveBeenCalled();
     expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("logs a successful call that took a second or more, with its duration and path template only", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const slow = setup(async () => {
+        vi.advanceTimersByTime(SLOW_CALL_MS + 234);
+        return Response.json({ id: SITE_ID });
+      });
+      await slow.getSite();
+      expect(slow.log.warn).toHaveBeenCalledWith(`Backend GET /api/v1/sites/{site_id} → 200 took ${SLOW_CALL_MS + 234} ms`);
+
+      const fast = setup(async () => {
+        vi.advanceTimersByTime(SLOW_CALL_MS - 1);
+        return Response.json({ id: SITE_ID });
+      });
+      await fast.getSite();
+      expect(fast.log.warn).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends no Authorization header without a token", async () => {
