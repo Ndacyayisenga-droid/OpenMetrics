@@ -29,7 +29,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
 
 async function Events({ selected, query }: { selected: string | null; query: RangeQuery }) {
   const site = await getCurrentSite(selected);
-  const data = await getEventsForRange(site?.id, query);
+  const data = await getEventsForRange(site, query);
   if (!data) return <InvalidRange path="/events" selected={selected} />;
   const top = data.names[0];
 

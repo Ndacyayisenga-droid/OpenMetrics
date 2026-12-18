@@ -1,5 +1,5 @@
 import { ApiError } from "@openmetrics/api-client";
-import { shiftDate } from "@/lib/data/dates";
+import { dateIn, daysIncluded, shiftDate } from "@/lib/data/dates";
 import {
   percentChange,
   toCountryShares,
@@ -29,8 +29,10 @@ const BREAKDOWN_ROWS = 100;
 export async function getDashboardData(
   siteId: string,
   range: RangeQuery = { range: DEFAULT_RANGE },
+  timezone?: string,
 ): Promise<DashboardData> {
   const source = await getDataSource();
+  const previous = previousAggregateEarly(siteId, range, timezone);
   let results;
   try {
     results = await Promise.all([
@@ -47,12 +49,11 @@ export async function getDashboardData(
     throw error;
   }
   const [current, series, countries, pages, devices, browsers, operatingSystems] = results;
-  const { from, to, timezone } = current.range;
-  const previous = await previousAggregate(siteId, current.range);
+  const { from, to } = current.range;
 
   return {
-    range: { from, to, timezone },
-    stats: toStatMetrics(current, previous, series),
+    range: { from, to, timezone: current.range.timezone },
+    stats: toStatMetrics(current, await previous(current.range), series),
     traffic: toTrafficPoints(series),
     countries: toCountryShares(countries),
     topPages: toPageShares(pages),
@@ -66,11 +67,63 @@ export async function getDashboardData(
  * The aggregate of the period of the same length just before `range`, or null when it cannot be read: it can lie
  * before the retention limit, and then there is no change value.
  */
-async function previousAggregate(siteId: string, { from, days }: { from: string; days: number }) {
+async function previousAggregate(siteId: string, { from, days }: Period) {
   const source = await getDataSource();
   return source
     .getAggregate(siteId, { range: "custom", from: shiftDate(from, -days), to: shiftDate(from, -1) })
     .catch(() => null);
+}
+
+type Period = { from: string; days: number };
+
+/**
+ * The previous period's aggregate, requested at once for the dates the stats API is expected to resolve `range` to,
+ * so it loads alongside the range's own stats instead of after them. Call the result with the range the API
+ * resolved: when it is not the expected one (a site without a known timezone, or midnight passed in between), the
+ * previous period is requested again for the resolved dates.
+ */
+function previousAggregateEarly(siteId: string, range: RangeQuery, timezone: string | undefined) {
+  const expected = timezone === undefined ? undefined : expectedPeriod(range, timezone);
+  const early = expected && previousAggregate(siteId, expected);
+  // Not awaited when the range's own stats fail first; the caller sees that failure instead.
+  early?.catch(() => {});
+  return (resolved: Period) =>
+    early && expected.from === resolved.from && expected.days === resolved.days ? early : previousAggregate(siteId, resolved);
+}
+
+/**
+ * The dates the stats API resolves `range` to on today's date in the site's timezone (StatsRange.resolve in the
+ * backend), or undefined for a timezone this runtime does not know.
+ */
+export function expectedPeriod(range: RangeQuery, timezone: string, now = new Date()): Period | undefined {
+  let today;
+  try {
+    today = dateIn(timezone, now);
+  } catch {
+    return undefined;
+  }
+  const period = (from: string, to: string) => ({ from, days: daysIncluded(from, to) });
+  const firstOfMonth = `${today.slice(0, 7)}-01`;
+  switch (range.range) {
+    case "today":
+      return period(today, today);
+    case "yesterday":
+      return period(shiftDate(today, -1), shiftDate(today, -1));
+    case "7d":
+      return period(shiftDate(today, -6), today);
+    case "30d":
+      return period(shiftDate(today, -29), today);
+    case "90d":
+      return period(shiftDate(today, -89), today);
+    case "month":
+      return period(firstOfMonth, today);
+    case "last_month": {
+      const last = shiftDate(firstOfMonth, -1);
+      return period(`${last.slice(0, 7)}-01`, last);
+    }
+    case "custom":
+      return period(range.from, range.to);
+  }
 }
 
 /** The dashboard with no data: for an organization without sites, and while the backend has no stats API. */
@@ -90,11 +143,11 @@ export const emptyDashboard: DashboardData = {
  * (`validation_failed`). The URL can hold any dates; only the API knows the site's today and the retention limit.
  */
 export async function getDashboardForRange(
-  siteId: string | undefined,
+  site: { id: string; timezone: string } | undefined,
   range: RangeQuery,
 ): Promise<DashboardData | null> {
-  if (!siteId) return emptyDashboard;
-  return refusedAsNull(() => getDashboardData(siteId, range));
+  if (!site) return emptyDashboard;
+  return refusedAsNull(() => getDashboardData(site.id, range, site.timezone));
 }
 
 /** The result of `load`, or null when the stats API refuses the range (`validation_failed`). */
@@ -114,8 +167,13 @@ export const emptyEvents: EventsData = { range: null, total: 0, change: 0, names
  * The Events page's counts for one site and range: custom events in total and per day (by the hour for one day), and
  * the first page of event names. Property analysis comes in Phase 3 (Event Explorer).
  */
-export async function getEventsData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<EventsData> {
+export async function getEventsData(
+  siteId: string,
+  range: RangeQuery = { range: DEFAULT_RANGE },
+  timezone?: string,
+): Promise<EventsData> {
   const source = await getDataSource();
+  const previous = previousAggregateEarly(siteId, range, timezone);
   let results;
   try {
     results = await Promise.all([
@@ -129,12 +187,11 @@ export async function getEventsData(siteId: string, range: RangeQuery = { range:
   }
   const [current, series, events] = results;
   const total = current.results.custom_events?.value ?? 0;
-  const previous = await previousAggregate(siteId, current.range);
-  const { from, to, timezone } = current.range;
+  const { from, to } = current.range;
   return {
-    range: { from, to, timezone },
+    range: { from, to, timezone: current.range.timezone },
     total,
-    change: percentChange(total, previous?.results.custom_events?.value),
+    change: percentChange(total, (await previous(current.range))?.results.custom_events?.value),
     names: toEventCounts(events),
     moreNames: events.next_cursor !== null,
     trend: toEventPoints(series),
@@ -142,9 +199,12 @@ export async function getEventsData(siteId: string, range: RangeQuery = { range:
 }
 
 /** The Events page for the site and the URL's range: empty without a site, null for a range the API refuses. */
-export async function getEventsForRange(siteId: string | undefined, range: RangeQuery): Promise<EventsData | null> {
-  if (!siteId) return emptyEvents;
-  return refusedAsNull(() => getEventsData(siteId, range));
+export async function getEventsForRange(
+  site: { id: string; timezone: string } | undefined,
+  range: RangeQuery,
+): Promise<EventsData | null> {
+  if (!site) return emptyEvents;
+  return refusedAsNull(() => getEventsData(site.id, range, site.timezone));
 }
 
 /**

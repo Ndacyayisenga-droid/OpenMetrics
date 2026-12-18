@@ -15,3 +15,14 @@ export function startOfMonth(date: Date, monthsBack = 0): Date {
 
 /** The date `days` days before `date` (YYYY-MM-DD in, YYYY-MM-DD out). */
 export const shiftDate = (date: string, days: number) => isoDate(addDays(new Date(`${date}T00:00:00Z`), days));
+
+/** The date in `timezone` at `now` (YYYY-MM-DD). Throws a RangeError for an unknown timezone. */
+export function dateIn(timezone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(now)
+    .reduce<Record<string, string>>((all, { type, value }) => ({ ...all, [type]: value }), {});
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** The number of dates from `from` to `to`, both included (YYYY-MM-DD). */
+export const daysIncluded = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
