@@ -141,9 +141,11 @@ class RequestIdIntegrationTests extends AbstractIntegrationTest {
 
         // THEN
         assertThat(rotated.statusCode()).as("status code of rotating the key").isEqualTo(200);
-        final List<String> recorded = jdbc.queryForList("SELECT request_id FROM audit_log WHERE target_id = ?",
-                String.class, UUID.fromString(site));
-        assertThat(recorded).as("request ids of the site's audit records").containsExactly(requestId(rotated));
+        final List<String> recorded = jdbc.queryForList("""
+                SELECT action || ' ' || request_id FROM audit_log WHERE target_id = ? ORDER BY occurred_at
+                """, String.class, UUID.fromString(site));
+        assertThat(recorded).as("request ids of the site's audit records, per action")
+                .containsExactly("site.created " + requestId(created), "tracking_key.rotated " + requestId(rotated));
     }
 
     /** Registers a verified user with the test provider and returns an access token for them. */
