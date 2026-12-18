@@ -4,8 +4,7 @@
 # services: web → https://staging.open-metrics.com, backend → https://api.staging.open-metrics.com,
 # zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com, each on
 # the port its `expose` names (Coolify routes to the first one). No port is published. The secrets have no defaults: set them in Coolify's environment variables.
-# The services and versions match the local stack (deploy/docker-compose.yml), except ClickHouse, which runs in
-# ClickHouse Cloud (CLICKHOUSE_URL); docs/staging.md explains the setup.
+# The services and versions match the local stack (deploy/docker-compose.yml); docs/staging.md explains the setup.
 #
 # Paths are relative to the repository root, where Coolify runs Docker Compose. To check the file locally:
 #   docker compose --project-directory . -f deploy/docker-compose.staging.yml config
@@ -25,6 +24,28 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 10s
+
+  # Reached only from the application's Docker network, like PostgreSQL. The backend's Flyway creates the tables.
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.64.6
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: openmetrics
+      CLICKHOUSE_USER: openmetrics
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user \"$$CLICKHOUSE_USER\" --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
       start_period: 10s
 
   # Zitadel v4 as in the local stack, at its public HTTPS origin. The first start creates its database
@@ -167,9 +188,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openmetrics
       SPRING_DATASOURCE_USERNAME: openmetrics
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      # ClickHouse Cloud: the staging server's CPU lacks SSE4.2, so ClickHouse cannot run on it.
-      OPENMETRICS_CLICKHOUSE_URL: ${CLICKHOUSE_URL}
-      OPENMETRICS_CLICKHOUSE_USERNAME: ${CLICKHOUSE_USERNAME}
+      OPENMETRICS_CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/openmetrics
+      OPENMETRICS_CLICKHOUSE_USERNAME: openmetrics
       OPENMETRICS_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
       OPENMETRICS_IDENTITY_ISSUER: https://${AUTH_DOMAIN:-auth.staging.open-metrics.com}
       # Traefik reaches the backend from the Docker network Coolify creates for the application (a private range
@@ -186,6 +206,8 @@ services:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
     depends_on:
       postgres:
+        condition: service_healthy
+      clickhouse:
         condition: service_healthy
       zitadel-setup:
         condition: service_completed_successfully
@@ -234,5 +256,6 @@ services:
 
 volumes:
   postgres-data:
+  clickhouse-data:
   zitadel-bootstrap:
   mailpit-data:

@@ -15,11 +15,10 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 | --- | --- | --- |
 | `web` | Staging server | Built from [`apps/web/Dockerfile`](../apps/web/Dockerfile) (Next.js standalone output) |
 | `backend` | Staging server | Built from [`services/backend/Dockerfile`](../services/backend/Dockerfile) |
-| PostgreSQL, Zitadel (API, login UI, Caddy proxy), Mailpit | Staging server | The versions of the local stack ([`deploy/docker-compose.yml`](../deploy/docker-compose.yml)) |
+| PostgreSQL, ClickHouse, Zitadel (API, login UI, Caddy proxy), Mailpit | Staging server | The versions of the local stack ([`deploy/docker-compose.yml`](../deploy/docker-compose.yml)) |
 | `zitadel-setup` | Staging server, exits when done | Runs [`deploy/zitadel/setup.mjs`](../deploy/zitadel/setup.mjs) on every deployment (idempotent) |
-| ClickHouse | **ClickHouse Cloud** (GCP `europe-west2`) | Managed service, trial |
 
-**Why ClickHouse is not on the server:** the staging server is a KVM virtual machine whose virtual CPU ("QEMU Virtual CPU version 2.5+") hides SSE4.2 and newer instructions. ClickHouse needs them and crashes with `Illegal instruction`. The CPU type is set on the hosting provider's side. Once it is `host` (or at least x86-64-v2), ClickHouse can move back onto the server: see [Moving ClickHouse back onto the server](#moving-clickhouse-back-onto-the-server).
+**ClickHouse needs SSE4.2.** The staging server is a KVM virtual machine; its CPU type is set on the hosting provider's side. Until December 2026 it was "QEMU Virtual CPU version 2.5+", which hides SSE4.2, so ClickHouse crashed with `Illegal instruction` and staging used ClickHouse Cloud. The provider changed it to "AMD EPYC-Genoa". If the server is ever moved or rebuilt, check the CPU before deploying (see [Logs and troubleshooting](#logs-and-troubleshooting)).
 
 Coolify's Traefik proxy terminates TLS (Let's Encrypt) and routes each domain to its service. No container publishes a port: each public service names its port with `expose`, because Coolify routes to the first exposed port.
 
@@ -44,8 +43,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `ZITADEL_ADMIN_PASSWORD`, `ZITADEL_ADMIN_EMAIL` | The first-instance admin (login name `admin@openmetrics.auth.staging.open-metrics.com`) |
 | `ZITADEL_LOGIN_COOKIE_SECRET` | Session cookie secret of the Zitadel login UI |
 | `MAILPIT_UI_AUTH` | `user:password` for the Mailpit web UI |
-| `CLICKHOUSE_URL` | JDBC URL, `jdbc:clickhouse:https://<host>:8443/openmetrics` |
-| `CLICKHOUSE_USERNAME`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud login |
+| `CLICKHOUSE_PASSWORD` | ClickHouse `openmetrics` user |
 | `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
 | `WEB_DOMAIN`, `AUTH_DOMAIN`, `API_DOMAIN` | Optional; default to `staging.open-metrics.com`, `auth.staging.open-metrics.com` and `api.staging.open-metrics.com`. The tracking snippet in the app sends events to `https://$API_DOMAIN` |
 | `TRUSTED_PROXIES` | Optional; the address ranges whose `X-Forwarded-For` the backend trusts. Defaults to the private ranges (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`), where Traefik connects from |
@@ -96,14 +94,12 @@ To call the API, get an access token from the staging Zitadel (for example with 
 - **The login page shows texts naming Zitadel:** restart `zitadel-login` once after `zitadel-setup` changed the texts. The password step of the sign-up still says "Create your Zitadel account" even then: the hosted login does not apply the custom text on that step.
 - **A domain has no valid certificate:** Traefik requests it on the first request after the service is healthy; a service that never starts never gets one.
 - **Check the server's CPU:** `grep -c sse4_2 /proc/cpuinfo` prints `0` when ClickHouse cannot run there.
-- **Pages with stats load slowly:** each ClickHouse query goes from the server to ClickHouse Cloud and back, which takes about 0.5–1.3 s; the backend's PostgreSQL-only calls take a few milliseconds. The web service's log names every backend call that took a second or more (`Backend GET /api/... → 200 took 1234 ms`). Moving ClickHouse back onto the server removes that round trip.
+- **Pages load slowly:** the web service's log names every backend call that took a second or more (`Backend GET /api/... → 200 took 1234 ms`). Then check the backend's and ClickHouse's logs for those requests.
 
-## Moving ClickHouse back onto the server
+## Moving from ClickHouse Cloud to the server
 
-When the server's CPU reports `sse4_2`:
+Staging used ClickHouse Cloud until the server's CPU reported `sse4_2`. To switch an existing staging over:
 
-1. Add the `clickhouse` service of the local stack back to `deploy/docker-compose.staging.yml` (with the `clickhouse-data` volume), and make `backend` depend on it being healthy.
-2. In Coolify set `CLICKHOUSE_URL=jdbc:clickhouse://clickhouse:8123/openmetrics`, `CLICKHOUSE_USERNAME=openmetrics` and a new `CLICKHOUSE_PASSWORD`.
-3. Deploy. Staging data in ClickHouse Cloud is not copied; Flyway creates the tables again.
-
-The ClickHouse Cloud trial ends in mid-January 2027. Before then, either add a payment method or move ClickHouse back.
+1. In Coolify set a new `CLICKHOUSE_PASSWORD` and delete `CLICKHOUSE_URL` and `CLICKHOUSE_USERNAME`; the Compose file names the server's ClickHouse itself.
+2. Deploy. The staging data in ClickHouse Cloud is not copied; the backend's Flyway creates the tables again, empty.
+3. Delete the ClickHouse Cloud service, so the trial does not turn into a bill.
