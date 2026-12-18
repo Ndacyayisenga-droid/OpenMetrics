@@ -18,7 +18,13 @@ import { t } from "@/lib/messages";
 import { loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
-  const [{ site }, range, sites] = await Promise.all([loadSiteParam(searchParams), loadRangeParams(searchParams), getSites()]);
+  // The user's name loads alongside the sites, not after them (getCurrentUser is cached per request).
+  const [{ site }, range, sites] = await Promise.all([
+    loadSiteParam(searchParams),
+    loadRangeParams(searchParams),
+    getSites(),
+    getCurrentUser(),
+  ]);
   // A new organization starts with onboarding: add a website, install the script, see the first event.
   if (sites.length === 0) redirect("/onboarding");
   const query = toRangeQuery(range);
@@ -33,7 +39,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 async function Dashboard({ selected, query }: { selected: string | null; query: RangeQuery }) {
   const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
   const [data, visitorsNow] = await Promise.all([
-    getDashboardForRange(site?.id, query),
+    getDashboardForRange(site, query),
     site ? getVisitorsNow(site.id) : null,
   ]);
   if (!data) return <InvalidRange path="/" selected={selected} />;

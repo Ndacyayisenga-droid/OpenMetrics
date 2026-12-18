@@ -1,11 +1,12 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
 import {
   emptyDashboard,
   emptyEvents,
+  expectedPeriod,
   getDashboardData,
   getDashboardForRange,
   getEventsData,
@@ -15,6 +16,7 @@ import {
 import { getUsageSummary } from "@/lib/data/usage";
 
 const siteId = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
+const site = { id: siteId, timezone: "Europe/Berlin" };
 
 // The mock's today is 31 December 2026 in Europe/Berlin; its daily visitors are visitorSeries in src/mocks/seeds.ts.
 describe("the dashboard for the URL's range", () => {
@@ -71,8 +73,8 @@ describe("the dashboard for the URL's range", () => {
       ),
     );
 
-    expect(await getDashboardForRange(siteId, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
-    expect(await getEventsForRange(siteId, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
+    expect(await getDashboardForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
+    expect(await getEventsForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
   });
 
   it("still fails for other errors", async () => {
@@ -85,8 +87,104 @@ describe("the dashboard for the URL's range", () => {
       ),
     );
 
-    await expect(getDashboardForRange(siteId, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
-    await expect(getEventsForRange(siteId, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(getDashboardForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(getEventsForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("the period the stats API resolves a range to", () => {
+  // 23:30 UTC on 31 December is already 1 January in Berlin.
+  const now = new Date("2026-12-31T23:30:00Z");
+
+  it.each([
+    [{ range: "today" }, { from: "2027-01-01", days: 1 }],
+    [{ range: "yesterday" }, { from: "2026-12-31", days: 1 }],
+    [{ range: "7d" }, { from: "2026-12-26", days: 7 }],
+    [{ range: "30d" }, { from: "2026-12-03", days: 30 }],
+    [{ range: "90d" }, { from: "2026-10-04", days: 90 }],
+    [{ range: "month" }, { from: "2027-01-01", days: 1 }],
+    [{ range: "last_month" }, { from: "2026-12-01", days: 31 }],
+    [{ range: "custom", from: "2026-02-01", to: "2026-03-01" }, { from: "2026-02-01", days: 29 }],
+  ] as const)("resolves %o on the site's date", (range, period) => {
+    expect(expectedPeriod(range, "Europe/Berlin", now)).toEqual(period);
+  });
+
+  it("uses the site's timezone, not UTC", () => {
+    expect(expectedPeriod({ range: "today" }, "UTC", now)).toEqual({ from: "2026-12-31", days: 1 });
+    expect(expectedPeriod({ range: "last_month" }, "America/New_York", new Date("2026-03-01T03:00:00Z"))).toEqual({
+      from: "2026-01-01",
+      days: 31,
+    });
+  });
+
+  it("is unknown for a timezone the runtime does not know", () => {
+    expect(expectedPeriod({ range: "today" }, "Mars/Olympus_Mons", now)).toBeUndefined();
+  });
+});
+
+describe("the previous period of the dashboard and the Events page", () => {
+  // The mock's today is 31 December 2026 in Europe/Berlin.
+  const mockToday = new Date("2026-12-31T12:00:00Z");
+
+  /**
+   * Records each aggregate request as it starts. The current range's is held back a moment before the mock answers
+   * it, so a previous period requested only after that answer would come after "current answered".
+   */
+  function recordAggregates() {
+    const timeline: string[] = [];
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/aggregate", async ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        timeline.push(`start ${query.get("from") ?? query.get("range")}`);
+        if (query.get("range") !== "custom") {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          timeline.push("current answered");
+        }
+        // Nothing returned: the mock's own handler answers.
+      }),
+    );
+    return timeline;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it("is requested alongside the range's own stats, with the same result", async () => {
+    const sequential = await getDashboardData(siteId, { range: "7d" });
+    vi.useFakeTimers({ toFake: ["Date"], now: mockToday });
+    const timeline = recordAggregates();
+
+    const data = (await getDashboardForRange(site, { range: "7d" }))!;
+
+    expect(timeline.indexOf("start 2026-12-18")).toBeGreaterThanOrEqual(0);
+    expect(timeline.indexOf("start 2026-12-18")).toBeLessThan(timeline.indexOf("current answered"));
+    expect(timeline.filter((entry) => entry.startsWith("start"))).toHaveLength(2);
+    expect(data.stats).toEqual(sequential.stats);
+  });
+
+  it("is requested again for the resolved dates when they are not the expected ones", async () => {
+    const sequential = await getEventsData(siteId, { range: "7d" });
+    // In Kiritimati (UTC+14) it is already 1 January, while the mock resolves the range on 31 December.
+    vi.useFakeTimers({ toFake: ["Date"], now: mockToday });
+    const timeline = recordAggregates();
+
+    const data = (await getEventsForRange({ id: siteId, timezone: "Pacific/Kiritimati" }, { range: "7d" }))!;
+
+    expect(timeline).toContain("start 2026-12-19");
+    expect(timeline.at(-1)).toBe("start 2026-12-18");
+    expect(data.change).toBe(sequential.change);
+  });
+
+  it("is requested again when only the number of days is not the expected one", async () => {
+    const sequential = await getDashboardData(siteId, { range: "month" });
+    // In Los Angeles it is still 30 December: the same month, one day less than the mock resolves.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T05:00:00Z") });
+    const timeline = recordAggregates();
+
+    const data = (await getDashboardForRange({ id: siteId, timezone: "America/Los_Angeles" }, { range: "month" }))!;
+
+    expect(timeline).toContain("start 2026-11-01");
+    expect(timeline.at(-1)).toBe("start 2026-10-31");
+    expect(data.stats).toEqual(sequential.stats);
   });
 });
 
