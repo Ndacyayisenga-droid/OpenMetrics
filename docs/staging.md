@@ -43,7 +43,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `ZITADEL_ADMIN_PASSWORD`, `ZITADEL_ADMIN_EMAIL` | The first-instance admin (login name `admin@openmetrics.auth.staging.open-metrics.com`) |
 | `ZITADEL_LOGIN_COOKIE_SECRET` | Session cookie secret of the Zitadel login UI |
 | `MAILPIT_UI_AUTH` | `user:password` for the Mailpit web UI |
-| `CLICKHOUSE_PASSWORD` | ClickHouse `openmetrics` user |
+| `SERVICE_PASSWORD_CLICKHOUSE` | ClickHouse `openmetrics` user. Coolify generates it on the first deployment and keeps it; nobody sets it |
 | `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
 | `WEB_DOMAIN`, `AUTH_DOMAIN`, `API_DOMAIN` | Optional; default to `staging.open-metrics.com`, `auth.staging.open-metrics.com` and `api.staging.open-metrics.com`. The tracking snippet in the app sends events to `https://$API_DOMAIN` |
 | `TRUSTED_PROXIES` | Optional; the address ranges whose `X-Forwarded-For` the backend trusts. Defaults to the private ranges (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`), where Traefik connects from |
@@ -100,6 +100,6 @@ To call the API, get an access token from the staging Zitadel (for example with 
 
 Staging used ClickHouse Cloud until the server's CPU reported `sse4_2`. To switch an existing staging over:
 
-1. In Coolify set a new `CLICKHOUSE_PASSWORD` and delete `CLICKHOUSE_URL` and `CLICKHOUSE_USERNAME`; the Compose file names the server's ClickHouse itself.
-2. Deploy. The staging data in ClickHouse Cloud is not copied; the backend's Flyway creates the tables again, empty.
-3. Delete the ClickHouse Cloud service, so the trial does not turn into a bill.
+1. Deploy. Coolify generates the new ClickHouse password, and the backend's Flyway creates the tables, empty.
+2. Copy `events` and `events_daily` from ClickHouse Cloud with `INSERT INTO … SELECT * FROM remoteSecure('<host>:9440', 'openmetrics', '<table>', …)`, run once per table in the new `clickhouse` container. `events_daily` is copied too: PostgreSQL's `rollup_progress` still lists those days as built, and the rollup job only rebuilds the last 7. The other tables stay empty.
+3. Delete `CLICKHOUSE_URL`, `CLICKHOUSE_USERNAME` and `CLICKHOUSE_PASSWORD` in Coolify, then the ClickHouse Cloud service, so the trial does not turn into a bill.
