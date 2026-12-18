@@ -1,5 +1,9 @@
 import { Suspense } from "react";
 import { EventsProvider } from "@/components/common/EventsProvider";
+import {
+  PageMain,
+  PageTransitionProvider,
+} from "@/components/layout/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBarFallback, TopBarLoader } from "@/components/layout/TopBarLoader";
 
@@ -10,13 +14,17 @@ import { TopBarFallback, TopBarLoader } from "@/components/layout/TopBarLoader";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <EventsProvider>
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Suspense fallback={<TopBarFallback />}>
-          <TopBarLoader />
-        </Suspense>
-        <main className="flex-1 fit:min-h-0 fit:overflow-y-auto">{children}</main>
-      </div>
+      <PageTransitionProvider>
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Suspense fallback={<TopBarFallback />}>
+            <TopBarLoader />
+          </Suspense>
+          <PageMain className="flex-1 fit:min-h-0 fit:overflow-y-auto">
+            {children}
+          </PageMain>
+        </div>
+      </PageTransitionProvider>
     </EventsProvider>
   );
 }

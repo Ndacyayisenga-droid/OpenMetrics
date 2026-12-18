@@ -28,12 +28,27 @@ export function backendUrl(env: Record<string, string | undefined> = process.env
   return "http://localhost:8080";
 }
 
-/** The generated client with the access token and logging of every failed call. */
+/**
+ * A successful call that took at least this long is logged as slow (milliseconds), with its duration: the pages wait
+ * for these calls, so the log shows which backend paths make them slow (in staging, ClickHouse Cloud's latency).
+ */
+export const SLOW_CALL_MS = 1000;
+
+/** The generated client with the access token, logging of every failed call and of slow calls. */
 export function createBackendClient({ log = console, ...options }: BackendClientOptions): ApiClient {
   const client = createApiClient(options);
+  const started = new Map<string, number>();
   client.use({
-    async onResponse({ request, response, schemaPath }) {
-      if (response.ok) return;
+    onRequest({ id }) {
+      started.set(id, performance.now());
+    },
+    async onResponse({ id, request, response, schemaPath }) {
+      const took = Math.round(performance.now() - (started.get(id) ?? performance.now()));
+      started.delete(id);
+      if (response.ok) {
+        if (took >= SLOW_CALL_MS) log.warn(`Backend ${request.method} ${schemaPath} → ${response.status} took ${took} ms`);
+        return;
+      }
       const body: unknown = await response
         .clone()
         .json()
@@ -42,7 +57,8 @@ export function createBackendClient({ log = console, ...options }: BackendClient
       if (response.status >= 500) log.error(line);
       else log.warn(line);
     },
-    onError({ request, schemaPath, error }) {
+    onError({ id, request, schemaPath, error }) {
+      started.delete(id);
       log.error(`Backend ${request.method} ${schemaPath} failed: ${error instanceof Error ? error.message : String(error)}`);
     },
   });

@@ -28,9 +28,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // A new organization starts with onboarding: add a website, install the script, see the first event.
   if (sites.length === 0) redirect("/onboarding");
   const query = toRangeQuery(range);
-  // A new key for another site or range shows the skeleton while that data loads, instead of the old numbers.
+  // Another site or range reloads the data in a transition (PageTransition.tsx): the current numbers stay, dimmed,
+  // until the new ones are ready. The skeleton shows only when the dashboard has nothing to show yet.
   return (
-    <Suspense key={JSON.stringify([site, query])} fallback={<PageSkeleton layout="dashboard" stats={4} />}>
+    <Suspense fallback={<PageSkeleton layout="dashboard" stats={4} />}>
       <Dashboard selected={site} query={query} />
     </Suspense>
   );

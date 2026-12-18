@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatShortDate, t, type MessageKey } from "@/lib/messages";
 import { isIsoDate, RANGE_PRESETS, rangeParsers, toRangeQuery, type RangePreset } from "@/lib/search-params";
+import { usePageTransition } from "@/components/layout/PageTransition";
 
 /** Today in the browser's timezone, YYYY-MM-DD; the API checks the end date against the site's own today. */
 function localToday(): string {
@@ -37,6 +38,7 @@ function localToday(): string {
  */
 export function RangePicker({ className }: { className?: string }) {
   const [params, setParams] = useQueryStates(rangeParsers);
+  const startTransition = usePageTransition();
   const query = toRangeQuery(params);
   const label =
     query.range === "custom"
@@ -46,7 +48,7 @@ export function RangePicker({ className }: { className?: string }) {
 
   const choose = (value: RangePreset) => {
     if (value === "custom") setOpen(true);
-    else void setParams({ range: value, from: null, to: null });
+    else void setParams({ range: value, from: null, to: null }, { startTransition });
   };
 
   return (
@@ -75,7 +77,7 @@ export function RangePicker({ className }: { className?: string }) {
         initial={query.range === "custom" ? query : undefined}
         onApply={(from, to) => {
           setOpen(false);
-          void setParams({ range: "custom", from, to });
+          void setParams({ range: "custom", from, to }, { startTransition });
         }}
       />
     </>

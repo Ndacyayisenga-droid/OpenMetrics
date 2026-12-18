@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@openmetrics/api-client"],
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // A page visited in the last minute is shown again from the browser's memory instead of being loaded and drawn
+    // anew: no skeleton, no backend calls. The memory is per tab, so it only ever holds this user's pages, and every
+    // change the user makes clears it (revalidatePath in the server actions). Stats change by the minute at most, and
+    // Visitors now refreshes itself.
+    staleTimes: { dynamic: 60 },
+  },
   turbopack: {
     rules: {
       "*.css": {

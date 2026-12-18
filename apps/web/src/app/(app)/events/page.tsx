@@ -21,7 +21,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   const [{ site }, range] = await Promise.all([loadSiteParam(searchParams), loadRangeParams(searchParams)]);
   const query = toRangeQuery(range);
   return (
-    <Suspense key={JSON.stringify([site, query])} fallback={<PageSkeleton stats={3} />}>
+    <Suspense fallback={<PageSkeleton stats={3} />}>
       <Events selected={site} query={query} />
     </Suspense>
   );

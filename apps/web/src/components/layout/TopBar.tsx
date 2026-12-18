@@ -23,6 +23,7 @@ import { logout } from "@/lib/auth/actions";
 import type { CurrentUser, SiteOption } from "@/lib/data/types";
 import { siteParser, withSite } from "@/lib/search-params";
 import { t } from "@/lib/messages";
+import { usePageTransition } from "@/components/layout/PageTransition";
 
 /** `/websites/{id}/settings`, the settings page of one site. */
 const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
@@ -51,11 +52,12 @@ export function TopBar({
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
   const [site, setSite] = useQueryState("site", siteParser);
+  const startTransition = usePageTransition();
   const router = useRouter();
   // On a website's settings page the picker shows that site, and choosing another opens its settings.
   const settingsOf = SITE_SETTINGS_RE.exec(pathname)?.[1];
   const choose = (id: string) =>
-    settingsOf && settingsOf !== id ? router.push(withSite(`/websites/${id}/settings`, id)) : void setSite(id);
+    settingsOf && settingsOf !== id ? router.push(withSite(`/websites/${id}/settings`, id)) : void setSite(id, { startTransition });
   const selected = sites.find((s) => s.id === (settingsOf ?? site)) ?? sites[0];
 
   return (
