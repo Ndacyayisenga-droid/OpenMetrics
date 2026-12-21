@@ -28,7 +28,7 @@ services:
 
   # Reached only from the application's Docker network, like PostgreSQL. The backend's Flyway creates the tables.
   clickhouse:
-    image: clickhouse/clickhouse-server:26.8.64.6
+    image: clickhouse/clickhouse-server:26.11.19.9
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: openmetrics
