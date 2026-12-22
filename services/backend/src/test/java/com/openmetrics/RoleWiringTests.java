@@ -161,11 +161,14 @@ class RoleWiringTests {
             // THEN: the privacy module runs in every role, its jobs (@OnlyInRoles(WORKER)) only in worker
             assertThat(context).as("privacy module in role %s", role).hasBean(beanName("privacy"));
             if (expected) {
-                assertThat(context).as("saltCleanup in role %s", role).hasBean("saltCleanup")
-                        .hasBean("deletionScheduling");
+                assertThat(context).as("privacy jobs in role %s", role).hasBean("saltCleanup")
+                        .hasBean("deletionScheduling").hasBean("deletionExecution").hasBean("postgresSiteData")
+                        .hasBean("clickHouseSiteData").hasBean("queryCacheSiteData");
             } else {
-                assertThat(context).as("saltCleanup in role %s", role).doesNotHaveBean("saltCleanup")
-                        .doesNotHaveBean("deletionScheduling");
+                assertThat(context).as("privacy jobs in role %s", role).doesNotHaveBean("saltCleanup")
+                        .doesNotHaveBean("deletionScheduling").doesNotHaveBean("deletionExecution")
+                        .doesNotHaveBean("postgresSiteData").doesNotHaveBean("clickHouseSiteData")
+                        .doesNotHaveBean("queryCacheSiteData");
             }
         });
     }
