@@ -59,6 +59,11 @@ openmetrics:
     # How often the worker schedules new deletion requests, after closing the site's open usage days
     # (DeletionScheduling).
     deletion-scheduling-interval: 5m
+    # When the worker deletes the data of scheduled deletion requests (DeletionExecution): once a day, so the ClickHouse
+    # DELETE mutations of all requests run as one batch. Spring cron, in UTC.
+    deletion-execution-cron: "0 0 3 * * *"
+    # How often the worker checks deleted data and completes the requests with nothing left (DeletionExecution).
+    deletion-verification-interval: 15m
   # Limits of every stats query, enforced by ClickHouse (StatsProperties); over a limit: 422 query_too_expensive.
   # Keep query-timeout below openmetrics.clickhouse.timeout.
   stats:

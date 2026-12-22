@@ -1,0 +1,35 @@
+package com.openmetrics.privacy;
+
+import java.util.List;
+
+/**
+ * One store that holds a site's data, with its part of a site deletion (docs/ARCHITECTURE.md section 9.2, ADR 015):
+ * deleting the data and then proving that none is left. Each store is one {@code deletion_tasks.store}. A new store
+ * of site data joins the lifecycle with an implementation of this interface (section 13.3, item 7).
+ */
+interface SiteDataStore {
+
+    /** The store's name in {@code deletion_tasks.store}. */
+    String name();
+
+    /**
+     * Deletes the data of the requests' sites. Called again for the same sites when a deletion is retried, so it
+     * must be repeatable.
+     *
+     * @param requests site deletion requests, each with a site
+     */
+    void delete(List<DeletionRequest> requests);
+
+    /** Whether deletions started earlier are still in progress, so verifying now would be too early. */
+    default boolean busy() {
+        return false;
+    }
+
+    /**
+     * The verification: whether anything of the request's site is left in this store.
+     *
+     * @param request a site deletion request
+     * @return {@code true} if data remains
+     */
+    boolean holdsData(DeletionRequest request);
+}
