@@ -23,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The deletion lifecycle's requests (docs/ARCHITECTURE.md section 9.2, ADR 015) in PostgreSQL
  * ({@code deletion_requests}, {@code deletion_tasks}): records them with one task per store, reads them, and moves
- * them through their states ({@link DeletionStatus}). The caller hides the data and disables its keys in the same
- * transaction as the request. Each request and each change of its state is recorded in the audit log.
+ * them through their states ({@link DeletionStatus}). A site deletion hides the site and disables its tracking keys
+ * in the same transaction as the request. Each request and each change of its state is recorded in the audit log.
  *
  * <p>Loaded where requests are made or processed (app and worker roles), not in ingest.
  */
@@ -38,8 +38,14 @@ public class DeletionRequests {
      */
     static final List<String> SITE_STORES = List.of("postgresql", "clickhouse", "query_cache");
 
+    /**
+     * The stores that hold an account's own data: its profile and memberships, and the organizations it is the only
+     * member of. Their sites are deleted through site deletion requests ({@link DeletionScheduling}).
+     */
+    static final List<String> ACCOUNT_STORES = List.of("postgresql");
+
     private static final String COLUMNS =
-            "id, scope, organization_id, site_id, status, requested_at, delete_by, completed_at, cancelled_at";
+            "id, scope, requested_by, organization_id, site_id, status, requested_at, delete_by, completed_at, cancelled_at";
 
     private final JdbcTemplate jdbc;
 
@@ -52,7 +58,8 @@ public class DeletionRequests {
 
     /**
      * Records a request to delete a site and its data, due within 7 days, with a task per store and its audit
-     * record, in the caller's transaction.
+     * record, in the caller's transaction. The site is hidden at once: its status becomes {@code deleting}, its
+     * hostnames are freed for other sites and its tracking keys expire.
      *
      * @param requestedBy the user who asked
      * @param organizationId the site's organization
@@ -64,17 +71,59 @@ public class DeletionRequests {
         Objects.requireNonNull(requestedBy, "requestedBy must not be null");
         Objects.requireNonNull(organizationId, "organizationId must not be null");
         Objects.requireNonNull(siteId, "siteId must not be null");
+        jdbc.update("UPDATE sites SET status = 'deleting' WHERE id = ?", siteId);
+        jdbc.update("DELETE FROM site_hostnames WHERE site_id = ?", siteId);
+        jdbc.update("""
+                UPDATE tracking_keys SET expires_at = now()
+                WHERE environment_id IN (SELECT id FROM environments WHERE site_id = ?)
+                  AND (expires_at IS NULL OR expires_at > now())
+                """, siteId);
         final DeletionRequest request = Objects.requireNonNull(jdbc.queryForObject(
                 "INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id) VALUES ('site', ?, ?, ?) "
                         + "RETURNING " + COLUMNS,
                 DeletionRequests::deletionRequest, requestedBy, organizationId, siteId));
-        for (final String store : SITE_STORES) {
+        created(request, SITE_STORES, Map.of("scope", request.scope(), "site_id", siteId.toString(),
+                "delete_by", request.deleteBy().toString()));
+        return request;
+    }
+
+    /**
+     * Records a request to delete the user's account, due within 7 days, with its task and audit record, in the
+     * caller's transaction. The caller blocks the account in the same transaction.
+     *
+     * @param userId the user, who deletes their own account
+     * @return the request
+     * @throws org.springframework.dao.DuplicateKeyException if the account's deletion is already open
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DeletionRequest requestAccountDeletion(final UUID userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        final DeletionRequest request = Objects.requireNonNull(jdbc.queryForObject(
+                "INSERT INTO deletion_requests (scope, requested_by) VALUES ('account', ?) RETURNING " + COLUMNS,
+                DeletionRequests::deletionRequest, userId));
+        created(request, ACCOUNT_STORES, Map.of("scope", request.scope(), "delete_by", request.deleteBy().toString()));
+        return request;
+    }
+
+    private void created(final DeletionRequest request, final List<String> stores, final Map<String, String> details) {
+        for (final String store : stores) {
             jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, ?)", request.id(), store);
         }
-        auditLog.record(Actor.user(requestedBy), "deletion_request.created", target(request),
-                Map.of("scope", request.scope(), "site_id", siteId.toString(),
-                        "delete_by", request.deleteBy().toString()));
-        return request;
+        auditLog.record(Actor.user(request.requestedBy()), "deletion_request.created", target(request), details);
+    }
+
+    /**
+     * Returns whether a site deletion the user asked for is still open (neither completed nor cancelled).
+     *
+     * @param userId the user
+     * @return whether one is open
+     */
+    public boolean hasOpenSiteDeletions(final UUID userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM deletion_requests
+                               WHERE scope = 'site' AND requested_by = ? AND status NOT IN ('completed', 'cancelled'))
+                """, Boolean.class, userId));
     }
 
     /**
@@ -147,6 +196,7 @@ public class DeletionRequests {
         return new DeletionRequest(
                 row.getObject("id", UUID.class),
                 row.getString("scope"),
+                row.getObject("requested_by", UUID.class),
                 row.getObject("organization_id", UUID.class),
                 row.getObject("site_id", UUID.class),
                 DeletionStatus.of(row.getString("status")),

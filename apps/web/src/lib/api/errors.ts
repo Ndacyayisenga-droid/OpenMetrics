@@ -28,6 +28,7 @@ const unavailable = { title: "error.api.unavailable.title", text: "error.api.una
 
 /** Messages for the reason codes a page load can meet; every other code gets the general error message. */
 const messages: Record<string, { title: MessageKey; text: MessageKey }> = {
+  account_disabled: { title: "error.api.account_disabled.title", text: "error.api.account_disabled.text" },
   forbidden: { title: "error.api.forbidden.title", text: "error.api.forbidden.text" },
   not_found: { title: "error.api.not_found.title", text: "error.api.not_found.text" },
   rate_limited: { title: "error.api.rate_limited.title", text: "error.api.rate_limited.text" },

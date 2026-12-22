@@ -78,6 +78,8 @@ The user is identified by the token's `iss` and `sub` (`users.idp_issuer`, `user
 
 **Email verification is enforced by the backend too:** if userinfo does not report `email_verified: true`, the request gets `403 forbidden`. The hosted login already requires verification; the backend check covers a login configuration that does not.
 
+**Account deletion:** Settings → General links to the provider's account page (`account_management_url`) for password, passkeys and two-factor authentication, and deletes the account after a confirmation (`DELETE /api/v1/me`, then sign-out). The backend blocks the account at once (`users.disabled_at`): every later request gets `403 account_disabled`, and the dashboard's error page offers only sign-out. After a 24-hour grace period, in which support can cancel it, the account and the organizations it is the only member of are deleted through the deletion lifecycle (`services/backend/README.md`, "Deletion lifecycle"). The Zitadel user is not deleted yet (`issues.md` entry 24), so signing in again later starts a new, empty account.
+
 ## Local setup
 
 ```bash

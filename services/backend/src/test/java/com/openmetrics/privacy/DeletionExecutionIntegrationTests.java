@@ -132,7 +132,6 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
     private DeletionRequest scheduled(final UUID site) {
         final TransactionTemplate transactions = new TransactionTemplate(transactionManager);
         return transactions.execute(status -> {
-            jdbc.update("UPDATE sites SET status = 'deleting' WHERE id = ?", site);
             final DeletionRequest request = requests.requestSiteDeletion(user, organization, site);
             requests.move(request.id(), DeletionStatus.REQUESTED, DeletionStatus.SCHEDULED, Actor.system());
             return request;

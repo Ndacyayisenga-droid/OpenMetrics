@@ -22,6 +22,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -32,7 +34,8 @@ import org.springframework.web.client.RestClientException;
  * <p>A user is identified by the token's issuer and subject. On the first request the profile is created from
  * the identity provider's userinfo endpoint (email, name, locale); afterwards the stored profile is used and
  * refreshed from the provider once {@link IdentityProperties#profileRefreshInterval()} has passed, so a changed
- * email or name reaches Open Metrics. Accounts whose email address is not verified are refused.
+ * email or name reaches Open Metrics. Accounts whose email address is not verified are refused, and so are accounts
+ * whose deletion was requested ({@link #disable}).
  *
  * <p>Creating a profile publishes {@link UserProfileCreated} in the same transaction.
  */
@@ -103,6 +106,9 @@ public class UserProfiles {
         final String issuer = Objects.requireNonNull(token.getIssuer(), "token has no issuer").toString();
         final String subject = Objects.requireNonNull(token.getSubject(), "token has no subject");
         final Optional<StoredProfile> stored = find(issuer, subject);
+        if (stored.isPresent() && stored.get().disabled()) {
+            throw new AccountDisabledException();
+        }
         if (stored.isPresent() && stored.get().updatedAt().isAfter(Instant.now().minus(properties.profileRefreshInterval()))) {
             return stored.get().profile();
         }
@@ -128,9 +134,22 @@ public class UserProfiles {
         return upsert(issuer, subject, email, text(claims.get("name"), MAX_DISPLAY_NAME_LENGTH), locale(claims.get("locale")));
     }
 
+    /**
+     * Blocks a user in the caller's transaction, because the account's deletion was requested: every later request
+     * of the user is refused with {@code 403 account_disabled}. The profile is deleted when the deletion runs.
+     *
+     * @param userId the user
+     * @return whether the user was blocked; {@code false} if there is no such user or it is blocked already
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean disable(final UUID userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        return jdbc.update("UPDATE users SET disabled_at = now() WHERE id = ? AND disabled_at IS NULL", userId) == 1;
+    }
+
     private Optional<StoredProfile> find(final String issuer, final String subject) {
         return jdbc.query("""
-                SELECT id, email, display_name, locale, created_at, updated_at
+                SELECT id, email, display_name, locale, created_at, updated_at, disabled_at IS NOT NULL AS disabled
                 FROM users WHERE idp_issuer = ? AND idp_subject = ?
                 """, STORED, issuer, subject).stream().findFirst();
     }
@@ -158,7 +177,8 @@ public class UserProfiles {
                     VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT (idp_issuer, idp_subject)
                     DO UPDATE SET email = excluded.email, display_name = excluded.display_name
-                    RETURNING id, email, display_name, locale, created_at, updated_at, xmax = 0 AS inserted
+                    RETURNING id, email, display_name, locale, created_at, updated_at, disabled_at IS NOT NULL AS disabled,
+                        xmax = 0 AS inserted
                     """, (row, rowNumber) -> new Upserted(stored(row, rowNumber).profile(), row.getBoolean("inserted")),
                     issuer, subject, email, displayName, locale));
             if (upserted.inserted()) {
@@ -191,10 +211,11 @@ public class UserProfiles {
                         row.getString("display_name"),
                         row.getString("locale"),
                         row.getTimestamp("created_at").toInstant()),
-                row.getTimestamp("updated_at").toInstant());
+                row.getTimestamp("updated_at").toInstant(),
+                row.getBoolean("disabled"));
     }
 
-    private record StoredProfile(UserProfile profile, Instant updatedAt) {
+    private record StoredProfile(UserProfile profile, Instant updatedAt, boolean disabled) {
     }
 
     private record Upserted(UserProfile profile, boolean inserted) {

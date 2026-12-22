@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouteError } from "@/components/common/RouteError";
 
+const logout = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/actions", () => ({ logout }));
+
 describe("RouteError", () => {
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -27,6 +30,16 @@ describe("RouteError", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("offers only signing out to an account that is being deleted", async () => {
+    const error = Object.assign(new Error("hidden"), { digest: "om-api:account_disabled:req-1" });
+    render(<RouteError error={error} retry={() => {}} />);
+
+    expect(screen.getByRole("heading", { name: "Your account is being deleted" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(logout).toHaveBeenCalledOnce();
   });
 
   it("never shows the raw error message", () => {

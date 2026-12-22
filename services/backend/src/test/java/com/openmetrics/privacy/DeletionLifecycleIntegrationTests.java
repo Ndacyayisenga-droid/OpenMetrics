@@ -11,6 +11,8 @@ import com.openmetrics.Jobs;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.usage.UsageMetering;
 import java.sql.Date;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -114,6 +116,8 @@ class DeletionLifecycleIntegrationTests extends AbstractIntegrationTest {
         // THEN
         assertThat(request.status()).as("status").isEqualTo(DeletionStatus.REQUESTED);
         assertThat(request.organizationId()).as("organization").isEqualTo(organization);
+        assertThat(jdbc.queryForObject("SELECT status FROM sites WHERE id = ?", String.class, request.siteId()))
+                .as("site status").isEqualTo("deleting");
         assertThat(jdbc.queryForList("SELECT store || ' ' || status FROM deletion_tasks WHERE request_id = ? ORDER BY store",
                 String.class, request.id())).as("tasks")
                 .containsExactly("clickhouse pending", "postgresql pending", "query_cache pending");
@@ -248,7 +252,8 @@ class DeletionLifecycleIntegrationTests extends AbstractIntegrationTest {
         doThrow(new IllegalStateException("ClickHouse is unavailable")).when(usage).closeOpenDays(failing);
 
         // WHEN
-        final int scheduled = new DeletionScheduling(requests, usage, transactionManager, jobs).scheduleRequested();
+        final int scheduled = new DeletionScheduling(requests, usage, transactionManager, jobs, jdbc,
+                Clock.systemUTC(), new PrivacyProperties(Duration.ofHours(24))).scheduleRequested();
 
         // THEN: the other request is scheduled; the failing one is tried again at the next run
         assertThat(status(stuck)).as("status of the failing request").isEqualTo(DeletionStatus.REQUESTED);

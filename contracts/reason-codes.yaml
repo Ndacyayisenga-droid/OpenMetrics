@@ -410,6 +410,15 @@ codes:
     title: Not allowed
     meaning: The caller is authenticated but its role or key scope does not allow this action.
 
+  - code: account_disabled
+    scopes: [api]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 1
+    title: Account is being deleted
+    meaning: The account's deletion was requested (DELETE /api/v1/me), so every request is refused. Support can cancel the deletion during its grace period; otherwise sign out.
+
   - code: not_found
     scopes: [api]
     outcome: reject_request

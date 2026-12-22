@@ -10,10 +10,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * A site's rows in PostgreSQL. Deleting the site (marked {@code deleting} when it was requested) removes its
- * environments, tracking keys, hostnames, salts and observed event names and properties with it
- * ({@code ON DELETE CASCADE}); the ingest counters have no foreign key and are deleted on their own. The usage
- * ledger ({@code usage_daily}) is kept (ADR 016), and so are the deletion request and the audit records.
+ * A site's or an account's rows in PostgreSQL. Deleting the site (marked {@code deleting} when it was requested)
+ * removes its environments, tracking keys, hostnames, salts and observed event names and properties with it
+ * ({@code ON DELETE CASCADE}); the ingest counters have no foreign key and are deleted on their own. Deleting an
+ * account removes the organizations the user is the only member of, once their sites are deleted, and then the
+ * user with their memberships and idempotency keys. The usage ledger ({@code usage_daily}) is kept (ADR 016), and
+ * so are the deletion requests and the audit records.
  */
 @Component
 @OnlyInRoles(Role.WORKER)
@@ -33,15 +35,47 @@ class PostgresSiteData implements SiteDataStore {
     @Override
     public void delete(final List<DeletionRequest> requests) {
         for (final DeletionRequest request : requests) {
-            final UUID site = Objects.requireNonNull(request.siteId(), "a site deletion request has a site");
+            if (request.siteId() == null) {
+                deleteAccount(request.requestedBy());
+                continue;
+            }
+            final UUID site = request.siteId();
             jdbc.update("DELETE FROM ingest_daily_counts WHERE site_id = ?", site);
             // Only a site whose deletion was requested: a mistake elsewhere must not delete an active site.
             jdbc.update("DELETE FROM sites WHERE id = ? AND status = 'deleting'", site);
         }
     }
 
+    /** Deletes the user's own organizations first, so a retry still finds them through the user's memberships. */
+    private void deleteAccount(final UUID user) {
+        // Only a blocked user: a mistake elsewhere must not delete an active account. None: deleted by an earlier try.
+        if (!Boolean.TRUE.equals(jdbc.queryForList("SELECT disabled_at IS NOT NULL FROM users WHERE id = ?",
+                Boolean.class, user).stream().findFirst().orElse(false))) {
+            return;
+        }
+        final List<UUID> organizations = jdbc.queryForList("""
+                SELECT m.organization_id FROM memberships m
+                WHERE m.user_id = ?
+                  AND NOT EXISTS (SELECT 1 FROM memberships o
+                                  WHERE o.organization_id = m.organization_id AND o.user_id <> m.user_id)
+                """, UUID.class, user);
+        for (final UUID organization : organizations) {
+            if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM sites WHERE organization_id = ?)",
+                    Boolean.class, organization))) {
+                throw new IllegalStateException("The organization " + organization + " still has sites");
+            }
+            jdbc.update("DELETE FROM organizations WHERE id = ?", organization);
+        }
+        jdbc.update("DELETE FROM users WHERE id = ?", user);
+    }
+
     @Override
     public boolean holdsData(final DeletionRequest request) {
+        if (request.siteId() == null) {
+            // The user's organizations are deleted before the user, so none are left once the user is gone.
+            return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)",
+                    Boolean.class, request.requestedBy()));
+        }
         // Tracking keys and observed names and properties belong to environments, so none remain without them.
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM sites WHERE id = ?)

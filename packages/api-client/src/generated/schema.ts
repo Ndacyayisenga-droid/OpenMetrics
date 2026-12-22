@@ -13,7 +13,9 @@ export interface paths {
          * Get the signed-in user
          * @description Returns the profile of the signed-in user. On the first call after sign-up, the profile
          *     is created from the identity provider's userinfo claims; email and name are refreshed from
-         *     the provider periodically. Accounts whose email address is not verified are refused.
+         *     the provider periodically. Accounts whose email address is not verified are refused, and
+         *     so are accounts whose deletion was requested: they get `403 account_disabled` from every
+         *     endpoint.
          */
         get: operations["getMe"];
         put?: never;
@@ -23,13 +25,18 @@ export interface paths {
          * @description Starts the deletion of the caller's account through a deletion request
          *     (docs/ARCHITECTURE.md, section 9.2).
          *
-         *     - Immediately: the user can no longer sign in, and their sessions end.
-         *     - The user's profile, memberships and identity-provider account are deleted.
-         *     - Every organization in which the user is the only member is deleted with all of its
-         *       sites and their data, as part of the same request.
-         *     - Data is invisible at once, deleted from live systems within 7 days and gone from
-         *       backups when the backup retention period ends. Aggregated usage records without
-         *       personal data are kept for billing.
+         *     - Immediately: the account is blocked. Every request of the user is refused with
+         *       `403 account_disabled`, so the data is invisible; the dashboard ends the session.
+         *     - Grace period of 24 hours: the request stays `requested`, and support can cancel it
+         *       when the user asks, which unblocks the account. Nothing is deleted yet.
+         *     - Then every site of the organizations in which the user is the only member is deleted
+         *       through its own site deletion request. Once those are done, the request deletes these
+         *       organizations and the user's profile and memberships.
+         *     - Data is deleted from live systems within 7 days and gone from backups when the backup
+         *       retention period ends. Aggregated usage records without personal data are kept for
+         *       billing.
+         *     - The sign-in at the identity provider is not deleted yet. Signing in again after the
+         *       deletion is completed starts a new, empty account.
          *
          *     The account cannot be deleted while the user is the only owner of an organization that
          *     has other members (`409 conflict`): another member must be made owner first, or the
@@ -1189,7 +1196,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
-            /** @description `forbidden`: the email address of the account is not verified yet. */
+            /**
+             * @description `forbidden`: the email address of the account is not verified yet.
+             *     `account_disabled`: the account's deletion was requested (`DELETE /api/v1/me`).
+             */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];
@@ -1220,7 +1230,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The deletion request was created. The account is already disabled. */
+            /** @description The deletion request was created. The account is already blocked. */
             202: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];
@@ -1232,7 +1242,30 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
-            409: components["responses"]["Conflict"];
+            /** @description `account_disabled`: the account's deletion was requested already. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /**
+             * @description `conflict`: the caller is the only owner of an organization that has other members, or
+             *     the account is already being deleted. Or `idempotency_key_in_use`: a request with the
+             *     same `Idempotency-Key` is still being processed.
+             */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

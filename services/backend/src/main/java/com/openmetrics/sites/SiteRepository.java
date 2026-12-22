@@ -199,22 +199,6 @@ class SiteRepository {
     }
 
     /**
-     * Hides a site from the API at once: marks it as being deleted, frees its hostnames for other sites and disables
-     * its tracking keys. The deletion job deletes the rest. A locked site is expected.
-     *
-     * @param siteId the site
-     */
-    void markDeleting(final UUID siteId) {
-        jdbc.update("UPDATE sites SET status = 'deleting' WHERE id = ?", siteId);
-        jdbc.update("DELETE FROM site_hostnames WHERE site_id = ?", siteId);
-        jdbc.update("""
-                UPDATE tracking_keys SET expires_at = now()
-                WHERE environment_id IN (SELECT id FROM environments WHERE site_id = ?)
-                  AND (expires_at IS NULL OR expires_at > now())
-                """, siteId);
-    }
-
-    /**
      * Returns the current tracking key of each of a site's environments, with the previous key while it still works.
      *
      * @param siteId the site

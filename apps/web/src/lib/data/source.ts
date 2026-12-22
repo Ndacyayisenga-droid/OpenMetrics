@@ -36,6 +36,8 @@ export interface DataSource {
     previousKeyGraceHours: number,
     idempotencyKey: string,
   ): Promise<Schemas["TrackingKey"]>;
+  /** Requests the deletion of the signed-in user's account, which is blocked at once. */
+  deleteMe(idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   /** Requests the deletion of a site; the site disappears at once. */
   deleteSite(siteId: string, idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   getInstallation(siteId: string): Promise<Schemas["Installation"]>;

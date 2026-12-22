@@ -1,6 +1,7 @@
 import type { Schemas } from "@openmetrics/api-client";
 import countryCodes from "i18n-iso-countries";
 import type {
+  AccountProfile,
   CountryShare,
   CurrentUser,
   DeviceShare,
@@ -33,6 +34,10 @@ export function toCurrentUser(user: Pick<Schemas["User"], "display_name" | "emai
     email: user.email,
     initial: fullName.charAt(0).toUpperCase(),
   };
+}
+
+export function toAccountProfile(user: Schemas["User"]): AccountProfile {
+  return { ...toCurrentUser(user), accountManagementUrl: user.account_management_url };
 }
 
 const statCards = [

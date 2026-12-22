@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   percentChange,
   toCountryShares,
+  toAccountProfile,
   toCurrentUser,
   toDeviceShares,
   toEventCounts,
@@ -67,6 +68,26 @@ describe("toCurrentUser", () => {
 
   it("falls back to the email address without a display name", () => {
     expect(toCurrentUser({ ...user, display_name: null })).toMatchObject({ name: "ada", fullName: "ada", initial: "A" });
+  });
+});
+
+describe("toAccountProfile", () => {
+  it("adds the identity provider's account page to the user", () => {
+    const user: Schemas["User"] = {
+      id: "u",
+      email: "ada@example.com",
+      display_name: "Ada Lovelace",
+      locale: "en",
+      account_management_url: "https://idp.example/account",
+      created_at: "2026-12-13T09:00:00Z",
+    };
+    expect(toAccountProfile(user)).toEqual({
+      name: "Ada",
+      fullName: "Ada Lovelace",
+      email: "ada@example.com",
+      initial: "A",
+      accountManagementUrl: "https://idp.example/account",
+    });
   });
 });
 

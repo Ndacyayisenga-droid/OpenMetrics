@@ -65,3 +65,24 @@ test("the sign-in page has no serious or critical accessibility violations", asy
 
   expect(blocking, "serious or critical axe violations").toEqual([]);
 });
+
+test("deletes the account from Settings after a confirmation and signs out", async ({ page }) => {
+  // GIVEN
+  await page.goto("/settings");
+  await expect(page.getByRole("link", { name: new RegExp(t("settingsPage.security")) })).toHaveAttribute(
+    "href",
+    /^https:\/\//,
+  );
+
+  // WHEN
+  await page.getByRole("button", { name: t("settingsPage.deleteAccount") }).click();
+  const dialog = page.getByRole("dialog", { name: t("settingsPage.deleteAccountTitle") });
+  await expect(dialog).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include("[role=dialog]").analyze();
+  expect(violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical"))
+    .toEqual([]);
+  await dialog.getByRole("button", { name: t("settingsPage.deleteAccountConfirm") }).click();
+
+  // THEN
+  await expect(page).toHaveURL(/\/login$/);
+});

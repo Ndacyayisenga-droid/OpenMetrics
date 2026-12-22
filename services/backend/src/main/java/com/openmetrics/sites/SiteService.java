@@ -121,7 +121,6 @@ class SiteService {
     DeletionRequest requestDeletion(final UUID userId, final UUID siteId) {
         final Membership membership = authorize(userId, siteId, OrganizationRole::canManageOrganization);
         locked(membership, siteId);
-        sites.markDeleting(siteId);
         return deletionRequests.requestSiteDeletion(userId, membership.organizationId(), siteId);
     }
 

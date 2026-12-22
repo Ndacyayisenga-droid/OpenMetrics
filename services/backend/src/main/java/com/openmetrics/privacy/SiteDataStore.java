@@ -13,10 +13,11 @@ interface SiteDataStore {
     String name();
 
     /**
-     * Deletes the data of the requests' sites. Called again for the same sites when a deletion is retried, so it
-     * must be repeatable.
+     * Deletes the data of the requests' sites, or of their accounts for account deletions (only stores in
+     * {@link DeletionRequests#ACCOUNT_STORES} get those). Called again when a deletion is retried, so it must be
+     * repeatable.
      *
-     * @param requests site deletion requests, each with a site
+     * @param requests the deletion requests with a task in this store
      */
     void delete(List<DeletionRequest> requests);
 
@@ -26,9 +27,9 @@ interface SiteDataStore {
     }
 
     /**
-     * The verification: whether anything of the request's site is left in this store.
+     * The verification: whether anything of the request's site, or account, is left in this store.
      *
-     * @param request a site deletion request
+     * @param request a deletion request with a task in this store
      * @return {@code true} if data remains
      */
     boolean holdsData(DeletionRequest request);

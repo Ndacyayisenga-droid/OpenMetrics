@@ -18,6 +18,9 @@ info:
     never read or change anything (section 10.2). Secret API keys with management scopes come
     in Phase 3 or later.
 
+    An account whose deletion was requested (`DELETE /api/v1/me`) is blocked: every endpoint
+    answers its requests with `403 account_disabled`.
+
     ## Authorization
 
     Roles are held by Open Metrics, not by the identity provider. Each operation names the
@@ -131,7 +134,9 @@ paths:
       description: |
         Returns the profile of the signed-in user. On the first call after sign-up, the profile
         is created from the identity provider's userinfo claims; email and name are refreshed from
-        the provider periodically. Accounts whose email address is not verified are refused.
+        the provider periodically. Accounts whose email address is not verified are refused, and
+        so are accounts whose deletion was requested: they get `403 account_disabled` from every
+        endpoint.
       x-required-role: self
       responses:
         "200":
@@ -149,7 +154,9 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          description: "`forbidden`: the email address of the account is not verified yet."
+          description: |
+            `forbidden`: the email address of the account is not verified yet.
+            `account_disabled`: the account's deletion was requested (`DELETE /api/v1/me`).
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -166,6 +173,14 @@ paths:
                     code: forbidden
                     detail: Verify the email address of your account before using Open Metrics.
                     request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4A
+                account_disabled:
+                  value:
+                    type: https://docs.open-metrics.com/problems/account_disabled
+                    title: Account is being deleted
+                    status: 403
+                    code: account_disabled
+                    detail: "This account is being deleted. To keep it, contact support at once: the deletion can only be cancelled during its first day."
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4B
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -180,13 +195,18 @@ paths:
         Starts the deletion of the caller's account through a deletion request
         (docs/ARCHITECTURE.md, section 9.2).
 
-        - Immediately: the user can no longer sign in, and their sessions end.
-        - The user's profile, memberships and identity-provider account are deleted.
-        - Every organization in which the user is the only member is deleted with all of its
-          sites and their data, as part of the same request.
-        - Data is invisible at once, deleted from live systems within 7 days and gone from
-          backups when the backup retention period ends. Aggregated usage records without
-          personal data are kept for billing.
+        - Immediately: the account is blocked. Every request of the user is refused with
+          `403 account_disabled`, so the data is invisible; the dashboard ends the session.
+        - Grace period of 24 hours: the request stays `requested`, and support can cancel it
+          when the user asks, which unblocks the account. Nothing is deleted yet.
+        - Then every site of the organizations in which the user is the only member is deleted
+          through its own site deletion request. Once those are done, the request deletes these
+          organizations and the user's profile and memberships.
+        - Data is deleted from live systems within 7 days and gone from backups when the backup
+          retention period ends. Aggregated usage records without personal data are kept for
+          billing.
+        - The sign-in at the identity provider is not deleted yet. Signing in again after the
+          deletion is completed starts a new, empty account.
 
         The account cannot be deleted while the user is the only owner of an organization that
         has other members (`409 conflict`): another member must be made owner first, or the
@@ -196,7 +216,7 @@ paths:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
         "202":
-          description: The deletion request was created. The account is already disabled.
+          description: The deletion request was created. The account is already blocked.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -211,8 +231,45 @@ paths:
                   $ref: "#/components/examples/AccountDeletionRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: "`account_disabled`: the account's deletion was requested already."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                account_disabled:
+                  value:
+                    type: https://docs.open-metrics.com/problems/account_disabled
+                    title: Account is being deleted
+                    status: 403
+                    code: account_disabled
+                    detail: "This account is being deleted. To keep it, contact support at once: the deletion can only be cancelled during its first day."
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4D
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: |
+            `conflict`: the caller is the only owner of an organization that has other members, or
+            the account is already being deleted. Or `idempotency_key_in_use`: a request with the
+            same `Idempotency-Key` is still being processed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                only_owner:
+                  value:
+                    type: https://docs.open-metrics.com/problems/conflict
+                    title: Request conflicts with the current state
+                    status: 409
+                    code: conflict
+                    detail: You are the only owner of an organization with other members. Make another member an owner or delete the organization first.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4C
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
