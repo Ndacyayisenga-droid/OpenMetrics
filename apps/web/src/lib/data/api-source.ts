@@ -29,6 +29,9 @@ export function createApiSource(client: ApiClient): DataSource {
   return {
     getMe: () => callBackend(client.GET("/api/v1/me")),
 
+    deleteMe: (idempotencyKey) =>
+      callBackend(client.DELETE("/api/v1/me", { params: { header: { "Idempotency-Key": idempotencyKey } } })),
+
     listOrganizations: () =>
       allPages((cursor) => callBackend(client.GET("/api/v1/organizations", { params: { query: { cursor, limit: 100 } } }))),
 

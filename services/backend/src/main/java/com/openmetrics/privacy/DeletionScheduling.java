@@ -5,10 +5,14 @@ import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.usage.UsageMetering;
+import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -16,10 +20,19 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The first step of the deletion lifecycle (docs/ARCHITECTURE.md section 9.2): moves {@code requested} deletions to
- * {@code scheduled}, after closing the deleted site's open usage days ({@link UsageMetering#closeOpenDays}), so its
- * events are in the usage ledger before the deletion job removes them (ADR 016). Runs in the worker role every
- * {@code openmetrics.privacy.deletion-scheduling-interval} as the job {@value #JOB} ({@link Jobs}: one instance at a
- * time). A request that cannot be scheduled stays {@code requested} and is tried again at the next run.
+ * {@code scheduled}.
+ *
+ * <ul>
+ *   <li>A site deletion after closing the site's open usage days ({@link UsageMetering#closeOpenDays}), so its events
+ *   are in the usage ledger before the deletion job removes them (ADR 016).</li>
+ *   <li>An account deletion once its grace period ({@code openmetrics.privacy.account-deletion-grace-period}) has
+ *   passed, during which support can cancel it. In the same transaction it requests the deletion of every site of
+ *   the organizations the user is the only member of; the account itself is deleted after them
+ *   ({@link DeletionExecution}).</li>
+ * </ul>
+ *
+ * <p>Runs in the worker role every {@code openmetrics.privacy.deletion-scheduling-interval} as the job {@value #JOB}
+ * ({@link Jobs}: one instance at a time). A request that cannot be scheduled stays {@code requested} and is tried again at the next run.
  */
 @Component
 @OnlyInRoles(Role.WORKER)
@@ -40,13 +53,23 @@ class DeletionScheduling {
 
     private final Jobs jobs;
 
+    private final JdbcTemplate jdbc;
+
+    private final Clock clock;
+
+    private final Duration gracePeriod;
+
     DeletionScheduling(final DeletionRequests requests, final UsageMetering usage,
-            final PlatformTransactionManager transactionManager, final Jobs jobs) {
+            final PlatformTransactionManager transactionManager, final Jobs jobs, final JdbcTemplate jdbc,
+            final Clock clock, final PrivacyProperties properties) {
         this.requests = Objects.requireNonNull(requests, "requests must not be null");
         this.usage = Objects.requireNonNull(usage, "usage must not be null");
         this.transactions = new TransactionTemplate(
                 Objects.requireNonNull(transactionManager, "transactionManager must not be null"));
         this.jobs = Objects.requireNonNull(jobs, "jobs must not be null");
+        this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.gracePeriod = Objects.requireNonNull(properties, "properties must not be null").accountDeletionGracePeriod();
     }
 
     @Scheduled(fixedDelayString = "${openmetrics.privacy.deletion-scheduling-interval:5m}",
@@ -66,9 +89,10 @@ class DeletionScheduling {
             try {
                 if (request.siteId() != null) {
                     usage.closeOpenDays(request.siteId());
+                } else if (request.requestedAt().plus(gracePeriod).isAfter(clock.instant())) {
+                    continue;
                 }
-                if (Boolean.TRUE.equals(transactions.execute(status -> requests.move(request.id(),
-                        DeletionStatus.REQUESTED, DeletionStatus.SCHEDULED, Actor.system())))) {
+                if (Boolean.TRUE.equals(transactions.execute(status -> schedule(request)))) {
                     scheduled++;
                 }
             } catch (final RuntimeException exception) {
@@ -76,5 +100,29 @@ class DeletionScheduling {
             }
         }
         return scheduled;
+    }
+
+    private boolean schedule(final DeletionRequest request) {
+        if (!requests.move(request.id(), DeletionStatus.REQUESTED, DeletionStatus.SCHEDULED, Actor.system())) {
+            return false;
+        }
+        if (request.siteId() == null) {
+            final UUID user = request.requestedBy();
+            final List<OwnSite> sites = jdbc.query("""
+                    SELECT s.organization_id, s.id FROM sites s
+                    JOIN memberships m ON m.organization_id = s.organization_id AND m.user_id = ?
+                    WHERE s.status = 'active'
+                      AND NOT EXISTS (SELECT 1 FROM memberships o
+                                      WHERE o.organization_id = s.organization_id AND o.user_id <> m.user_id)
+                    FOR UPDATE OF s
+                    """, (row, rowNumber) -> new OwnSite(row.getObject("organization_id", UUID.class),
+                            row.getObject("id", UUID.class)), user);
+            sites.forEach(site -> requests.requestSiteDeletion(user, site.organizationId(), site.siteId()));
+        }
+        return true;
+    }
+
+    /** An active site of an organization the user is the only member of. */
+    private record OwnSite(UUID organizationId, UUID siteId) {
     }
 }

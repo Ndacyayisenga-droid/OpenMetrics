@@ -1,22 +1,18 @@
 package com.openmetrics.identity;
 
-import com.openmetrics.RequestIds;
 import com.openmetrics.api.MeApi;
 import com.openmetrics.api.model.DeletionRequest;
 import com.openmetrics.api.model.User;
 import java.time.ZoneOffset;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The Me endpoints of the contract ({@link MeApi}): the signed-in user's profile. {@code DELETE /api/v1/me}
- * returns {@code 501} until the deletion lifecycle is implemented.
+ * The Me endpoints of the contract ({@link MeApi}): the signed-in user's profile, and the deletion of their account
+ * through {@link AccountDeletion}.
  */
 @RestController
 class MeController implements MeApi {
@@ -25,9 +21,13 @@ class MeController implements MeApi {
 
     private final IdentityProperties properties;
 
-    MeController(final UserProfiles userProfiles, final IdentityProperties properties) {
+    private final AccountDeletion accountDeletion;
+
+    MeController(final UserProfiles userProfiles, final IdentityProperties properties,
+            final AccountDeletion accountDeletion) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
+        this.accountDeletion = Objects.requireNonNull(accountDeletion, "accountDeletion must not be null");
     }
 
     @Override
@@ -44,13 +44,7 @@ class MeController implements MeApi {
 
     @Override
     public ResponseEntity<DeletionRequest> deleteMe(final @Nullable String idempotencyKey) {
-        // No reason code: the catalogue has none for 501, and the operation is implemented with #71.
-        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_IMPLEMENTED,
-                "DELETE /api/v1/me is not implemented yet.");
-        RequestIds.current().ifPresent(id -> problem.setProperty("request_id", id));
-        // Set explicitly: the operation also produces application/json, which content negotiation prefers.
-        return ResponseEntity.of(problem)
-                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
-                .build();
+        final DeletionRequest request = accountDeletion.request(userProfiles.current().id());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(request);
     }
 }

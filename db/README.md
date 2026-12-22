@@ -11,7 +11,7 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 
 | Table | Contents | Migration |
 | --- | --- | --- |
-| `users` | Application profile per identity-provider account: unique `idp_issuer` + `idp_subject`, cached `email` and `display_name`, `locale`. No passwords (ADR 010) | V2 |
+| `users` | Application profile per identity-provider account: unique `idp_issuer` + `idp_subject`, cached `email` and `display_name`, `locale`. No passwords (ADR 010). `disabled_at`: blocked because the account's deletion was requested (V16) | V2 |
 | `organizations` | Customer accounts | V2 |
 | `memberships` | User's role in an organization: `owner`, `admin` or `viewer` | V2 |
 | `sites` | Name, IANA timezone, `status` (`active`, or `deleting` once a deletion request exists) | V3 |
@@ -20,7 +20,7 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 | `tracking_keys` | Public keys (`om_pk_...`). Current key: `expires_at` null; previous key during rotation: `expires_at` in the future; at most one current key per environment | V3 |
 | `daily_salts` | One random 32-byte salt per site and local date for visitor hashing; deleted after two days (ADR 008) | V4 |
 | `usage_daily` | The usage ledger: one `metered` row per UTC day, site and environment, plus `adjustment` rows with a reason. Rows cannot be updated or deleted; no foreign keys, so the ledger outlives deleted sites (ADR 016) | V5 |
-| `deletion_requests`, `deletion_tasks` | Deletion lifecycle: request states, 7-day deadline, one task per store with attempts and verification (ADR 015) | V6 |
+| `deletion_requests`, `deletion_tasks` | Deletion lifecycle: request states, 7-day deadline, one task per store with attempts and verification (ADR 015). At most one open account deletion per user (V16) | V6 |
 | `audit_log` | Append-only audit records: actor, dotted action, target, JSON details without personal data | V7 |
 | `observed_properties` | Property paths and types seen per environment and event name, with first and last seen (ADR 009) | V8 |
 | `idempotency_keys` | `Idempotency-Key` per user for Management API writes: a hash of the request and the stored response; expires after 24 hours, deleted with the user | V10 |

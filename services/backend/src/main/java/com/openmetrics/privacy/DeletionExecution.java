@@ -29,8 +29,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <ul>
  *   <li><b>{@value #EXECUTION_JOB}</b>, once a day ({@code openmetrics.privacy.deletion-execution-cron}): starts the
- *   {@code scheduled} requests and retries the {@code failed} ones, deletes their data in every
- *   {@linkplain SiteDataStore store} in one batch per store, and moves them to {@code verifying}. A store that fails
+ *   {@code scheduled} requests and retries the {@code failed} ones (an account deletion once its user's site
+ *   deletions are done), deletes their data in every {@linkplain SiteDataStore store} in one batch per store, and
+ *   moves them to {@code verifying}. A store that fails
  *   fails its tasks and their requests.</li>
  *   <li><b>{@value #VERIFICATION_JOB}</b>, every {@code openmetrics.privacy.deletion-verification-interval}: once no
  *   store is {@linkplain SiteDataStore#busy() busy}, checks each {@code verifying} request's stores; a request with
@@ -100,10 +101,10 @@ class DeletionExecution {
      * @return the number of requests started
      */
     int execute() {
-        final List<DeletionRequest> failed = siteRequests(DeletionStatus.FAILED);
+        final List<DeletionRequest> failed = runnable(DeletionStatus.FAILED);
         final Map<UUID, List<DeletionTask>> failedTasks = byRequest(failed);
         final List<DeletionRequest> started = new ArrayList<>();
-        for (final DeletionRequest request : siteRequests(DeletionStatus.SCHEDULED)) {
+        for (final DeletionRequest request : runnable(DeletionStatus.SCHEDULED)) {
             if (move(request, DeletionStatus.SCHEDULED, DeletionStatus.RUNNING)) {
                 started.add(request);
             }
@@ -160,7 +161,7 @@ class DeletionExecution {
      * @return the number of requests completed
      */
     int verify() {
-        final List<DeletionRequest> verifying = siteRequests(DeletionStatus.VERIFYING);
+        final List<DeletionRequest> verifying = requests.inStatus(DeletionStatus.VERIFYING, BATCH);
         if (verifying.isEmpty() || stores.values().stream().anyMatch(SiteDataStore::busy)) {
             return 0;
         }
@@ -214,9 +215,14 @@ class DeletionExecution {
         return Boolean.TRUE.equals(transactions.execute(status -> requests.move(request.id(), from, to, Actor.system())));
     }
 
-    /** Requests in a state; only site deletions exist so far (account deletions follow with #71). */
-    private List<DeletionRequest> siteRequests(final DeletionStatus status) {
-        return requests.inStatus(status, BATCH).stream().filter(request -> request.siteId() != null).toList();
+    /**
+     * Requests in a state that may run: an account deletion only once the site deletions of its user are done, so
+     * the organizations it deletes have no sites left.
+     */
+    private List<DeletionRequest> runnable(final DeletionStatus status) {
+        return requests.inStatus(status, BATCH).stream()
+                .filter(request -> request.siteId() != null || !requests.hasOpenSiteDeletions(request.requestedBy()))
+                .toList();
     }
 
     private Map<UUID, List<DeletionTask>> byRequest(final List<DeletionRequest> of) {

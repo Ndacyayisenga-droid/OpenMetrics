@@ -96,6 +96,12 @@ export interface CurrentUser {
   initial: string;
 }
 
+/** The signed-in user on the Settings page (`GET /api/v1/me`). */
+export interface AccountProfile extends CurrentUser {
+  /** The identity provider's page for password, passkeys and two-factor authentication. */
+  accountManagementUrl: string;
+}
+
 export interface UsageMonth {
   /** First day of the month, YYYY-MM-01. */
   month: string;

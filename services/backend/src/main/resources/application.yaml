@@ -59,6 +59,9 @@ openmetrics:
     # How often the worker schedules new deletion requests, after closing the site's open usage days
     # (DeletionScheduling).
     deletion-scheduling-interval: 5m
+    # How long an account deletion waits before its sites are deleted (DeletionScheduling); until then support can
+    # cancel it (db/runbooks/cancel-account-deletion.sql). The account is blocked from the request on.
+    account-deletion-grace-period: 24h
     # When the worker deletes the data of scheduled deletion requests (DeletionExecution): once a day, so the ClickHouse
     # DELETE mutations of all requests run as one batch. Spring cron, in UTC.
     deletion-execution-cron: "0 0 3 * * *"

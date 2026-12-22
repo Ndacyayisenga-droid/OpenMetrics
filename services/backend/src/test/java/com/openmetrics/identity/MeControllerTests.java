@@ -345,19 +345,6 @@ class MeControllerTests {
         class OtherEndpoints {
 
             @Test
-            void shouldAnswerDeleteMeWithNotImplemented() throws IOException, InterruptedException {
-                // WHEN
-                final HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
-                        .DELETE()
-                        .header("Authorization", "Bearer " + IDP.token(subject))
-                        .header("Idempotency-Key", "9b3c7f0e-delete-me")
-                        .build());
-
-                // THEN
-                assertThat(response.statusCode()).as("status code").isEqualTo(501);
-            }
-
-            @Test
             void shouldRejectParametersThatViolateTheContract() throws IOException, InterruptedException {
                 // GIVEN: the contract allows only visible ASCII characters in Idempotency-Key.
                 final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))

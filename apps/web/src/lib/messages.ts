@@ -81,6 +81,9 @@ export const messages = {
   "error.reference": "Error reference: {digest}",
   "error.api.forbidden.title": "You don't have access to this",
   "error.api.forbidden.text": "Your account is not allowed to see this page. Ask an owner of your organization for access.",
+  "error.api.account_disabled.title": "Your account is being deleted",
+  "error.api.account_disabled.text":
+    "You asked to delete this account, so it can no longer be used. To keep it, contact support within a day of the request.",
   "error.api.not_found.title": "Not found",
   "error.api.not_found.text": "What this page shows could not be found. It may have been deleted.",
   "error.api.rate_limited.title": "Too many requests",
@@ -93,6 +96,7 @@ export const messages = {
   "notFound.title": "Page not found",
   "notFound.text": "The page you are looking for does not exist or has been moved.",
   "common.cancel": "Cancel",
+  "common.opensInNewTab": "(opens in a new tab)",
   "common.copy": "Copy",
   "common.copied": "Copied",
 
@@ -319,7 +323,19 @@ export const messages = {
   "settingsPage.tabIntegrations": "Integrations",
   "settingsPage.tabNotifications": "Notifications",
   "settingsPage.account": "Account Details",
-  "settingsPage.changeAvatar": "Change Avatar",
+  "settingsPage.security": "Password, passkeys and two-factor authentication",
+  "settingsPage.securityText": "Your sign-in is managed by our identity provider.",
+  "settingsPage.deleteAccount": "Delete account",
+  "settingsPage.deleteAccountText":
+    "Deleting your account signs you out at once. Your websites and their data are deleted within 7 days, unless you ask support to keep the account within the first day.",
+  "settingsPage.deleteAccountTitle": "Delete your account?",
+  "settingsPage.deleteAccountDialogText":
+    "You are signed out and cannot sign in to this account again. After one day, your organization, its websites and all their data are deleted within 7 days. This cannot be undone afterwards.",
+  "settingsPage.deleteAccountConfirm": "Delete my account",
+  "settingsPage.deletingAccount": "Deleting…",
+  "settingsPage.deleteAccountConflict":
+    "You are the only owner of an organization with other members. Make another member an owner first.",
+  "settingsPage.deleteAccountFailed": "Your account could not be deleted. Try again in a moment.",
   "settingsPage.privacy": "Privacy & Data",
   "settingsPage.anonymizeIp": "Anonymize IP addresses",
   "settingsPage.respectDnt": "Respect “Do Not Track”",

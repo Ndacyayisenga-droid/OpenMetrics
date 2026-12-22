@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
+import com.openmetrics.privacy.PrivacyProperties;
 import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -51,7 +52,8 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, StatsProperties.class})
+    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, PrivacyProperties.class,
+            StatsProperties.class})
     static class Infrastructure {
 
         @Bean
@@ -187,10 +189,12 @@ class RoleWiringTests {
             }
             if (List.of("all", "app").contains(role)) {
                 assertThat(context).as("deletionRequestsController in role %s", role)
-                        .hasBean("deletionRequestsController").hasBean("privacyExceptionHandler");
+                        .hasBean("deletionRequestsController").hasBean("privacyExceptionHandler")
+                        .hasBean("accountDeletions");
             } else {
                 assertThat(context).as("deletionRequestsController in role %s", role)
-                        .doesNotHaveBean("deletionRequestsController").doesNotHaveBean("privacyExceptionHandler");
+                        .doesNotHaveBean("deletionRequestsController").doesNotHaveBean("privacyExceptionHandler")
+                        .doesNotHaveBean("accountDeletions");
             }
         });
     }

@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param id the request's ID
  * @param scope {@code account} or {@code site}
+ * @param requestedBy the user who asked; for an account deletion also the account being deleted
  * @param organizationId the deleted site's organization, or {@code null} for an account deletion
  * @param siteId the deleted site, or {@code null} for an account deletion
  * @param status the request's state
@@ -19,8 +20,8 @@ import org.jspecify.annotations.Nullable;
  * @param completedAt when deletion from live systems was verified, or {@code null}
  * @param cancelledAt when the request was cancelled, or {@code null}
  */
-public record DeletionRequest(UUID id, String scope, @Nullable UUID organizationId, @Nullable UUID siteId,
-        DeletionStatus status, Instant requestedAt, Instant deleteBy, @Nullable Instant completedAt,
+public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable UUID organizationId,
+        @Nullable UUID siteId, DeletionStatus status, Instant requestedAt, Instant deleteBy, @Nullable Instant completedAt,
         @Nullable Instant cancelledAt) {
 
     /**
@@ -29,6 +30,7 @@ public record DeletionRequest(UUID id, String scope, @Nullable UUID organization
     public DeletionRequest {
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(scope, "scope must not be null");
+        Objects.requireNonNull(requestedBy, "requestedBy must not be null");
         Objects.requireNonNull(status, "status must not be null");
         Objects.requireNonNull(requestedAt, "requestedAt must not be null");
         Objects.requireNonNull(deleteBy, "deleteBy must not be null");

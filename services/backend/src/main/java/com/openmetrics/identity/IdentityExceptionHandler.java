@@ -24,6 +24,15 @@ class IdentityExceptionHandler {
                         "Verify the email address of your account before using Open Metrics."));
     }
 
+    @ExceptionHandler(AccountDisabledException.class)
+    ResponseEntity<ProblemDetail> accountDisabled(final AccountDisabledException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(Problems.of(HttpStatus.FORBIDDEN, "account_disabled", "Account is being deleted",
+                        "This account is being deleted. To keep it, contact support at once: the deletion can "
+                                + "only be cancelled during its first day."));
+    }
+
     @ExceptionHandler(IdentityProviderUnavailableException.class)
     ResponseEntity<ProblemDetail> identityProviderUnavailable(final IdentityProviderUnavailableException exception) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)

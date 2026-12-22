@@ -7,6 +7,7 @@ import { PageShell } from "@/components/common/PageHeader";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiErrorMessages, parseApiErrorDigest } from "@/lib/api/errors";
+import { logout } from "@/lib/auth/actions";
 import { t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -54,18 +55,27 @@ export function RouteError({ error, retry }: RouteErrorProps) {
             {t("error.reference", { digest: reference })}
           </p>
         )}
-        <div className="mt-2 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => retry()} className="h-9 gap-2 px-3 font-normal">
-            <RotateCw className="size-4" aria-hidden />
-            {t("error.retry")}
-          </Button>
-          <Link
-            href="/"
-            className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3 font-normal")}
-          >
-            {t("common.backToDashboard")}
-          </Link>
-        </div>
+        {apiError?.code === "account_disabled" ? (
+          // A blocked account cannot use any page, so retrying would fail the same way.
+          <form action={logout} className="mt-2">
+            <Button type="submit" className="h-9 px-3 font-normal">
+              {t("topbar.signOut")}
+            </Button>
+          </form>
+        ) : (
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Button onClick={() => retry()} className="h-9 gap-2 px-3 font-normal">
+              <RotateCw className="size-4" aria-hidden />
+              {t("error.retry")}
+            </Button>
+            <Link
+              href="/"
+              className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3 font-normal")}
+            >
+              {t("common.backToDashboard")}
+            </Link>
+          </div>
+        )}
       </Card>
     </PageShell>
   );

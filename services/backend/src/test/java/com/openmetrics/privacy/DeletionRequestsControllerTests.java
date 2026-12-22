@@ -14,7 +14,7 @@ class DeletionRequestsControllerTests {
 
     private static DeletionRequest request(final DeletionStatus status, final Instant completedAt,
             final Instant cancelledAt) {
-        return new DeletionRequest(UUID.randomUUID(), "site", UUID.randomUUID(), UUID.randomUUID(), status,
+        return new DeletionRequest(UUID.randomUUID(), "site", UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), status,
                 NOW.minus(Duration.ofDays(200)), NOW.minus(Duration.ofDays(193)), completedAt, cancelledAt);
     }
 

@@ -126,8 +126,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
     /** Every operation of the contract, by operationId. */
     private static final Map<String, Case> CASES = Map.ofEntries(
             Map.entry("getMe", Case.account()),
-            // Still a stub that answers 501 (#71); it must not touch anybody's data meanwhile.
-            Map.entry("deleteMe", Case.account().withOwnerStatus(501)),
+            Map.entry("deleteMe", Case.account()),
             Map.entry("listOrganizations", Case.account()),
             Map.entry("getOrganization", Case.tenant()),
             Map.entry("listSites", Case.tenant()),

@@ -20,4 +20,11 @@ class PrivacyExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(Problems.of(HttpStatus.NOT_FOUND, "not_found", "Resource not found", exception.getMessage()));
     }
+
+    @ExceptionHandler(AccountDeletionConflictException.class)
+    ResponseEntity<ProblemDetail> conflict(final AccountDeletionConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state",
+                        exception.getMessage()));
+    }
 }
