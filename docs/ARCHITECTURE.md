@@ -757,20 +757,20 @@ Typed maps were chosen over the ClickHouse `JSON` type because many tenants with
 | Usage metering | Daily | Raw, by `received_at` |
 | Deletion and retention | Rare | Raw and derived tables |
 
-**Starting hypothesis** for `events`:
+**Ordering key** of `events` (the starting hypothesis, confirmed by the benchmark, [ADR 019](adr/019-clickhouse-ordering-key.md)):
 
 - `PARTITION BY toYYYYMM(local_date)`
 - `ORDER BY (site_id, environment, local_date, name, timestamp)`
 
 This prunes well for the dominant filter (site, environment, date) and for queries restricted to one event name (pageviews, or one custom event). `visitor_id` is left out of the key: it does not help filtering and makes the key wider.
 
-**Before the key is fixed**, a benchmark in Phase 1 generates synthetic data for small, medium and large sites (for example 10 thousand, 1 million and 100 million events per month) and measures the queries above against alternatives:
+**Before the key was fixed**, a benchmark in Phase 1 generated synthetic data for small, medium and large sites (10 thousand, 1 million and 100 million events per month) and measured the queries above that read raw events against alternatives:
 
 - `(site_id, environment, local_date, timestamp)`, without `name`
 - the hypothesis plus data-skipping indexes on `pathname` and `name`
 - projections for alternative orders
 
-The results are recorded in an ADR. Changing the key later requires creating a new table and copying data. That is possible but costly, which is why the benchmark comes first.
+The results are recorded in [ADR 019](adr/019-clickhouse-ordering-key.md): the hypothesis reads far fewer rows for queries restricted to event names, the skip indexes prune nothing, and the projection doubles storage without helping the workload. The benchmark is `pnpm benchmark:ordering-key` ([tools/benchmark](../tools/benchmark/README.md)). Changing the key later requires creating a new table and copying data. That is possible but costly, which is why the benchmark came first.
 
 **Schema evolution** is additive where possible: new columns, new rollups, new projections. A table rewrite is a planned migration with a runbook, not something we promise never to need.
 
@@ -1420,7 +1420,7 @@ Path filters keep frontend-only changes from building the backend, and the rever
 | [016](adr/016-usage-ledger.md) | Usage ledger as the only basis for billing | Accepted |
 | [017](adr/017-api-surfaces-and-credentials.md) | API surfaces and credential types per section 10 | Accepted |
 | [018](adr/018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please, per-phase definition of done | Accepted |
-| 019 | ClickHouse ordering key (after the Phase 1 benchmark) | Pending benchmark |
+| [019](adr/019-clickhouse-ordering-key.md) | ClickHouse ordering key: the hypothesis of section 8.3, confirmed by the Phase 1 benchmark | Accepted |
 
 ---
 

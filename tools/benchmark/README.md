@@ -1,0 +1,70 @@
+# Benchmarks
+
+| File | Description |
+| --- | --- |
+| [clickhouse-ordering-key.mjs](clickhouse-ordering-key.mjs) | `pnpm benchmark:ordering-key`: measures the ordering key of the ClickHouse `events` table against the alternatives of docs/ARCHITECTURE.md section 8.3 ([ADR 019](../../docs/adr/019-clickhouse-ordering-key.md)) |
+| [ordering-key.mjs](ordering-key.mjs) | The variants, the data generator and the query workload, as pure functions |
+| [ordering-key.test.mjs](ordering-key.test.mjs) | Unit tests: `node --test tools/benchmark/ordering-key.test.mjs` |
+| [results/](results/) | The recorded runs, as Markdown and JSON |
+
+## Ordering-key benchmark
+
+```sh
+pnpm benchmark:ordering-key                       # the full run: about 111 million events per variant
+pnpm benchmark:ordering-key --scale=0.01 --runs=2 # a quick check in under a minute
+pnpm benchmark:ordering-key --keep                # leaves the loaded container running …
+pnpm benchmark:ordering-key --reuse --runs=3      # … to measure again without loading
+```
+
+It needs Docker and nothing else. It starts its own ClickHouse container, `openmetrics-benchmark-clickhouse`, from the image pinned in `deploy/docker-compose.yml`, on `127.0.0.1:18123`, and removes it at the end. The local stack is not touched.
+
+Loading the full scale takes about an hour and a half on a laptop (generating 111 million events, then copying and merging them into each variant). `--keep` leaves the container running, and `--reuse` measures again on its data, with the dates the data was generated for. Remove it afterwards with `docker rm -f openmetrics-benchmark-clickhouse`.
+
+### What it compares
+
+Each variant is the `CREATE TABLE` of `db/clickhouse/V2__create_events.sql` with another name and key, so the columns, partitioning and TTL stay those of the migration. If the migration changes so that the statement can no longer be rewritten, the benchmark stops with an error instead of measuring something else.
+
+| Variant | Key and extras |
+| --- | --- |
+| `hypothesis` | `ORDER BY (site_id, environment, local_date, name, timestamp)` |
+| `without_name` | `ORDER BY (site_id, environment, local_date, timestamp)` |
+| `skip_indexes` | The hypothesis, a `set(100)` index on `name` and a `bloom_filter(0.01)` index on `pathname` |
+| `time_projection` | The hypothesis and a projection ordered by `(site_id, environment, timestamp)` |
+
+### The data
+
+One month (30 local dates up to today) for:
+
+| Site | Events per month | Pages |
+| --- | --- | --- |
+| large | 100 million | 50,000 |
+| medium | 1 million | 2,000 |
+| small | 10 thousand | 50 |
+| 200 background sites | 50 thousand each | 200 |
+
+The background sites stand for the other tenants that share the parts. The events are generated in ClickHouse from `numbers()` with hash-based pseudo-random values: 85% pageviews and 10 custom event names, page popularity skewed towards a few pages, half of the traffic direct, about three events per visitor and day, and 2% bots. The data is loaded once into `hypothesis`, copied into the other variants and merged with `OPTIMIZE TABLE … FINAL`, so every variant holds the same rows in fully merged parts.
+
+### The workload
+
+The queries of section 8.3 that read the raw `events` table, as the backend sends them (`StatsQueries`, `DailyRollup`, `UsageMetering`), and the Phase 2 and 3 queries that will read it:
+
+| Query | Range | Why raw |
+| --- | --- | --- |
+| `totals_today` | today | Totals read closed days from `events_daily`, today from raw events |
+| `hourly_series_7d` | 7 days | Hourly points always read raw events |
+| `top_pages_7d`, `top_referrers_7d`, `countries_7d`, `browsers_7d` | 7 days | Breakdowns read raw events until the dimension rollups (Phase 2) |
+| `custom_events_today` | today | Custom events by name read closed days from `events_daily` |
+| `property_breakdown_30d` | 30 days | Phase 2: one event name's property values |
+| `visitors_now` | last 5 minutes | Always raw |
+| `explorer_latest_7d`, `explorer_page_7d` | 7 days | Phase 3 Event Explorer: the latest 50 events, and those of one page |
+| `rollup_build_day` | one day, all sites | The rollup job, once per closed day |
+| `usage_metering_day` | one day, all sites | The metering job, by `received_at` |
+| `deletion_check` | all dates | Verifying a site's deletion |
+
+Totals and daily points over 30 days are left out: the backend reads them from `events_daily`. The queries run for the large, medium and small sites; the two jobs run once, for all sites.
+
+Each query runs once per variant as a warm-up and then `--runs` times (default 5). Within a run the variants take turns in a rotating order. The query cache is off. Duration, rows and bytes read, memory and selected marks come from `system.query_log`; the reports show medians.
+
+### Reading the results
+
+Rows read and marks selected depend only on the key and the data, so they are the same on every machine and say how well a key prunes. Durations depend on the machine and are best compared between variants of one run.
