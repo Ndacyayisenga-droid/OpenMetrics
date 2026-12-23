@@ -8,6 +8,27 @@ Deployment configuration:
 
 See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 5.2, 5.6 and 17.
 
+## Images
+
+CI builds the `web` and `backend` images once per commit to `main` and pushes them to the GitHub Container Registry, tagged with the full commit SHA. Every environment runs those same images; nothing is rebuilt for an environment.
+
+| Image | Built from | Checked in CI before the push |
+| --- | --- | --- |
+| `ghcr.io/ndacyayisenga-droid/openmetrics-web:<sha>` | [`apps/web/Dockerfile`](../apps/web/Dockerfile) | [`apps/web/scripts/smoke-test-image.sh`](../apps/web/scripts/smoke-test-image.sh): sign-in page, tracker script, sign-in redirect and the `HEALTHCHECK` |
+| `ghcr.io/ndacyayisenga-droid/openmetrics-backend:<sha>` | [`services/backend/Dockerfile`](../services/backend/Dockerfile) | [`services/backend/scripts/smoke-test.sh`](../services/backend/scripts/smoke-test.sh): `UP` with the migrations of both databases applied |
+
+- **One image for every environment:** the web app reads `BACKEND_URL`, the sign-in settings and the tracking settings at runtime, not at build time, so the environment is set where the image runs.
+- **Scanning:** both images are scanned with [Trivy](https://trivy.dev) on every pull request that changes them and on `main`. A critical vulnerability with a fixed version fails the job, and nothing is pushed. Critical vulnerabilities without a fix are left out (`ignore-unfixed`): there is nothing to update to, and blocking every merge would not remove them. Run `trivy image <image>` to see them.
+- **Base images** are updated by Dependabot (`.github/dependabot.yml`).
+- **Access:** the packages belong to the repository owner and start private. A server that pulls them needs a token with `read:packages`, or the packages can be made public in their GitHub settings.
+
+Pull a commit's images with, for example:
+
+```bash
+docker pull ghcr.io/ndacyayisenga-droid/openmetrics-web:<commit-sha>
+docker pull ghcr.io/ndacyayisenga-droid/openmetrics-backend:<commit-sha>
+```
+
 ## Local development stack
 
 PostgreSQL, ClickHouse, the identity provider (Zitadel, section 5.6) and a mail catcher (Mailpit), started with one command from the repository root:
