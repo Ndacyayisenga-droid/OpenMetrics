@@ -13,8 +13,8 @@ const migration = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..
 test("each variant is the migration's table with only its key, indexes and projections changed", () => {
   for (const variant of VARIANTS) {
     const sql = createTable(migration, variant, "benchmark");
-    assert.match(sql, new RegExp(`^CREATE TABLE benchmark\\.events_${variant.name}\\n`));
-    assert.match(sql, new RegExp(`\\nORDER BY ${variant.orderBy.replace(/[()]/g, "\\$&")}\\n`));
+    assert.ok(sql.startsWith(`CREATE TABLE benchmark.events_${variant.name}\n`), variant.name);
+    assert.ok(sql.includes(`\nORDER BY ${variant.orderBy}\n`), variant.orderBy);
     assert.match(sql, /PARTITION BY toYYYYMM\(local_date\)/);
     assert.match(sql, /TTL local_date \+ INTERVAL 24 MONTH DELETE/);
     assert.match(sql, /ingest_version    LowCardinality\(String\)/);
