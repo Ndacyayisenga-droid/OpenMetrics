@@ -516,7 +516,7 @@ Details of the protocol, guarantees and limits are in section 7.
 - **URL state** with `nuqs` for site, environment, range, comparison and filters. This replaces `SitesProvider` and the date-range state. `EventsProvider` is replaced by the real Explorer feed in Phase 3.
 - **BFF pattern:** Auth.js keeps the session in an encrypted HTTP-only cookie; route handlers and server actions call the backend on the server. The browser never holds API tokens. CSRF protection on mutations.
 - **Errors:** one API client wrapper logs status, endpoint and a body summary on the server and maps problem-details responses to friendly messages; `error.tsx` boundaries per route.
-- **Build configuration:** settings read by `next.config.ts` (such as `BACKEND_URL`) are build arguments, because Next.js evaluates that file at build time.
+- **Build configuration:** settings that `next.config.ts` reads are build arguments, because Next.js evaluates that file at build time. Everything else, such as `BACKEND_URL` and the sign-in settings, is read at runtime, so one image serves every environment (deploy/README.md, "Images").
 
 ---
 

@@ -47,8 +47,8 @@ updates:
       actions:
         patterns: ["*"]
 
-  - package-ecosystem: docker # base images of the backend image
-    directory: /services/backend
+  - package-ecosystem: docker # base images of the backend and web images
+    directories: [/services/backend, /apps/web]
     schedule:
       interval: weekly
       day: monday

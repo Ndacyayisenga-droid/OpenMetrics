@@ -234,18 +234,25 @@ jobs:
         run: ./mvnw -B verify -DskipUnitTests
 
   # Backend image: builds it from the repository root (it needs contracts/ and db/) and runs it against
-  # PostgreSQL and ClickHouse of the local stack until it reports UP with the migrations applied.
+  # PostgreSQL and ClickHouse of the local stack until it reports UP with the migrations applied. Then
+  # scans it, and on main pushes it to GHCR tagged with the commit SHA (deploy/README.md, "Images").
   backend-image:
-    name: Backend (image, smoke test)
+    name: Backend (image, smoke test, scan)
     needs: changes
     if: needs.changes.outputs.backend-image == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GHCR, on main only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build image
-        run: docker build -f services/backend/Dockerfile -t openmetrics-backend .
+        run: >-
+          docker build -f services/backend/Dockerfile -t openmetrics-backend
+          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }} .
 
       - name: Smoke-test image
         run: services/backend/scripts/smoke-test.sh openmetrics-backend all
@@ -253,6 +260,72 @@ jobs:
       - name: Stop the local stack
         if: always()
         run: docker compose -f deploy/docker-compose.yml down -v
+
+      # Fails on critical vulnerabilities that have a fixed version to update to.
+      - name: Scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: openmetrics-backend
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Push to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-backend:$GITHUB_SHA"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag openmetrics-backend "$image"
+          docker push "$image"
+          echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Web image: builds it from the repository root (it needs the workspace packages), starts it and checks
+  # the sign-in page, the tracker script and the sign-in redirect, scans it, and on main pushes it to GHCR.
+  # BACKEND_URL and the sign-in settings are read at runtime, so one image serves every environment.
+  web-image:
+    name: Web (image, smoke test, scan)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GHCR, on main only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: >-
+          docker build -f apps/web/Dockerfile -t openmetrics-web
+          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }} .
+
+      - name: Smoke-test image
+        run: apps/web/scripts/smoke-test-image.sh openmetrics-web
+
+      # Fails on critical vulnerabilities that have a fixed version to update to.
+      - name: Scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: openmetrics-web
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Push to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-web:$GITHUB_SHA"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag openmetrics-web "$image"
+          docker push "$image"
+          echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
 
   # Starts the local development stack (deploy/docker-compose.yml) and checks that every service
   # becomes healthy and the Zitadel and Mailpit endpoints answer.
