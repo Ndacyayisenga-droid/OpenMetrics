@@ -50,16 +50,18 @@ describe("SettingsView, General", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete your account?" });
 
-    // WHEN
+    // WHEN: confirmed, refused, then confirmed again (the button reads "Deleting…" while a request is pending)
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete my account" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Delete my account" }));
-
-    // THEN
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "You are the only owner of an organization with other members.",
     );
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Delete my account" }));
+
+    // THEN
+    await vi.waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(2));
     const [[first], [second]] = deleteAccount.mock.calls;
     expect(second).not.toBe(first);
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("You are the only owner of an organization with other members.");
   });
 
   it("does nothing when the dialog is cancelled", async () => {
