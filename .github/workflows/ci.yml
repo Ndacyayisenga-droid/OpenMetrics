@@ -361,6 +361,21 @@ jobs:
           node deploy/zitadel/setup.mjs
           grep -q '^AUTH_ZITADEL_ID=[0-9]' apps/web/.env.local
 
+      # The production configuration (docs/production.md): every setting the compose file requires is listed in
+      # prod.env.example (each filled with a placeholder here), and the Caddyfile is valid for the pinned Caddy.
+      - name: Check the production configuration
+        run: |
+          sed 's/^\([A-Z_]*\)=$/\1=ci-placeholder/' deploy/prod.env.example > "$RUNNER_TEMP/prod.env"
+          docker compose -f deploy/docker-compose.prod.yml --env-file "$RUNNER_TEMP/prod.env" config --quiet
+          caddy_image=$(docker compose -f deploy/docker-compose.prod.yml --env-file "$RUNNER_TEMP/prod.env" config --images | grep '^caddy:')
+          docker run --rm -e DOMAIN=example.org -e ACME_EMAIL=ops@example.org \
+            -v "$PWD/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      # HSTS, routing, and no client address in Caddy's logs or from a forged X-Forwarded-For (section 15.2).
+      - name: Test the production proxy
+        run: deploy/caddy/test-privacy.sh
+
       - name: Show the logs
         if: failure()
         run: docker compose -f deploy/docker-compose.yml logs

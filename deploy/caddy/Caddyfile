@@ -1,0 +1,62 @@
+# Production reverse proxy (deploy/docker-compose.prod.yml, docs/production.md).
+#
+# - TLS: certificates from Let's Encrypt for {$DOMAIN}, renewed automatically; HTTP redirects to HTTPS.
+# - HSTS for a year on every response.
+# - Routing: the tracking endpoint (/t/*) goes to the backend, everything else to the web app. The backend's
+#   other paths (the API, /actuator) are not reachable from outside; the web app calls the API on the Docker
+#   network.
+# - No client IP addresses in any log (docs/ARCHITECTURE.md section 15.2): the access log drops the client
+#   address, the port and every request header, and the same filter applies to Caddy's own logs, whose errors
+#   also carry the request. The backend learns the client address from X-Forwarded-For, which Caddy sets from
+#   the connection (Caddy trusts no proxy in front of it, so a value the client sends is replaced) and the
+#   backend trusts from this proxy's address only.
+
+{
+	email {$ACME_EMAIL}
+	# Caddy's own logs without addresses or headers: the reverse proxy's errors carry the request, and the admin
+	# API (used by the container's health check) logs its caller at the top level.
+	log default {
+		output stdout
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			remote_ip delete
+			remote_port delete
+			headers delete
+			wrap json
+		}
+	}
+}
+
+{$DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Access log: method, host, path, status and duration; no client address, port, headers or cookies.
+	log {
+		output stdout
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			request>tls delete
+			resp_headers delete
+			wrap json
+		}
+	}
+
+	encode zstd gzip
+
+	handle /t/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

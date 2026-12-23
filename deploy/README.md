@@ -4,7 +4,7 @@ Deployment configuration:
 
 - `docker-compose.yml`: the local development stack (below)
 - `docker-compose.staging.yml`: the staging deployment on Coolify ([docs/staging.md](../docs/staging.md))
-- `docker-compose.prod.yml`: single-node production deployment (planned, Phase 1)
+- `docker-compose.prod.yml`, `caddy/` and `prod.env.example`: the production deployment on one VM behind Caddy ([docs/production.md](../docs/production.md))
 
 See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 5.2, 5.6 and 17.
 
