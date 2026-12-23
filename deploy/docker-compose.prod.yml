@@ -1,0 +1,177 @@
+# Production: the whole product on one EU VM (docs/production.md; ADR 011; docs/ARCHITECTURE.md section 5.2).
+#
+#   caddy (80, 443) ──/t/*──► backend ──► postgres, clickhouse
+#         └──────────other──► web ──────► backend (API, on the Docker network)
+#
+# - Images: the web and backend images CI pushed for one commit (IMAGE_TAG, deploy/README.md "Images"); nothing
+#   is built on the server.
+# - Secrets: none in Git. Every setting comes from an environment file on the server (deploy/prod.env.example
+#   lists them); a missing one stops `docker compose` before anything starts.
+# - Identity: the managed identity provider (OIDC); no identity provider runs here. deploy/zitadel/setup.mjs
+#   configures it and writes the AUTH_* settings into the environment file.
+# - Networks: only Caddy publishes ports. The databases are on an internal network without internet access, which
+#   only the backend shares. Caddy has a fixed address, the only one whose X-Forwarded-For the backend trusts.
+# - Resource limits fit a VM with 4 vCPUs and 8 GB of memory, leaving about 1 GB to the system.
+#
+# Run from the deploy directory on the server:
+#   docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env up -d --wait
+
+name: openmetrics-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, the public host name}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL, the contact address for Let's Encrypt}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates and the ACME account
+      - caddy-config:/config
+    networks:
+      edge:
+        ipv4_address: 172.30.0.2
+    depends_on:
+      web:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+
+  web:
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-web:${IMAGE_TAG:?set IMAGE_TAG, the commit SHA to run}
+    restart: unless-stopped
+    environment:
+      AUTH_URL: https://${DOMAIN}
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      AUTH_ZITADEL_ISSUER: ${AUTH_ZITADEL_ISSUER:?}
+      AUTH_ZITADEL_ID: ${AUTH_ZITADEL_ID:?}
+      AUTH_ZITADEL_SECRET: ${AUTH_ZITADEL_SECRET:?}
+      BACKEND_URL: http://backend:8080
+      # The tracker script and the tracking endpoint share the public origin (/om.js, /t/v1/events).
+      TRACKING_API_URL: https://${DOMAIN}
+    networks: [edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+    # The image's HEALTHCHECK: the sign-in page answers.
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768M }
+    logging: *logging
+
+  backend:
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-backend:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      OPENMETRICS_ROLE: all
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openmetrics
+      SPRING_DATASOURCE_USERNAME: openmetrics
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      OPENMETRICS_CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/openmetrics
+      OPENMETRICS_CLICKHOUSE_USERNAME: openmetrics
+      OPENMETRICS_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
+      OPENMETRICS_IDENTITY_ISSUER: ${AUTH_ZITADEL_ISSUER}
+      # The API audience is the identity provider's project ID.
+      OPENMETRICS_IDENTITY_AUDIENCE: ${AUTH_ZITADEL_PROJECT_ID:?}
+      # Caddy's fixed address: the only X-Forwarded-For the backend believes (docs/ARCHITECTURE.md section 15.2).
+      OPENMETRICS_INGEST_TRUSTED_PROXIES: 172.30.0.2/32
+    networks: [edge, data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    # Ready, not only alive: the databases are reachable and the migrations are applied.
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 1536M }
+    logging: *logging
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openmetrics
+      POSTGRES_USER: openmetrics
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openmetrics -d openmetrics"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1G }
+    logging: *logging
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.19.9
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: openmetrics
+      CLICKHOUSE_USER: openmetrics
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user \"$$CLICKHOUSE_USER\" --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 3G }
+    logging: *logging
+
+networks:
+  # Caddy, web and backend; reaches the internet (certificates, the identity provider).
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          # Other containers get addresses from the upper half, so Caddy's fixed 172.30.0.2 is always free.
+          ip_range: 172.30.0.128/25
+  # The databases and the backend only; no internet access.
+  data:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  clickhouse-data:
