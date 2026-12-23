@@ -22,7 +22,7 @@ Each significant technical decision is recorded here as `NNN-short-title.md`, so
 | [016](016-usage-ledger.md) | The usage ledger is the only basis for billing | Accepted |
 | [017](017-api-surfaces-and-credentials.md) | Four API surfaces and separate credential types | Accepted |
 | [018](018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please and a per-phase definition of done | Accepted |
-| 019 | ClickHouse ordering key, decided after the Phase 1 benchmark ([ARCHITECTURE.md](../ARCHITECTURE.md) section 8.3) | Pending benchmark |
+| [019](019-clickhouse-ordering-key.md) | ClickHouse ordering key: the benchmarked hypothesis `(site_id, environment, local_date, name, timestamp)`, no skip indexes or projection | Accepted |
 
 ## Writing an ADR
 

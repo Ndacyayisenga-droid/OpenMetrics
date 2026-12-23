@@ -35,7 +35,7 @@ Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `tim
 
 | Table | Contents | Migration |
 | --- | --- | --- |
-| `events` | One row per accepted event, with the columns of ARCHITECTURE.md section 8.2: typed property maps, revenue in the original currency, `validation_status`, `is_bot`, `ingest_version`. `PARTITION BY toYYYYMM(local_date)`, `ORDER BY (site_id, environment, local_date, name, timestamp)` (the hypothesis until the benchmark, ADR 019). Retention: `TTL local_date + INTERVAL 24 MONTH` with `ttl_only_drop_parts`, so whole monthly partitions are dropped; the query layer hides older rows at once | V2 |
+| `events` | One row per accepted event, with the columns of ARCHITECTURE.md section 8.2: typed property maps, revenue in the original currency, `validation_status`, `is_bot`, `ingest_version`. `PARTITION BY toYYYYMM(local_date)`, `ORDER BY (site_id, environment, local_date, name, timestamp)` (confirmed by the benchmark, ADR 019). Retention: `TTL local_date + INTERVAL 24 MONTH` with `ttl_only_drop_parts`, so whole monthly partitions are dropped; the query layer hides older rows at once | V2 |
 | `events_daily`, `events_daily_staging` | The daily rollup: per local date, site, environment and event name, distinct events (`events`) and the `uniqExact` state of distinct visitors (`visitors`), bots left out. Built by the job `events-daily-rollup` into the staging table and swapped in per day (`PARTITION BY local_date`, `REPLACE PARTITION`). Same 24-month TTL as `events` | V3 |
 
 `site_id` is the UUID from PostgreSQL. `EventsTableIntegrationTests` checks the keys and the TTL, stores and reads an event with every property type, and shows that an expired partition is dropped.
