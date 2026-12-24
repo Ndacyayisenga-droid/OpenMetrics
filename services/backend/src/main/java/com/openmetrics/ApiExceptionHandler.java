@@ -1,6 +1,7 @@
 package com.openmetrics;
 
 import jakarta.validation.ConstraintViolationException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -19,10 +20,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * Maps request errors of the Management and Stats API to problem details with a reason code from
  * {@code contracts/reason-codes.yaml} (docs/ARCHITECTURE.md, section 10.3).
  *
- * <p>The generated API interfaces are {@code @Validated}, so constraint violations of parameters
- * arrive as {@link ConstraintViolationException}; without this handler they would be answered with
- * {@code 500}. Their {@code errors} array is not filled yet; rules checked by the modules
- * ({@link ValidationFailedException}) list each invalid field.
+ * <p>Every {@code validation_failed} answer lists each invalid field in {@code errors} ({@link FieldErrors}): the
+ * generated API interfaces are {@code @Validated}, so constraint violations of parameters arrive as
+ * {@link ConstraintViolationException} (without this handler they would be answered with {@code 500}); invalid
+ * bodies as {@link MethodArgumentNotValidException}; rules checked by the modules as
+ * {@link ValidationFailedException}.
  *
  * <p>A query parameter that cannot be converted to its type, such as an unknown {@code range}, is answered with
  * {@code validation_failed} and the parameter in {@code errors}; any other parameter (a malformed path ID) with
@@ -35,21 +37,35 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 class ApiExceptionHandler {
 
-    @ExceptionHandler({
-        ConstraintViolationException.class,
-        HandlerMethodValidationException.class,
-        MethodArgumentNotValidException.class
-    })
-    ResponseEntity<ProblemDetail> validationFailed(final Exception exception) {
-        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "validation_failed", "Request has invalid fields",
-                "One or more fields of the request are invalid.");
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ProblemDetail> parametersInvalid(final ConstraintViolationException exception) {
+        return validationFailed(FieldErrors.ofViolations(exception.getConstraintViolations()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ProblemDetail> bodyInvalid(final MethodArgumentNotValidException exception) {
+        return validationFailed(FieldErrors.ofBindingResult(exception.getBindingResult()));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ProblemDetail> methodInvalid(final HandlerMethodValidationException exception) {
+        return validationFailed(FieldErrors.ofMethodValidation(exception));
     }
 
     @ExceptionHandler(ValidationFailedException.class)
     ResponseEntity<ProblemDetail> fieldsInvalid(final ValidationFailedException exception) {
+        return validationFailed(exception.errors());
+    }
+
+    private static ResponseEntity<ProblemDetail> validationFailed(final List<FieldError> errors) {
+        final String detail = switch (errors.size()) {
+            case 0 -> "One or more fields of the request are invalid.";
+            case 1 -> "1 field is invalid.";
+            default -> errors.size() + " fields are invalid.";
+        };
         final ProblemDetail problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "validation_failed",
-                "Request has invalid fields", exception.getMessage());
-        problem.setProperty("errors", exception.errors());
+                "Request has invalid fields", detail);
+        problem.setProperty("errors", errors);
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);

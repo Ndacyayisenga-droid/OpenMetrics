@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import java.io.IOException;
 import java.io.InputStream;
@@ -189,7 +190,7 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
             // THEN
             assertThat(response.statusCode()).as("status code").isEqualTo(422);
             final JsonNode problem = json(response);
-            assertThat(problem.get("code").asString()).as("code").isEqualTo("validation_failed");
+            ValidationFailedAssertions.assertValidationFailed(response.body());
             assertThat(problem.get("errors").get(0).get("pointer").asString()).as("pointer").isEqualTo("#/query/cursor");
         }
 
@@ -200,7 +201,11 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertThat(response.statusCode()).as("status code").isEqualTo(422);
-            assertThat(json(response).get("code").asString()).as("code").isEqualTo("validation_failed");
+            final JsonNode errors = ValidationFailedAssertions.assertValidationFailed(response.body());
+            assertThat(errors.size()).as("number of errors").isOne();
+            assertThat(List.of(errors.get(0).get("pointer").asString(), errors.get(0).get("code").asString(),
+                    errors.get(0).get("detail").asString())).as("field error")
+                    .containsExactly("#/query/limit", "out_of_range", "limit must be at most 100.");
         }
 
         @Test

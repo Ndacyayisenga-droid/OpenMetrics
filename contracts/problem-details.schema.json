@@ -83,7 +83,7 @@
       "required": ["pointer", "code"],
       "properties": {
         "pointer": {
-          "description": "JSON Pointer (RFC 6901) to the field in the request body, or #/query/<name> or #/header/<name> for parameters.",
+          "description": "JSON Pointer (RFC 6901) to the field in the request body, with its JSON names (for example /hostnames/0), or #/query/<name>, #/header/<name> or #/path/<name> for parameters.",
           "type": "string",
           "maxLength": 300
         },

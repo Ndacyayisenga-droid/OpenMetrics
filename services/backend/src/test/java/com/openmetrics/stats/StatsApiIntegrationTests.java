@@ -3,6 +3,7 @@ package com.openmetrics.stats;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.ClickHouse;
 import com.openmetrics.identity.TestIdentityProvider;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
@@ -343,7 +344,7 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         // THEN
         assertThat(response.statusCode()).as("status code of %s", response.body()).isEqualTo(422);
         final JsonNode problem = json(response);
-        assertThat(problem.get("code").asString()).as("code").isEqualTo("validation_failed");
+        ValidationFailedAssertions.assertValidationFailed(response.body());
         assertThat(List.of(problem.get("errors").get(0).get("pointer").asString(),
                 problem.get("errors").get(0).get("code").asString())).as("field error").containsExactly(pointer, code);
     }

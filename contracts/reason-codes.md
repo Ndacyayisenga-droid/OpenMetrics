@@ -40,7 +40,7 @@ Every `4xx` and `5xx` response has the content type `application/problem+json` a
 | `detail` | No | An explanation of this occurrence in plain English. It may name fields and limits. |
 | `instance` | No | The resource path, where that helps. |
 | `request_id` | Set by the backend on every error | The same value as the `X-Request-Id` header. Quote it in support requests. |
-| `errors` | With `validation_failed` | Field errors: `{ pointer, code, detail }`. `pointer` is a JSON Pointer into the request body, or `#/query/<name>` or `#/header/<name>` for parameters. |
+| `errors` | With `validation_failed` | Field errors: `{ pointer, code, detail }`. `pointer` is a JSON Pointer into the request body with its JSON names (for example `/hostnames/0`), or `#/query/<name>`, `#/header/<name>` or `#/path/<name>` for parameters. Every `validation_failed` response has the array, with at most 100 entries; a `detail` never repeats the submitted value. |
 | `accepted`, `rejected`, `warnings` | With `events_rejected` | Same meaning as in the `202` body below. Here `accepted` is always `0`. |
 
 Clients must ignore members they do not know (RFC 9457, section 3.2).

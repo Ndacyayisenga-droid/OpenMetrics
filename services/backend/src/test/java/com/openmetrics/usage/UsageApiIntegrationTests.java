@@ -3,6 +3,7 @@ package com.openmetrics.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import java.io.IOException;
 import java.net.URI;
@@ -193,6 +194,7 @@ class UsageApiIntegrationTests extends AbstractIntegrationTest {
         assertThat(longest.statusCode()).as("366 days").isEqualTo(200);
         assertThat(tooLong.statusCode()).as("367 days").isEqualTo(422);
         assertThat(json(tooLong).get("code").asString()).isEqualTo("validation_failed");
+        ValidationFailedAssertions.assertValidationFailed(tooLong.body());
     }
 
     @Test

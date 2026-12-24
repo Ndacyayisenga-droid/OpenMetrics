@@ -3,6 +3,7 @@ package com.openmetrics.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -407,6 +408,9 @@ class MeControllerTests {
         final JsonNode body = JSON.readTree(response.body());
         assertThat(body.get("type").asString()).as("type").isEqualTo("https://docs.open-metrics.com/problems/" + code);
         assertThat(body.get("code").asString()).as("code").isEqualTo(code);
+        if ("validation_failed".equals(code)) {
+            ValidationFailedAssertions.assertValidationFailed(response.body());
+        }
         assertThat(body.get("status").asInt()).as("status member").isEqualTo(response.statusCode());
         assertThat(body.get("title").asString()).as("title").isNotBlank();
     }
