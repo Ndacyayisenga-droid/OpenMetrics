@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
@@ -98,8 +99,12 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
         // WHEN
         final List<Result> results = new ArrayList<>();
         for (final String size : List.of("large", "medium", "small")) {
-            final ReadableSite site = new ReadableSite(UUID.fromString(generated.get("sites").get(size).asString()),
-                    UUID.randomUUID(), "UTC", "EUR");
+            final ReadableSite site = new ReadableSite(UUID.randomUUID(),
+                    UUID.fromString(generated.get("sites").get(size).asString()), "UTC", "EUR");
+            // The queries must read the generated events, or the durations say nothing.
+            assertThat(stats.aggregate(site, ENVIRONMENT, range("30d"), Set.of(Metric.PAGEVIEWS)).get(Metric.PAGEVIEWS))
+                    .as("pageviews of the %s site", size).isNotNull()
+                    .satisfies(pageviews -> assertThat(pageviews.longValue()).isPositive());
             for (final Map.Entry<String, Consumer<ReadableSite>> query : queries().entrySet()) {
                 query.getValue().accept(site);
                 final List<Double> durations = new ArrayList<>();
