@@ -10,6 +10,7 @@ export type TimeseriesQuery = Query<"getStatsTimeseries">;
 export type BreakdownQuery = Query<"getStatsBreakdown">;
 export type EventsQuery = Query<"getStatsEvents">;
 export type PagesQuery = Query<"getStatsPages">;
+export type ConversionsQuery = Query<"getStatsConversions">;
 export type UsageQuery = Query<"getUsage">;
 
 /**
@@ -55,6 +56,15 @@ export interface DataSource {
   /** Saves a filter combination; the same `idempotencyKey` with the same input saves it once. */
   createSegment(siteId: string, segment: Schemas["SegmentCreate"], idempotencyKey: string): Promise<Schemas["Segment"]>;
   deleteSegment(siteId: string, segmentId: string, idempotencyKey: string): Promise<void>;
+  /** The conversions of each goal of the site in the range, in the order of the goal list. */
+  getConversions(siteId: string, query: ConversionsQuery): Promise<Schemas["StatsConversions"]>;
+  /** The site's goals, sorted by name. */
+  listGoals(siteId: string): Promise<Schemas["Goal"][]>;
+  /** Creates a goal; the same `idempotencyKey` with the same input creates it once. Owners and admins only. */
+  createGoal(siteId: string, goal: Schemas["GoalInput"], idempotencyKey: string): Promise<Schemas["Goal"]>;
+  /** Replaces a goal's definition. Owners and admins only. */
+  updateGoal(siteId: string, goalId: string, goal: Schemas["GoalInput"], idempotencyKey: string): Promise<Schemas["Goal"]>;
+  deleteGoal(siteId: string, goalId: string, idempotencyKey: string): Promise<void>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
 }
 

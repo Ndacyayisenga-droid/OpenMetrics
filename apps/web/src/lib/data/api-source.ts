@@ -136,6 +136,36 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    getConversions: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/conversions", { params: { path: { site_id: siteId }, query } })),
+
+    listGoals: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/goals", { params: { path: { site_id: siteId } } }))).data,
+
+    createGoal: (siteId, goal, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/goals", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: goal,
+        }),
+      ),
+
+    updateGoal: (siteId, goalId, goal, idempotencyKey) =>
+      callBackend(
+        client.PUT("/api/v1/sites/{site_id}/goals/{goal_id}", {
+          params: { path: { site_id: siteId, goal_id: goalId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: goal,
+        }),
+      ),
+
+    deleteGoal: async (siteId, goalId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/goals/{goal_id}", {
+          params: { path: { site_id: siteId, goal_id: goalId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
     getUsage: (organizationId, query) =>
       callBackend(
         client.GET("/api/v1/organizations/{organization_id}/usage", {

@@ -58,41 +58,10 @@ export const apiEndpoints = [
 ] as const;
 
 // ── Billing ───────────────────────────────────────────────────────────────
-// ── Goals ─────────────────────────────────────────────────────────────────
-export type GoalKind = "signup" | "purchase" | "download" | "video" | "custom";
-
-export interface Goal {
-  id: string;
-  name: string;
-  kind: GoalKind;
-  conversions: number;
-  change: number;
-}
-
-export const initialGoals: Goal[] = [
-  { id: "g1", name: "Sign Up", kind: "signup", conversions: 4120, change: 22.4 },
-  { id: "g2", name: "Purchase", kind: "purchase", conversions: 672, change: 18.7 },
-  { id: "g3", name: "Download Resource", kind: "download", conversions: 1204, change: 16.3 },
-  { id: "g4", name: "Watch Video", kind: "video", conversions: 882, change: 12.1 },
-];
-
-export const goalStats = { conversions: 4892, conversionsChange: 20.1, rate: 10.2, rateChange: 0.8 };
-
-const conversionSeries = [
-  820, 910, 980, 1010, 960, 1040, 1120, 1260, 1390, 1450, 1380, 1330, 1410, 1560, 1690, 1780,
-  1820, 1760, 1880, 1950, 2010, 2140, 2260, 2140, 2380, 2510, 2690, 2870, 3060, 2940,
-];
-export const goalTrend = conversionSeries.map((conversions, i) => ({
-  date: `2026-12-${String(i + 1).padStart(2, "0")}`,
-  conversions,
-  rate: Number((7.2 + i * 0.12 + ((i * 3) % 4) * 0.15).toFixed(1)),
-}));
-
 // ── Reports ───────────────────────────────────────────────────────────────
 export const reportStats = {
   visitors: { value: 48750, change: 12.5 },
   pageviews: { value: 142320, change: 16.8 },
-  conversions: { value: 4892, change: 20.1 },
   avgDurationSeconds: { value: 204, change: 8.4 },
 };
 

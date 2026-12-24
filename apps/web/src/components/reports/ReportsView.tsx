@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ChartBar, Eye, LayoutTemplate, MousePointer2, Timer, Users, type LucideIcon } from "lucide-react";
+import { Eye, LayoutTemplate, Target, Timer, Users, type LucideIcon } from "lucide-react";
 import { DonutChart } from "@/components/common/DonutChart";
 import { EmptyState } from "@/components/common/EmptyState";
 import { MetricCard } from "@/components/common/MetricCard";
+import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { SampleDataNotice } from "@/components/common/SampleData";
-import { ShareBar } from "@/components/common/ShareBar";
+import { goalTarget, RateCell } from "@/components/goals/GoalsView";
 import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
 import { EngagementTab } from "@/components/reports/EngagementTab";
 import { LocationsTab } from "@/components/reports/LocationsTab";
@@ -16,10 +17,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 // TODO(P2-19 #104): Reports tabs from the stats API (Phase 2).
-import { initialGoals, reportStats, trafficSources } from "@/lib/app-data";
-import type { AcquisitionData, EngagementData, LocationData } from "@/lib/data/types";
+import { reportStats, trafficSources } from "@/lib/app-data";
+import type { AcquisitionData, EngagementData, GoalsData, LocationData } from "@/lib/data/types";
 import { traffic } from "@/lib/dashboard-data";
-import { formatCompact, formatDuration, formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";
+import { formatCompact, formatDuration, formatNumber, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const tabs: { value: string; labelKey: MessageKey }[] = [
@@ -51,40 +52,66 @@ function Stat({ icon, tone, label, value, change, invert }: {
   return <MetricCard icon={icon} iconClassName={tone} label={label} value={value} footer={<Change value={change} invert={invert} />} />;
 }
 
-function ShareList({ items, max }: { items: { label: string; share: number }[]; max: number }) {
-  if (items.length === 0) {
-    return <EmptyState icon={ChartBar} title={t("empty.noData.title")} description={t("empty.noData.text")} />;
-  }
+/** Reports → Conversions: each goal's conversions and conversion rate in the range, with the filters. */
+function ConversionsTab({ data }: { data: GoalsData }) {
   return (
-    <ul className="flex flex-col gap-5">
-      {items.map((i) => (
-        <li key={i.label} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
-          <span className="truncate text-sm">{i.label}</span>
-          <span className="row-span-2 text-sm text-foreground/80 tabular-nums">{formatPercent(i.share)}</span>
-          <ShareBar value={i.share} max={max} label={i.label} />
-        </li>
-      ))}
-    </ul>
+    <Panel
+      title={t("goalsPage.yourGoals")}
+      info={<MetricInfo ids={["conversions", "conversion-rate"]} label={t("reportsPage.tabConversions")} />}
+      action={data.goals.length > 0 && <ViewAllLink href="/goals" />}
+    >
+      {data.goals.length === 0 ? (
+        <EmptyState
+          icon={Target}
+          title={t("empty.noGoals.title")}
+          description={t("empty.noGoals.text")}
+          action={
+            <Link href="/goals" className={cn(buttonVariants({ variant: "outline" }), "h-8 px-3 font-normal")}>
+              {t("nav.goals")}
+            </Link>
+          }
+        />
+      ) : (
+        <>
+          <p className="mb-4 text-[13px] text-muted-foreground">{t("goals.reportText")}</p>
+          <ul className="flex flex-col divide-y divide-border">
+            {data.goals.map((goal) => (
+              <li key={goal.id} className="grid items-center gap-x-6 gap-y-2 py-3 sm:grid-cols-[1fr_auto_minmax(12rem,1fr)]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm">{goal.name}</p>
+                  <p className="truncate font-mono text-[12px] text-muted-foreground">{goalTarget(goal)}</p>
+                </div>
+                <p className="text-sm tabular-nums sm:text-right">
+                  {formatNumber(goal.conversions)}{" "}
+                  <span className="text-muted-foreground">{t("stats.conversions").toLowerCase()}</span>
+                </p>
+                <RateCell goal={goal} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
   );
 }
 
 const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600 after:bg-violet-600!";
 
 /**
- * The Reports tabs. Acquisition, Engagement and Locations show the site's data; the other tabs still show sample
- * data and say so.
+ * The Reports tabs. Acquisition, Engagement, Locations and Conversions show the site's data; the Overview tab still
+ * shows sample data and says so.
  */
 export function ReportsView({
   acquisition,
   engagement,
   locations,
+  conversions,
 }: {
   acquisition: AcquisitionData;
   engagement: EngagementData;
   locations: LocationData;
+  conversions: GoalsData;
 }) {
-  const goalTotal = initialGoals.reduce((sum, g) => sum + g.conversions, 0);
-
   return (
     <Tabs defaultValue="overview" className="gap-6">
       <TabsList variant="line" className="h-10 w-full justify-start gap-8 overflow-x-auto border-b border-border px-0">
@@ -97,10 +124,9 @@ export function ReportsView({
 
       <TabsContent value="overview" className="flex flex-col gap-5">
         <SampleDataNotice />
-        <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid gap-5 sm:grid-cols-3">
           <Stat icon={Users} tone="bg-violet-100 text-violet-600" label={t("stats.visitors")} value={formatNumber(reportStats.visitors.value)} change={reportStats.visitors.change} />
           <Stat icon={Eye} tone="bg-blue-100 text-blue-600" label={t("stats.pageviews")} value={formatNumber(reportStats.pageviews.value)} change={reportStats.pageviews.change} />
-          <Stat icon={MousePointer2} tone="bg-emerald-100 text-emerald-600" label={t("stats.conversions")} value={formatNumber(reportStats.conversions.value)} change={reportStats.conversions.change} />
           <Stat icon={Timer} tone="bg-fuchsia-100 text-fuchsia-600" label={t("reportsPage.avgDuration")} value={formatDuration(reportStats.avgDurationSeconds.value)} change={reportStats.avgDurationSeconds.change} />
         </section>
         <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
@@ -133,13 +159,7 @@ export function ReportsView({
       </TabsContent>
 
       <TabsContent value="conversions" className="flex flex-col gap-5">
-        <SampleDataNotice />
-        <Panel title={t("goalsPage.yourGoals")} action={<ViewAllLink href="/goals" />}>
-          <ShareList
-            items={initialGoals.map((g) => ({ label: `${g.name} · ${formatNumber(g.conversions)}`, share: goalTotal > 0 ? (g.conversions / goalTotal) * 100 : 0 }))}
-            max={70}
-          />
-        </Panel>
+        <ConversionsTab data={conversions} />
       </TabsContent>
 
       <TabsContent value="custom">

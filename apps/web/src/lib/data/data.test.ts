@@ -199,7 +199,8 @@ describe("data functions on the mock source", () => {
       ["pageviews", 679_100, 21.5],
       ["bounceRate", 41, 0],
       ["avgDailyVisitors", 16_136.1, 23.1],
-      ["customEvents", 23_088, 21.5],
+      // The conversions of the example goals (6,420 + 1,290) replace Custom events; they have no change.
+      ["conversions", 7_710, null],
     ]);
     expect(data.countries.map((c) => [c.name, c.share])).toEqual([
       ["United States", 32.4],

@@ -10,6 +10,7 @@ import {
   toPageShares,
   toPageStats,
   toPlaceShares,
+  toConversionsMetric,
   toStatMetrics,
   toTrafficPoints,
   toValueShares,
@@ -54,12 +55,19 @@ export async function getDashboardData(
       source.getBreakdown(siteId, { ...range, dimension: "device", limit: BREAKDOWN_ROWS }),
       source.getBreakdown(siteId, { ...range, dimension: "browser", limit: BREAKDOWN_ROWS }),
       source.getBreakdown(siteId, { ...range, dimension: "os", limit: BREAKDOWN_ROWS }),
+      // Without the goals API the dashboard keeps its Custom events card.
+      source.getConversions(siteId, range).catch((error: unknown) => {
+        if (isMissingEndpoint(error)) return null;
+        throw error;
+      }),
     ]);
   } catch (error) {
     if (isMissingEndpoint(error)) return emptyDashboard;
     throw error;
   }
-  const [current, series, countries, pages, devices, browsers, operatingSystems] = results;
+  const [current, series, countries, pages, devices, browsers, operatingSystems, conversions] = results;
+  const stats = toStatMetrics(current, series, comparedWith(compare.compare, current.comparison?.range));
+  const conversionsCard = toConversionsMetric(conversions);
   const { from, to } = current.range;
 
   return {
@@ -67,7 +75,7 @@ export async function getDashboardData(
     comparison: current.comparison
       ? { from: current.comparison.range.from, to: current.comparison.range.to, timezone: current.comparison.range.timezone }
       : null,
-    stats: toStatMetrics(current, series, comparedWith(compare.compare, current.comparison?.range)),
+    stats: conversionsCard ? stats.map((stat) => (stat.id === "customEvents" ? conversionsCard : stat)) : stats,
     traffic: toTrafficPoints(series),
     countries: toCountryShares(countries),
     topPages: toPageShares(pages),
@@ -104,7 +112,7 @@ export async function getDashboardForRange(
 }
 
 /** The result of `load`, or null when the stats API refuses the range (`validation_failed`). */
-async function refusedAsNull<T>(load: () => Promise<T>): Promise<T | null> {
+export async function refusedAsNull<T>(load: () => Promise<T>): Promise<T | null> {
   try {
     return await load();
   } catch (error) {

@@ -29,11 +29,10 @@ import { usePageTransition } from "@/components/layout/PageTransition";
 /** `/websites/{id}/settings`, the settings page of one site. */
 const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 
-/**
- * Pages whose data depends on the selected date range. TODO(P2, Goals and Reports): add them once they read the
- * range from the URL; until then the picker would change nothing there.
- */
-const RANGE_PAGES = ["/", "/events", "/reports"];
+/** Pages whose data depends on the selected date range. */
+const RANGE_PAGES = ["/", "/events", "/reports", "/goals"];
+/** Of those, the pages that compare with an earlier period; Goals has no comparison yet (issues.md). */
+const COMPARE_PAGES = ["/", "/events", "/reports"];
 
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
@@ -93,7 +92,7 @@ export function TopBar({
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {RANGE_PAGES.includes(pathname) && (
           <div className="flex items-center gap-2">
-            <ComparePicker className={pillClass} />
+            {COMPARE_PAGES.includes(pathname) && <ComparePicker className={pillClass} />}
             <RangePicker className={pillClass} />
           </div>
         )}

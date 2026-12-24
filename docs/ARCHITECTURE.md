@@ -283,7 +283,7 @@ The prototype's stat cards must match the metric definitions in section 6:
 | Total Visitors | **Visitors** (sum of daily unique visitors; tooltip links to the glossary) | Unchanged |
 | Unique Visitors | **Average daily visitors** | Unchanged |
 | Pageviews | Pageviews | Unchanged |
-| Conversions | **Custom events** (count) | Conversions, once goals exist; Visits and Bounce rate added |
+| Conversions | **Custom events** (count) | **Conversions** of all goals together once the site has goals, without a change or sparkline; Visits and Bounce rate added |
 
 ### 4.4 Page-to-API-to-phase map
 
@@ -294,7 +294,7 @@ The prototype's stat cards must match the metric definitions in section 6:
 | Settings → General | `me`, account deletion | 1 | Security section links to the identity provider's account page |
 | Settings → Privacy | `sites/{id}/privacy` | 1 (read-only defaults), 4 (full) | Exclusions, location precision, DNT/GPC |
 | Reports | `stats/*` with filters and dimensions | 2 (tabs 1–4), 4 (Custom) | Report builder, scheduling |
-| Goals | `goals` CRUD, `stats/conversions`, `funnels` | 2 | Funnel builder page |
+| Goals | `goals` CRUD, `stats/conversions`, `funnels` | 2 | Funnel builder page; conversions over time and compared with another period |
 | Events | `stats` by event name and property | 1 (counts), 3 (full) | Environment switcher |
 | Event Explorer | `events` query, `events/stream` (SSE), `diagnostics` | 3 | "Rejected" tab, enrichment details, schema link |
 | API & SDKs | `api-keys`, snippets per site and environment | 1 (snippet), 3 (keys) | API key management, CLI docs, playground link |

@@ -70,13 +70,36 @@ test("shows the sample data notice only on the tabs that still use sample data",
   await page.goto("/reports");
   await expect(page.getByRole("note")).toContainText(t("sample.noticeTitle"));
 
-  for (const tab of ["reportsPage.tabAcquisition", "reportsPage.tabEngagement", "reportsPage.tabLocations"] as const) {
+  for (const tab of [
+    "reportsPage.tabAcquisition",
+    "reportsPage.tabEngagement",
+    "reportsPage.tabLocations",
+    "reportsPage.tabConversions",
+  ] as const) {
     await page.getByRole("tab", { name: t(tab) }).click();
     await expect(page.getByRole("note")).toHaveCount(0);
   }
+});
 
+test("shows the conversions and conversion rate of each goal on the Conversions tab", async ({ page }) => {
+  await page.goto("/reports");
   await page.getByRole("tab", { name: t("reportsPage.tabConversions") }).click();
-  await expect(page.getByRole("note")).toContainText(t("sample.noticeTitle"));
+
+  // The contract's example conversions (contracts/openapi.yaml, StatsConversions).
+  const pricing = page.getByRole("listitem").filter({ hasText: "Saw pricing" });
+  await expect(pricing).toContainText(t("goals.target.pageview", { path: "/pricing*" }));
+  await expect(pricing).toContainText("6,420");
+  await expect(pricing).toContainText("13.2%");
+  await expect(page.getByRole("listitem").filter({ hasText: "Signup" })).toContainText("2.1%");
+  await expect(page.getByRole("button", { name: t("glossary.about", { metric: t("reportsPage.tabConversions") }) }))
+    .toBeVisible();
+
+  const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+
+  await page.getByRole("link", { name: t("common.viewAll") }).click();
+  await expect(page).toHaveURL(/\/goals/);
+  await expect(page.getByRole("heading", { name: t("goalsPage.title"), level: 1 })).toBeVisible();
 });
 
 test("changes the range from the top bar", async ({ page }) => {
