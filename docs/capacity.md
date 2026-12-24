@@ -53,7 +53,7 @@ Every accepted event was stored (16,889 accepted, 16,889 in ClickHouse). The med
   - The pool has Hikari's default of 10 connections. 10 connections ÷ 0.19 s ≈ 53 requests per second, which is the measured cap.
   - The requests beyond that wait in the ingestion bulkhead (64 at a time) and are then answered `503` with `Retry-After`, as designed. The tracker retries them, so a short peak loses nothing, but a sustained one does.
   - At 800 requests per second, Caddy also starts answering `502`.
-- **53 events per second is about 4.6 million a day:** enough for the first customers, not for a large site's peak. Raising the pool to the bulkhead's size is the obvious next step (issues.md, entry 44). It moves the limit to ClickHouse's insert rate and the CPUs, which this run did not reach.
+- **53 events per second is about 4.6 million a day:** enough for the first customers, not for a large site's peak. Raising the pool to the bulkhead's size was the obvious next step; the pool now has 80 connections (`openmetrics.clickhouse.max-pool-size`), see the run below.
 - **Dashboard queries are not the bottleneck at this size.** Ten views per second (80 stats requests per second) of a site with 100,000 events a day all answered, with a view median of about 0.3–0.5 s. ClickHouse used up to two cores. The p95 of 2–3 s comes from the breakdowns of the whole range, which read raw events:
   - no daily rollup had been built in the fresh stack (`DailyRollup` builds closed days hourly);
   - the breakdowns always read raw events (issues.md, entry 26).
@@ -63,5 +63,40 @@ Every accepted event was stored (16,889 accepted, 16,889 in ClickHouse). The med
   - staging, where the rate limits (50 requests per 10 s per client address) make a test from one machine measure the limits;
   - sustained load over hours (merges, disk);
   - ingestion and dashboard load at the same time.
+
+### After sizing the ClickHouse pool, 24 December 2026
+
+Load test run [51519075850](https://github.com/Ndacyayisenga-droid/OpenMetrics/actions/runs/51519075850): the same runner, inputs and history as the baseline, `main` at `a0da471`, with the ClickHouse pool at 80 connections instead of 10.
+
+**Ingestion**
+
+| Target req/s | Achieved req/s | Median | p95 | p99 | Not accepted | Accepted per second | Busiest containers (CPU; 100 % = one core) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | 25 | 115 ms | 220 ms | 224 ms | 0 % | 25 | ClickHouse 47 %, backend 13 %, Caddy 4 % |
+| 50 | 50 | 121 ms | 220 ms | 228 ms | 0 % | 50 | ClickHouse 50 %, backend 20 %, Caddy 3 % |
+| 100 | 100 | 128 ms | 220 ms | 228 ms | 0 % | 100 | ClickHouse 41 %, backend 27 %, Caddy 6 % |
+| 200 | 199 | 144 ms | 231 ms | 247 ms | 0 % | 200 | ClickHouse 80 %, backend 34 %, Caddy 14 % |
+| 400 | 399 | 156 ms | 262 ms | 291 ms | 37.1 % (`503`) | 251 | ClickHouse 66 %, backend 41 %, Caddy 31 % |
+| 800 | 798 | 51 ms | 773 ms | 1,122 ms | 69.3 % (`503`) | 245 | ClickHouse 59 %, backend 52 %, Caddy 52 % |
+
+Every accepted event was stored (52,295 accepted, 52,295 in ClickHouse). At 800 requests per second k6 could not start 102 of the 48,000 requests; Caddy answered no `502`. The backend raised the `tracking_unavailable` alert during the overload steps, as it should (docs/operations.md).
+
+**Dashboard views** (eight stats requests each, 30-day range)
+
+| Target views/s | Achieved views/s | View median | View p95 | Request p95 | Failed views | Busiest containers |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0.99 | 69 ms | 3,904 ms | 3,140 ms | 0 % | ClickHouse 201 %, backend 6 % |
+| 2 | 2.00 | 23 ms | 1,644 ms | 541 ms | 0 % | ClickHouse 83 %, backend 6 % |
+| 5 | 4.97 | 68 ms | 1,359 ms | 463 ms | 0 % | ClickHouse 180 %, backend 6 % |
+| 10 | 9.98 | 75 ms | 1,273 ms | 485 ms | 0 % | ClickHouse 131 %, backend 13 % |
+
+**What changed**
+
+- **Ingestion now takes about 250 events per second, nearly five times the baseline:** about 21 million a day. Up to 200 requests per second every request was accepted, with a p95 of 220–231 ms.
+- **The cap is now the ingestion bulkhead, by design.**
+  - 64 requests are let in at a time (`openmetrics.ingest.max-concurrent-requests`), each holding a connection for its insert: 64 ÷ about 0.25 s ≈ 256 per second, the measured cap.
+  - The requests beyond that are answered `503` with `Retry-After` at once.
+  - No container used more than one core, so the bulkhead and the pool can be raised together if the targets of section 17 need more (issues.md, entry 44).
+- **The dashboard is not slowed by the larger pool.** Medians are lower than in the baseline and the p95 is similar. The first step's p95 of 3.9 s is the cold start: ClickHouse filled its caches while the views ran.
 
 The limits and targets that follow from this are set at the end of Phase 1 ([ARCHITECTURE.md](ARCHITECTURE.md) section 17).
