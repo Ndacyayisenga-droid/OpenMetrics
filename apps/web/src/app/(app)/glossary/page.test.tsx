@@ -34,6 +34,9 @@ describe("Metric glossary page", () => {
       "Known limitations",
     ]);
     expect(screen.getByRole("rowheader", { name: "One person using two browsers or devices counts as two." })).toBeInTheDocument();
-    expect(screen.getAllByRole("row")).toHaveLength(5);
+    expect(
+      screen.getByRole("rowheader", { name: "A visit across midnight splits in two if the service restarted just before or after midnight." }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(6);
   });
 });

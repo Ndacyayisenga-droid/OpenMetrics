@@ -110,7 +110,12 @@ class EventEnricherTests {
     }
 
     private static long visitorId(final ResolvedTrackingKey site, final Instant received) {
-        return ENRICHER.enrich(site, InetAddress.ofLiteral("81.2.69.142"), FIREFOX,
+        return visitorId(ENRICHER, site, received);
+    }
+
+    private static long visitorId(final EventEnricher enricher, final ResolvedTrackingKey site,
+            final Instant received) {
+        return enricher.enrich(site, InetAddress.ofLiteral("81.2.69.142"), FIREFOX,
                 List.of(event("pageview", "https://shop.example.com/", null, received))).getFirst().visitorId();
     }
 
@@ -121,7 +126,8 @@ class EventEnricherTests {
         Asia/Kolkata     | 2026-12-16T18:30:00Z | 2026-12-17T18:29:59Z | 2026-12-17T18:30:00Z
         Europe/Berlin    | 2026-03-29T00:00:00Z | 2026-03-29T21:59:59Z | 2026-03-29T22:00:00Z
         """)
-    void shouldChangeTheVisitorIdAtMidnightInTheSiteTimezone(final String timezone, final Instant startOfDay,
+    void shouldChangeTheVisitorIdAtMidnightInTheSiteTimezoneUnlessTheVisitGoesOn(final String timezone,
+            final Instant startOfDay,
             final Instant endOfDay, final Instant nextDay) {
         // GIVEN
         final ResolvedTrackingKey site = site(timezone);
@@ -131,7 +137,11 @@ class EventEnricherTests {
 
         // THEN
         assertThat(visitorId(site, endOfDay)).as("the same local day").isEqualTo(first);
-        assertThat(visitorId(site, nextDay)).as("the next local day").isNotEqualTo(first);
+        final EventEnricher restarted = new EventEnricher(UserAgentsTests.USER_AGENTS, COUNTRIES,
+                VisitorIdsTests.visitorIds());
+        assertThat(visitorId(restarted, site, nextDay)).as("the next local day").isNotEqualTo(first);
+        assertThat(visitorId(site, nextDay)).as("the next local day, a second after the last event: carried over")
+                .isEqualTo(first);
     }
 
     @Test

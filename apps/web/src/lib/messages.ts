@@ -168,7 +168,7 @@ export const messages = {
     "Each event has an event_id. If an event is sent again (for example after a retry), it still counts once.",
   "glossary.identification.title": "How visitors are recognised",
   "glossary.identification.text":
-    "Open Metrics does not use cookies or any other stored identifier. A visitor is recognised by a hash of the IP address and the browser’s user agent, with a secret salt that changes every day. The IP address and user agent are only used in memory to compute the hash and are never stored. Each salt is deleted after two days, so the same person cannot be followed from one day to the next.",
+    "Open Metrics does not use cookies or any other stored identifier. A visitor is recognised by a hash of the IP address and the browser’s user agent, with a secret salt that changes every day. The IP address and user agent are only used in memory to compute the hash and are never stored. Each salt is deleted within about an hour after its day ends, so the same person cannot be followed from one day to the next.",
   "glossary.definitions.title": "Definitions",
   "glossary.shownOn": "Shown on",
   "glossary.pageviews.term": "Pageviews",
@@ -221,6 +221,9 @@ export const messages = {
   "glossary.limitation.devices.effect": "One person using two browsers or devices counts as two.",
   "glossary.limitation.devices.direction": "Over-count",
   "glossary.limitation.devices.cause": "No cross-device identification, by design.",
+  "glossary.limitation.midnightRestart.effect": "A visit across midnight splits in two if the service restarted just before or after midnight.",
+  "glossary.limitation.midnightRestart.direction": "Over-count of visits, rare",
+  "glossary.limitation.midnightRestart.cause": "The midnight carry-over is kept in memory only.",
   "glossary.limitations.events": "Pageviews and Custom events are not affected. They count events, not people.",
 
   "eventsPage.title": "Events",

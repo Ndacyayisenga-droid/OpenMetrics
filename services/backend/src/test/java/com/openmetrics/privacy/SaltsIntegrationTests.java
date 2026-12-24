@@ -184,7 +184,7 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
-    void shouldKeepOnlyTheCurrentAndPreviousLocalDateOfEachSite() {
+    void shouldKeepOnlyTheCurrentLocalDateOfEachSiteAndThePreviousOneDuringTheCarryOverWindow() {
         // GIVEN: salts from the 10th to the 19th for sites around the world
         final UUID utc = site("UTC");
         final UUID berlin = site("Europe/Berlin");
@@ -198,13 +198,29 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
         // WHEN
         final int deleted = new SaltCleanup(jdbc, jobs, CLOCK).deleteExpired();
 
-        // THEN: 23:30 UTC on the 17th is the 17th in UTC, New York and Pago Pago, the 18th in Berlin and Kiritimati
-        assertThat(storedDates(utc)).as("UTC").startsWith(LocalDate.of(2026, 12, 16));
-        assertThat(storedDates(newYork)).as("New York").startsWith(LocalDate.of(2026, 12, 16));
-        assertThat(storedDates(pagoPago)).as("Pago Pago").startsWith(LocalDate.of(2026, 12, 16));
+        // THEN: 23:30 UTC on the 17th is the 17th in UTC, New York and Pago Pago; 00:30 on the 18th in Berlin, within
+        // the carry-over window and its margin; 13:30 on the 18th in Kiritimati
+        assertThat(storedDates(utc)).as("UTC").startsWith(LocalDate.of(2026, 12, 17));
+        assertThat(storedDates(newYork)).as("New York").startsWith(LocalDate.of(2026, 12, 17));
+        assertThat(storedDates(pagoPago)).as("Pago Pago").startsWith(LocalDate.of(2026, 12, 17));
         assertThat(storedDates(berlin)).as("Berlin").startsWith(LocalDate.of(2026, 12, 17));
-        assertThat(storedDates(kiritimati)).as("Kiritimati").startsWith(LocalDate.of(2026, 12, 17));
-        assertThat(deleted).as("deleted, with leftovers of other tests").isGreaterThanOrEqualTo(3 * 6 + 2 * 7);
+        assertThat(storedDates(kiritimati)).as("Kiritimati").startsWith(LocalDate.of(2026, 12, 18));
+        assertThat(deleted).as("deleted, with leftovers of other tests").isGreaterThanOrEqualTo(4 * 7 + 8);
+    }
+
+    @Test
+    void shouldDeleteThePreviousDatesSaltOnceTheWindowAndItsMarginHavePassed() {
+        // GIVEN: Berlin is UTC+1 in December; the window and its margin end at 00:45 local, 23:45 UTC
+        final UUID site = site("Europe/Berlin");
+        storeSalts(site, LocalDate.of(2026, 12, 17), LocalDate.of(2026, 12, 18));
+        final Instant endOfMargin = Instant.parse("2026-12-17T23:45:00Z");
+
+        // WHEN / THEN
+        new SaltCleanup(jdbc, jobs, Clock.fixed(endOfMargin.minusSeconds(1), ZoneOffset.UTC)).deleteExpired();
+        assertThat(storedDates(site)).as("00:44:59").containsExactly(LocalDate.of(2026, 12, 17),
+                LocalDate.of(2026, 12, 18));
+        new SaltCleanup(jdbc, jobs, Clock.fixed(endOfMargin, ZoneOffset.UTC)).deleteExpired();
+        assertThat(storedDates(site)).as("00:45").containsExactly(LocalDate.of(2026, 12, 18));
     }
 
     @Test
@@ -231,6 +247,6 @@ class SaltsIntegrationTests extends AbstractIntegrationTest {
         new SaltCleanup(jdbc, jobs, CLOCK).deleteExpired();
 
         // THEN
-        assertThat(storedDates(site)).containsExactly(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 17));
+        assertThat(storedDates(site)).containsExactly(LocalDate.of(2026, 12, 17));
     }
 }

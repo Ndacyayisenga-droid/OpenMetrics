@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * browser, operating system, device and bot flag from the user agent ({@link UserAgents}), the country from the
  * client address ({@link Countries}), hostname, path and UTM parameters from the page URL and host and path from the
  * referrer ({@link PageUrls}), the channel ({@link Channels}), the local date in the site's timezone and the visitor
- * hash of that date ({@link VisitorIds}).
+ * hash of that date, or of the previous date for a visit that goes on past midnight ({@link VisitorIds}).
  *
  * <p>The client address and the user agent are the same for every event of a request, so they are looked up once.
  * Neither is part of the result: only what is derived from them.
@@ -61,7 +61,7 @@ class EventEnricher {
         return events.stream().map(event -> {
             final LocalDate localDate = LocalDate.ofInstant(event.receivedAt(), zone);
             final long visitorId = visitors.computeIfAbsent(localDate,
-                    date -> visitorIds.of(site.siteId(), date, client, userAgent));
+                    date -> visitorIds.of(site.siteId(), zone, event.receivedAt(), client, userAgent));
             final PageUrls.Page page = PageUrls.page(event.url());
             final PageUrls.Referrer referrer = PageUrls.referrer(event.referrer());
             // Browser events: the receive time is the event time (tracking protocol, timestamp).

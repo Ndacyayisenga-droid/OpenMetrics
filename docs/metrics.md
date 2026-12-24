@@ -19,7 +19,7 @@ Open Metrics does not use cookies or any other stored identifier. A visitor is r
 visitor_id = HMAC-SHA256(salt[site, local date], IP address ‖ user agent), truncated to 64 bits
 ```
 
-The IP address and user agent are only used in memory to compute the hash. They are never stored. Each salt is deleted after two days, so the same person cannot be followed from one day to the next. Section 6.1 of ARCHITECTURE.md has the details.
+The IP address and user agent are only used in memory to compute the hash. They are never stored. Each salt is deleted within about an hour after its day ends, so the same person cannot be followed from one day to the next. The one exception is a visit that goes on across midnight: a visitor active in the last 30 minutes of a day who comes back within 30 minutes keeps the previous day's hash until the visit ends, so that the visit does not split at midnight. Sections 6.1 and 6.3 of ARCHITECTURE.md have the details.
 
 ## Definitions
 
@@ -50,6 +50,7 @@ Visitor counts are estimates. These effects are known and accepted:
 | Several people behind one IP with the same browser version count as one. | Under-count | Shared networks such as offices, schools and carrier NAT. |
 | One person whose IP changes during the day counts as two. | Over-count | Mobile networks, switching VPNs on or off. |
 | One person using two browsers or devices counts as two. | Over-count | No cross-device identification, by design. |
+| A visit across midnight splits in two if the service restarted just before or after midnight. | Over-count of visits, rare | The midnight carry-over is kept in memory only. |
 
 Pageviews and Custom events are not affected. They count events, not people.
 

@@ -527,7 +527,7 @@ Details of the protocol, guarantees and limits are in section 7.
 `visitor_id = HMAC-SHA256(salt[site_id, local_date], ip ‖ user_agent)`, truncated to 64 bits.
 
 - `local_date` is the calendar date in the **site's timezone** at the moment the event is received. It is stored on every event.
-- Each site gets a new random salt for each local date. Salts are stored in PostgreSQL (so all instances and restarts use the same value), kept for the current and previous local date only, then deleted.
+- Each site gets a new random salt for each local date. Salts are stored in PostgreSQL (so all instances and restarts use the same value). A site keeps the salt of its current local date; the previous date's salt is kept only for the midnight carry-over window plus a 15-minute margin (section 6.3), then deleted.
 - The IP address and user agent are used in memory only, never stored together with or instead of the hash.
 
 **Known limitations, documented in the glossary:**
@@ -543,7 +543,7 @@ Details of the protocol, guarantees and limits are in section 7.
 
 | Option | Accuracy over ranges | Privacy impact | Status |
 | --- | --- | --- | --- |
-| Daily salt, server-side hash (recommended default) | Exact (within the limitations above) per day; no true multi-day uniques | Events can be linked within one day only; salts deleted after two days | **Phase 1 default** |
+| Daily salt, server-side hash (recommended default) | Exact (within the limitations above) per day; no true multi-day uniques | Events can be linked within one day only (and across midnight while a visit goes on, section 6.3); each salt is deleted within about an hour after its day ends | **Phase 1 default** |
 | Longer salt window (e.g. 7 or 30 days), opt-in per site | True uniques within the window | Events linkable for longer; the hash is personal data for longer | Possible later site option, **only after legal assessment** |
 | Device storage (cookie or localStorage identifier) | Good across days on one device | Storing or reading information on the device may require consent in some jurisdictions | Not planned |
 | Probabilistic estimation of multi-day uniques from daily data | Approximate, with an error that is hard to explain to customers | None extra | Not planned; would need research and validation |
@@ -551,9 +551,9 @@ Details of the protocol, guarantees and limits are in section 7.
 ### 6.3 Sessions (Phase 2)
 
 - A **session** (shown as a "visit") is a sequence of events with the same `visitor_id` where no gap exceeds **30 minutes**.
-- **Midnight boundary:** at local midnight the salt changes, so the same person gets a new `visitor_id`. For the first 30 minutes of a new local day, ingest also computes the hash with the previous day's salt. If that hash had an event in the last 30 minutes (kept in an in-memory map of recently active visitors), the event keeps the previous day's `visitor_id` and session. The previous day's salt is deleted after that 30-minute window plus a safety margin.
+- **Midnight boundary:** at local midnight the salt changes, so the same person gets a new `visitor_id`. For the first 30 minutes of a new local day, ingest also computes the hash with the previous day's salt. If that hash had an event in the last 30 minutes (kept in an in-memory map of recently active visitors), the event keeps the previous day's `visitor_id` and session. A visitor who was carried over keeps the previous day's `visitor_id` for as long as the visit goes on (no gap over 30 minutes), also after the window, through an in-memory map from the new day's hash to the old one; so the previous day's salt is not needed after the window and is deleted once the window plus a 15-minute margin have passed (the salt cleanup job runs every 15 minutes).
 - **Counting rule:** a session belongs to the local date on which it **started**. A visitor active on both sides of midnight is counted as a visitor on both days, which is correct.
-- **Restart limitation:** after a restart during the first 30 minutes of a day, the in-memory map is empty and some sessions may split. With multiple ingest instances, the map must be shared (Valkey, Phase 6) or traffic must be routed by site. This is documented and measured.
+- **Restart limitation:** after a restart close to midnight, the in-memory maps are empty and the sessions of visitors active across midnight split there, as they would without carry-over. The maps hold at most 200,000 visitors each; under more traffic the oldest are dropped, with the same effect. With multiple ingest instances, the map must be shared (Valkey, Phase 6) or traffic must be routed by site. This is documented and measured.
 - **Session storage:** sessions are computed from raw events by a scheduled job (and for the current day at query time), not by stateful logic in ingest. Ingest only assigns `visitor_id`; `session_id` is derived.
 - **Timezone changes:** a new timezone applies from the change onward. Past events keep their stored `local_date`, so historical daily numbers do not change. The day of the change may be shorter or longer than 24 hours. The settings page warns about this.
 - **Daylight-saving transitions:** all timestamps are stored in UTC. Local days of 23 or 25 hours are handled by the timezone database. Hourly charts show the repeated or missing hour explicitly.
@@ -835,7 +835,7 @@ Every deletion goes through a **deletion request** (from Phase 1 for site and ac
 
 ### 9.3 Salts and historical visitor hashes
 
-Deleting daily salts means **nobody, including us, can recompute a stored `visitor_id` from an IP address and user agent** after two days. Historical hashes still link a visitor's events **within the same day**, which is what the daily metrics need. Whether the stored data counts as anonymous or pseudonymous under data protection law is a legal question; Open Metrics does not claim either (section 15.4). A possible further step is replacing `visitor_id` with null in raw events older than N days, once their rollups and sessions are built. This removes even within-day linkability for old data, at the cost of not being able to recompute visitor metrics for new filters on old data. Section 21 lists it as an open question.
+Deleting daily salts means **nobody, including us, can recompute a stored `visitor_id` from an IP address and user agent** once its day has ended: the salt of the previous day is deleted about 45–60 minutes after local midnight, and leaves the memory of the ingest instances within an hour after its last use. Historical hashes still link a visitor's events **within the same day** (and, for a visit that goes on across midnight, until it ends: section 6.3), which is what the daily and session metrics need. Whether the stored data counts as anonymous or pseudonymous under data protection law is a legal question; Open Metrics does not claim either (section 15.4). A possible further step is replacing `visitor_id` with null in raw events older than N days, once their rollups and sessions are built. This removes even within-day linkability for old data, at the cost of not being able to recompute visitor metrics for new filters on old data. Section 21 lists it as an open question.
 
 ### 9.4 Backups
 

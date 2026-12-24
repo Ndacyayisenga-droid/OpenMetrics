@@ -24,7 +24,7 @@ export type GlossaryId = (typeof GLOSSARY_IDS)[number];
 export const GROUND_RULES = ["site", "range", "bots", "duplicates"] as const;
 
 /** The known limitations of visitor counts, in the order of the docs' table. */
-export const LIMITATIONS = ["days", "sharedIp", "changingIp", "devices"] as const;
+export const LIMITATIONS = ["days", "sharedIp", "changingIp", "devices", "midnightRestart"] as const;
 
 export const GLOSSARY_PATH = "/glossary";
 

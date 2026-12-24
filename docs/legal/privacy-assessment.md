@@ -17,7 +17,8 @@ A web analytics service. A website owner (our customer) adds a small script to t
 3. **The reverse proxy (Caddy)** forwards the request. Its access log keeps method, host, path, status, size and duration. It does not keep the client address or any request header.
 4. **The backend**, in memory only:
    - looks up the **country** for the IP address in a local database (DB-IP Country Lite). Region and city are not looked up.
-   - computes the **visitor ID**: `HMAC-SHA256(salt, IP address ‖ User-Agent)`, truncated to 64 bits. The salt is random, one per site per calendar day in the site's timezone. It is kept in PostgreSQL for the current and the previous day only, then deleted. After that, nobody, including us, can recompute a visitor ID from an IP address and user agent.
+   - computes the **visitor ID**: `HMAC-SHA256(salt, IP address ‖ User-Agent)`, truncated to 64 bits. The salt is random, one per site per calendar day in the site's timezone. It is kept in PostgreSQL for the current day; the previous day's salt is deleted about 45–60 minutes after midnight. After that, nobody, including us, can recompute a visitor ID from an IP address and user agent.
+   - **midnight carry-over** (from Phase 2, [ARCHITECTURE.md](../ARCHITECTURE.md) section 6.3): so that a visit does not split at midnight, during the first 30 minutes of a day the visitor ID is also computed with the previous day's salt; if that ID had an event in the last 30 minutes, the event keeps it, and so does the rest of that visit (until a gap of more than 30 minutes). This links a visitor's events across midnight for one continuing visit. The information needed for it is kept in memory only.
    - parses the **user agent** into browser, browser version, operating system, OS version and device type, and flags known bots.
    - applies **rate limits** per IP address, kept in memory for 10 seconds.
    - **discards** the IP address and the raw user agent. Neither is written to the database, the logs or the error reports. Automated tests check this: tracking requests with known addresses, then a search of every ClickHouse table and query log, a PostgreSQL dump, the database servers' logs and the application logs (`PrivacyIntegrationTests`), and of the error reports (`ErrorTrackingIntegrationTests`).
@@ -97,7 +98,7 @@ Changes made while preparing this assessment, because texts contradicted the met
 
 ## 7. Questions for counsel
 
-1. Is the stored daily visitor ID personal data (pseudonymous) for us as processor, and for the customer as controller? Does that change once the salt is deleted after two days?
+1. Is the stored daily visitor ID personal data (pseudonymous) for us as processor, and for the customer as controller? Does that change once the salt is deleted, about an hour after its day ends? Does the midnight carry-over (section 2, step 4) change the answer?
 2. In the main target markets (to be confirmed by the owner when briefing counsel; for example Germany and the rest of the EU), does using Open Metrics as described require the visitor's consent? Consider:
    - Article 5(3) ePrivacy and its national implementations (for example § 25 TDDDG in Germany): no information is stored on or read from the device beyond what every HTTP request sends;
    - the legal basis under the GDPR (legitimate interest of the site owner, Article 6(1)(f)).
