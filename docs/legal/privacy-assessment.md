@@ -88,9 +88,10 @@ Changes made while preparing this assessment, because texts contradicted the met
 
 | Purpose | Provider | Status |
 | --- | --- | --- |
-| Server | An EU hosting provider (for example Hetzner, Germany) | Not provisioned yet |
+| Server | The server that runs Coolify and staging; later its own EU VM (docs/production-coolify.md) | In use for production since 24 December 2026; the hosting provider and its location are to be confirmed by the owner |
 | Script delivery (CDN) | A pull CDN with logging off or IP anonymization | Not chosen yet |
-| Sign-in for dashboard users | Zitadel (managed instance) | Not set up for production yet |
+| Sign-in for dashboard users | Zitadel, self-hosted on the production server (a managed instance later) | In use |
+| Emails to dashboard users (verification codes, password resets) | Brevo (Sendinblue SAS, France): receives the user's email address and the email | In use; open and click tracking off; data processing agreement to be accepted by the owner |
 | Error tracking | Sentry (EU) or self-hosted GlitchTip | Not chosen yet |
 | Backups | S3-compatible object storage in another EU location | Not chosen yet |
 

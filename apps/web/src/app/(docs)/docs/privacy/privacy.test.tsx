@@ -29,6 +29,13 @@ describe("Privacy page", () => {
     ]);
   });
 
+  it("names the provider that sends the sign-in emails", () => {
+    const text = textOf(render(<PrivacyPage />).container);
+
+    expect(text).toContain("are sent through Brevo (Sendinblue SAS, France), which receives your email address");
+    expect(text).toContain("Open and click tracking is off for these emails.");
+  });
+
   it("makes no compliance or anonymity claim outside the section that disclaims them", () => {
     const { container } = render(<PrivacyPage />);
     const disclaimer = container.querySelector<HTMLElement>("#your-responsibility")!.nextElementSibling as HTMLElement;
