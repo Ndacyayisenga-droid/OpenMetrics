@@ -17,14 +17,15 @@ describe("Privacy page", () => {
     expect(text).toContain("deleted within about an hour after the day ends");
     expect(text).toContain("keeps that day's hash until the visit ends");
     expect(text).toContain("Event data is kept for 24 months, then deleted.");
-    expect(text).toContain("Location is stored at country level only.");
+    expect(text).toContain("Location is stored at country level. Region and city are stored only when the server has a city-level database");
+    expect(text).toContain("A location is therefore never more precise than a city");
     expect(screen.getByText(/HMAC-SHA256\(salt\[website, local date\], IP address ‖ user agent\)/)).toBeInTheDocument();
     expect(screen.getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
       "IP address",
       "User agent",
       "Page address",
       "Referrer",
-      "Country",
+      "Country, region, city",
       "Visitor hash",
       "Event name, properties, revenue",
     ]);

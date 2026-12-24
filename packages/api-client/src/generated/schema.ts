@@ -426,12 +426,17 @@ export interface paths {
          *     | `term` | `utm_term` | The URL had none |
          *     | `content` | `utm_content` | The URL had none |
          *     | `country` | ISO 3166-1 alpha-2 code, for example `DE` | Unknown |
+         *     | `region` | English name of the region (state, province) and the country code, for example `Bavaria, DE` | Unknown, or the server has no city-level GeoIP database |
+         *     | `city` | English name of the city, its region and the country code, for example `Munich, Bavaria, DE` | Unknown, or the server has no city-level GeoIP database |
          *     | `device` | `desktop`, `mobile` or `tablet` | Unknown |
          *     | `browser` | Browser name, for example `Firefox` | Unknown |
          *     | `os` | Operating system name, for example `Android` | Unknown |
          *
          *     The pageview's own hostname is excluded from `referrer` and `source`, so internal
          *     navigation does not show up as a source.
+         *
+         *     Region and city come from the visitor's IP address and are approximate: often the
+         *     location of the network provider rather than the visitor (see the privacy documentation).
          */
         get: operations["getStatsBreakdown"];
         put?: never;
@@ -815,7 +820,7 @@ export interface components {
          * @description A dimension of the breakdown; the values are explained on `getStatsBreakdown`.
          * @enum {string}
          */
-        Dimension: "page" | "referrer" | "source" | "channel" | "medium" | "campaign" | "term" | "content" | "country" | "device" | "browser" | "os";
+        Dimension: "page" | "referrer" | "source" | "channel" | "medium" | "campaign" | "term" | "content" | "country" | "region" | "city" | "device" | "browser" | "os";
         /** @description The range the numbers are for, as resolved by the server. */
         ResolvedRange: {
             preset: components["schemas"]["RangePreset"];

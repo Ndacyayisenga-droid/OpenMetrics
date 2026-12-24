@@ -2,8 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { t } from "../src/lib/messages";
 
-// Reports → Acquisition against the mock API, whose breakdown rows (src/mocks/seeds.ts) are for the last 30 days and
-// scaled by visitors for other ranges.
+// Reports → Acquisition, Engagement and Locations against the mock API, whose breakdown rows (src/mocks/seeds.ts) are
+// for the last 30 days and scaled by visitors for other ranges.
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -47,11 +47,30 @@ test("shows visit metrics and the entry pages, exit pages and time on page on th
   await expect(page.getByRole("row", { name: /^\/about / }).getByRole("cell")).toHaveText(["421", "–"]);
 });
 
+test("shows countries, regions and cities with their precision on the Locations tab", async ({ page }) => {
+  await page.goto("/reports");
+  await page.getByRole("tab", { name: t("reportsPage.tabLocations") }).click();
+
+  await expect(page.getByRole("row", { name: /^United States/ }).getByRole("cell").nth(1)).toHaveText("3,240 (32.4%)");
+  await expect(page.getByText(t("locations.precision"))).toBeVisible();
+  await expect(page.getByRole("link", { name: t("countries.attribution") })).toBeVisible();
+  await expect(page.getByRole("button", { name: t("glossary.about", { metric: t("locations.title") }) })).toBeVisible();
+
+  const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+
+  await page.getByRole("tab", { name: t("locations.region") }).click();
+  await expect(page.getByRole("rowheader", { name: "California, United States" })).toBeVisible();
+  await page.getByRole("tab", { name: t("locations.city") }).click();
+  await expect(page.getByRole("rowheader", { name: "London, England, United Kingdom" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: t("locations.unknown") })).toBeVisible();
+});
+
 test("shows the sample data notice only on the tabs that still use sample data", async ({ page }) => {
   await page.goto("/reports");
   await expect(page.getByRole("note")).toContainText(t("sample.noticeTitle"));
 
-  for (const tab of ["reportsPage.tabAcquisition", "reportsPage.tabEngagement"] as const) {
+  for (const tab of ["reportsPage.tabAcquisition", "reportsPage.tabEngagement", "reportsPage.tabLocations"] as const) {
     await page.getByRole("tab", { name: t(tab) }).click();
     await expect(page.getByRole("note")).toHaveCount(0);
   }

@@ -64,7 +64,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
     "openmetrics.ingest.trusted-proxies=127.0.0.1,::1",
-    "openmetrics.ingest.geoip-database=src/test/resources/geoip/GeoIP2-Country-Test.mmdb",
+    "openmetrics.ingest.geoip-database=src/test/resources/geoip/OpenMetrics-City-Test.mmdb",
     // A timezone change reaches ingest when the cached tracking key expires.
     "openmetrics.ingest.key-cache-ttl=1s"})
 @Import({GoldenDatasetIntegrationTests.GoldenClock.class, RecentEventsOnTheClock.class})

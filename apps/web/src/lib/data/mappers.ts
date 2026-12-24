@@ -142,6 +142,23 @@ export function toCountryShares(breakdown: Schemas["StatsBreakdown"], top = 4): 
   return items;
 }
 
+/**
+ * A country, region or city of the stats API with its country spelled out: "DE" gives "Germany", "Bavaria, DE"
+ * gives "Bavaria, Germany" and "Munich, Bavaria, DE" gives "Munich, Bavaria, Germany".
+ */
+export function placeName(value: string): string {
+  const match = /^(?:(.*), )?([A-Z]{2})$/.exec(value);
+  if (!match) return value;
+  const [, place, code] = match;
+  const country = regionNames.of(code) ?? code;
+  return place ? `${place}, ${country}` : country;
+}
+
+/** The top `top` locations by visitors, as {@link toBreakdownShares}, with their countries spelled out. */
+export function toPlaceShares(breakdown: Schemas["StatsBreakdown"], top = 10): BreakdownShare[] {
+  return toBreakdownShares(breakdown, top).map((row) => ({ ...row, value: row.value === null ? null : placeName(row.value) }));
+}
+
 export function toPageShares(breakdown: Schemas["StatsBreakdown"], top = 5): PageShare[] {
   return shares(breakdown.rows, "pageviews")
     .filter(({ row }) => row.value !== null)

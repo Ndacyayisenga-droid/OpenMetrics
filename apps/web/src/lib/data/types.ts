@@ -80,6 +80,21 @@ export interface AcquisitionData {
   breakdowns: Record<AcquisitionDimension, BreakdownShare[]>;
 }
 
+/** The dimensions of Reports → Locations. */
+export const LOCATION_DIMENSIONS = ["country", "region", "city"] as const;
+
+export type LocationDimension = (typeof LOCATION_DIMENSIONS)[number];
+
+/**
+ * Reports → Locations: visitors by country, region and city. Values are place names with the country spelled out,
+ * for example "Bavaria, Germany"; null for an unknown location.
+ */
+export interface LocationData {
+  /** The resolved range; null without data (no site, or no stats API). */
+  range: DashboardRange | null;
+  breakdowns: Record<LocationDimension, BreakdownShare[]>;
+}
+
 /** The orders of the pages on Reports → Engagement. */
 export const PAGE_SORTS = ["entries", "exits", "pageviews"] as const;
 

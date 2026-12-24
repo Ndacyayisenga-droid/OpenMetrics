@@ -15,10 +15,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * Enriches the accepted events of a tracking request before they are written (docs/ARCHITECTURE.md, section 5.4):
- * browser, operating system, device and bot flag from the user agent ({@link UserAgents}), the country from the
- * client address ({@link Countries}), hostname, path and UTM parameters from the page URL and host and path from the
- * referrer ({@link PageUrls}), the channel ({@link Channels}), the local date in the site's timezone and the visitor
- * hash of that date, or of the previous date for a visit that goes on past midnight ({@link VisitorIds}).
+ * browser, operating system, device and bot flag from the user agent ({@link UserAgents}), the country, region and
+ * city from the client address ({@link Locations}), hostname, path and UTM parameters from the page URL and host and
+ * path from the referrer ({@link PageUrls}), the channel ({@link Channels}), the local date in the site's timezone
+ * and the visitor hash of that date, or of the previous date for a visit that goes on past midnight
+ * ({@link VisitorIds}).
  *
  * <p>The client address and the user agent are the same for every event of a request, so they are looked up once.
  * Neither is part of the result: only what is derived from them.
@@ -28,13 +29,13 @@ class EventEnricher {
 
     private final UserAgents userAgents;
 
-    private final Countries countries;
+    private final Locations locations;
 
     private final VisitorIds visitorIds;
 
-    EventEnricher(final UserAgents userAgents, final Countries countries, final VisitorIds visitorIds) {
+    EventEnricher(final UserAgents userAgents, final Locations locations, final VisitorIds visitorIds) {
         this.userAgents = Objects.requireNonNull(userAgents, "userAgents must not be null");
-        this.countries = Objects.requireNonNull(countries, "countries must not be null");
+        this.locations = Objects.requireNonNull(locations, "locations must not be null");
         this.visitorIds = Objects.requireNonNull(visitorIds, "visitorIds must not be null");
     }
 
@@ -54,7 +55,7 @@ class EventEnricher {
         Objects.requireNonNull(client, "client must not be null");
         Objects.requireNonNull(events, "events must not be null");
         final UserAgents.Agent agent = userAgents.parse(userAgent);
-        final String country = countries.of(client);
+        final Locations.Location location = locations.of(client);
         final ZoneId zone = zone(site.timezone());
         // The events of a request share their receive time, so there is one local date and one hash per request.
         final Map<LocalDate, Long> visitors = new HashMap<>();
@@ -66,7 +67,7 @@ class EventEnricher {
             final PageUrls.Referrer referrer = PageUrls.referrer(event.referrer());
             // Browser events: the receive time is the event time (tracking protocol, timestamp).
             return new EnrichedEvent(event, localDate, event.receivedAt(), visitorId, page, referrer,
-                    Channels.classify(page.utm(), referrer.host(), site.hostnames()), country, agent);
+                    Channels.classify(page.utm(), referrer.host(), site.hostnames()), location, agent);
         }).toList();
     }
 

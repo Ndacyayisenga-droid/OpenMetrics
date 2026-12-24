@@ -60,7 +60,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
     "openmetrics.ingest.trusted-proxies=127.0.0.1,::1",
-    "openmetrics.ingest.geoip-database=src/test/resources/geoip/GeoIP2-Country-Test.mmdb"})
+    "openmetrics.ingest.geoip-database=src/test/resources/geoip/OpenMetrics-City-Test.mmdb"})
 @Import({GoldenDatasetIntegrationTests.GoldenClock.class, RecentEventsOnTheClock.class})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {

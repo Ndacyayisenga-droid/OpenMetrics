@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <li>No cookies, and nothing else stored on the visitor&apos;s device (no local storage, no fingerprinting script).</li>
         <li>IP addresses and user agents are used in memory and never stored.</li>
         <li>A visitor is recognised only within one day, through a hash with a salt that changes every day and is deleted within about an hour after the day ends.</li>
-        <li>Location is stored at country level only. Query strings are removed from addresses, except the five UTM campaign parameters.</li>
+        <li>Location is stored at country level. Region and city are stored only when the server has a city-level database, and are approximate. Query strings are removed from addresses, except the five UTM campaign parameters.</li>
         <li>Event data is kept for 24 months, then deleted.</li>
       </ul>
 
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
           <tbody>
             <tr>
               <th scope="row">IP address</th>
-              <td>Looking up the country (with a database on the server; the address is not sent anywhere), the visitor hash below, and rate limits against abuse.</td>
+              <td>Looking up the location (with a database on the server; the address is not sent anywhere), the visitor hash below, and rate limits against abuse.</td>
               <td>Only in memory while the request is handled; never stored or logged.</td>
             </tr>
             <tr>
@@ -76,9 +76,9 @@ export default function PrivacyPage() {
               <td>Domain and path: 24 months. Query string and fragment are removed.</td>
             </tr>
             <tr>
-              <th scope="row">Country</th>
-              <td>The countries report.</td>
-              <td>24 months. No region, city or coordinates.</td>
+              <th scope="row">Country, region, city</th>
+              <td>The countries card and Reports → Locations.</td>
+              <td>24 months. Region and city only with a city-level database (see below). Never coordinates, postal codes or street addresses.</td>
             </tr>
             <tr>
               <th scope="row">Visitor hash</th>
@@ -93,6 +93,19 @@ export default function PrivacyPage() {
           </tbody>
         </table>
       </WideTable>
+      <h3 id="location-precision">How precise the location is</h3>
+      <p>
+        The location comes from looking up the IP address in a GeoIP database (DB-IP) on the server, when the event is
+        received. Only the result is kept: the two-letter country code and, with a city-level database, the English names
+        of the region (state or province) and the city. The country is usually right. The region and city are often where
+        the visitor&apos;s internet provider routes its traffic, which can be a city tens or hundreds of kilometres away;
+        visitors on mobile networks, VPNs or company networks can appear in another region or country altogether. A
+        location is therefore never more precise than a city, and is not suited to locating a person.
+      </p>
+      <p>
+        With a country-level database, which is what the standard installation uses, region and city stay empty. Without a
+        country, region and city are left empty too.
+      </p>
       <p>
         Daily totals built from the events are kept for the same 24 months. The counts used for invoices (events per day and
         website) contain no data about visitors.

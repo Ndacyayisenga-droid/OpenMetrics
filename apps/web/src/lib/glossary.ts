@@ -25,6 +25,7 @@ export const GLOSSARY_IDS = [
   "entry-pages",
   "exit-pages",
   "time-on-page",
+  "locations",
 ] as const;
 
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];

@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 /** {@link EventEnricher}: the steps together, and the local date in the site's timezone. */
 class EventEnricherTests {
 
-    private static final Countries COUNTRIES = new Countries(CountriesTests.DATABASE);
+    private static final Locations COUNTRIES = new Locations(LocationsTests.DATABASE);
 
     private static final EventEnricher ENRICHER = new EventEnricher(UserAgentsTests.USER_AGENTS, COUNTRIES,
             VisitorIdsTests.visitorIds());
@@ -66,7 +66,7 @@ class EventEnricherTests {
         assertThat(pageview.referrer()).as("referrer")
                 .isEqualTo(new PageUrls.Referrer("mail.google.com", "/mail/u/0/"));
         assertThat(pageview.channel()).as("channel").isEqualTo("email");
-        assertThat(pageview.countryCode()).as("country").isEqualTo("GB");
+        assertThat(pageview.location().countryCode()).as("country").isEqualTo("GB");
         assertThat(pageview.agent()).as("agent")
                 .isEqualTo(new UserAgents.Agent("Firefox", "133", "Linux", "", "desktop", false));
         assertThat(pageview.timestamp()).as("timestamp").isEqualTo(received);
@@ -74,7 +74,7 @@ class EventEnricherTests {
         final EnrichedEvent signup = enriched.get(1);
         assertThat(signup.page()).as("custom event without url").isEqualTo(PageUrls.Page.NONE);
         assertThat(signup.channel()).as("channel without referrer").isEqualTo("direct");
-        assertThat(signup.countryCode()).as("country").isEqualTo("GB");
+        assertThat(signup.location().countryCode()).as("country").isEqualTo("GB");
     }
 
     @ParameterizedTest(name = "{0} in {1} -> {2}")
@@ -106,7 +106,7 @@ class EventEnricherTests {
 
         // THEN
         assertThat(enriched.getFirst().agent().bot()).as("bot").isTrue();
-        assertThat(enriched.getFirst().countryCode()).as("country").isEmpty();
+        assertThat(enriched.getFirst().location().countryCode()).as("country").isEmpty();
     }
 
     private static long visitorId(final ResolvedTrackingKey site, final Instant received) {

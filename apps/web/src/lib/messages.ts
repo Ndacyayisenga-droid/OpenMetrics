@@ -236,6 +236,10 @@ export const messages = {
   "glossary.time-on-page.definition":
     "Average time from a pageview to the next pageview of the same visit, over the pageviews of this page that have one, rounded to the second. The last pageview of a visit has no time on page and is left out, so a page that visits usually end on can show no time.",
   "glossary.time-on-page.shownOn": "Reports → Engagement",
+  "glossary.locations.term": "Countries, regions and cities",
+  "glossary.locations.definition":
+    "Pageviews and Visitors, as defined above, grouped by where the visitor’s IP address is, as looked up in a GeoIP database when the event is received, and sorted by count. A region is named with its country, and a city with its region and country, so that places of the same name stay apart. The location is approximate: the country is usually right, but the region and city are often where the visitor’s network provider is, not the visitor. Regions and cities are known only when the server has a city-level database. Without a country, region and city are unknown too.",
+  "glossary.locations.shownOn": "Dashboard countries card, Reports → Locations",
   "glossary.why.title": "Why “Visitors” and not “Unique visitors”",
   "glossary.why.text":
     "A visitor can only be recognised within a single day, because the salt changes every day. Counting “unique visitors” over a whole month would need a stable identifier, which is exactly what Open Metrics avoids. So Visitors adds up each day’s unique visitors. This is an honest number, and it is higher than a cookie-based “monthly unique visitors” figure for the same traffic.",
@@ -493,6 +497,15 @@ export const messages = {
   "acquisition.content": "Content",
   "acquisition.value": "Value",
   "acquisition.share": "Share of visitors",
+  "locations.title": "Locations",
+  "locations.country": "Countries",
+  "locations.region": "Regions",
+  "locations.city": "Cities",
+  "locations.unknown": "Unknown",
+  "locations.precision":
+    "Locations are looked up from the visitor’s IP address, which is never stored. They are approximate: a region or city is often where the visitor’s network provider is.",
+  "locations.noRegions":
+    "No regions or cities for this period. They need a city-level GeoIP database on the server; with a country database, only countries are shown.",
   "acquisition.direct": "Direct",
   "acquisition.none": "None",
   "acquisition.channel.paid": "Paid",
@@ -504,6 +517,7 @@ export const messages = {
   "reportsPage.tabOverview": "Overview",
   "reportsPage.tabAcquisition": "Acquisition",
   "reportsPage.tabEngagement": "Engagement",
+  "reportsPage.tabLocations": "Locations",
   "reportsPage.tabConversions": "Conversions",
   "reportsPage.tabCustom": "Custom",
   "reportsPage.avgDuration": "Avg. Visit Duration",

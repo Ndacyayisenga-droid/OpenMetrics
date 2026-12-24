@@ -8,6 +8,7 @@ import {
   emptyDashboard,
   emptyEngagement,
   emptyEvents,
+  emptyLocations,
   expectedPeriod,
   getAcquisitionData,
   getAcquisitionForRange,
@@ -17,6 +18,8 @@ import {
   getEngagementForRange,
   getEventsData,
   getEventsForRange,
+  getLocationData,
+  getLocationsForRange,
   getVisitorsNow,
 } from "@/lib/data/stats";
 import { getUsageSummary } from "@/lib/data/usage";
@@ -63,6 +66,7 @@ describe("the dashboard for the URL's range", () => {
     expect(await getEventsForRange(undefined, { range: "30d" })).toEqual(emptyEvents);
     expect(await getAcquisitionForRange(undefined, { range: "30d" })).toEqual(emptyAcquisition);
     expect(await getEngagementForRange(undefined, { range: "30d" })).toEqual(emptyEngagement);
+    expect(await getLocationsForRange(undefined, { range: "30d" })).toEqual(emptyLocations);
   });
 
   it("is null for a range the stats API refuses", async () => {
@@ -85,6 +89,7 @@ describe("the dashboard for the URL's range", () => {
     expect(await getEventsForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
     expect(await getAcquisitionForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
     expect(await getEngagementForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
+    expect(await getLocationsForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
   });
 
   it("still fails for other errors", async () => {
@@ -101,6 +106,7 @@ describe("the dashboard for the URL's range", () => {
     await expect(getEventsForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
     await expect(getAcquisitionForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
     await expect(getEngagementForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(getLocationsForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
   });
 });
 
@@ -266,6 +272,24 @@ describe("data functions on the mock source", () => {
     ]);
     expect(data.breakdowns.medium[0]).toMatchObject({ value: null, share: 89.4 });
     expect(data.breakdowns.campaign.map((row) => row.value)).toEqual([null, "december-launch", "weekly-digest", "brand-search"]);
+  });
+
+  it("load Reports → Locations: the top countries, regions and cities, with the countries spelled out", async () => {
+    const data = await getLocationData(siteId, { range: "7d" });
+
+    expect(data.range).toEqual({ from: "2026-12-25", to: "2026-12-31", timezone: "Europe/Berlin" });
+    expect(Object.keys(data.breakdowns)).toEqual(["country", "region", "city"]);
+    expect(data.breakdowns.country.slice(0, 2).map((row) => row.value)).toEqual(["United States", "Germany"]);
+    expect(data.breakdowns.region[0].value).toBe("California, United States");
+    expect(data.breakdowns.city.map((row) => row.value)).toEqual([
+      "Berlin, Berlin, Germany",
+      "San Francisco, California, United States",
+      "London, England, United Kingdom",
+      "New York, New York, United States",
+      null,
+      "Nairobi, Nairobi County, Kenya",
+      "Toronto, Ontario, Canada",
+    ]);
   });
 
   it("load Reports → Engagement: the visit metrics with their change, and the pages in each order", async () => {
@@ -454,6 +478,7 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
     expect(await getEventsData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEvents);
     expect(await getAcquisitionData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyAcquisition);
     expect(await getEngagementData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEngagement);
+    expect(await getLocationData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyLocations);
   });
 
   it("also treat a 404 without a reason code as a missing endpoint", async () => {

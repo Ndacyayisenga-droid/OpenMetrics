@@ -457,7 +457,7 @@ sequenceDiagram
     B->>I: POST /t/v1/events {tracking key, events[]}
     I->>K: Resolve key → site, environment, allowed hostnames
     I->>I: Size and protocol limits, rate limit, bot filter
-    I->>I: Enrich: UA, GeoIP (country), referrer, UTM, local_date
+    I->>I: Enrich: UA, GeoIP (country, region, city), referrer, UTM, local_date
     I->>I: visitor_id = HMAC(salt[site, local_date], ip ‖ ua); IP discarded
     I->>I: Recent event_id check (in-memory, short window)
     I->>C: EventWriter.write(batch) (async insert, wait for flush)
@@ -580,6 +580,7 @@ All definitions are for one site and environment over the selected range, using 
 | **Views per visit** | Pageviews in visits ÷ visits, to two decimal places | 2 |
 | **Entry / exit page** | First / last pageview of a visit; per page, the visits that started in the range with it as their entry / exit page | 2 |
 | **Time on page** | Average of (next pageview time − pageview time) within the same visit, over the pageviews that have a next pageview, rounded to the second; the last pageview of a visit is excluded and the rule is stated | 2 |
+| **Location breakdowns** | Pageviews and visitors (as defined above) grouped by country, region or city, looked up from the IP address at ingest (`ingest/Locations.java`). A region is shown as `region, CC` and a city as `city, region, CC` (or `city, CC` without a region), so that places of the same name stay apart; region and city need a city-level GeoIP database, and are unknown without a country. Approximate (docs/privacy page) | 2 |
 | **Conversions** | Visits (or visitors, chosen per goal) that completed the goal | 2 |
 | **Conversion rate** | Conversions ÷ visits (or visitors) | 2 |
 | **Revenue** | Section 8.5 | 2 |
@@ -727,7 +728,7 @@ Flyway migrations only. Changes follow the **expand → migrate → contract** p
 | `hostname`, `pathname` | `String` | Query strings removed except allow-listed UTM parameters |
 | `referrer_host`, `referrer_path`, `channel` | `String` / `LowCardinality(String)` | |
 | `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` | `String` | |
-| `country_code`, `region`, `city` | `LowCardinality(String)` / `String` | Region and city empty until Phase 2 |
+| `country_code`, `region`, `city` | `LowCardinality(String)` / `String` | Region and city (English names) only with a city-level GeoIP database, and only with a country (Phase 2) |
 | `browser`, `browser_version`, `os`, `os_version`, `device_type` | `LowCardinality(String)` | |
 | `props_string` | `Map(LowCardinality(String), String)` | Typed property maps; each flattened path goes into the map that matches its type |
 | `props_number` | `Map(LowCardinality(String), Float64)` | Integers within ±2^53 are exact; schemas (Phase 3) distinguish integer and decimal for validation and type generation |

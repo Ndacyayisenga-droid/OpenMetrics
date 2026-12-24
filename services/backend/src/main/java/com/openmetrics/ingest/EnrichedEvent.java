@@ -15,11 +15,11 @@ import java.util.Objects;
  * @param page the page URL's hostname, path and campaign parameters
  * @param referrer the referrer's host and path
  * @param channel how the visitor arrived ({@link Channels})
- * @param countryCode the ISO 3166-1 alpha-2 country of the client address
+ * @param location the country, region and city of the client address ({@link Locations})
  * @param agent the browser, operating system, device type and whether the client is a bot
  */
 record EnrichedEvent(ValidatedEvent event, LocalDate localDate, Instant timestamp, long visitorId,
-        PageUrls.Page page, PageUrls.Referrer referrer, String channel, String countryCode, UserAgents.Agent agent) {
+        PageUrls.Page page, PageUrls.Referrer referrer, String channel, Locations.Location location, UserAgents.Agent agent) {
 
     EnrichedEvent {
         Objects.requireNonNull(event, "event must not be null");
@@ -28,7 +28,7 @@ record EnrichedEvent(ValidatedEvent event, LocalDate localDate, Instant timestam
         Objects.requireNonNull(page, "page must not be null");
         Objects.requireNonNull(referrer, "referrer must not be null");
         Objects.requireNonNull(channel, "channel must not be null");
-        Objects.requireNonNull(countryCode, "countryCode must not be null");
+        Objects.requireNonNull(location, "location must not be null");
         Objects.requireNonNull(agent, "agent must not be null");
     }
 }

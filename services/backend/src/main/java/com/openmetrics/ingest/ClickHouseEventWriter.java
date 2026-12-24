@@ -21,12 +21,12 @@ class ClickHouseEventWriter implements EventWriter {
     static final String INSERT = """
             INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name, visitor_id,
                 hostname, pathname, referrer_host, referrer_path, channel,
-                utm_source, utm_medium, utm_campaign, utm_term, utm_content, country_code,
+                utm_source, utm_medium, utm_campaign, utm_term, utm_content, country_code, region, city,
                 browser, browser_version, os, os_version, device_type,
                 props_string, props_number, props_bool, props_array, props_null,
                 revenue_amount, revenue_currency, schema_version, validation_status, is_bot, ingest_version)
             SETTINGS async_insert = 1, wait_for_async_insert = 1
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
@@ -61,7 +61,8 @@ class ClickHouseEventWriter implements EventWriter {
             enriched.page().hostname(), enriched.page().pathname(), enriched.referrer().host(),
             enriched.referrer().path(), enriched.channel(),
             enriched.page().utm().source(), enriched.page().utm().medium(), enriched.page().utm().campaign(),
-            enriched.page().utm().term(), enriched.page().utm().content(), enriched.countryCode(),
+            enriched.page().utm().term(), enriched.page().utm().content(), enriched.location().countryCode(),
+            enriched.location().region(), enriched.location().city(),
             agent.browser(), agent.browserVersion(), agent.os(), agent.osVersion(), agent.deviceType(),
             properties.strings(), properties.numbers(), properties.booleans(), properties.arrays(), properties.nulls(),
             revenue == null ? null : revenue.amount(), revenue == null ? "" : revenue.currency(),

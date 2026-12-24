@@ -7,7 +7,7 @@ import { WorldMap } from "@/components/dashboard/WorldMap";
 import type { CountryShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
-const info = <MetricInfo ids={["breakdowns"]} label={t("countries.title")} />;
+const info = <MetricInfo ids={["locations"]} label={t("countries.title")} />;
 
 export function CountryCard({ items }: { items: readonly CountryShare[] }) {
   const shares = Object.fromEntries(

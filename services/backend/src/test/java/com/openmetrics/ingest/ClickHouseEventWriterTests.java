@@ -29,7 +29,7 @@ class ClickHouseEventWriterTests {
         assertThatThrownBy(() -> writer.write(
                 new EventSource(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "production", "UTC"),
                 List.of(new EnrichedEvent(event, LocalDate.now(), now, 1L, PageUrls.Page.NONE,
-                        PageUrls.Referrer.NONE, "direct", "", new UserAgents.Agent("", "", "", "", "", false)))))
+                        PageUrls.Referrer.NONE, "direct", Locations.Location.UNKNOWN, new UserAgents.Agent("", "", "", "", "", false)))))
                 .isInstanceOf(DataAccessException.class);
     }
 }

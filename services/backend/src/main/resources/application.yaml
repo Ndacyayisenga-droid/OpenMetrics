@@ -58,8 +58,9 @@ openmetrics:
     rate-limit-per-client: 50
     rate-limit-per-key: 1000
     rate-limit-max-entries: 100000
-    # The MMDB country database (OPENMETRICS_INGEST_GEOIP_DATABASE); the Docker image sets it to the pinned DB-IP
-    # Country Lite file, `pnpm geoip:download` fetches it for local runs. Empty: events get no country.
+    # The MMDB GeoIP database (OPENMETRICS_INGEST_GEOIP_DATABASE); the Docker image sets it to the pinned DB-IP
+    # Country Lite file, `pnpm geoip:download` fetches it for local runs. A city database (DB-IP City Lite, GeoLite2
+    # City) also gives region and city. Empty: events get no location.
     geoip-database: ""
   privacy:
     # How often the worker deletes visitor salts older than each site's previous local date (SaltCleanup).

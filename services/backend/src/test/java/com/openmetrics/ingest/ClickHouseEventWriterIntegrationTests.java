@@ -56,7 +56,8 @@ class ClickHouseEventWriterIntegrationTests extends AbstractIntegrationTest {
         return new EnrichedEvent(event, LocalDate.of(2026, 12, 17), received, -1L,
                 new PageUrls.Page("shop.example.com", "/done", new PageUrls.Utm("news", "email", "winter", "boots",
                         "hero")),
-                new PageUrls.Referrer("www.google.com", "/"), "email", "DE",
+                new PageUrls.Referrer("www.google.com", "/"), "email",
+                new Locations.Location("DE", "Bavaria", "Munich"),
                 new UserAgents.Agent("Firefox", "133", "macOS", "15", "desktop", false));
     }
 
@@ -73,7 +74,7 @@ class ClickHouseEventWriterIntegrationTests extends AbstractIntegrationTest {
                 SELECT toString(site_id) AS site, environment, toString(local_date) AS local_date,
                     toString(timestamp) AS timestamp, toString(received_at) AS received_at, toString(event_id) AS id,
                     name, toString(visitor_id) AS visitor, hostname, pathname, referrer_host, referrer_path, channel,
-                    utm_source, utm_medium, utm_campaign, utm_term, utm_content, country_code, browser,
+                    utm_source, utm_medium, utm_campaign, utm_term, utm_content, country_code, region, city, browser,
                     browser_version, os, os_version, device_type,
                     props_string['plan'] AS plan, props_string['cart.coupon'] AS coupon,
                     props_number['items'] AS items, props_number['cart.value'] AS cart_value,
@@ -103,6 +104,8 @@ class ClickHouseEventWriterIntegrationTests extends AbstractIntegrationTest {
                 .containsEntry("utm_term", "boots")
                 .containsEntry("utm_content", "hero")
                 .containsEntry("country_code", "DE")
+                .containsEntry("region", "Bavaria")
+                .containsEntry("city", "Munich")
                 .containsEntry("browser", "Firefox")
                 .containsEntry("browser_version", "133")
                 .containsEntry("os", "macOS")
@@ -133,7 +136,7 @@ class ClickHouseEventWriterIntegrationTests extends AbstractIntegrationTest {
 
         // WHEN
         writer.write(source, List.of(new EnrichedEvent(event, LocalDate.of(2026, 12, 17), received, 42L,
-                PageUrls.Page.NONE, PageUrls.Referrer.NONE, "direct", "",
+                PageUrls.Page.NONE, PageUrls.Referrer.NONE, "direct", Locations.Location.UNKNOWN,
                 new UserAgents.Agent("", "", "", "", "", true))));
 
         // THEN

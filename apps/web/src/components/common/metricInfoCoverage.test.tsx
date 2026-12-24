@@ -17,7 +17,7 @@ vi.mock("@/lib/data/realtime-actions", () => ({ refreshVisitorsNow: vi.fn() }));
 describe("cards with metrics", () => {
   it.each([
     ["Traffic Overview", "visitors", <TrafficOverviewCard key="traffic" data={[]} />],
-    ["Visitors by Country", "breakdowns", <CountryCard key="countries" items={[]} />],
+    ["Visitors by Country", "locations", <CountryCard key="countries" items={[]} />],
     ["Top Pages", "breakdowns", <TopPagesCard key="pages" pages={[]} />],
     ["Devices", "breakdowns", <DevicesCard key="devices" items={[]} />],
     ["Browsers & OS", "breakdowns", <BrowsersCard key="browsers" browsers={[]} os={[]} />],

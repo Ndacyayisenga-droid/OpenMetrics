@@ -406,7 +406,7 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             timeseries | interval=minute                       | #/query/interval | invalid_format
             timeseries | metrics=average_daily_visitors        | #/query/metrics  | invalid_format
             breakdown  | range=7d                              | #/query/dimension | required
-            breakdown  | dimension=city                        | #/query/dimension | invalid_format
+            breakdown  | dimension=postcode                    | #/query/dimension | invalid_format
             breakdown  | dimension=page&cursor=bm9wZQ          | #/query/cursor   | invalid_format
             events     | cursor=bzo5OTk5OTk                    | #/query/cursor   | invalid_format
             events     | range=custom&from=2026-01-01          | #/query/to       | required

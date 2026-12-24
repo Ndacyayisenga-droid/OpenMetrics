@@ -42,6 +42,7 @@ The IP address and user agent are only used in memory to compute the hash. They 
 | **Entry pages** | Number of visits whose first pageview was this page, among the visits that started in the range. A visit without a pageview has no entry page. The bounce rate of an entry page is the share of those visits that bounced. | Reports → Engagement |
 | **Exit pages** | Number of visits whose last pageview was this page, among the visits that started in the range, also when the visit went on past the end of the range. | Reports → Engagement |
 | **Time on page** | Average time from a pageview to the next pageview of the same visit, over the pageviews of this page that have one, rounded to the second. The last pageview of a visit has no time on page and is left out, so a page that visits usually end on can show no time. | Reports → Engagement |
+| **Countries, regions and cities** | Pageviews and Visitors, as defined above, grouped by where the visitor's IP address is, as looked up in a GeoIP database when the event is received, and sorted by count. A region is named with its country, and a city with its region and country, so that places of the same name stay apart. The location is approximate: the country is usually right, but the region and city are often where the visitor's network provider is, not the visitor. Regions and cities are known only when the server has a city-level database. Without a country, region and city are unknown too. | Dashboard countries card, Reports → Locations |
 
 ### Why "Visitors" and not "Unique visitors"
 
