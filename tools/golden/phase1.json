@@ -101,6 +101,16 @@
           { "value": "SE", "visitors": 3, "pageviews": 3 },
           { "value": "US", "visitors": 2, "pageviews": 3 }
         ],
+        "region": [
+          { "value": "England, GB", "visitors": 3, "pageviews": 5 },
+          { "value": "Östergötland County, SE", "visitors": 3, "pageviews": 3 },
+          { "value": "Washington, US", "visitors": 2, "pageviews": 3 }
+        ],
+        "city": [
+          { "value": "London, England, GB", "visitors": 3, "pageviews": 5 },
+          { "value": "Linköping, Östergötland County, SE", "visitors": 3, "pageviews": 3 },
+          { "value": "Milton, Washington, US", "visitors": 2, "pageviews": 3 }
+        ],
         "device": [
           { "value": "desktop", "visitors": 5, "pageviews": 8 },
           { "value": "mobile", "visitors": 3, "pageviews": 3 }
@@ -172,6 +182,16 @@
           { "value": "SE", "visitors": 3, "pageviews": 3 },
           { "value": "GB", "visitors": 2, "pageviews": 5 },
           { "value": "US", "visitors": 2, "pageviews": 3 }
+        ],
+        "region": [
+          { "value": "Östergötland County, SE", "visitors": 3, "pageviews": 3 },
+          { "value": "England, GB", "visitors": 2, "pageviews": 5 },
+          { "value": "Washington, US", "visitors": 2, "pageviews": 3 }
+        ],
+        "city": [
+          { "value": "Linköping, Östergötland County, SE", "visitors": 3, "pageviews": 3 },
+          { "value": "London, England, GB", "visitors": 2, "pageviews": 5 },
+          { "value": "Milton, Washington, US", "visitors": 2, "pageviews": 3 }
         ],
         "device": [
           { "value": "desktop", "visitors": 4, "pageviews": 8 },

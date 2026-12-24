@@ -9,6 +9,7 @@ import {
   toEventPoints,
   toPageShares,
   toPageStats,
+  toPlaceShares,
   toStatMetrics,
   toTrafficPoints,
   toValueShares,
@@ -17,11 +18,15 @@ import { isMissingEndpoint } from "@/lib/data/missing-endpoint";
 import { getDataSource } from "@/lib/data/source";
 import {
   ACQUISITION_DIMENSIONS,
+  LOCATION_DIMENSIONS,
   PAGE_SORTS,
   type AcquisitionData,
+  type BreakdownShare,
   type DashboardData,
+  type DashboardRange,
   type EngagementData,
   type EventsData,
+  type LocationData,
   type PeriodValue,
 } from "@/lib/data/types";
 import { DEFAULT_RANGE, isSingleDay, type RangeQuery } from "@/lib/search-params";
@@ -223,25 +228,39 @@ export const emptyAcquisition: AcquisitionData = {
   breakdowns: { channel: [], source: [], medium: [], campaign: [], term: [], content: [] },
 };
 
-/** Reports → Acquisition for one site and range: the top values of each acquisition dimension. */
-export async function getAcquisitionData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<AcquisitionData> {
+/**
+ * The top values of each dimension for one site and range, each mapped by `toShares`; null while the backend has no
+ * stats API.
+ */
+async function getBreakdowns<D extends Schemas["Dimension"]>(
+  siteId: string,
+  range: RangeQuery,
+  dimensions: readonly D[],
+  toShares: (breakdown: Schemas["StatsBreakdown"]) => BreakdownShare[],
+): Promise<{ range: DashboardRange; breakdowns: Record<D, BreakdownShare[]> } | null> {
   const source = await getDataSource();
   let results;
   try {
     results = await Promise.all(
-      ACQUISITION_DIMENSIONS.map((dimension) => source.getBreakdown(siteId, { ...range, dimension, limit: BREAKDOWN_ROWS })),
+      dimensions.map((dimension) => source.getBreakdown(siteId, { ...range, dimension, limit: BREAKDOWN_ROWS })),
     );
   } catch (error) {
-    if (isMissingEndpoint(error)) return emptyAcquisition;
+    if (isMissingEndpoint(error)) return null;
     throw error;
   }
   const { from, to, timezone } = results[0].range;
   return {
     range: { from, to, timezone },
-    breakdowns: Object.fromEntries(
-      ACQUISITION_DIMENSIONS.map((dimension, i) => [dimension, toBreakdownShares(results[i])]),
-    ) as AcquisitionData["breakdowns"],
+    breakdowns: Object.fromEntries(dimensions.map((dimension, i) => [dimension, toShares(results[i])])) as Record<
+      D,
+      BreakdownShare[]
+    >,
   };
+}
+
+/** Reports → Acquisition for one site and range: the top values of each acquisition dimension. */
+export async function getAcquisitionData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<AcquisitionData> {
+  return (await getBreakdowns(siteId, range, ACQUISITION_DIMENSIONS, (breakdown) => toBreakdownShares(breakdown))) ?? emptyAcquisition;
 }
 
 /** Reports → Acquisition for the site and the URL's range: empty without a site, null for a range the API refuses. */
@@ -251,6 +270,26 @@ export async function getAcquisitionForRange(
 ): Promise<AcquisitionData | null> {
   if (!site) return emptyAcquisition;
   return refusedAsNull(() => getAcquisitionData(site.id, range));
+}
+
+/** Reports → Locations with no data: for an organization without sites, and while the backend has no stats API. */
+export const emptyLocations: LocationData = {
+  range: null,
+  breakdowns: { country: [], region: [], city: [] },
+};
+
+/** Reports → Locations for one site and range: the top countries, regions and cities. */
+export async function getLocationData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<LocationData> {
+  return (await getBreakdowns(siteId, range, LOCATION_DIMENSIONS, (breakdown) => toPlaceShares(breakdown))) ?? emptyLocations;
+}
+
+/** Reports → Locations for the site and the URL's range: empty without a site, null for a range the API refuses. */
+export async function getLocationsForRange(
+  site: { id: string } | undefined,
+  range: RangeQuery,
+): Promise<LocationData | null> {
+  if (!site) return emptyLocations;
+  return refusedAsNull(() => getLocationData(site.id, range));
 }
 
 /** Reports → Engagement with no data: for an organization without sites, and while the backend has no stats API. */

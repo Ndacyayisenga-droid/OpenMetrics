@@ -14,6 +14,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -130,6 +132,45 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
 
     private static StatsRepository.Row row(final String value, final long visitors, final long pageviews) {
         return new StatsRepository.Row(value, visitors, pageviews);
+    }
+
+    @Test
+    void shouldNameRegionsAndCitiesWithTheirCountry() {
+        // GIVEN: a site whose pageviews are each by another visitor, with locations as a city database gives them
+        final ReadableSite located = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId());
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        located(jdbc, located, 1, "DE", "Bavaria", "Munich");
+        located(jdbc, located, 2, "DE", "Bavaria", "Munich");
+        located(jdbc, located, 3, "DE", "Bavaria", "Augsburg");
+        located(jdbc, located, 4, "US", "Georgia", "Augusta");
+        located(jdbc, located, 5, "JP", "", "Tokyo");
+        located(jdbc, located, 6, "CN", "", "");
+        // A name without a country is not shown, as it could be anywhere.
+        located(jdbc, located, 7, "", "Georgia", "Tbilisi");
+
+        // WHEN
+        final List<StatsRepository.Row> regions = stats.breakdown(located, "production", range, Dimension.REGION,
+                StatsQueries.MAX_BREAKDOWN_ROWS, 0).rows();
+        final List<StatsRepository.Row> cities = stats.breakdown(located, "production", range, Dimension.CITY,
+                StatsQueries.MAX_BREAKDOWN_ROWS, 0).rows();
+
+        // THEN: Georgia in the US is not Georgia the country; a city without a region keeps its country
+        assertThat(regions).containsExactly(row("Bavaria, DE", 3, 3), row(null, 3, 3), row("Georgia, US", 1, 1));
+        assertThat(cities).containsExactly(row("Munich, Bavaria, DE", 2, 2), row(null, 2, 2),
+                row("Augsburg, Bavaria, DE", 1, 1), row("Augusta, Georgia, US", 1, 1), row("Tokyo, JP", 1, 1));
+    }
+
+    private void located(final JdbcTemplate jdbc, final ReadableSite located, final long visitor, final String country,
+            final String region, final String city) {
+        final String at = second.atTime(12, 0).atZone(BERLIN).withZoneSameInstant(ZoneOffset.UTC)
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        jdbc.update("""
+                INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name,
+                    visitor_id, hostname, pathname, country_code, region, city, validation_status, ingest_version)
+                VALUES (?, 'production', ?, ?, ?, ?, 'pageview', ?, 'shop.example.com', '/', ?, ?, ?,
+                    'unvalidated', 'test')
+                """, located.siteId().toString(), second.toString(), at, at, UUID.randomUUID().toString(),
+                visitor, country, region, city);
     }
 
     @Test

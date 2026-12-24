@@ -33,7 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
     "openmetrics.ingest.trusted-proxies=127.0.0.1,::1",
-    "openmetrics.ingest.geoip-database=src/test/resources/geoip/GeoIP2-Country-Test.mmdb"})
+    "openmetrics.ingest.geoip-database=src/test/resources/geoip/OpenMetrics-City-Test.mmdb"})
 class EnrichmentIntegrationTests extends AbstractIntegrationTest {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -111,7 +111,8 @@ class EnrichmentIntegrationTests extends AbstractIntegrationTest {
                 new PageUrls.Utm("newsletter", "email", "", "", "")));
         assertThat(event.referrer()).isEqualTo(new PageUrls.Referrer("www.google.com", "/search"));
         assertThat(event.channel()).as("channel: utm_medium wins over the search referrer").isEqualTo("email");
-        assertThat(event.countryCode()).as("country of the forwarded client").isEqualTo("GB");
+        assertThat(event.location()).as("location of the forwarded client")
+                .isEqualTo(new Locations.Location("GB", "England", "London"));
         assertThat(event.agent()).as("Windows NT 10.0 is Windows 10 or 11, so no OS version")
                 .isEqualTo(new UserAgents.Agent("Chrome", "131", "Windows", "", "desktop", false));
         assertThat(event.localDate()).as("local date in the site's timezone")

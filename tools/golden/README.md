@@ -4,7 +4,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 
 | File | Test | Covers |
 | --- | --- | --- |
-| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, device, browser, OS) and custom events by name |
+| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, region, city, device, browser, OS) and custom events by name |
 | [sessions.json](sessions.json) | `services/backend/.../stats/SessionGoldenDatasetIntegrationTests` | The session metrics: visits, bounce rate, visit duration, views per visit, and the entry and exit page of every visit; around midnight, on the 23- and 25-hour days of daylight-saving time, across a timezone change, and for single-event visits |
 
 ## How the Phase 1 test uses the dataset
@@ -18,12 +18,14 @@ The days are numbered 1 to 4, and the test puts day 4 ten days back. Fixed dates
 
 ## What the dataset contains
 
-| Visitor | Country | Browser, OS, device |
+| Visitor | Country, region, city | Browser, OS, device |
 | --- | --- | --- |
-| A | GB | Chrome, Windows, desktop |
-| B | SE | Safari, iOS, mobile |
-| C | US | Firefox, macOS, desktop |
-| bot | GB | Googlebot: stored, never counted |
+| A | GB, England, London | Chrome, Windows, desktop |
+| B | SE, Östergötland County, Linköping | Safari, iOS, mobile |
+| C | US, Washington, Milton | Firefox, macOS, desktop |
+| bot | GB, England, London | Googlebot: stored, never counted |
+
+The locations come from the city test database that `TestCityDatabase` writes (`services/backend/src/test/resources/geoip`). Each visitor has one region and one city, so the region and city rows count like the country rows.
 
 The cases that matter:
 

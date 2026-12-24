@@ -42,6 +42,13 @@ enum Dimension {
     /** The ISO 3166-1 alpha-2 country code. */
     COUNTRY("nullIf(country_code, '')"),
 
+    /** The region's English name and the country code, {@code Bavaria, DE}, so that regions of the same name differ. */
+    REGION("if(region = '' OR country_code = '', NULL, concat(region, ', ', country_code))"),
+
+    /** The city's English name, its region's and the country code, {@code Munich, Bavaria, DE}. */
+    CITY("if(city = '' OR country_code = '', NULL, concat(city, ', ', if(region = '', '', concat(region, ', ')),"
+            + " country_code))"),
+
     /** {@code desktop}, {@code mobile} or {@code tablet}. */
     DEVICE("nullIf(device_type, '')"),
 

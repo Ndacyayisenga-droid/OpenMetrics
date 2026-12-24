@@ -16,7 +16,7 @@ A web analytics service. A website owner (our customer) adds a small script to t
 2. **The browser sends the event** to `/t/v1/events` on our server. The request carries, as every HTTP request does, the visitor's IP address and the browser's `User-Agent`.
 3. **The reverse proxy (Caddy)** forwards the request. Its access log keeps method, host, path, status, size and duration. It does not keep the client address or any request header.
 4. **The backend**, in memory only:
-   - looks up the **country** for the IP address in a local database (DB-IP Country Lite). Region and city are not looked up.
+   - looks up the **country** for the IP address in a local database (DB-IP Country Lite). The software can also store the **region and city** when it is given a city-level database (DB-IP City Lite or similar, Phase 2, issue #94). The deployed image ships the country database, so region and city are not looked up; switching to a city database needs this assessment updated first (section 9).
    - computes the **visitor ID**: `HMAC-SHA256(salt, IP address ‖ User-Agent)`, truncated to 64 bits. The salt is random, one per site per calendar day in the site's timezone. It is kept in PostgreSQL for the current day; the previous day's salt is deleted about 45–60 minutes after midnight. After that, nobody, including us, can recompute a visitor ID from an IP address and user agent.
    - **midnight carry-over** (from Phase 2, [ARCHITECTURE.md](../ARCHITECTURE.md) section 6.3): so that a visit does not split at midnight, during the first 30 minutes of a day the visitor ID is also computed with the previous day's salt; if that ID had an event in the last 30 minutes, the event keeps it, and so does the rest of that visit (until a gap of more than 30 minutes). This links a visitor's events across midnight for one continuing visit. The information needed for it is kept in memory only.
    - parses the **user agent** into browser, browser version, operating system, OS version and device type, and flags known bots.
@@ -39,11 +39,12 @@ A web analytics service. A website owner (our customer) adds a small script to t
 | Referrer host and path | The previous page, also without its query string |
 | Channel | Derived from the referrer and UTM parameters (direct, search, social, …) |
 | Country | Two-letter country code |
+| Region, city | English names of the region and city. Empty with the deployed country database; stored only after a switch to a city-level database (section 9). Approximate: often the provider's location |
 | Browser, browser version, OS, OS version, device type | Parsed from the user agent |
 | Properties, revenue | Whatever the site sends with custom events. The installation guide tells customers not to send personal data (names, email addresses, phone numbers, user IDs); the software cannot enforce this |
 | Bot flag | Known bots are stored but left out of every metric and of usage |
 
-Not stored: IP addresses, the raw user agent, cookies, device identifiers, region, city, the full query string, request headers.
+Not stored: IP addresses, the raw user agent, cookies, device identifiers, region and city (with the deployed country database), coordinates, postal codes, the full query string, request headers.
 
 **About customers (PostgreSQL):**
 - dashboard users: email address, name and language from the identity provider (Zitadel);

@@ -10,13 +10,14 @@ import { SampleDataNotice } from "@/components/common/SampleData";
 import { ShareBar } from "@/components/common/ShareBar";
 import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
 import { EngagementTab } from "@/components/reports/EngagementTab";
+import { LocationsTab } from "@/components/reports/LocationsTab";
 import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 // TODO(P2-19 #104): Reports tabs from the stats API (Phase 2).
 import { initialGoals, reportStats, trafficSources } from "@/lib/app-data";
-import type { AcquisitionData, EngagementData } from "@/lib/data/types";
+import type { AcquisitionData, EngagementData, LocationData } from "@/lib/data/types";
 import { traffic } from "@/lib/dashboard-data";
 import { formatCompact, formatDuration, formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ const tabs: { value: string; labelKey: MessageKey }[] = [
   { value: "overview", labelKey: "reportsPage.tabOverview" },
   { value: "acquisition", labelKey: "reportsPage.tabAcquisition" },
   { value: "engagement", labelKey: "reportsPage.tabEngagement" },
+  { value: "locations", labelKey: "reportsPage.tabLocations" },
   { value: "conversions", labelKey: "reportsPage.tabConversions" },
   { value: "custom", labelKey: "reportsPage.tabCustom" },
 ];
@@ -68,8 +70,19 @@ function ShareList({ items, max }: { items: { label: string; share: number }[]; 
 
 const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600 after:bg-violet-600!";
 
-/** The Reports tabs. Acquisition and Engagement show the site's data; the other tabs still show sample data and say so. */
-export function ReportsView({ acquisition, engagement }: { acquisition: AcquisitionData; engagement: EngagementData }) {
+/**
+ * The Reports tabs. Acquisition, Engagement and Locations show the site's data; the other tabs still show sample
+ * data and say so.
+ */
+export function ReportsView({
+  acquisition,
+  engagement,
+  locations,
+}: {
+  acquisition: AcquisitionData;
+  engagement: EngagementData;
+  locations: LocationData;
+}) {
   const goalTotal = initialGoals.reduce((sum, g) => sum + g.conversions, 0);
 
   return (
@@ -113,6 +126,10 @@ export function ReportsView({ acquisition, engagement }: { acquisition: Acquisit
 
       <TabsContent value="engagement" className="flex flex-col gap-5">
         <EngagementTab data={engagement} />
+      </TabsContent>
+
+      <TabsContent value="locations" className="flex flex-col gap-5">
+        <LocationsTab data={locations} />
       </TabsContent>
 
       <TabsContent value="conversions" className="flex flex-col gap-5">

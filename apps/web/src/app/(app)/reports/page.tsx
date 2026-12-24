@@ -8,7 +8,7 @@ import { ReportsView } from "@/components/reports/ReportsView";
 // TODO(P2-19, #104): export the stats of the selected tab.
 import { traffic } from "@/lib/dashboard-data";
 import { getCurrentSite } from "@/lib/data/sites";
-import { getAcquisitionForRange, getEngagementForRange } from "@/lib/data/stats";
+import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
 import { loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
 
@@ -26,11 +26,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
 async function Reports({ selected, query }: { selected: string | null; query: RangeQuery }) {
   const site = await getCurrentSite(selected);
-  const [acquisition, engagement] = await Promise.all([
+  const [acquisition, engagement, locations] = await Promise.all([
     getAcquisitionForRange(site, query),
     getEngagementForRange(site, query),
+    getLocationsForRange(site, query),
   ]);
-  if (!acquisition || !engagement) return <InvalidRange path="/reports" selected={selected} />;
+  if (!acquisition || !engagement || !locations) return <InvalidRange path="/reports" selected={selected} />;
 
   return (
     <PageShell>
@@ -39,7 +40,7 @@ async function Reports({ selected, query }: { selected: string | null; query: Ra
         subtitle={acquisition.range ? rangeCaption(acquisition.range) : t("reportsPage.subtitle")}
         actions={<ExportMenu rows={traffic.map((p) => ({ ...p }))} filename="open-metrics-traffic" />}
       />
-      <ReportsView acquisition={acquisition} engagement={engagement} />
+      <ReportsView acquisition={acquisition} engagement={engagement} locations={locations} />
     </PageShell>
   );
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   toBreakdownShares,
   percentChange,
+  placeName,
   toCountryShares,
   toAccountProfile,
   toCurrentUser,
@@ -11,6 +12,7 @@ import {
   toEventPoints,
   toPageShares,
   toPageStats,
+  toPlaceShares,
   toStatMetrics,
   toTrafficPoints,
   toUsageSummary,
@@ -225,6 +227,34 @@ describe("toBreakdownShares", () => {
 
   it("is empty without data", () => {
     expect(toBreakdownShares(breakdown("campaign", []))).toEqual([]);
+  });
+});
+
+describe("placeName", () => {
+  it.each([
+    ["DE", "Germany"],
+    ["Bavaria, DE", "Bavaria, Germany"],
+    ["Munich, Bavaria, DE", "Munich, Bavaria, Germany"],
+    ["Tokyo, JP", "Tokyo, Japan"],
+    ["Georgia, US", "Georgia, United States"],
+  ])("spells out the country of %s", (value, name) => {
+    expect(placeName(value)).toBe(name);
+  });
+
+  it.each(["Munich", "Bavaria, de", "Munich, DEU", ""])("leaves %j as it is without a country code at the end", (value) => {
+    expect(placeName(value)).toBe(value);
+  });
+});
+
+describe("toPlaceShares", () => {
+  it("lists the top locations with their countries spelled out, unknown included", () => {
+    const rows = breakdown("city", [["London, England, GB", 60, 90], [null, 30, 31], ["Tokyo, JP", 10, 12]]);
+
+    expect(toPlaceShares(rows)).toEqual([
+      { value: "London, England, United Kingdom", visitors: 60, pageviews: 90, share: 60 },
+      { value: null, visitors: 30, pageviews: 31, share: 30 },
+      { value: "Tokyo, Japan", visitors: 10, pageviews: 12, share: 10 },
+    ]);
   });
 });
 
