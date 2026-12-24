@@ -14,7 +14,8 @@ describe("Privacy page", () => {
     const text = textOf(container);
 
     expect(text).toContain("IP addresses and user agents are used in memory and never stored.");
-    expect(text).toContain("deleted after two days");
+    expect(text).toContain("deleted within about an hour after the day ends");
+    expect(text).toContain("keeps that day's hash until the visit ends");
     expect(text).toContain("Event data is kept for 24 months, then deleted.");
     expect(text).toContain("Location is stored at country level only.");
     expect(screen.getByText(/HMAC-SHA256\(salt\[website, local date\], IP address ‖ user agent\)/)).toBeInTheDocument();

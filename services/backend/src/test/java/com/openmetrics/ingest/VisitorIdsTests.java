@@ -8,17 +8,22 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 
-/** {@link VisitorIds}: one hash per client, site and local date. */
+/** {@link VisitorIds}: one hash per client, site and local date, and the midnight carry-over. */
 class VisitorIdsTests {
 
     private static final UUID SITE = UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-0000000000aa");
@@ -127,5 +132,125 @@ class VisitorIdsTests {
                 .isInstanceOf(DataAccessResourceFailureException.class);
         assertThat(failingOnce.of(SITE, DAY, CLIENT, FIREFOX)).isEqualTo(visitorIds.of(SITE, DAY, CLIENT, FIREFOX));
         assertThat(reads).hasSize(2);
+    }
+
+    /** Section 6.3: a visit across local midnight keeps the previous day's id. */
+    @Nested
+    class MidnightCarryOver {
+
+        /** Berlin is UTC+1 in December: local midnight between the 17th and the 18th is 23:00 UTC. */
+        private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+
+        private static final LocalDate NEXT_DAY = DAY.plusDays(1);
+
+        /** A time on the evening of the 17th or the morning of the 18th, Berlin time. */
+        private static Instant at(final String localTime) {
+            final LocalDate date = localTime.startsWith("23:") ? DAY : NEXT_DAY;
+            return LocalDateTime.of(date, LocalTime.parse(localTime)).atZone(BERLIN).toInstant();
+        }
+
+        private long event(final VisitorIds ids, final String localTime) {
+            return ids.of(SITE, BERLIN, at(localTime), CLIENT, FIREFOX);
+        }
+
+        private final long yesterday = visitorIds.of(SITE, DAY, CLIENT, FIREFOX);
+
+        private final long today = visitorIds.of(SITE, NEXT_DAY, CLIENT, FIREFOX);
+
+        @Test
+        void shouldHashWithTheEventsLocalDateOutsideTheWindow() {
+            assertThat(event(visitorIds(), "23:10")).isEqualTo(yesterday);
+            assertThat(event(visitorIds(), "00:10")).as("not active before midnight").isEqualTo(today);
+        }
+
+        @Test
+        void shouldKeepThePreviousDaysIdForAVisitorActiveJustBeforeMidnight() {
+            // GIVEN
+            final VisitorIds ids = visitorIds();
+            event(ids, "23:50");
+
+            // WHEN / THEN
+            assertThat(event(ids, "00:10")).isEqualTo(yesterday);
+        }
+
+        @Test
+        void shouldCarryOverAtTheMostThirtyMinutesAfterTheLastEvent() {
+            final VisitorIds within = visitorIds();
+            event(within, "23:59:59");
+            assertThat(event(within, "00:29:59")).as("30 minutes later").isEqualTo(yesterday);
+
+            final VisitorIds after = visitorIds();
+            event(after, "23:59:59");
+            assertThat(event(after, "00:30:00")).as("30 minutes and 1 second later").isEqualTo(today);
+
+            final VisitorIds gap = visitorIds();
+            event(gap, "23:45");
+            assertThat(event(gap, "00:16")).as("31 minutes later").isEqualTo(today);
+        }
+
+        @Test
+        void shouldNotRememberVisitorsActiveEarlierInTheEvening() {
+            // GIVEN: 23:29 is before the last 30 minutes of the day; the visitor comes back within 30 minutes
+            final VisitorIds ids = visitorIds();
+            event(ids, "23:29");
+
+            // WHEN / THEN
+            assertThat(event(ids, "23:58")).isEqualTo(yesterday);
+            assertThat(event(ids, "00:20")).as("active at 23:58").isEqualTo(yesterday);
+        }
+
+        @Test
+        void shouldKeepTheIdAfterTheWindowWhileTheVisitGoesOn() {
+            // GIVEN
+            final VisitorIds ids = visitorIds();
+            event(ids, "23:55");
+            event(ids, "00:20");
+
+            // WHEN / THEN
+            assertThat(event(ids, "00:45")).as("25 minutes after the last event").isEqualTo(yesterday);
+            assertThat(event(ids, "01:10")).as("the visit still goes on").isEqualTo(yesterday);
+            assertThat(event(ids, "01:41")).as("after a gap of 31 minutes: a new visit").isEqualTo(today);
+        }
+
+        @Test
+        void shouldCarryOverOnlyTheSameClientOnTheSameSite() {
+            // GIVEN
+            final VisitorIds ids = visitorIds();
+            event(ids, "23:50");
+            final UUID otherSite = UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-0000000000bb");
+
+            // WHEN / THEN
+            assertThat(ids.of(SITE, BERLIN, at("00:10"), InetAddress.ofLiteral("203.0.113.8"), FIREFOX))
+                    .as("another client").isEqualTo(visitorIds.of(SITE, NEXT_DAY, InetAddress.ofLiteral(
+                            "203.0.113.8"), FIREFOX));
+            assertThat(ids.of(otherSite, BERLIN, at("00:10"), CLIENT, FIREFOX)).as("another site")
+                    .isEqualTo(visitorIds.of(otherSite, NEXT_DAY, CLIENT, FIREFOX));
+        }
+
+        @Test
+        void shouldForgetEverythingOnRestart() {
+            // GIVEN: the documented limitation
+            event(visitorIds(), "23:50");
+
+            // WHEN / THEN
+            assertThat(event(visitorIds(), "00:10")).isEqualTo(today);
+        }
+
+        @Test
+        void shouldReadThePreviousDaysSaltOnlyForSitesActiveBeforeMidnight() {
+            // GIVEN
+            final List<LocalDate> reads = new ArrayList<>();
+            final VisitorIds counting = new VisitorIds((siteId, localDate) -> {
+                reads.add(localDate);
+                return salt(siteId, localDate);
+            });
+
+            // WHEN: nothing on the evening, then events in the window
+            event(counting, "00:05");
+            event(counting, "00:10");
+
+            // THEN
+            assertThat(reads).containsExactly(NEXT_DAY);
+        }
     }
 }

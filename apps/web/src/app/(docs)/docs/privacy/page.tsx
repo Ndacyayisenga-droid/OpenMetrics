@@ -27,7 +27,7 @@ export default function PrivacyPage() {
       <ul>
         <li>No cookies, and nothing else stored on the visitor&apos;s device (no local storage, no fingerprinting script).</li>
         <li>IP addresses and user agents are used in memory and never stored.</li>
-        <li>A visitor is recognised only within one day, through a hash with a salt that changes every day and is deleted after two days.</li>
+        <li>A visitor is recognised only within one day, through a hash with a salt that changes every day and is deleted within about an hour after the day ends.</li>
         <li>Location is stored at country level only. Query strings are removed from addresses, except the five UTM campaign parameters.</li>
         <li>Event data is kept for 24 months, then deleted.</li>
       </ul>
@@ -102,10 +102,11 @@ export default function PrivacyPage() {
       <p>To tell visitors apart without storing anything on their device, the server computes a hash:</p>
       <CodeBlock label="Visitor hash">{HASH}</CodeBlock>
       <p>
-        The salt is a secret random value for each website and each day in the website&apos;s timezone. It is deleted two days
-        later. After that, nobody, including us, can compute the same hash again from an IP address and user agent, so a visitor
-        cannot be followed from one day to the next. Within one day, the hash links a visitor&apos;s events, which is what the
-        daily visitor counts need. The <Link href="/docs/glossary">metric glossary</Link> explains what this means for the numbers.
+        The salt is a secret random value for each website and each day in the website&apos;s timezone. It is deleted within
+        about an hour after the day ends. After that, nobody, including us, can compute the same hash again from an IP address and
+        user agent, so a visitor cannot be followed from one day to the next. Within one day, the hash links a visitor&apos;s events,
+        which is what the daily visitor counts need. So that a visit does not split at midnight, a visitor who was active in the
+        last 30 minutes of a day and comes back within 30 minutes keeps that day&apos;s hash until the visit ends. The <Link href="/docs/glossary">metric glossary</Link> explains what this means for the numbers.
       </p>
 
       <h2 id="logs">Where an IP address appears</h2>
