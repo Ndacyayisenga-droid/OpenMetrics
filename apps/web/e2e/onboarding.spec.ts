@@ -17,8 +17,9 @@ test("adds a website, shows its snippet and its first event, and links to its da
 
   await expect(page).toHaveURL(/\/onboarding\?site=[0-9a-f-]{36}$/);
   await expect(page.getByLabel(`${t("devPage.snippetLabel")}: HTML`)).toContainText('data-key="om_pk_');
-  const status = page.getByRole("status");
-  await expect(status).toContainText(/First event received on/);
+  // The installation check's status; the snippet's copy button has its own.
+  const status = page.getByRole("status").filter({ hasText: /First event received on/ });
+  await expect(status).toBeVisible();
   // Next.js streams the document title after the navigation; axe's document-title rule must not run before it.
   await expect(page).toHaveTitle(new RegExp(t("onboarding.title")));
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();

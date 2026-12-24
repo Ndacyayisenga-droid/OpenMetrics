@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useQueryState } from "nuqs";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronDown, Globe, LogOut } from "lucide-react";
+import { ChevronDown, Globe, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,10 +91,6 @@ export function TopBar({
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {RANGE_PAGES.includes(pathname) && <RangePicker className={pillClass} />}
-
-        <Button variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("topbar.notifications")}>
-          <Bell className="size-[18px] text-foreground/80" strokeWidth={1.75} />
-        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger

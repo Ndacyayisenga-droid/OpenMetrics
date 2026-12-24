@@ -104,6 +104,8 @@ To run a command in one package only, use a filter, for example `pnpm --filter @
 - there are no browser errors and no horizontal overflow,
 - [axe](https://github.com/dequelabs/axe-core) reports no serious or critical WCAG 2.2 A/AA violations.
 
+`e2e/keyboard.spec.ts` checks keyboard-only use of the Phase 1 pages: the first Tab reaches the "Skip to main content" link, which moves the focus to the page; every Tab stop shows a visible focus indicator; and every chart has a name and its values in a table for screen readers (`components/common/ChartDataTable.tsx`). Arrow keys show a chart's values one point at a time.
+
 They run against `next start` with the Mock Service Worker handlers, so build first:
 
 ```bash

@@ -2,6 +2,7 @@
 
 import { ChartLine } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { ChartDataTable } from "@/components/common/ChartDataTable";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
@@ -92,60 +93,72 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
           className="min-h-64"
         />
       ) : (
-        <ChartContainer
-          config={chartConfig}
-          className="aspect-auto h-64 w-full fit:absolute fit:inset-x-3 fit:inset-y-0 fit:h-auto fit:w-auto"
-        >
-          <AreaChart data={points} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id="fill-visitors" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-visitors)" stopOpacity={0.1} />
-                <stop offset="100%" stopColor="var(--color-visitors)" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="fill-pageviews" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-pageviews)" stopOpacity={0.08} />
-                <stop offset="100%" stopColor="var(--color-pageviews)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} />
-            <XAxis
-              dataKey="x"
-              ticks={ticksOf(points)}
-              tickFormatter={axisLabel}
-              tickLine={false}
-              axisLine={false}
-              tickMargin={12}
-              tick={axisTick}
-            />
-            <YAxis
-              allowDecimals={false}
-              tickFormatter={(v: number) => (v === 0 ? "0" : formatCompact(v).toLowerCase())}
-              tickLine={false}
-              axisLine={false}
-              width={44}
-              tick={axisTick}
-            />
-            <ChartTooltip cursor={{ stroke: "var(--border)", strokeWidth: 1 }} content={<TrafficTooltip />} />
-            <Area
-              type="monotone"
-              dataKey="pageviews"
-              stroke="var(--color-pageviews)"
-              strokeWidth={1.75}
-              fill="url(#fill-pageviews)"
-              isAnimationActive={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
-            />
-            <Area
-              type="monotone"
-              dataKey="visitors"
-              stroke="var(--color-visitors)"
-              strokeWidth={1.75}
-              fill="url(#fill-visitors)"
-              isAnimationActive={false}
-              activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }}
-            />
-          </AreaChart>
-        </ChartContainer>
+        <>
+          <ChartContainer
+            config={chartConfig}
+            className="aspect-auto h-64 w-full fit:absolute fit:inset-x-3 fit:inset-y-0 fit:h-auto fit:w-auto"
+          >
+            <AreaChart
+              data={points}
+              margin={{ top: 10, right: 12, bottom: 0, left: 0 }}
+              title={t("traffic.title")}
+              desc={t("chart.keyboardHint")}
+            >
+              <defs>
+                <linearGradient id="fill-visitors" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-visitors)" stopOpacity={0.1} />
+                  <stop offset="100%" stopColor="var(--color-visitors)" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="fill-pageviews" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-pageviews)" stopOpacity={0.08} />
+                  <stop offset="100%" stopColor="var(--color-pageviews)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} />
+              <XAxis
+                dataKey="x"
+                ticks={ticksOf(points)}
+                tickFormatter={axisLabel}
+                tickLine={false}
+                axisLine={false}
+                tickMargin={12}
+                tick={axisTick}
+              />
+              <YAxis
+                allowDecimals={false}
+                tickFormatter={(v: number) => (v === 0 ? "0" : formatCompact(v).toLowerCase())}
+                tickLine={false}
+                axisLine={false}
+                width={44}
+                tick={axisTick}
+              />
+              <ChartTooltip cursor={{ stroke: "var(--border)", strokeWidth: 1 }} content={<TrafficTooltip />} />
+              <Area
+                type="monotone"
+                dataKey="pageviews"
+                stroke="var(--color-pageviews)"
+                strokeWidth={1.75}
+                fill="url(#fill-pageviews)"
+                isAnimationActive={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+              />
+              <Area
+                type="monotone"
+                dataKey="visitors"
+                stroke="var(--color-visitors)"
+                strokeWidth={1.75}
+                fill="url(#fill-visitors)"
+                isAnimationActive={false}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }}
+              />
+            </AreaChart>
+          </ChartContainer>
+          <ChartDataTable
+            caption={t("traffic.title")}
+            columns={[t("chart.date"), t("traffic.visitors"), t("traffic.pageviews")]}
+            rows={data.map((point) => [pointLabel(point), formatNumber(point.visitors), formatNumber(point.pageviews)])}
+          />
+        </>
       )}
     </Panel>
   );

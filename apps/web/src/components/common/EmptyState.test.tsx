@@ -34,7 +34,7 @@ describe("InstallTrackingLink", () => {
 
 describe("shared charts without data", () => {
   it("TrendChart shows an empty state instead of an empty chart", () => {
-    render(<TrendChart data={[]} series={[]} yTicks={[0]} yFormat={String} />);
+    render(<TrendChart label="Trend" data={[]} series={[]} yTicks={[0]} yFormat={String} />);
 
     expect(screen.getByText("No data for this period")).toBeInTheDocument();
   });
