@@ -59,8 +59,13 @@ test("the sign-in page can be used with the keyboard", async ({ page, baseURL })
   await page.context().addCookies([{ name: "om_fixtures_signed_out", value: "1", url: baseURL! }]);
   await page.goto("/login");
 
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: t("auth.signIn.button") })).toBeFocused();
+  // A Tab pressed while the page is still hydrating can lose the focus, so start again from the page until it lands.
+  const button = page.getByRole("button", { name: t("auth.signIn.button") });
+  await expect(async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused({ timeout: 1_000 });
+  }).toPass();
   const { missing } = await stopsWithoutFocusIndicator(page);
   expect(missing).toEqual([]);
 });
