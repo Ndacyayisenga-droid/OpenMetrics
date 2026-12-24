@@ -29,6 +29,7 @@ jobs:
       backend-image: ${{ steps.filter.outputs.backend-image }}
       stack: ${{ steps.filter.outputs.stack }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      journeys: ${{ steps.filter.outputs.journeys }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -85,6 +86,22 @@ jobs:
               - 'deploy/deploy.sh'
               - 'deploy/send-events.mjs'
               - 'deploy/test-deploy.sh'
+              - '.github/workflows/ci.yml'
+            # The user journeys run the web app, the backend and the local stack together.
+            journeys:
+              - 'apps/**'
+              - 'packages/**'
+              - 'services/**'
+              - 'db/**'
+              - 'contracts/**'
+              - 'deploy/docker-compose.yml'
+              - 'deploy/postgres/**'
+              - 'deploy/zitadel/**'
+              - 'tools/journeys.mjs'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
               - '.github/workflows/ci.yml'
 
   # Lints openapi.yaml with Redocly (contracts/redocly.yaml) and validates the schemas,
@@ -194,6 +211,52 @@ jobs:
           path: |
             apps/web/playwright-report
             apps/web/test-results
+          retention-days: 14
+
+  # User journeys (apps/web/journeys/, tools/journeys.mjs): the production build of the web app with the
+  # backend jar against the local stack, signing up through Zitadel with the verification email from
+  # Mailpit, sending an event with the tracking script and managing a website, with axe checks.
+  journeys:
+    name: User journeys (full stack, axe)
+    needs: changes
+    if: needs.changes.outputs.journeys == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installs the pnpm version pinned in the root package.json ("packageManager").
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/backend/pom.xml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright's Chromium
+        run: pnpm --filter @openmetrics/web exec playwright install --with-deps chromium
+
+      - name: User journeys
+        run: pnpm test:journeys
+
+      - name: Upload the Playwright report and the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journeys-report
+          path: |
+            apps/web/playwright-report-journeys
+            apps/web/test-results-journeys
           retention-days: 14
 
   # Backend: compiles (generating the API interfaces from the contract) and runs the unit and module
