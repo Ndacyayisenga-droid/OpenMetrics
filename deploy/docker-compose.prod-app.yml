@@ -35,6 +35,10 @@ services:
       # TRACKER_CDN_URL names a CDN in front of it (docs/production.md, "Tracker CDN").
       TRACKING_API_URL: https://${DOMAIN}
       TRACKER_CDN_URL: ${TRACKER_CDN_URL:-}
+      # Server errors go to the backend's error-tracking project (docs/operations.md); off while it is unset.
+      ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
+      ERROR_TRACKING_ENVIRONMENT: production
+      ERROR_TRACKING_RELEASE: ${IMAGE_TAG}
     networks:
       edge:
         aliases:
@@ -67,6 +71,14 @@ services:
       # Optional; the backend's defaults (application.yml) when unset.
       OPENMETRICS_INGEST_RATE_LIMIT_PER_CLIENT: ${INGEST_RATE_LIMIT_PER_CLIENT:-50}
       OPENMETRICS_INGEST_RATE_LIMIT_PER_KEY: ${INGEST_RATE_LIMIT_PER_KEY:-1000}
+      # One JSON object per log line (docs/operations.md, "Logs").
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      # Error tracking and alerts (docs/operations.md); off while ERROR_TRACKING_DSN is unset.
+      OPENMETRICS_OPERATIONS_ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
+      OPENMETRICS_OPERATIONS_ENVIRONMENT: production
+      OPENMETRICS_OPERATIONS_RELEASE: ${IMAGE_TAG}
+      # Safe here because Caddy does not route /actuator: it is reachable only on the Docker network.
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics,errortracking
     networks:
       edge:
         aliases:

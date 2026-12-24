@@ -1,5 +1,7 @@
 package com.openmetrics.ingest;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.sql.Date;
 import java.time.Instant;
@@ -20,7 +22,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The ingest counters of the usage ledger (docs/ARCHITECTURE.md section 11.2, ADR 016): stored, bot, retried and
- * rejected events per UTC day of {@code received_at}, site and environment, in {@code ingest_daily_counts}. Counts
+ * rejected events per UTC day of {@code received_at}, site and environment, in {@code ingest_daily_counts}, and in
+ * the metric {@value #EVENTS_METRIC}. Counts
  * are collected in memory and added to the table every {@value #FLUSH_SECONDS} seconds (and on shutdown); a failed
  * write is kept for the next one. The usage module takes the rejected events from the table and compares the stored
  * events with the events in ClickHouse.
@@ -29,6 +32,9 @@ import org.springframework.stereotype.Component;
 class IngestCounts {
 
     static final int FLUSH_SECONDS = 10;
+
+    /** The received events of this instance by outcome (tag {@code outcome}), for the operational alerts. */
+    static final String EVENTS_METRIC = "openmetrics.ingest.events";
 
     private static final Logger LOG = LoggerFactory.getLogger(IngestCounts.class);
 
@@ -55,8 +61,21 @@ class IngestCounts {
 
     private final JdbcTemplate jdbc;
 
-    IngestCounts(final JdbcTemplate jdbc) {
+    private final Counter storedEvents;
+
+    private final Counter botEvents;
+
+    private final Counter retriedEvents;
+
+    private final Counter rejectedEvents;
+
+    IngestCounts(final JdbcTemplate jdbc, final MeterRegistry meters) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
+        Objects.requireNonNull(meters, "meters must not be null");
+        this.storedEvents = Counter.builder(EVENTS_METRIC).tag("outcome", "stored").register(meters);
+        this.botEvents = Counter.builder(EVENTS_METRIC).tag("outcome", "bot").register(meters);
+        this.retriedEvents = Counter.builder(EVENTS_METRIC).tag("outcome", "retried").register(meters);
+        this.rejectedEvents = Counter.builder(EVENTS_METRIC).tag("outcome", "rejected").register(meters);
     }
 
     /**
@@ -73,6 +92,10 @@ class IngestCounts {
         if (counts.equals(new Counts(0, 0, 0, 0))) {
             return;
         }
+        storedEvents.increment(counts.stored());
+        botEvents.increment(counts.bots());
+        retriedEvents.increment(counts.retried());
+        rejectedEvents.increment(counts.rejected());
         pending.merge(new Key(source.siteId(), source.environment(), receivedAt.atZone(ZoneOffset.UTC).toLocalDate(),
                 source.organizationId()), counts, Counts::plus);
     }

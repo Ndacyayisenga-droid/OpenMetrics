@@ -37,7 +37,7 @@ class ModuleBoundaryTests {
 
             // THEN
             assertThat(names).as("module names").containsExactly(
-                    "api", "audit", "identity", "ingest", "organizations", "privacy", "sites", "stats", "usage");
+                    "api", "audit", "identity", "ingest", "operations", "organizations", "privacy", "sites", "stats", "usage");
         }
 
         @Test

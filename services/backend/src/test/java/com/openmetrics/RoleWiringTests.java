@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
+import com.openmetrics.operations.OperationsProperties;
 import com.openmetrics.privacy.PrivacyProperties;
 import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -31,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RoleWiringTests {
 
     private static final List<String> ALL_MODULES =
-            List.of("audit", "identity", "ingest", "organizations", "privacy", "sites", "stats", "usage");
+            List.of("audit", "identity", "ingest", "operations", "organizations", "privacy", "sites", "stats", "usage");
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withUserConfiguration(ModuleConfigurations.class, Infrastructure.class)
@@ -52,8 +53,8 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, PrivacyProperties.class,
-            StatsProperties.class})
+    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, OperationsProperties.class,
+            PrivacyProperties.class, StatsProperties.class})
     static class Infrastructure {
 
         @Bean
@@ -254,10 +255,10 @@ class RoleWiringTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "all    | audit identity ingest organizations privacy sites stats usage",
-        "app    | audit identity organizations privacy sites stats usage",
-        "ingest | ingest privacy sites",
-        "worker | audit privacy stats usage"
+        "all    | audit identity ingest operations organizations privacy sites stats usage",
+        "app    | audit identity operations organizations privacy sites stats usage",
+        "ingest | ingest operations privacy sites",
+        "worker | audit operations privacy stats usage"
     })
     void shouldLoadOnlyTheModulesOfTheRole(final String role, final String modules) {
         // GIVEN

@@ -1,0 +1,85 @@
+# Uptime of production (issue #78; docs/operations.md, "Uptime"): every five minutes, checks the dashboard and the
+# tracking endpoint of the origin in the repository variable UPTIME_URL (tools/uptime.mjs). While a check fails it
+# keeps one open issue titled "Uptime alert: <origin> is down", which notifies the repository's watchers; the next
+# passing check closes it. Nothing runs while UPTIME_URL is unset.
+#
+# Pull requests that change the check run its tests instead.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/uptime*.mjs'
+      - '.github/workflows/uptime.yml'
+
+concurrency:
+  group: uptime-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the uptime check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node --test tools/uptime.test.mjs
+
+  check:
+    name: Check production
+    if: github.event_name != 'pull_request' && vars.UPTIME_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      UPTIME_URL: ${{ vars.UPTIME_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check the dashboard and the tracking endpoint
+        id: check
+        run: |
+          set +e
+          node tools/uptime.mjs "$UPTIME_URL" > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      # The run fails once, when it opens the issue, so an outage does not send a failure mail every five minutes.
+      - name: Open or close the uptime issue
+        env:
+          STATUS: ${{ steps.check.outputs.status }}
+        run: |
+          title="Uptime alert: $UPTIME_URL is down"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$STATUS" != "0" ]; then
+            if [ -z "$open" ]; then
+              { echo "The uptime check failed ($run)."; echo; cat report.md; echo;
+                echo "What to do: docs/operations.md, \"Uptime\". This issue closes itself when the check passes again."; } > body.md
+              gh issue create --title "$title" --body-file body.md
+              exit 1
+            fi
+            echo "Issue #$open is already open."
+          elif [ -n "$open" ]; then
+            { echo "Up again ($run)."; echo; cat report.md; } > body.md
+            gh issue close "$open" --comment "$(cat body.md)"
+          fi
