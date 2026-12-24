@@ -21,9 +21,20 @@ import { authMode, FIXTURES_SIGNED_OUT_COOKIE } from "@/lib/auth/mode";
 import { oidcClient } from "@/lib/auth/oidc";
 import { needsRefresh, refreshTokens, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/tokens";
 import { isSameOriginRequest } from "@/lib/csrf";
+import { reportRequestError } from "@/lib/error-tracking";
 import { contentSecurityPolicy } from "@/lib/security-headers";
 
 export async function proxy(request: NextRequest) {
+  try {
+    return await handle(request);
+  } catch (error) {
+    // Next.js does not pass errors of a Node.js proxy to instrumentation's onRequestError, so they are reported here.
+    await reportRequestError(error, { method: request.method }, { routePath: "/proxy", routeType: "proxy" });
+    throw error;
+  }
+}
+
+async function handle(request: NextRequest) {
   if (!isSameOriginRequest(request.method, request.headers)) {
     return new NextResponse("Cross-site request refused.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }

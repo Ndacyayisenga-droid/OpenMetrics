@@ -196,7 +196,7 @@ contracts/        OpenAPI contract and tracking protocol schema
 db/               Flyway migrations for PostgreSQL and ClickHouse (see db/README.md)
 deploy/           Docker Compose files
 tools/            Development scripts (dev-all.mjs: the one-command setup)
-docs/             Architecture, metric glossary (metrics.md), ADRs, staging guide (staging.md) and other documentation
+docs/             Architecture, metric glossary (metrics.md), ADRs, staging guide (staging.md), operations (operations.md) and other documentation
 ```
 
 ## Web app structure

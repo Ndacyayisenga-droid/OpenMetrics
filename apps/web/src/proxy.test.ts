@@ -200,3 +200,29 @@ describe("proxy Content Security Policy", () => {
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 });
+
+describe("proxy errors", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("reports an error to error tracking without the request, and still fails the request", async () => {
+    vi.stubEnv("API_MOCKING", "");
+    vi.stubEnv("AUTH_MOCKING", "");
+    vi.stubEnv("AUTH_ZITADEL_ISSUER", "");
+    vi.stubEnv("ERROR_TRACKING_DSN", "https://key@errors.example.com/3");
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", send);
+
+    await expect(proxy(request("/websites?q=secret-query", "session=secret-cookie"))).rejects.toThrow("Sign-in is not configured");
+
+    expect(send).toHaveBeenCalledOnce();
+    const body = String(send.mock.calls[0][1]?.body);
+    expect(body).toContain("Sign-in is not configured");
+    expect(body).toContain('"route_type":"proxy"');
+    expect(body).not.toContain("secret-query");
+    expect(body).not.toContain("secret-cookie");
+    expect(body).not.toContain("/websites");
+  });
+});

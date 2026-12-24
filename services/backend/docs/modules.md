@@ -11,6 +11,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Audit | `audit` | app, worker | any | none |
 | Identity | `identity` | app | any | none |
 | Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts` | none |
+| Operations | `operations` | app, ingest, worker | any | none |
 | Organizations | `organizations` | app | any | none |
 | Privacy | `privacy` | app, ingest, worker | any | `salts` |
 | Sites | `sites` | app, ingest | any | `tracking-keys` |
@@ -25,6 +26,7 @@ flowchart LR
     audit["Audit"]
     identity["Identity"]
     ingest["Ingest"]
+    operations["Operations"]
     organizations["Organizations"]
     privacy["Privacy"]
     sites["Sites"]

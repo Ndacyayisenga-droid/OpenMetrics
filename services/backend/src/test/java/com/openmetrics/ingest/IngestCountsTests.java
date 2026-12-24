@@ -2,6 +2,7 @@ package com.openmetrics.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +44,7 @@ class IngestCountsTests {
     void shouldAddUpTheCountsOfADayByItsUtcDate() {
         // GIVEN
         final Database database = new Database();
-        final IngestCounts counts = new IngestCounts(database);
+        final IngestCounts counts = new IngestCounts(database, new SimpleMeterRegistry());
 
         // WHEN: two requests late on the 17th in UTC (already the 18th in Berlin), one on the 18th, one with nothing
         counts.count(SOURCE, Instant.parse("2026-12-17T23:00:00Z"), new IngestCounts.Counts(2, 1, 0, 1));
@@ -63,7 +64,7 @@ class IngestCountsTests {
     void shouldKeepTheCountsOfAFailedWriteForTheNextFlush() {
         // GIVEN
         final Database database = new Database();
-        final IngestCounts counts = new IngestCounts(database);
+        final IngestCounts counts = new IngestCounts(database, new SimpleMeterRegistry());
         counts.count(SOURCE, Instant.parse("2026-12-17T10:00:00Z"), new IngestCounts.Counts(2, 0, 0, 0));
         database.failing = true;
         counts.flush();

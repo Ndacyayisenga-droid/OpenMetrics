@@ -98,11 +98,15 @@ logging:
   pattern:
     # Each line of a request names its X-Request-Id (RequestIds), so a quoted request_id finds its lines.
     level: "%5p [%X{request_id:-}]"
+  # Production sets LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs: one JSON object per line, with request_id from the MDC
+  # (docs/operations.md, "Logs").
 
 management:
   endpoints:
     web:
       exposure:
+        # Only health by default: staging serves the backend publicly. Production, where /actuator is reachable only
+        # on the Docker network, adds metrics and errortracking (docker-compose.prod-app.yml, docs/operations.md).
         include: health
   endpoint:
     health:

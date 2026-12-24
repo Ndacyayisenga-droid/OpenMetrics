@@ -8,6 +8,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -45,19 +47,25 @@ class OpenMetricsApplicationTests extends AbstractIntegrationTest {
         assertThat(response.body()).as("health body").contains("\"status\":\"UP\"");
     }
 
-    @Test
-    void shouldExposeOnlyTheHealthEndpoint() throws IOException, InterruptedException {
+    /** Staging serves the backend publicly; production adds metrics and errortracking (docker-compose.prod-app.yml). */
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/env", "/actuator/metrics", "/actuator/errortracking"})
+    void shouldExposeOnlyTheHealthEndpoint(final String path) throws IOException, InterruptedException {
         // GIVEN
-        final HttpRequest request =
-                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/env")).build();
+        final HttpRequest post = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .POST(HttpRequest.BodyPublishers.noBody()).build();
+        final HttpRequest get = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
 
         // WHEN
-        final HttpResponse<Void> response;
+        final HttpResponse<Void> postResponse;
+        final HttpResponse<Void> getResponse;
         try (HttpClient client = HttpClient.newHttpClient()) {
-            response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            postResponse = client.send(post, HttpResponse.BodyHandlers.discarding());
+            getResponse = client.send(get, HttpResponse.BodyHandlers.discarding());
         }
 
         // THEN
-        assertThat(response.statusCode()).as("status code of /actuator/env").isEqualTo(404);
+        assertThat(getResponse.statusCode()).as("status code of GET %s", path).isEqualTo(404);
+        assertThat(postResponse.statusCode()).as("status code of POST %s", path).isIn(403, 404);
     }
 }
