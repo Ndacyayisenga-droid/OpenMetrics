@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 class QueryBudgetsTests {
 
-    private final Budgets budgets = new Budgets(0.1, 20, Map.of("large", Map.of("aggregate_30d", 100.0)));
+    private final Budgets budgets = new Budgets(0.1, 20, Map.of("large", Map.of("aggregate_30d", 100.0)),
+            Map.of("large", Map.of("pages_30d", "issues.md entry 66")));
 
     @Nested
     class Percentile {
@@ -51,16 +52,16 @@ class QueryBudgetsTests {
         final Result result = QueryBudgets.result("large", "aggregate_30d", List.of(10.04, 20.0, 99.96), budgets);
 
         // THEN
-        assertThat(result).isEqualTo(new Result("large", "aggregate_30d", 20.0, 100.0, 100.0));
+        assertThat(result).isEqualTo(new Result("large", "aggregate_30d", 20.0, 100.0, 100.0, null, null));
         assertThat(result.failed()).as("at the budget").isFalse();
     }
 
     @Test
     void shouldFailAQueryOverItsBudgetOrWithoutOne() {
         // GIVEN
-        final List<Result> results = List.of(new Result("large", "aggregate_30d", 50.0, 100.1, 100.0),
-                new Result("large", "aggregate_7d", 5.0, 6.0, null),
-                new Result("small", "aggregate_30d", 1.0, 2.0, 3.0));
+        final List<Result> results = List.of(new Result("large", "aggregate_30d", 50.0, 100.1, 100.0, null, null),
+                new Result("large", "aggregate_7d", 5.0, 6.0, null, null, null),
+                new Result("small", "aggregate_30d", 1.0, 2.0, 3.0, null, null));
 
         // THEN
         assertThat(QueryBudgets.failures(results)).containsExactly(
@@ -70,10 +71,38 @@ class QueryBudgetsTests {
     }
 
     @Test
+    void shouldFailAQueryThatFailedEvenWithinItsBudget() {
+        // WHEN
+        final Result result = QueryBudgets.failure("large", "aggregate_30d", List.of(10.0, 5000.0), "Timeout exceeded",
+                budgets);
+
+        // THEN
+        assertThat(result).isEqualTo(new Result("large", "aggregate_30d", 10.0, 5000.0, 100.0, "Timeout exceeded", null));
+        assertThat(QueryBudgets.failures(List.of(result)))
+                .containsExactly("large site, aggregate_30d: failed: Timeout exceeded");
+        assertThat(QueryBudgets.failures(List.of(new Result("large", "aggregate_30d", 1.0, 2.0, 100.0, "Timeout",
+                null)))).as("a failure within the budget").hasSize(1);
+    }
+
+    @Test
+    void shouldReportButNotFailAKnownQuery() {
+        // WHEN
+        final Result failed = QueryBudgets.failure("large", "pages_30d", List.of(5000.0), "Timeout exceeded", budgets);
+        final Result slow = QueryBudgets.result("large", "pages_30d", List.of(900.0), budgets);
+
+        // THEN
+        assertThat(failed.known()).isEqualTo("issues.md entry 66");
+        assertThat(QueryBudgets.failures(List.of(failed, slow))).isEmpty();
+        assertThat(QueryBudgets.markdown(List.of(failed), "Query budgets", true))
+                .contains("| large | pages_30d | 5000.0 | 5000.0 | – | known: issues.md entry 66 |");
+        assertThat(new Budgets(0.1, 20, Map.of(), null).known("large", "pages_30d")).as("no known queries").isNull();
+    }
+
+    @Test
     void shouldReportEveryResultAndWhetherTheBudgetsWereEnforced() {
         // GIVEN
-        final List<Result> results = List.of(new Result("large", "aggregate_30d", 50.0, 100.1, 100.0),
-                new Result("small", "realtime", 1.0, 2.0, null), new Result("small", "live_pages", 1.0, 2.0, 3.0));
+        final List<Result> results = List.of(new Result("large", "aggregate_30d", 50.0, 100.1, 100.0, null, null),
+                new Result("small", "realtime", 1.0, 2.0, null, null, null), new Result("small", "live_pages", 1.0, 2.0, 3.0, null, null));
 
         // WHEN
         final String enforced = QueryBudgets.markdown(results, "Query budgets", true);
@@ -84,6 +113,8 @@ class QueryBudgetsTests {
                 .contains("| large | aggregate_30d | 50.0 | 100.1 | 100.0 | ✖ |")
                 .contains("| small | realtime | 1.0 | 2.0 | – | ✖ |")
                 .contains("| small | live_pages | 1.0 | 2.0 | 3.0 | ✔ |");
+        assertThat(QueryBudgets.markdown(List.of(new Result("small", "realtime", 1.0, 2.0, 3.0, "Timeout", null)),
+                "Query budgets", true)).contains("| small | realtime | 1.0 | 2.0 | 3.0 | ✖ failed: Timeout |");
         assertThat(notEnforced).contains("budgets were not enforced");
         assertThat(enforced).doesNotContain("not enforced");
     }

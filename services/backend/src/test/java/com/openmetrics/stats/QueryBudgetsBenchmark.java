@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -29,6 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
@@ -106,14 +108,7 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
                     .as("pageviews of the %s site", size).isNotNull()
                     .satisfies(pageviews -> assertThat(pageviews.longValue()).isPositive());
             for (final Map.Entry<String, Consumer<ReadableSite>> query : queries().entrySet()) {
-                query.getValue().accept(site);
-                final List<Double> durations = new ArrayList<>();
-                for (int run = 0; run < runs; run++) {
-                    final long start = System.nanoTime();
-                    query.getValue().accept(site);
-                    durations.add((System.nanoTime() - start) / 1_000_000.0);
-                }
-                results.add(QueryBudgets.result(size, query.getKey(), durations, budgets));
+                results.add(measure(size, query.getKey(), query.getValue(), site, runs, budgets));
             }
         }
 
@@ -126,6 +121,30 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
         if (enforced) {
             assertThat(QueryBudgets.failures(results)).as("queries over their budget").isEmpty();
         }
+    }
+
+    /**
+     * Runs a query once as a warm-up and then {@code runs} times; stops at the first run that fails, such as one over
+     * the query limits of StatsProperties, and reports the failure.
+     */
+    private static Result measure(final String size, final String name, final Consumer<ReadableSite> query,
+            final ReadableSite site, final int runs, final Budgets budgets) {
+        final List<Double> durations = new ArrayList<>();
+        for (int run = 0; run <= runs; run++) {
+            final long start = System.nanoTime();
+            try {
+                query.accept(site);
+            } catch (final DataAccessException exception) {
+                durations.add((System.nanoTime() - start) / 1_000_000.0);
+                final String cause = Objects.requireNonNullElse(exception.getMostSpecificCause().getMessage(), "");
+                LOG.warn("{} site, {} failed", size, name, exception);
+                return QueryBudgets.failure(size, name, durations, cause.lines().findFirst().orElse(cause), budgets);
+            }
+            if (run > 0) {
+                durations.add((System.nanoTime() - start) / 1_000_000.0);
+            }
+        }
+        return QueryBudgets.result(size, name, durations, budgets);
     }
 
     /** Runs the generator; returns its JSON. */
