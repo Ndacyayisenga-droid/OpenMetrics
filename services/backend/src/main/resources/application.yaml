@@ -37,6 +37,9 @@ openmetrics:
     password: openmetrics
     # Wait for a connection and an answer at most this long (OPENMETRICS_CLICKHOUSE_TIMEOUT).
     timeout: 10s
+    # The most connections (OPENMETRICS_CLICKHOUSE_MAX_POOL_SIZE): room for every tracking request the ingestion
+    # bulkhead lets in, each holding one during its asynchronous insert, plus stats queries and jobs (docs/capacity.md).
+    max-pool-size: 80
   # The tracking endpoint /t/v1 (IngestProperties): request limits and the bulkhead that keeps ingestion from
   # taking every server thread. Override with OPENMETRICS_INGEST_BROWSER_BODY_MAX_SIZE, ...
   ingest:

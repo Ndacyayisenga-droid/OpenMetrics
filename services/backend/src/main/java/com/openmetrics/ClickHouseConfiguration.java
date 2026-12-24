@@ -30,6 +30,7 @@ class ClickHouseConfiguration {
         // The pool's wait for a connection, and the driver's connect timeout (milliseconds).
         dataSource.setConnectionTimeout(timeout);
         dataSource.addDataSourceProperty("connection_timeout", Integer.toString(timeout));
+        dataSource.setMaximumPoolSize(properties.maxPoolSize());
         return dataSource;
     }
 
