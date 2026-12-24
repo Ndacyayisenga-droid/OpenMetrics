@@ -13,6 +13,7 @@ import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSites } from "@/lib/data/sites";
+import { getAnnotations } from "@/lib/data/annotations";
 import { getSegments } from "@/lib/data/segments";
 import { getDashboardForRange, getVisitorsNow } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
@@ -61,10 +62,11 @@ async function Dashboard({
   compare: CompareQuery;
 }) {
   const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
-  const [data, visitorsNow, segments] = await Promise.all([
+  const [data, visitorsNow, segments, annotations] = await Promise.all([
     getDashboardForRange(site, query, compare),
     site ? getVisitorsNow(site.id) : null,
     getSegments(site?.id),
+    getAnnotations(site?.id),
   ]);
   if (!data) return <InvalidRange path="/" selected={selected} />;
 
@@ -92,7 +94,7 @@ async function Dashboard({
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.3fr_1fr] fit:min-h-0 compact:gap-4">
-        <TrafficOverviewCard data={data.traffic} />
+        <TrafficOverviewCard data={data.traffic} siteId={site?.id} annotations={annotations} />
         <CountryCard items={data.countries} />
       </section>
 

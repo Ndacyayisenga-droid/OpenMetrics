@@ -58,6 +58,21 @@ export interface DataSource {
   /** Saves a filter combination; the same `idempotencyKey` with the same input saves it once. */
   createSegment(siteId: string, segment: Schemas["SegmentCreate"], idempotencyKey: string): Promise<Schemas["Segment"]>;
   deleteSegment(siteId: string, segmentId: string, idempotencyKey: string): Promise<void>;
+  /** The site's annotations, sorted by date. */
+  listAnnotations(siteId: string): Promise<Schemas["Annotation"][]>;
+  /** Adds an annotation; the same `idempotencyKey` with the same input adds it once. */
+  createAnnotation(
+    siteId: string,
+    annotation: Schemas["AnnotationCreate"],
+    idempotencyKey: string,
+  ): Promise<Schemas["Annotation"]>;
+  updateAnnotation(
+    siteId: string,
+    annotationId: string,
+    update: Schemas["AnnotationUpdate"],
+    idempotencyKey: string,
+  ): Promise<Schemas["Annotation"]>;
+  deleteAnnotation(siteId: string, annotationId: string, idempotencyKey: string): Promise<void>;
   /** The conversions of each goal of the site in the range, in the order of the goal list. */
   getConversions(siteId: string, query: ConversionsQuery): Promise<Schemas["StatsConversions"]>;
   /** The revenue of the range in the site's reporting currency, with totals per original currency. */

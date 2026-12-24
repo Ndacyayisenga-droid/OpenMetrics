@@ -1,13 +1,14 @@
 "use client";
 
-import { ChartLine } from "lucide-react";
-import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
+import { ChartLine, Flag } from "lucide-react";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartDataTable } from "@/components/common/ChartDataTable";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
+import { AnnotationsMenu } from "@/components/dashboard/AnnotationsMenu";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
-import type { TrafficPoint } from "@/lib/data/types";
+import type { ChartAnnotation, TrafficPoint } from "@/lib/data/types";
 import { formatCompact, formatNumber, formatShortDate, t } from "@/lib/messages";
 
 const chartConfig = {
@@ -24,7 +25,7 @@ const MAX_TICKS = 6;
  * A point with its position on the time axis (the date, or the date and hour for hourly points) and the visitors of
  * the comparison's point at the same position, if any.
  */
-type ChartPoint = TrafficPoint & { x: string; previousVisitors?: number };
+type ChartPoint = TrafficPoint & { x: string; previousVisitors?: number; notes?: string[] };
 
 const pointKey = (point: TrafficPoint) => (point.time ? `${point.date}T${point.time}` : point.date);
 
@@ -41,7 +42,24 @@ function ticksOf(points: readonly ChartPoint[]): string[] {
 
 interface TooltipProps {
   active?: boolean;
-  payload?: { payload: TrafficPoint }[];
+  payload?: { payload: ChartPoint }[];
+}
+
+/**
+ * The texts of the annotations at each point: a day's annotations on its point, or on its first hour for hourly points,
+ * so each marks its day once.
+ */
+function notesByPoint(points: readonly TrafficPoint[], annotations: readonly ChartAnnotation[]): Map<number, string[]> {
+  const notes = new Map<number, string[]>();
+  const firstOfDay = new Map<string, number>();
+  points.forEach((point, index) => {
+    if (!firstOfDay.has(point.date)) firstOfDay.set(point.date, index);
+  });
+  for (const annotation of annotations) {
+    const index = firstOfDay.get(annotation.date);
+    if (index !== undefined) notes.set(index, [...(notes.get(index) ?? []), annotation.text]);
+  }
+  return notes;
 }
 
 function TrafficTooltip({ active, payload }: TooltipProps) {
@@ -50,6 +68,12 @@ function TrafficTooltip({ active, payload }: TooltipProps) {
   return (
     <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
       <p className="mb-1 text-muted-foreground">{pointLabel(point)}</p>
+      {point.notes?.map((note, index) => (
+        <p key={index} className="mb-1 flex max-w-64 items-start gap-2">
+          <Flag className="mt-0.5 size-3 shrink-0 text-violet-600" aria-hidden />
+          {note}
+        </p>
+      ))}
       <p className="flex items-center gap-2">
         <span className="size-1.5 rounded-full bg-chart-1" aria-hidden />
         {t("traffic.visitors")}: <span className="font-medium tabular-nums">{formatNumber(point.visitors)}</span>
@@ -96,23 +120,46 @@ function Legend({ compared }: { compared: boolean }) {
   );
 }
 
+interface TrafficOverviewCardProps {
+  data: readonly TrafficPoint[];
+  /** The site, to add and change annotations; without it the card shows none. */
+  siteId?: string;
+  /** Every annotation of the site; those in the range mark their day on the chart. */
+  annotations?: readonly ChartAnnotation[];
+}
+
 /**
  * Visitors and pageviews per day, or per hour for a range of one day, in the site's timezone. With a comparison, a
- * dashed line shows its visitors at the same positions; the tooltip and the data table add its pageviews.
+ * dashed line shows its visitors at the same positions; the tooltip and the data table add its pageviews. Annotations
+ * mark their day with a line; the tooltip and the data table add their texts.
  */
-export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] }) {
-  const points: ChartPoint[] = data.map((point) => ({
+export function TrafficOverviewCard({ data, siteId, annotations = [] }: TrafficOverviewCardProps) {
+  const notes = siteId ? notesByPoint(data, annotations) : new Map<number, string[]>();
+  const points: ChartPoint[] = data.map((point, index) => ({
     ...point,
     x: pointKey(point),
     previousVisitors: point.previous?.visitors,
+    notes: notes.get(index),
   }));
   const compared = data.some((point) => point.previous);
+  const annotated = notes.size > 0;
+  const first = data[0];
+  const last = data[data.length - 1];
 
   return (
     <Panel
       title={t("traffic.title")}
       info={<MetricInfo ids={["visitors", "pageviews"]} label={t("traffic.title")} />}
-      action={data.length > 0 ? <Legend compared={compared} /> : undefined}
+      action={
+        data.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+            <Legend compared={compared} />
+            {siteId && first && last && (
+              <AnnotationsMenu siteId={siteId} annotations={annotations} from={first.date} to={last.date} />
+            )}
+          </div>
+        ) : undefined
+      }
       className="fit:min-h-0"
       contentClassName="px-3 fit:relative fit:min-h-0 fit:flex-1"
     >
@@ -165,6 +212,20 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
                 tick={axisTick}
               />
               <ChartTooltip cursor={{ stroke: "var(--border)", strokeWidth: 1 }} content={<TrafficTooltip />} />
+              {points.flatMap((point) =>
+                point.notes
+                  ? [
+                      <ReferenceLine
+                        key={point.x}
+                        x={point.x}
+                        stroke="#7c3aed"
+                        strokeDasharray="3 3"
+                        strokeOpacity={0.7}
+                        ifOverflow="extendDomain"
+                      />,
+                    ]
+                  : [],
+              )}
               <Area
                 type="monotone"
                 dataKey="pageviews"
@@ -211,8 +272,9 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
                     t("traffic.previous", { metric: t("traffic.pageviews") }),
                   ]
                 : []),
+              ...(annotated ? [t("annotations.column")] : []),
             ]}
-            rows={data.map((point) => [
+            rows={points.map((point) => [
               pointLabel(point),
               formatNumber(point.visitors),
               formatNumber(point.pageviews),
@@ -221,6 +283,7 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
                   ? [pointLabel(point.previous), formatNumber(point.previous.visitors), formatNumber(point.previous.pageviews)]
                   : ["–", "–", "–"]
                 : []),
+              ...(annotated ? [point.notes?.join("; ") ?? ""] : []),
             ])}
           />
         </>

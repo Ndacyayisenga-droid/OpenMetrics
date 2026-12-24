@@ -244,6 +244,16 @@ export interface EventsData {
 }
 
 /** A saved filter combination of the site (contracts/openapi.yaml, Segments tag). */
+/** A note on one day of the site's charts (contracts/openapi.yaml, Annotations tag). */
+export interface ChartAnnotation {
+  id: string;
+  /** The day, a local date (YYYY-MM-DD) in the site's timezone. */
+  date: string;
+  text: string;
+  /** Whether the signed-in user may change and delete it. */
+  editable: boolean;
+}
+
 export interface SavedSegment {
   id: string;
   name: string;

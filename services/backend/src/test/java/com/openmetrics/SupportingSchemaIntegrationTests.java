@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Inserts and reads every table of the supporting schema ({@code db/postgres/V4} to {@code V8}:
  * salts, usage ledger, deletion lifecycle, audit log, observed properties; {@code V17}: saved
- * segments) and checks the constraints the application relies on.
+ * segments; {@code V21}: annotations) and checks the constraints the application relies on.
  *
  * <p>Every test runs in a transaction that is rolled back. PostgreSQL aborts a transaction after a
  * failed statement, so a statement expected to fail is always the last one of its test.
@@ -589,6 +589,84 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Nested
+    class Annotations {
+
+        @Test
+        void shouldStoreAnAnnotationOnADay() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN
+            final UUID annotation = insertAnnotation(site, LocalDate.of(2026, 12, 9), "Release");
+
+            // THEN
+            final Map<String, Object> row = jdbc.queryForMap("SELECT date, text, created_at FROM annotations WHERE id = ?",
+                    annotation);
+            assertThat(row.get("date").toString()).as("date").isEqualTo("2026-12-09");
+            assertThat(row).as("annotation").containsEntry("text", "Release");
+            assertThat(row.get("created_at")).as("created at").isNotNull();
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+            "a leading space   | 2026-12-09 | ' Release'",
+            "an empty text     | 2026-12-09 | ''",
+            "a day before 2000 | 1999-12-31 | Release",
+            "a day after 2099  | 2100-01-01 | Release",
+        })
+        void shouldRejectAnInvalidAnnotation(final String label, final LocalDate date, final String text) {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertAnnotation(site, date, text)).as(label)
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldRejectATextLongerThan120Characters() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            insertAnnotation(site, LocalDate.of(2026, 12, 9), "x".repeat(120));
+            assertThatThrownBy(() -> insertAnnotation(site, LocalDate.of(2026, 12, 9), "x".repeat(121)))
+                    .as("121 characters").isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldDeleteTheAnnotationsWithTheSite() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertAnnotation(site, LocalDate.of(2026, 12, 9), "Release");
+
+            // WHEN
+            jdbc.update("DELETE FROM sites WHERE id = ?", site);
+
+            // THEN
+            assertThat(count("annotations")).as("annotations after deleting the site").isZero();
+        }
+
+        @Test
+        void shouldKeepTheAnnotationWithoutACreatorWhenTheUserIsDeleted() {
+            // GIVEN
+            final UUID user = jdbc.queryForObject(
+                    "INSERT INTO users (idp_issuer, idp_subject, email) VALUES ('https://idp.test', ?, 'a@example.com') "
+                            + "RETURNING id", UUID.class, UUID.randomUUID().toString());
+            final UUID annotation = insertAnnotation(insertSite(insertOrganization()), LocalDate.of(2026, 12, 9),
+                    "Release");
+            jdbc.update("UPDATE annotations SET created_by = ? WHERE id = ?", user, annotation);
+
+            // WHEN
+            jdbc.update("DELETE FROM users WHERE id = ?", user);
+
+            // THEN
+            assertThat(jdbc.queryForObject("SELECT created_by FROM annotations WHERE id = ?", UUID.class, annotation))
+                    .as("creator after deleting the user").isNull();
+        }
+    }
+
+    @Nested
     class Goals {
 
         @Test
@@ -832,6 +910,11 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
     private UUID insertSegment(final UUID site, final String name, final String... filters) {
         return jdbc.queryForObject("INSERT INTO saved_segments (site_id, name, filters) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, site, name, filters);
+    }
+
+    private UUID insertAnnotation(final UUID site, final LocalDate date, final String text) {
+        return jdbc.queryForObject("INSERT INTO annotations (site_id, date, text) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, site, date, text);
     }
 
     private UUID insertGoal(final UUID site, final String name, final String type, final @Nullable String path,

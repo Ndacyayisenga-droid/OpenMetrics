@@ -885,6 +885,64 @@ export const operationExamples = {
     path: "/api/v1/sites/{site_id}/funnels/{funnel_id}",
     status: 204,
   },
+  listAnnotations: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/annotations",
+    status: 200,
+    examples: {
+      "annotations": {
+        "data": [
+          {
+            "id": "0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e",
+            "date": "2026-12-09",
+            "text": "Released the new pricing page",
+            "editable": true,
+            "created_at": "2026-12-09T08:30:00Z"
+          },
+          {
+            "id": "0193ba31-7a8b-7c9d-8e0f-2a3b4c5d6e7f",
+            "date": "2026-12-11",
+            "text": "Newsletter campaign",
+            "editable": false,
+            "created_at": "2026-12-11T14:00:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listAnnotations", 200>,
+    },
+  },
+  createAnnotation: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/annotations",
+    status: 201,
+    examples: {
+      "release": {
+        "id": "0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e",
+        "date": "2026-12-09",
+        "text": "Released the new pricing page",
+        "editable": true,
+        "created_at": "2026-12-09T08:30:00Z"
+      } satisfies JsonBody<"createAnnotation", 201>,
+    },
+  },
+  updateAnnotation: {
+    method: "patch",
+    path: "/api/v1/sites/{site_id}/annotations/{annotation_id}",
+    status: 200,
+    examples: {
+      "release": {
+        "id": "0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e",
+        "date": "2026-12-09",
+        "text": "Released the new pricing page",
+        "editable": true,
+        "created_at": "2026-12-09T08:30:00Z"
+      } satisfies JsonBody<"updateAnnotation", 200>,
+    },
+  },
+  deleteAnnotation: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/annotations/{annotation_id}",
+    status: 204,
+  },
   listSegments: {
     method: "get",
     path: "/api/v1/sites/{site_id}/segments",
@@ -1046,6 +1104,10 @@ export type OperationSuccessBody = {
   createFunnel: JsonBody<"createFunnel", 201>;
   updateFunnel: JsonBody<"updateFunnel", 200>;
   deleteFunnel: never;
+  listAnnotations: JsonBody<"listAnnotations", 200>;
+  createAnnotation: JsonBody<"createAnnotation", 201>;
+  updateAnnotation: JsonBody<"updateAnnotation", 200>;
+  deleteAnnotation: never;
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;

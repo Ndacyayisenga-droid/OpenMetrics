@@ -136,6 +136,40 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    listAnnotations: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/annotations", { params: { path: { site_id: siteId } } })))
+        .data,
+
+    createAnnotation: (siteId, annotation, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/annotations", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: annotation,
+        }),
+      ),
+
+    updateAnnotation: (siteId, annotationId, update, idempotencyKey) =>
+      callBackend(
+        client.PATCH("/api/v1/sites/{site_id}/annotations/{annotation_id}", {
+          params: {
+            path: { site_id: siteId, annotation_id: annotationId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          body: update,
+        }),
+      ),
+
+    deleteAnnotation: async (siteId, annotationId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/annotations/{annotation_id}", {
+          params: {
+            path: { site_id: siteId, annotation_id: annotationId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      );
+    },
+
     getConversions: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/conversions", { params: { path: { site_id: siteId }, query } })),
 
