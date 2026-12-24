@@ -502,6 +502,58 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsRealtime", 200>,
     },
   },
+  listSegments: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/segments",
+    status: 200,
+    examples: {
+      "segments": {
+        "data": [
+          {
+            "id": "0193ba10-4c5d-7e6f-8a9b-0c1d2e3f4a5b",
+            "name": "German docs readers",
+            "filters": [
+              "country:is:DE",
+              "page:contains:/docs"
+            ],
+            "deletable": true,
+            "created_at": "2026-12-14T10:15:00Z"
+          },
+          {
+            "id": "0193ba11-5d6e-7f8a-9b0c-1d2e3f4a5b6c",
+            "name": "Search traffic",
+            "filters": [
+              "channel:is:organic_search"
+            ],
+            "deletable": false,
+            "created_at": "2026-12-14T11:00:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listSegments", 200>,
+    },
+  },
+  createSegment: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/segments",
+    status: 201,
+    examples: {
+      "germany": {
+        "id": "0193ba10-4c5d-7e6f-8a9b-0c1d2e3f4a5b",
+        "name": "German docs readers",
+        "filters": [
+          "country:is:DE",
+          "page:contains:/docs"
+        ],
+        "deletable": true,
+        "created_at": "2026-12-14T10:15:00Z"
+      } satisfies JsonBody<"createSegment", 201>,
+    },
+  },
+  deleteSegment: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/segments/{segment_id}",
+    status: 204,
+  },
   getUsage: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/usage",
@@ -600,6 +652,9 @@ export type OperationSuccessBody = {
   getStatsEvents: JsonBody<"getStatsEvents", 200>;
   getStatsPages: JsonBody<"getStatsPages", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
+  listSegments: JsonBody<"listSegments", 200>;
+  createSegment: JsonBody<"createSegment", 201>;
+  deleteSegment: never;
   getUsage: JsonBody<"getUsage", 200>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
 };

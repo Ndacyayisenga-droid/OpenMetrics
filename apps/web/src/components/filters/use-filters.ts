@@ -39,6 +39,10 @@ export function useFilters() {
       if (others.length >= MAX_FILTERS) return;
       update([...others, text]);
     },
+    /** Replaces every filter, for example with those of a saved segment; invalid ones are left out. */
+    replace(next: readonly string[]) {
+      update(validFilters(next));
+    },
     remove(text: string) {
       update(current.filter((other) => other !== text));
     },

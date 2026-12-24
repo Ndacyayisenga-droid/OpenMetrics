@@ -50,6 +50,11 @@ export interface DataSource {
   /** One page of the entry pages, exit pages and time on page of the visits in the range. */
   getPages(siteId: string, query: PagesQuery): Promise<Schemas["StatsPages"]>;
   getRealtime(siteId: string): Promise<Schemas["StatsRealtime"]>;
+  /** The site's saved segments, sorted by name. */
+  listSegments(siteId: string): Promise<Schemas["Segment"][]>;
+  /** Saves a filter combination; the same `idempotencyKey` with the same input saves it once. */
+  createSegment(siteId: string, segment: Schemas["SegmentCreate"], idempotencyKey: string): Promise<Schemas["Segment"]>;
+  deleteSegment(siteId: string, segmentId: string, idempotencyKey: string): Promise<void>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
 }
 

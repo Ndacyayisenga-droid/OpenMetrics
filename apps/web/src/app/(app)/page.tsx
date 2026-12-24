@@ -13,6 +13,7 @@ import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSites } from "@/lib/data/sites";
+import { getSegments } from "@/lib/data/segments";
 import { getDashboardForRange, getVisitorsNow } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
@@ -42,9 +43,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
 async function Dashboard({ selected, query }: { selected: string | null; query: RangeQuery }) {
   const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
-  const [data, visitorsNow] = await Promise.all([
+  const [data, visitorsNow, segments] = await Promise.all([
     getDashboardForRange(site, query),
     site ? getVisitorsNow(site.id) : null,
+    getSegments(site?.id),
   ]);
   if (!data) return <InvalidRange path="/" selected={selected} />;
 
@@ -62,7 +64,7 @@ async function Dashboard({ selected, query }: { selected: string | null; query: 
             </>
           }
         />
-        <FilterBar />
+        <FilterBar siteId={site?.id} segments={segments} />
       </div>
 
       <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 compact:gap-4">

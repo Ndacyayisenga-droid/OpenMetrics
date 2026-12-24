@@ -234,3 +234,13 @@ export interface EventsData {
   moreNames: boolean;
   trend: EventPoint[];
 }
+
+/** A saved filter combination of the site (contracts/openapi.yaml, Segments tag). */
+export interface SavedSegment {
+  id: string;
+  name: string;
+  /** The filters the web app can apply, as `filter` parameters; never empty. */
+  filters: string[];
+  /** Whether the signed-in user may delete it. */
+  deletable: boolean;
+}

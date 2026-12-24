@@ -28,8 +28,8 @@ info:
 
     | Role | Can |
     | --- | --- |
-    | `viewer` | Read the organization, its sites and their settings |
-    | `admin` | Also create sites and change site settings, hostnames and tracking keys |
+    | `viewer` | Read the organization, its sites and their settings; save segments and delete their own |
+    | `admin` | Also create sites and change site settings, hostnames and tracking keys; delete any segment |
     | `owner` | Also delete sites |
 
     `self` means the operation acts only on the caller's own account. A caller who is not a
@@ -145,6 +145,12 @@ tags:
       The progress of deletions started with `DELETE /api/v1/sites/{site_id}` or
       `DELETE /api/v1/me` (ARCHITECTURE.md section 9.2). Data is invisible at once, deleted from
       live systems within 7 days, and gone from backups when the backup retention period ends.
+  - name: Segments
+    description: |
+      Saved filter combinations of a site, shared by everyone who can read it. A segment holds
+      the `filter` values of the Stats API (see the Stats tag); applying it means sending them
+      with the stats requests. A site has at most 50 segments, with names unique regardless of
+      case. Every member can save a segment; members delete their own, admins and owners any.
 
 paths:
   /api/v1/me:
@@ -1285,6 +1291,136 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/segments:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listSegments
+      tags: [Segments]
+      summary: List a site's saved segments
+      description: Sorted by name, regardless of case. A site has at most 50, so the list is not paged.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's segments.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentList"
+              examples:
+                segments:
+                  $ref: "#/components/examples/SegmentList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createSegment
+      tags: [Segments]
+      summary: Save a segment
+      description: |
+        Saves a filter combination under a name. An invalid filter returns `422 validation_failed`
+        with a pointer to it (`/filters/0`). Returns `409 conflict` if the site already has a
+        segment with this name, regardless of case, or already has 50.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SegmentCreate"
+            examples:
+              germany:
+                summary: Visitors from Germany on the docs
+                value:
+                  name: German docs readers
+                  filters: ["country:is:DE", "page:contains:/docs"]
+      responses:
+        "201":
+          description: The segment was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Segment"
+              examples:
+                germany:
+                  $ref: "#/components/examples/Segment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/segments/{segment_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: segment_id
+        in: path
+        required: true
+        description: The segment's ID.
+        schema:
+          $ref: "#/components/schemas/Id"
+        example: 0193ba10-4c5d-7e6f-8a9b-0c1d2e3f4a5b
+    delete:
+      operationId: deleteSegment
+      tags: [Segments]
+      summary: Delete a saved segment
+      description: |
+        Members delete the segments they saved; admins and owners delete any. A viewer deleting
+        another member's segment gets `403 forbidden`.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The segment was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/usage:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1694,6 +1830,61 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/Hostname"
+
+    SegmentName:
+      description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
+      type: string
+      minLength: 1
+      maxLength: 60
+      examples: ["German docs readers"]
+
+    Segment:
+      description: A saved filter combination of a site.
+      type: object
+      required: [id, name, filters, deletable, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/SegmentName"
+        filters:
+          $ref: "#/components/schemas/SegmentFilters"
+        deletable:
+          description: Whether the caller may delete the segment.
+          type: boolean
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    SegmentFilters:
+      description: The Stats API `filter` values, `dimension:operator:value`, all of which must match.
+      type: array
+      minItems: 1
+      maxItems: 5
+      items:
+        type: string
+        minLength: 5
+        maxLength: 530
+      examples: [["country:is:DE", "page:contains:/docs"]]
+
+    SegmentCreate:
+      type: object
+      additionalProperties: false
+      required: [name, filters]
+      properties:
+        name:
+          $ref: "#/components/schemas/SegmentName"
+        filters:
+          $ref: "#/components/schemas/SegmentFilters"
+
+    SegmentList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Segment"
 
     Site:
       description: A website or app that sends events.
@@ -2614,6 +2805,28 @@ components:
             created_at: "2026-12-13T09:30:00Z"
           - hostname: www.shop.example.com
             created_at: "2026-12-13T09:40:00Z"
+    Segment:
+      summary: A saved segment
+      value:
+        id: 0193ba10-4c5d-7e6f-8a9b-0c1d2e3f4a5b
+        name: German docs readers
+        filters: ["country:is:DE", "page:contains:/docs"]
+        deletable: true
+        created_at: "2026-12-14T10:15:00Z"
+    SegmentList:
+      summary: Two segments
+      value:
+        data:
+          - id: 0193ba10-4c5d-7e6f-8a9b-0c1d2e3f4a5b
+            name: German docs readers
+            filters: ["country:is:DE", "page:contains:/docs"]
+            deletable: true
+            created_at: "2026-12-14T10:15:00Z"
+          - id: 0193ba11-5d6e-7f8a-9b0c-1d2e3f4a5b6c
+            name: Search traffic
+            filters: ["channel:is:organic_search"]
+            deletable: false
+            created_at: "2026-12-14T11:00:00Z"
     TrackingKeyList:
       summary: The production key
       value:
