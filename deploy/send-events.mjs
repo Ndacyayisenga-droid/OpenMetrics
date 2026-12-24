@@ -4,7 +4,10 @@
 // deploy/test-deploy.sh to check that a deploy loses no request (issue #75).
 //
 // Each request carries one custom event with a new UUIDv7. The connections are kept alive, as a browser's are, so
-// the test also covers connections that are open while Caddy switches colors.
+// the test also covers connections that are open while Caddy switches colors. When Caddy reloads, it closes idle
+// connections, and a request just sent on one fails with ECONNRESET before any answer. Browsers send such a request
+// again on a new connection, and the tracker retries a failed request with the same event (packages/tracker), so
+// this script does too, once, and counts it in `retried`; any other connection error is a failure.
 //
 // Usage: node deploy/send-events.mjs <url> <tracking-key> [concurrency]
 //   INSECURE=1  accepts any certificate (Caddy's local authority for DOMAIN=localhost)
@@ -33,8 +36,7 @@ function uuidv7(now = Date.now()) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function send() {
-  const body = JSON.stringify({ events: [{ event_id: uuidv7(), name: 'deploy_test' }] });
+function send(body, retry = true) {
   return new Promise((resolve, reject) => {
     const request = client.request(
       target,
@@ -53,12 +55,20 @@ function send() {
       },
     );
     request.on('timeout', () => request.destroy(new Error('timeout')));
-    request.on('error', reject);
+    request.on('error', (error) => {
+      // A kept-alive connection the server closed while the request was on its way (Node.js docs, request.reusedSocket).
+      if (retry && request.reusedSocket && error.code === 'ECONNRESET') {
+        result.retried++;
+        send(body, false).then(resolve, reject);
+      } else {
+        reject(error);
+      }
+    });
     request.end(body);
   });
 }
 
-const result = { requests: 0, accepted: 0, statuses: {}, errors: {}, failures: [] };
+const result = { requests: 0, accepted: 0, retried: 0, statuses: {}, errors: {}, failures: [] };
 let stopping = false;
 
 function failure(description) {
@@ -69,7 +79,7 @@ async function worker() {
   while (!stopping) {
     result.requests++;
     try {
-      const { status, text } = await send();
+      const { status, text } = await send(JSON.stringify({ events: [{ event_id: uuidv7(), name: 'deploy_test' }] }));
       result.statuses[status] = (result.statuses[status] ?? 0) + 1;
       const accepted = status === 202 ? JSON.parse(text).accepted : 0;
       result.accepted += accepted;
