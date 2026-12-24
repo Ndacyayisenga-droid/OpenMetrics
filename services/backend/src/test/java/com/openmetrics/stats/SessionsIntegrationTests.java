@@ -158,8 +158,9 @@ class SessionsIntegrationTests extends AbstractIntegrationTest {
         assertThat(events.queryForList("SELECT environment FROM sessions WHERE site_id = toUUID(?) AND local_date = ?",
                 String.class, site.siteId().toString(), day.toString())).as("rows in sessions")
                 .containsOnly("production", "staging").filteredOn("production"::equals).hasSize(7);
-        assertThat(events.queryForObject("SELECT count() FROM sessions_staging", Long.class))
-                .as("staging after the run").isZero();
+        // Only this site's rows: other test classes leave rows of their own sites in the staging table.
+        assertThat(events.queryForObject("SELECT count() FROM sessions_staging WHERE site_id = toUUID(?)", Long.class,
+                site.siteId().toString())).as("staging after the run").isZero();
         final RollupWindow.Days days = new RollupWindow.Days(before, after);
         assertThat(reading(days).sessions(site, "production", range(day, day)))
                 .containsExactlyElementsOf(expectedOnTheDay());
