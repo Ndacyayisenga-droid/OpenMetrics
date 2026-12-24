@@ -11,6 +11,10 @@ Until the project is close to done, production runs on the same server as stagin
 
 In Coolify: project *OpenMetrics* → environment *production* → application *openmetrics-production*, on the server `localhost`, next to *openmetrics-staging*.
 
+**DNS** (Cloudflare, *DNS only*, not proxied): an A record for `open-metrics.com` and the wildcard `*.open-metrics.com` both point to the server. `www.open-metrics.com` serves the same web app; signing in from there ends on `open-metrics.com`, where the sign-in callback goes. A redirect from `www` to the main domain (Coolify, *Domains*) is still to be set.
+
+Running since 24 December 2026. At rest it uses about 1.3 GB of memory next to staging, leaving about 2.2 GB free.
+
 ## How it differs from the target setup
 
 | | Here | Target VM (docs/production.md) |
