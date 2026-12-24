@@ -3,7 +3,7 @@
 # queries with k6. The report is in the job summary; the k6 summaries and docker stats are the `load-results` artifact.
 #
 # By hand: Actions → "Load test" → "Run workflow", with the rates to try. Pull requests that change the load test run
-# a short version, to check that the scripts still work.
+# a short version far below the capacity (20 tracking requests per second), to check that the scripts still work.
 name: Load test
 
 on:
@@ -54,7 +54,7 @@ jobs:
 
       - name: Run the load test
         env:
-          INGEST_RATES: ${{ github.event_name == 'pull_request' && '100' || inputs.ingest_rates }}
+          INGEST_RATES: ${{ github.event_name == 'pull_request' && '20' || inputs.ingest_rates }}
           DASHBOARD_RATES: ${{ github.event_name == 'pull_request' && '1' || inputs.dashboard_rates }}
           DASHBOARD_RANGE: ${{ inputs.dashboard_range || '30d' }}
           SEED_EVENTS: ${{ github.event_name == 'pull_request' && '100000' || inputs.seed_events }}
