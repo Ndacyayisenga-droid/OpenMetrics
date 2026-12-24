@@ -11,9 +11,14 @@ spring:
     password: openmetrics
   flyway:
     locations: classpath:db/postgres
+  # On SIGTERM the server stops accepting connections and finishes the requests in progress, for at most this long
+  # (zero-downtime deploys, docs/production.md); the container's stop_grace_period is longer.
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
 
 server:
   port: 8080
+  shutdown: graceful
   tomcat:
     # The access log is off (Spring Boot's default). Turned on, it has no client address (docs/ARCHITECTURE.md
     # section 15.2) and skips the tracking endpoint, whose requests IngestConfiguration marks.

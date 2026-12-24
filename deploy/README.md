@@ -4,7 +4,8 @@ Deployment configuration:
 
 - `docker-compose.yml`: the local development stack (below)
 - `docker-compose.staging.yml`: the staging deployment on Coolify ([docs/staging.md](../docs/staging.md))
-- `docker-compose.prod.yml`, `caddy/` and `prod.env.example`: the production deployment on one VM behind Caddy ([docs/production.md](../docs/production.md))
+- `docker-compose.prod.yml`, `docker-compose.prod-app.yml`, `caddy/` and `prod.env.example`: the production deployment on one VM behind Caddy ([docs/production.md](../docs/production.md))
+- `deploy.sh`: deploys a version to production without downtime; `test-deploy.sh` and `send-events.mjs` test it under load ([docs/production.md, "Deploying"](../docs/production.md#deploying))
 
 See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 5.2, 5.6 and 17.
 

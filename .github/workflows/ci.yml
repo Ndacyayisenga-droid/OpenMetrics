@@ -28,6 +28,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       backend-image: ${{ steps.filter.outputs.backend-image }}
       stack: ${{ steps.filter.outputs.stack }}
+      deploy: ${{ steps.filter.outputs.deploy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -74,6 +75,15 @@ jobs:
               - '.github/workflows/ci.yml'
             stack:
               - 'deploy/**'
+              - '.github/workflows/ci.yml'
+            # The production deploy test (deploy/test-deploy.sh); it also runs on every push to main.
+            deploy:
+              - 'deploy/docker-compose.prod.yml'
+              - 'deploy/docker-compose.prod-app.yml'
+              - 'deploy/caddy/**'
+              - 'deploy/deploy.sh'
+              - 'deploy/send-events.mjs'
+              - 'deploy/test-deploy.sh'
               - '.github/workflows/ci.yml'
 
   # Lints openapi.yaml with Redocly (contracts/redocly.yaml) and validates the schemas,
@@ -361,15 +371,20 @@ jobs:
           node deploy/zitadel/setup.mjs
           grep -q '^AUTH_ZITADEL_ID=[0-9]' apps/web/.env.local
 
-      # The production configuration (docs/production.md): every setting the compose file requires is listed in
-      # prod.env.example (each filled with a placeholder here), and the Caddyfile is valid for the pinned Caddy.
+      # The production configuration (docs/production.md): every setting the compose files require is listed in
+      # prod.env.example (each filled with a placeholder here), and the Caddyfile is valid for the pinned Caddy, with
+      # the route deploy.sh writes.
       - name: Check the production configuration
         run: |
           sed 's/^\([A-Z_]*\)=$/\1=ci-placeholder/' deploy/prod.env.example > "$RUNNER_TEMP/prod.env"
           docker compose -f deploy/docker-compose.prod.yml --env-file "$RUNNER_TEMP/prod.env" config --quiet
+          COLOR=blue IMAGE_TAG=ci docker compose -f deploy/docker-compose.prod-app.yml --env-file "$RUNNER_TEMP/prod.env" config --quiet
           caddy_image=$(docker compose -f deploy/docker-compose.prod.yml --env-file "$RUNNER_TEMP/prod.env" config --images | grep '^caddy:')
+          mkdir "$RUNNER_TEMP/caddy"
+          cp deploy/caddy/Caddyfile "$RUNNER_TEMP/caddy/"
+          echo 'import routes blue' > "$RUNNER_TEMP/caddy/active.caddy"
           docker run --rm -e DOMAIN=example.org -e ACME_EMAIL=ops@example.org \
-            -v "$PWD/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+            -v "$RUNNER_TEMP/caddy:/etc/caddy:ro" "$caddy_image" \
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
       # HSTS, routing, and no client address in Caddy's logs or from a forged X-Forwarded-For (section 15.2).
@@ -383,3 +398,27 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose -f deploy/docker-compose.yml down -v
+
+  # Zero-downtime deploys (issue #75; docs/production.md, "Deploying"): builds both images and runs deploy/deploy.sh
+  # with the production Compose files on the runner, three times and once with a version that never becomes healthy,
+  # while tracking events are sent without pause. Every request must get 202 and ClickHouse must hold every event.
+  deploy:
+    name: Production deploy (zero downtime)
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Build images
+        run: |
+          docker build -f services/backend/Dockerfile -t openmetrics-backend .
+          docker build -f apps/web/Dockerfile -t openmetrics-web .
+
+      - name: Deploy under load
+        run: deploy/test-deploy.sh openmetrics-web openmetrics-backend

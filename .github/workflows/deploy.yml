@@ -1,0 +1,83 @@
+# Deploys a release to production without downtime (ADR 011; docs/production.md, "Deploying"): copies the deploy files
+# of the tagged commit to the server and runs deploy.sh with that commit's images.
+#
+# - Runs when a tag v* is pushed, or by hand: Actions → "Deploy to production" → "Run workflow", choosing a tag under
+#   "Use workflow from". Running it on an older tag is the rollback.
+# - The images must exist: CI pushes them for every commit on main (deploy/README.md, "Images"), so tag a commit on
+#   main whose CI passed.
+# - Needs the GitHub environment "production" with the secrets PRODUCTION_SSH_KEY (the deploy user's private key) and
+#   PRODUCTION_SSH_KNOWN_HOSTS (the server's host key line), and the variables PRODUCTION_SSH_TARGET (user@host) and
+#   PRODUCTION_DOMAIN (docs/production.md, "Deploying from GitHub").
+name: Deploy to production
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a second one waits instead of cancelling the first.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.ref_name }}
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://${{ vars.PRODUCTION_DOMAIN }}
+    permissions:
+      contents: read
+      packages: read # check that the images exist
+    env:
+      TARGET: ${{ vars.PRODUCTION_SSH_TARGET }}
+      DOMAIN: ${{ vars.PRODUCTION_DOMAIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in web backend; do
+            ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-$image:$sha"
+            docker manifest inspect "$ref" > /dev/null || {
+              echo "::error::$ref does not exist. Tag a commit on main whose CI pushed its images."
+              exit 1
+            }
+          done
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' > ~/.ssh/config
+
+      # The settings (/etc/openmetrics/prod.env) and caddy/active.caddy stay on the server.
+      - name: Copy the deploy files
+        run: |
+          scp deploy/docker-compose.prod.yml deploy/docker-compose.prod-app.yml deploy/deploy.sh "$TARGET:/opt/openmetrics/"
+          scp deploy/caddy/Caddyfile "$TARGET:/opt/openmetrics/caddy/"
+
+      - name: Deploy
+        run: ssh "$TARGET" /opt/openmetrics/deploy.sh "$SHA"
+
+      - name: Check the public endpoints
+        run: |
+          curl -fsS -o /dev/null "https://$DOMAIN/login"
+          curl -sS -X POST "https://$DOMAIN/t/v1/events" -d '{}' | grep -q missing_key
+          echo "Deployed \`$SHA\` (${GITHUB_REF_NAME}) to https://$DOMAIN" >> "$GITHUB_STEP_SUMMARY"
