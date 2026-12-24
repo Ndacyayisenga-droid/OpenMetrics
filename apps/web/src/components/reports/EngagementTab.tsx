@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ChangeBadge, MetricCard } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
+import { FilterButton } from "@/components/filters/FilterButton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { GlossaryId } from "@/lib/glossary";
 import type { EngagementData, PageSort, PageStats, PeriodValue } from "@/lib/data/types";
@@ -57,7 +58,7 @@ function PageTable({ pages, tab }: { pages: readonly PageStats[]; tab: (typeof p
         {pages.map((page) => (
           <tr key={page.page} className="border-t border-border">
             <th scope="row" className="max-w-0 truncate py-2 text-left font-normal">
-              {page.page}
+              <FilterButton dimension="page" value={page.page} label={page.page} />
             </th>
             {tab.columns.map((column) => (
               <td key={column.labelKey} className="py-2 pl-4 text-right whitespace-nowrap text-foreground/80 tabular-nums">

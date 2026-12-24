@@ -114,6 +114,27 @@ tags:
       earlier than that. `to` cannot be after today. The response repeats the resolved range.
       Queries that would read too much data return `422 query_too_expensive`; if ClickHouse is
       unavailable they return `503 service_unavailable`.
+
+      **Filters** narrow every report except visitors now. Each `filter` parameter is a triple
+      `dimension:operator:value`, for example `country:is:DE` or `page:contains:/docs`; repeat
+      the parameter for more filters, all of which must match (at most 5). The dimension is one
+      of the breakdown dimensions, with values as `stats/breakdown` returns them (a region is
+      `Bavaria, DE`). The operators:
+
+      | Operator | Matches events whose value |
+      | --- | --- |
+      | `is` | equals the value; an event without a value never does |
+      | `is_not` | differs from the value, or that have no value |
+      | `contains` | contains the value, ignoring case |
+      | `does_not_contain` | does not contain the value, ignoring case, or that have no value |
+
+      Filters apply to events: totals, points, breakdowns and custom events count the events
+      that match, so the totals with `channel:is:email` equal the `email` row of the channel
+      breakdown. Visit metrics and pages count the visits that have at least one matching
+      event, with all their events. A value is at most 500 characters; everything after the
+      second `:` is the value, so it may contain `:`. Filtered reports are computed from the raw
+      events, so they are slower than unfiltered ones and can reach `422 query_too_expensive`
+      sooner.
   - name: Usage
     description: |
       Billable events per organization, from the usage ledger (ARCHITECTURE.md section 11).
@@ -909,6 +930,7 @@ paths:
         - $ref: "#/components/parameters/Range"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
         - name: metrics
           in: query
           required: false
@@ -975,6 +997,7 @@ paths:
         - $ref: "#/components/parameters/Range"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
         - name: interval
           in: query
           required: false
@@ -1065,6 +1088,7 @@ paths:
         - $ref: "#/components/parameters/Range"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
         - name: dimension
           in: query
           required: true
@@ -1122,6 +1146,7 @@ paths:
         - $ref: "#/components/parameters/Range"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
         - $ref: "#/components/parameters/BreakdownLimit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -1178,6 +1203,7 @@ paths:
         - $ref: "#/components/parameters/Range"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
         - name: sort
           in: query
           required: false
@@ -1453,6 +1479,23 @@ components:
         type: string
         format: date
       example: "2026-12-13"
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: |
+        A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+        Stats tag for the dimensions, operators and what a filter counts.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 5
+        items:
+          type: string
+          minLength: 5
+          maxLength: 530
+      example: ["country:is:DE", "page:contains:/docs"]
     BreakdownLimit:
       name: limit
       in: query

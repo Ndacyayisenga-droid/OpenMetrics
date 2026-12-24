@@ -82,10 +82,10 @@ export async function getDashboardData(
  * The aggregate of the period of the same length just before `range`, or null when it cannot be read: it can lie
  * before the retention limit, and then there is no change value.
  */
-async function previousAggregate(siteId: string, { from, days }: Period) {
+async function previousAggregate(siteId: string, { from, days }: Period, filter: string[] | undefined) {
   const source = await getDataSource();
   return source
-    .getAggregate(siteId, { range: "custom", from: shiftDate(from, -days), to: shiftDate(from, -1) })
+    .getAggregate(siteId, { range: "custom", from: shiftDate(from, -days), to: shiftDate(from, -1), ...(filter && { filter }) })
     .catch(() => null);
 }
 
@@ -99,11 +99,13 @@ type Period = { from: string; days: number };
  */
 function previousAggregateEarly(siteId: string, range: RangeQuery, timezone: string | undefined) {
   const expected = timezone === undefined ? undefined : expectedPeriod(range, timezone);
-  const early = expected && previousAggregate(siteId, expected);
+  const early = expected && previousAggregate(siteId, expected, range.filter);
   // Not awaited when the range's own stats fail first; the caller sees that failure instead.
   early?.catch(() => {});
   return (resolved: Period) =>
-    early && expected.from === resolved.from && expected.days === resolved.days ? early : previousAggregate(siteId, resolved);
+    early && expected.from === resolved.from && expected.days === resolved.days
+      ? early
+      : previousAggregate(siteId, resolved, range.filter);
 }
 
 /**

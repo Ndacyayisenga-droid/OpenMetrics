@@ -1,5 +1,6 @@
 import type { Schemas } from "@openmetrics/api-client";
 import countryCodes from "i18n-iso-countries";
+import { placeName } from "@/lib/places";
 import type {
   AccountProfile,
   BreakdownShare,
@@ -132,31 +133,22 @@ export function toCountryShares(breakdown: Schemas["StatsBreakdown"], top = 4): 
   const items: CountryShare[] = known.map(({ row, share }) => {
     const code = row.value as string;
     return {
+      code,
       isoNumeric: countryCodes.alpha2ToNumeric(code) ?? null,
       name: regionNames.of(code) ?? code,
       share: round1(share),
     };
   });
   const others = all.filter((entry) => !known.includes(entry)).reduce((sum, { share }) => sum + share, 0);
-  if (others > 0) items.push({ isoNumeric: null, name: "Others", share: round1(others) });
+  if (others > 0) items.push({ code: null, isoNumeric: null, name: "Others", share: round1(others) });
   return items;
 }
 
-/**
- * A country, region or city of the stats API with its country spelled out: "DE" gives "Germany", "Bavaria, DE"
- * gives "Bavaria, Germany" and "Munich, Bavaria, DE" gives "Munich, Bavaria, Germany".
- */
-export function placeName(value: string): string {
-  const match = /^(?:(.*), )?([A-Z]{2})$/.exec(value);
-  if (!match) return value;
-  const [, place, code] = match;
-  const country = regionNames.of(code) ?? code;
-  return place ? `${place}, ${country}` : country;
-}
+export { placeName };
 
 /** The top `top` locations by visitors, as {@link toBreakdownShares}, with their countries spelled out. */
 export function toPlaceShares(breakdown: Schemas["StatsBreakdown"], top = 10): BreakdownShare[] {
-  return toBreakdownShares(breakdown, top).map((row) => ({ ...row, value: row.value === null ? null : placeName(row.value) }));
+  return toBreakdownShares(breakdown, top).map((row) => (row.value === null ? row : { ...row, label: placeName(row.value) }));
 }
 
 export function toPageShares(breakdown: Schemas["StatsBreakdown"], top = 5): PageShare[] {

@@ -37,6 +37,7 @@ export function LocationsTab({ data }: { data: LocationData }) {
           <TabsContent key={dimension} value={dimension}>
             <BreakdownList
               icon={Globe}
+              dimension={dimension}
               rows={breakdowns[dimension]}
               noneKey="locations.unknown"
               emptyText={dimension === "country" ? undefined : t("locations.noRegions")}

@@ -5,6 +5,7 @@ import { Cell, Pie, PieChart } from "recharts";
 import { EmptyState } from "@/components/common/EmptyState";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
+import { FilterButton } from "@/components/filters/FilterButton";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import type { DeviceShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
@@ -50,7 +51,9 @@ export function DevicesCard({ items }: { items: readonly DeviceShare[] }) {
             {items.map((d) => (
               <li key={d.key} className="flex items-center gap-3 text-sm">
                 <span className="size-2.5 rounded-full" style={{ backgroundColor: chartConfig[d.key].color }} aria-hidden />
-                <span className="flex-1">{t(d.labelKey)}</span>
+                <span className="min-w-0 flex-1">
+                  <FilterButton dimension="device" value={d.key} label={t(d.labelKey)} />
+                </span>
                 <span className="text-foreground/80 tabular-nums">{formatPercent(d.share)}</span>
               </li>
             ))}

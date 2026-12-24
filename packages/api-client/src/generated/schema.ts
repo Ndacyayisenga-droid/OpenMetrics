@@ -1239,6 +1239,15 @@ export interface components {
          * @example 2026-12-13
          */
         To: string;
+        /**
+         * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+         *     Stats tag for the dimensions, operators and what a filter counts.
+         * @example [
+         *       "country:is:DE",
+         *       "page:contains:/docs"
+         *     ]
+         */
+        Filter: string[];
         /** @description Maximum number of rows on the page. */
         BreakdownLimit: number;
         /**
@@ -1917,6 +1926,15 @@ export interface operations {
                  */
                 to?: components["parameters"]["To"];
                 /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
+                /**
                  * @description Comma-separated metrics to return. Default all.
                  * @example [
                  *       "visitors",
@@ -1973,6 +1991,15 @@ export interface operations {
                  * @example 2026-12-13
                  */
                 to?: components["parameters"]["To"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
                 /** @description Length of each point. `hour` is allowed for ranges of at most 7 local dates. */
                 interval?: "day" | "hour";
                 /**
@@ -2033,6 +2060,15 @@ export interface operations {
                  */
                 to?: components["parameters"]["To"];
                 /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
+                /**
                  * @description The dimension to group by.
                  * @example page
                  */
@@ -2090,6 +2126,15 @@ export interface operations {
                  * @example 2026-12-13
                  */
                 to?: components["parameters"]["To"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
                 /** @description Maximum number of rows on the page. */
                 limit?: components["parameters"]["BreakdownLimit"];
                 /** @description The `next_cursor` of the previous page. Omit it for the first page. */
@@ -2143,6 +2188,15 @@ export interface operations {
                  * @example 2026-12-13
                  */
                 to?: components["parameters"]["To"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
                 /** @description The column to sort by. */
                 sort?: components["schemas"]["PageSort"];
                 /** @description Maximum number of rows on the page. */

@@ -167,9 +167,9 @@ describe("toCountryShares", () => {
     ]);
 
     expect(toCountryShares(rows, 2)).toEqual([
-      { isoNumeric: "840", name: "United States", share: 50 },
-      { isoNumeric: "276", name: "Germany", share: 20 },
-      { isoNumeric: null, name: "Others", share: 30 },
+      { code: "US", isoNumeric: "840", name: "United States", share: 50 },
+      { code: "DE", isoNumeric: "276", name: "Germany", share: 20 },
+      { code: null, isoNumeric: null, name: "Others", share: 30 },
     ]);
   });
 
@@ -251,9 +251,9 @@ describe("toPlaceShares", () => {
     const rows = breakdown("city", [["London, England, GB", 60, 90], [null, 30, 31], ["Tokyo, JP", 10, 12]]);
 
     expect(toPlaceShares(rows)).toEqual([
-      { value: "London, England, United Kingdom", visitors: 60, pageviews: 90, share: 60 },
+      { value: "London, England, GB", label: "London, England, United Kingdom", visitors: 60, pageviews: 90, share: 60 },
       { value: null, visitors: 30, pageviews: 31, share: 30 },
-      { value: "Tokyo, Japan", visitors: 10, pageviews: 12, share: 10 },
+      { value: "Tokyo, JP", label: "Tokyo, Japan", visitors: 10, pageviews: 12, share: 10 },
     ]);
   });
 });

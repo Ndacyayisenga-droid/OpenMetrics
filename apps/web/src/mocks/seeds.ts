@@ -292,6 +292,73 @@ function usage({ from = "2026-12-01", to = "2026-12-31" }: { from?: string; to?:
 
 const thirtyDayVisitors = aggregate(resolveRange(new URLSearchParams({ range: "30d" }))!).results.visitors!.value;
 
+/** A `filter` parameter of a stats request, `dimension:operator:value`, or undefined if it is not one. */
+function readFilter(text: string): { dimension: Schemas["Dimension"]; operator: string; value: string } | undefined {
+  const [dimension, operator, ...rest] = text.split(":");
+  const value = rest.join(":");
+  if (!(dimension in breakdownRows) || !operator || !value) return undefined;
+  return { dimension: dimension as Schemas["Dimension"], operator, value };
+}
+
+/** Whether a breakdown value matches a filter, as the API compares them (contains ignores case). */
+function matches(filter: { operator: string; value: string }, value: string | null): boolean {
+  const contains = value !== null && value.toLowerCase().includes(filter.value.toLowerCase());
+  switch (filter.operator) {
+    case "is":
+      return value === filter.value;
+    case "is_not":
+      return value !== filter.value;
+    case "contains":
+      return contains;
+    case "does_not_contain":
+      return !contains;
+    default:
+      return false;
+  }
+}
+
+/**
+ * The mock's stand-in for filters: the share of visitors left after them, each filter keeping the share of its
+ * dimension's 30-day breakdown rows it matches (filters on different dimensions as if independent). `except` leaves
+ * out the filters on one dimension, whose breakdown is filtered row by row instead.
+ */
+function filterShare(query: URLSearchParams, except?: Schemas["Dimension"]): number {
+  return query
+    .getAll("filter")
+    .map(readFilter)
+    .filter((filter) => filter !== undefined && filter.dimension !== except)
+    .reduce((product, filter) => {
+      const rows = breakdownRows[filter!.dimension];
+      const total = rows.reduce((sum, r) => sum + r.visitors, 0);
+      const kept = rows.filter((r) => matches(filter!, r.value)).reduce((sum, r) => sum + r.visitors, 0);
+      return total ? product * (kept / total) : product;
+    }, 1);
+}
+
+const COUNT_KEYS = new Set(["visitors", "pageviews", "custom_events", "visits", "entries", "exits", "average_daily_visitors"]);
+
+/** The response with every count multiplied by `factor`: a filtered response of the mock. */
+function scaleCounts<T>(response: T, factor: number): T {
+  if (factor === 1) return response;
+  const scale = (key: string, value: number) =>
+    key === "average_daily_visitors" ? Math.round(value * factor * 10) / 10 : Math.round(value * factor);
+  const walk = (node: unknown, key = ""): unknown => {
+    if (Array.isArray(node)) return node.map((item) => walk(item));
+    if (typeof node === "number") return COUNT_KEYS.has(key) ? scale(key, node) : node;
+    if (node && typeof node === "object") {
+      return Object.fromEntries(
+        Object.entries(node).map(([k, v]) =>
+          COUNT_KEYS.has(k) && v && typeof v === "object" && "value" in v && typeof v.value === "number"
+            ? [k, { ...v, value: scale(k, v.value) }]
+            : [k, walk(v, k)],
+        ),
+      );
+    }
+    return node;
+  };
+  return walk(response) as T;
+}
+
 /** Per operation, a response built from the request; see SeedResolvers. */
 export const seeds: SeedResolvers = {
   getMe: () => user,
@@ -303,30 +370,33 @@ export const seeds: SeedResolvers = {
   // An invalid range answers 404 here, where the API answers 422; the mock does not tell them apart.
   getStatsAggregate: ({ query }) => {
     const range = resolveRange(query);
-    return range && aggregate(range);
+    return range && scaleCounts(aggregate(range), filterShare(query));
   },
   getStatsTimeseries: ({ query }) => {
     const range = resolveRange(query);
-    return range && timeseries(range, (query.get("interval") ?? "day") as Schemas["StatsTimeseries"]["interval"]);
+    const interval = (query.get("interval") ?? "day") as Schemas["StatsTimeseries"]["interval"];
+    return range && scaleCounts(timeseries(range, interval), filterShare(query));
   },
   getStatsBreakdown: ({ query }) => {
     const range = resolveRange(query);
     if (!range) return undefined;
     const dimension = query.get("dimension") as Schemas["Dimension"];
     // The rows are for the last 30 days; other ranges get them scaled by their visitors.
-    const scale = aggregate(range).results.visitors!.value / thirtyDayVisitors;
-    const rows = (breakdownRows[dimension] ?? []).map((r) =>
-      row(r.value, Math.round(r.visitors * scale), Math.round(r.pageviews * scale)),
-    );
+    const scale = (aggregate(range).results.visitors!.value / thirtyDayVisitors) * filterShare(query, dimension);
+    const own = query.getAll("filter").map(readFilter).filter((filter) => filter?.dimension === dimension);
+    const rows = (breakdownRows[dimension] ?? [])
+      .filter((r) => own.every((filter) => matches(filter!, r.value)))
+      .map((r) => row(r.value, Math.round(r.visitors * scale), Math.round(r.pageviews * scale)));
     return { site_id: siteId, environment: "production", range, dimension, rows, next_cursor: null };
   },
   getStatsEvents: ({ params, query }) => {
     const range = resolveRange(query);
-    return params.site_id === siteId && range ? events(range) : undefined;
+    return params.site_id === siteId && range ? scaleCounts(events(range), filterShare(query)) : undefined;
   },
   getStatsPages: ({ params, query }) => {
     const range = resolveRange(query);
-    return params.site_id === siteId && range ? pages(range, (query.get("sort") ?? "entries") as Schemas["PageSort"]) : undefined;
+    const sort = (query.get("sort") ?? "entries") as Schemas["PageSort"];
+    return params.site_id === siteId && range ? scaleCounts(pages(range, sort), filterShare(query)) : undefined;
   },
   getStatsRealtime: ({ params }) =>
     params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,

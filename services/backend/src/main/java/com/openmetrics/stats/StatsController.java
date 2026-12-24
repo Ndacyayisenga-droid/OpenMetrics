@@ -71,22 +71,24 @@ class StatsController implements StatsApi {
     /** The window of visitors now. */
     static final Duration REALTIME_WINDOW = Duration.ofMinutes(5);
 
-    private record AggregateKey(UUID siteId, String environment, StatsRange range, Set<Metric> metrics) {
+    private record AggregateKey(UUID siteId, String environment, StatsRange range, Set<Metric> metrics,
+            Filters filters) {
     }
 
     private record TimeseriesKey(UUID siteId, String environment, StatsRange range, Interval interval,
-            Set<Metric> metrics) {
+            Set<Metric> metrics, Filters filters) {
     }
 
     private record BreakdownKey(UUID siteId, String environment, StatsRange range,
-            com.openmetrics.stats.Dimension dimension, int limit, long offset) {
+            com.openmetrics.stats.Dimension dimension, int limit, long offset, Filters filters) {
     }
 
-    private record EventsKey(UUID siteId, String environment, StatsRange range, int limit, long offset) {
+    private record EventsKey(UUID siteId, String environment, StatsRange range, int limit, long offset,
+            Filters filters) {
     }
 
     private record PagesKey(UUID siteId, String environment, StatsRange range, com.openmetrics.stats.PageSort sort,
-            int limit, long offset) {
+            int limit, long offset, Filters filters) {
     }
 
     private record RealtimeKey(UUID siteId, String environment) {
@@ -135,14 +137,15 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsAggregate> getStatsAggregate(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final @Nullable Set<AggregateMetric> metrics) {
+            final @Nullable List<String> filter, final @Nullable Set<AggregateMetric> metrics) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
         final Set<Metric> asked = metrics(metrics, AggregateMetric::getValue, Metric.AGGREGATE);
         final Map<Metric, @Nullable Number> values = totals.get(
-                new AggregateKey(site.siteId(), name, resolved, asked),
-                key -> stats.aggregate(site, name, resolved, asked));
+                new AggregateKey(site.siteId(), name, resolved, asked, filters),
+                key -> stats.aggregate(site, name, resolved, asked, filters));
         return ResponseEntity.ok(new StatsAggregate(site.siteId(), name, resolved(resolved),
                 new StatsAggregateResults(count(values.get(Metric.PAGEVIEWS)), count(values.get(Metric.VISITORS)),
                         values.get(Metric.AVERAGE_DAILY_VISITORS) instanceof final BigDecimal average
@@ -163,15 +166,16 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsTimeseries> getStatsTimeseries(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final String interval, final @Nullable Set<TimeseriesMetric> metrics) {
+            final @Nullable List<String> filter, final String interval, final @Nullable Set<TimeseriesMetric> metrics) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
         final Interval length = Interval.parse(interval);
         final Set<Metric> asked = metrics(metrics, TimeseriesMetric::getValue, Metric.TIMESERIES);
         final List<StatsRepository.Point> stored = series.get(
-                new TimeseriesKey(site.siteId(), name, resolved, length, asked),
-                key -> stats.timeseries(site, name, resolved, length, asked));
+                new TimeseriesKey(site.siteId(), name, resolved, length, asked, filters),
+                key -> stats.timeseries(site, name, resolved, length, asked, filters));
         return ResponseEntity.ok(new StatsTimeseries(site.siteId(), name, resolved(resolved),
                 StatsTimeseries.IntervalEnum.valueOf(length.name()),
                 points(resolved, length, asked, stored, clock.instant()).stream()
@@ -219,15 +223,17 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsBreakdown> getStatsBreakdown(final Dimension dimension, final UUID siteId,
             final @Nullable String environment, final RangePreset range, final @Nullable LocalDate from,
-            final @Nullable LocalDate to, final Integer limit, final @Nullable String cursor) {
+            final @Nullable LocalDate to, final @Nullable List<String> filter, final Integer limit,
+            final @Nullable String cursor) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
         final com.openmetrics.stats.Dimension grouped = com.openmetrics.stats.Dimension.parse(dimension.getValue());
         final long offset = RowCursor.offset(cursor);
         final StatsRepository.Page<StatsRepository.Row> page = breakdowns.get(
-                new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset),
-                key -> stats.breakdown(site, name, resolved, grouped, limit, offset));
+                new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset, filters),
+                key -> stats.breakdown(site, name, resolved, grouped, limit, offset, filters));
         return ResponseEntity.ok(new StatsBreakdown(site.siteId(), name, resolved(resolved), dimension,
                 page.rows().stream().map(row -> new BreakdownRow(row.value(), integer(row.visitors()),
                         integer(row.pageviews()))).toList(),
@@ -237,14 +243,15 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsEvents> getStatsEvents(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final Integer limit, final @Nullable String cursor) {
+            final @Nullable List<String> filter, final Integer limit, final @Nullable String cursor) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
         final long offset = RowCursor.offset(cursor);
         final StatsRepository.Page<StatsRepository.EventRow> page = events.get(
-                new EventsKey(site.siteId(), name, resolved, limit, offset),
-                key -> stats.events(site, name, resolved, limit, offset));
+                new EventsKey(site.siteId(), name, resolved, limit, offset, filters),
+                key -> stats.events(site, name, resolved, limit, offset, filters));
         return ResponseEntity.ok(new StatsEvents(site.siteId(), name, resolved(resolved),
                 page.rows().stream().map(row -> new EventRow(row.name(), integer(row.customEvents()),
                         integer(row.visitors()))).toList(),
@@ -254,15 +261,16 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsPages> getStatsPages(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final PageSort sort, final Integer limit, final @Nullable String cursor) {
+            final @Nullable List<String> filter, final PageSort sort, final Integer limit, final @Nullable String cursor) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
         final com.openmetrics.stats.PageSort column = com.openmetrics.stats.PageSort.parse(sort.getValue());
         final long offset = RowCursor.offset(cursor);
         final StatsRepository.Page<StatsRepository.PageRow> page = pages.get(
-                new PagesKey(site.siteId(), name, resolved, column, limit, offset),
-                key -> stats.pages(site, name, resolved, column, limit, offset));
+                new PagesKey(site.siteId(), name, resolved, column, limit, offset, filters),
+                key -> stats.pages(site, name, resolved, column, limit, offset, filters));
         return ResponseEntity.ok(new StatsPages(site.siteId(), name, resolved(resolved), sort,
                 page.rows().stream().map(row -> new PageRow(row.page(), integer(row.entries()),
                         row.bounceRate().orElse(null), integer(row.exits()), integer(row.pageviews()),

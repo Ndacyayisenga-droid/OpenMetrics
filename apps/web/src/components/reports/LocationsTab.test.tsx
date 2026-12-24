@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { LocationsTab } from "@/components/reports/LocationsTab";
@@ -9,12 +10,12 @@ const data: LocationData = {
   range: { from: "2026-12-01", to: "2026-12-07", timezone: "UTC" },
   breakdowns: {
     country: [
-      { value: "Germany", visitors: 60, pageviews: 90, share: 60 },
+      { value: "DE", label: "Germany", visitors: 60, pageviews: 90, share: 60 },
       { value: null, visitors: 40, pageviews: 41, share: 40 },
     ],
-    region: [{ value: "Bavaria, Germany", visitors: 60, pageviews: 90, share: 100 }],
+    region: [{ value: "Bavaria, DE", label: "Bavaria, Germany", visitors: 60, pageviews: 90, share: 100 }],
     city: [
-      { value: "Munich, Bavaria, Germany", visitors: 1250, pageviews: 2400, share: 75 },
+      { value: "Munich, Bavaria, DE", label: "Munich, Bavaria, Germany", visitors: 1250, pageviews: 2400, share: 75 },
       { value: null, visitors: 400, pageviews: 410, share: 25 },
     ],
   },
@@ -23,7 +24,7 @@ const data: LocationData = {
 describe("LocationsTab", () => {
   it("lists countries first, with unknown for no location, the DB-IP link and how precise locations are", () => {
     // GIVEN
-    render(<LocationsTab data={data} />);
+    render(<LocationsTab data={data} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getByRole("rowheader", { name: "Germany" })).toBeInTheDocument();
@@ -35,7 +36,7 @@ describe("LocationsTab", () => {
 
   it("shows regions and cities on their own tabs", async () => {
     // GIVEN
-    render(<LocationsTab data={data} />);
+    render(<LocationsTab data={data} />, { wrapper: NuqsTestingAdapter });
 
     // WHEN
     await userEvent.click(screen.getByRole("tab", { name: "Regions" }));
@@ -60,7 +61,7 @@ describe("LocationsTab", () => {
 
   it("says why regions and cities can be missing", async () => {
     // GIVEN
-    render(<LocationsTab data={emptyLocations} />);
+    render(<LocationsTab data={emptyLocations} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getByText("No data for this period")).toBeInTheDocument();

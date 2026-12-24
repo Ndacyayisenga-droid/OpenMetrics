@@ -37,6 +37,8 @@ export interface TrafficPoint {
 }
 
 export interface CountryShare {
+  /** ISO 3166-1 alpha-2 code, as the stats API has it. Null for "Others". */
+  code: string | null;
   /** ISO 3166-1 numeric code, matching world-atlas ids. Null for "Others". */
   isoNumeric: string | null;
   name: string;
@@ -62,7 +64,10 @@ export interface ValueShare {
 
 /** A breakdown value with its counts over the range and its share of the visitors of all returned values; null for none. */
 export interface BreakdownShare {
+  /** The value as the stats API has it, which a filter on it uses. */
   value: string | null;
+  /** The value as shown, where it differs from `value` (a country code spelled out). */
+  label?: string;
   visitors: number;
   pageviews: number;
   share: number;
@@ -86,8 +91,8 @@ export const LOCATION_DIMENSIONS = ["country", "region", "city"] as const;
 export type LocationDimension = (typeof LOCATION_DIMENSIONS)[number];
 
 /**
- * Reports → Locations: visitors by country, region and city. Values are place names with the country spelled out,
- * for example "Bavaria, Germany"; null for an unknown location.
+ * Reports → Locations: visitors by country, region and city. Values are those of the stats API ("Bavaria, DE"), and
+ * labels the place names with the country spelled out ("Bavaria, Germany"); null for an unknown location.
  */
 export interface LocationData {
   /** The resolved range; null without data (no site, or no stats API). */

@@ -4,6 +4,7 @@ import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
 import { WorldMap } from "@/components/dashboard/WorldMap";
+import { FilterButton } from "@/components/filters/FilterButton";
 import type { CountryShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
@@ -38,7 +39,9 @@ export function CountryCard({ items }: { items: readonly CountryShare[] }) {
           const name = c.isoNumeric ? c.name : t("countries.others");
           return (
             <li key={name} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 fit:gap-y-1.5 compact:gap-y-1">
-              <span className="text-sm">{name}</span>
+              <span className="min-w-0 text-sm">
+                {c.code ? <FilterButton dimension="country" value={c.code} label={name} /> : name}
+              </span>
               <span className="row-span-2 text-sm text-foreground/80 tabular-nums">{formatPercent(c.share)}</span>
               <ShareBar value={c.share} max={40} label={name} className="max-w-32" />
             </li>

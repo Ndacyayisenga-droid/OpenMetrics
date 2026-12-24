@@ -1,0 +1,163 @@
+package com.openmetrics.stats;
+
+import com.openmetrics.FieldError;
+import com.openmetrics.ValidationFailedException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The filters of a Stats API request (docs/ARCHITECTURE.md sections 5.5 and 10.3): allow-listed
+ * {@code dimension:operator:value} triples from the repeated {@code filter} query parameter, all of which an event
+ * must match. The SQL of a filter comes only from the {@link Dimension} and {@link Operator} constants; its value is
+ * always a {@code ?} parameter.
+ *
+ * <p>Filters apply to events: totals, points and breakdowns count the events that match, so the totals with a filter
+ * on a breakdown row equal that row. Visit metrics and pages count the visits with at least one matching event,
+ * whole. Filtered queries read the raw events, never a rollup.
+ *
+ * @param filters the filters, at most {@value #MAX}
+ */
+record Filters(List<Filter> filters) {
+
+    /** No filter. */
+    static final Filters NONE = new Filters(List.of());
+
+    /** The most filters of one request, a query cost limit. */
+    static final int MAX = 5;
+
+    /** The longest value of a filter. */
+    static final int MAX_VALUE_LENGTH = 500;
+
+    /** The operators, each with the ClickHouse condition it makes of a dimension's expression and the value. */
+    enum Operator {
+
+        /** The value equals; none or unknown never does. */
+        IS("ifNull((%s) = ?, 0)"),
+
+        /** The value differs; none or unknown does. */
+        IS_NOT("ifNull((%s) != ?, 1)"),
+
+        /** The value contains the text, ignoring case; none or unknown never does. */
+        CONTAINS("ifNull(positionCaseInsensitiveUTF8((%s), ?) > 0, 0)"),
+
+        /** The value does not contain the text, ignoring case; none or unknown does not. */
+        DOES_NOT_CONTAIN("ifNull(positionCaseInsensitiveUTF8((%s), ?) = 0, 1)");
+
+        private final String condition;
+
+        Operator(final String condition) {
+            this.condition = condition;
+        }
+
+        /** The API name: the lower-case constant name. */
+        String apiName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /**
+     * One filter.
+     *
+     * @param dimension the dimension whose value is compared
+     * @param operator how it is compared
+     * @param value the value compared with, not empty and at most {@value #MAX_VALUE_LENGTH} characters
+     */
+    record Filter(Dimension dimension, Operator operator, String value) {
+
+        Filter {
+            Objects.requireNonNull(dimension, "dimension must not be null");
+            Objects.requireNonNull(operator, "operator must not be null");
+            Objects.requireNonNull(value, "value must not be null");
+            if (value.isEmpty() || value.length() > MAX_VALUE_LENGTH) {
+                throw new IllegalArgumentException("value must have 1 to " + MAX_VALUE_LENGTH + " characters");
+            }
+        }
+
+        /** The condition, with one {@code ?} for the value. */
+        String condition() {
+            return operator.condition.formatted(dimension.expression());
+        }
+    }
+
+    Filters {
+        filters = List.copyOf(filters);
+        if (filters.size() > MAX) {
+            throw new IllegalArgumentException("at most " + MAX + " filters");
+        }
+    }
+
+    /** Whether there is no filter. */
+    boolean isEmpty() {
+        return filters.isEmpty();
+    }
+
+    /** The conditions joined with {@code AND}, or {@code 1} without filters. */
+    String condition() {
+        return filters.isEmpty() ? "1"
+                : filters.stream().map(Filter::condition).collect(Collectors.joining(" AND "));
+    }
+
+    /** {@code " AND "} and the conditions, to append to a {@code WHERE}; empty without filters. */
+    String and() {
+        return filters.isEmpty() ? "" : " AND " + condition();
+    }
+
+    /** The values of the conditions' {@code ?}s, in order. */
+    List<Object> parameters() {
+        return filters.stream().<Object>map(Filter::value).toList();
+    }
+
+    /**
+     * Reads the {@code filter} query parameters.
+     *
+     * @param filter the parameters, each {@code dimension:operator:value}, or {@code null} for none
+     * @return the filters
+     * @throws ValidationFailedException if there are more than {@value #MAX}, or one is not a valid triple
+     */
+    static Filters parse(final @Nullable List<String> filter) {
+        if (filter == null || filter.isEmpty()) {
+            return NONE;
+        }
+        if (filter.size() > MAX) {
+            throw new ValidationFailedException(new FieldError("#/query/filter", "out_of_range",
+                    "At most " + MAX + " filters are allowed."));
+        }
+        final List<Filter> parsed = new ArrayList<>();
+        for (int index = 0; index < filter.size(); index++) {
+            parsed.add(parse(filter.get(index), "#/query/filter/" + index));
+        }
+        return new Filters(parsed);
+    }
+
+    private static Filter parse(final @Nullable String text, final String pointer) {
+        final String[] parts = text == null ? new String[0] : text.split(":", 3);
+        if (parts.length != 3) {
+            throw invalid(pointer, "A filter is dimension:operator:value, for example country:is:DE.");
+        }
+        final @Nullable Dimension dimension = Arrays.stream(Dimension.values())
+                .filter(candidate -> candidate.apiName().equals(parts[0])).findFirst().orElse(null);
+        if (dimension == null) {
+            throw invalid(pointer, "The dimension of a filter is one of " + Arrays.stream(Dimension.values())
+                    .map(Dimension::apiName).collect(Collectors.joining(", ")) + ".");
+        }
+        final @Nullable Operator operator = Arrays.stream(Operator.values())
+                .filter(candidate -> candidate.apiName().equals(parts[1])).findFirst().orElse(null);
+        if (operator == null) {
+            throw invalid(pointer, "The operator of a filter is one of " + Arrays.stream(Operator.values())
+                    .map(Operator::apiName).collect(Collectors.joining(", ")) + ".");
+        }
+        if (parts[2].isEmpty() || parts[2].length() > MAX_VALUE_LENGTH) {
+            throw invalid(pointer, "The value of a filter has 1 to " + MAX_VALUE_LENGTH + " characters.");
+        }
+        return new Filter(dimension, operator, parts[2]);
+    }
+
+    private static ValidationFailedException invalid(final String pointer, final String detail) {
+        return new ValidationFailedException(new FieldError(pointer, FieldError.INVALID_FORMAT, detail));
+    }
+}

@@ -63,7 +63,7 @@ export function AcquisitionTab({ data }: { data: AcquisitionData }) {
           </TabsList>
           {breakdownTabs.map(({ dimension }) => (
             <TabsContent key={dimension} value={dimension}>
-              <BreakdownList icon={Megaphone} rows={breakdowns[dimension]} noneKey={dimension === "source" ? "acquisition.direct" : "acquisition.none"} />
+              <BreakdownList icon={Megaphone} dimension={dimension} rows={breakdowns[dimension]} noneKey={dimension === "source" ? "acquisition.direct" : "acquisition.none"} />
             </TabsContent>
           ))}
         </Tabs>

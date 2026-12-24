@@ -24,8 +24,10 @@ import org.jspecify.annotations.Nullable;
  * events by name; hourly points, breakdowns and visitors now read only raw events. Each day is read from one of the two, and both give the same numbers for a day.
  *
  * <ul>
- *   <li>SQL text comes only from the allow-listed {@link Metric}, {@link Dimension} and {@link Interval} constants;
- *       every value (site, environment, dates, timezone, limit, offset) is a {@code ?} parameter.</li>
+ *   <li>SQL text comes only from the allow-listed {@link Metric}, {@link Dimension}, {@link Interval} and
+ *       {@link Filters.Operator} constants; every value (site, environment, dates, timezone, filter values, limit,
+ *       offset) is a {@code ?} parameter.</li>
+ *   <li>With {@link Filters}, every query reads the raw events.</li>
  *   <li>The site comes from the authorization result ({@link ReadableSite}), never from the request.</li>
  *   <li>Every query reads one environment and the range's local dates, leaves bots out, and carries the limits of
  *       {@link StatsProperties} in its {@code SETTINGS}.</li>
@@ -74,16 +76,16 @@ final class StatsQueries {
      * @param rollup the days built into {@code events_daily}, or {@code null} for none
      */
     Query aggregate(final ReadableSite site, final String environment, final StatsRange range,
-            final Set<Metric> metrics, final RollupWindow.@Nullable Days rollup) {
+            final Set<Metric> metrics, final Filters filters, final RollupWindow.@Nullable Days rollup) {
         if (!Collections.disjoint(metrics, Metric.SESSIONS)) {
             throw new IllegalArgumentException("visit metrics come from sessionTotals: " + metrics);
         }
-        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        final RollupWindow.@Nullable Days days = overlap(range, rollup, filters);
         if (days != null) {
             return combined(null, site, environment, range, metrics, days);
         }
-        return new Query("SELECT " + columns(metrics, Metric::expression) + " FROM events WHERE " + FILTER + " "
-                + settings, filter(site, environment, range));
+        return new Query("SELECT " + columns(metrics, Metric::expression) + " FROM events WHERE " + FILTER
+                + filters.and() + " " + settings, filter(site, environment, range, filters));
     }
 
     /**
@@ -95,20 +97,22 @@ final class StatsQueries {
      *     {@value Interval#MAX_HOURLY_DAYS} days
      */
     Query timeseries(final ReadableSite site, final String environment, final StatsRange range,
-            final Interval interval, final Set<Metric> metrics, final RollupWindow.@Nullable Days rollup) {
+            final Interval interval, final Set<Metric> metrics, final Filters filters,
+            final RollupWindow.@Nullable Days rollup) {
         if (!Metric.TIMESERIES.containsAll(metrics) || !Collections.disjoint(metrics, Metric.SESSIONS)) {
             throw new IllegalArgumentException("not a timeseries metric of events: " + metrics);
         }
         checkHourly(range, interval);
-        final RollupWindow.@Nullable Days days = interval == Interval.DAY ? overlap(range, rollup) : null;
+        final RollupWindow.@Nullable Days days = interval == Interval.DAY ? overlap(range, rollup, filters) : null;
         if (days != null) {
             return combined(interval.start(), site, environment, range, metrics, days);
         }
         final List<Object> parameters = new ArrayList<>();
         parameters.add(range.timezone().getId());
-        parameters.addAll(filter(site, environment, range));
+        parameters.addAll(filter(site, environment, range, filters));
         return new Query("SELECT " + interval.start() + " AS start, " + columns(metrics, Metric::expression)
-                + " FROM events WHERE " + FILTER + " GROUP BY start ORDER BY start " + settings, parameters);
+                + " FROM events WHERE " + FILTER + filters.and() + " GROUP BY start ORDER BY start " + settings,
+                parameters);
     }
 
     /**
@@ -127,7 +131,7 @@ final class StatsQueries {
         if (start != null) {
             parameters.add(range.timezone().getId());
         }
-        parameters.addAll(filter(site, environment, range));
+        parameters.addAll(filter(site, environment, range, Filters.NONE));
         parameters.addAll(List.of(days.from().toString(), days.through().toString()));
         return new Query("SELECT " + (start == null ? "" : "start, ")
                 + columns(metrics, metric -> "sum(" + metric.apiName() + ")")
@@ -143,17 +147,19 @@ final class StatsQueries {
      * {@code sessions}, the others, such as today, computed from the raw events ({@link SessionsSql}). Its columns
      * are those of {@link SessionsSql#COLUMNS}; it has no {@code SETTINGS}, so it can be the source of another query.
      *
+     * With filters, only the sessions with an event that matches them, all computed from the raw events.
+     *
      * @param rollup the start dates built into {@code sessions}, or {@code null} for none
      */
     static Query sessionSource(final ReadableSite site, final String environment, final StatsRange range,
-            final RollupWindow.@Nullable Days rollup) {
+            final Filters filters, final RollupWindow.@Nullable Days rollup) {
         Objects.requireNonNull(site, "site must not be null");
         Objects.requireNonNull(environment, "environment must not be null");
         final SessionsSql.SiteEnvironment siteEnvironment = new SessionsSql.SiteEnvironment(site.siteId(),
                 environment);
-        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        final RollupWindow.@Nullable Days days = overlap(range, rollup, filters);
         if (days == null) {
-            return SessionsSql.sessions(siteEnvironment, range.from(), range.to());
+            return SessionsSql.sessions(siteEnvironment, range.from(), range.to(), filters);
         }
         final List<String> parts = new ArrayList<>();
         final List<Object> parameters = new ArrayList<>();
@@ -184,7 +190,7 @@ final class StatsQueries {
      */
     Query sessions(final ReadableSite site, final String environment, final StatsRange range,
             final RollupWindow.@Nullable Days rollup) {
-        final Query source = sessionSource(site, environment, range, rollup);
+        final Query source = sessionSource(site, environment, range, Filters.NONE, rollup);
         return new Query("SELECT *, toUnixTimestamp64Milli(started_at) AS started_ms,"
                 + " toUnixTimestamp64Milli(ended_at) AS ended_ms FROM (" + source.sql()
                 + ") ORDER BY started_at, visitor_id " + settings,
@@ -200,8 +206,8 @@ final class StatsQueries {
      * @param rollup the start dates built into {@code sessions}, or {@code null} for none
      */
     Query sessionTotals(final ReadableSite site, final String environment, final StatsRange range,
-            final RollupWindow.@Nullable Days rollup) {
-        final Query source = sessionSource(site, environment, range, rollup);
+            final Filters filters, final RollupWindow.@Nullable Days rollup) {
+        final Query source = sessionSource(site, environment, range, filters, rollup);
         return new Query("SELECT count() AS visits, countIf(events = 1 AND pageviews = 1) AS bounces,"
                 + " sum(pageviews) AS visit_pageviews, countIf(events > 1) AS timed_visits,"
                 + " sumIf(toUnixTimestamp64Milli(ended_at) - toUnixTimestamp64Milli(started_at), events > 1)"
@@ -217,9 +223,9 @@ final class StatsQueries {
      *     {@value Interval#MAX_HOURLY_DAYS} days
      */
     Query sessionTimeseries(final ReadableSite site, final String environment, final StatsRange range,
-            final Interval interval, final RollupWindow.@Nullable Days rollup) {
+            final Interval interval, final Filters filters, final RollupWindow.@Nullable Days rollup) {
         checkHourly(range, interval);
-        final Query source = sessionSource(site, environment, range, rollup);
+        final Query source = sessionSource(site, environment, range, filters, rollup);
         final List<Object> parameters = new ArrayList<>();
         parameters.add(range.timezone().getId());
         parameters.addAll(source.parameters());
@@ -228,10 +234,11 @@ final class StatsQueries {
                 + ") GROUP BY start ORDER BY start " + settings, parameters);
     }
 
-    /** The built days within the range, or {@code null} if there are none. */
+    /** The built days within the range, or {@code null} if there are none or there are filters. */
     private static RollupWindow.@Nullable Days overlap(final StatsRange range,
-            final RollupWindow.@Nullable Days rollup) {
-        if (rollup == null) {
+            final RollupWindow.@Nullable Days rollup, final Filters filters) {
+        // A rollup holds every event of its days, so filtered queries read the raw events.
+        if (rollup == null || !filters.isEmpty()) {
             return null;
         }
         final LocalDate from = range.from().isAfter(rollup.from()) ? range.from() : rollup.from();
@@ -249,22 +256,23 @@ final class StatsQueries {
      * @param rollup the days of the dimension built into {@code breakdowns_daily}, or {@code null} for none
      */
     Query breakdown(final ReadableSite site, final String environment, final StatsRange range,
-            final Dimension dimension, final int limit, final long offset, final RollupWindow.@Nullable Days rollup) {
+            final Dimension dimension, final int limit, final long offset, final Filters filters,
+            final RollupWindow.@Nullable Days rollup) {
         page(limit, offset);
         final String raw = "SELECT toNullable(" + dimension.expression() + ") AS value, "
                 + Metric.VISITORS.expression() + " AS visitors, uniqExact(event_id) AS pageviews FROM events WHERE "
-                + FILTER + " AND name = 'pageview'";
+                + FILTER + filters.and() + " AND name = 'pageview'";
         final String order = " ORDER BY visitors DESC, pageviews DESC, value ASC LIMIT ? OFFSET ? " + settings;
-        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        final RollupWindow.@Nullable Days days = overlap(range, rollup, filters);
         final List<Object> parameters = new ArrayList<>();
         final String sql;
         if (days == null) {
-            parameters.addAll(filter(site, environment, range));
+            parameters.addAll(filter(site, environment, range, filters));
             sql = raw + " GROUP BY value" + order;
         } else {
             parameters.addAll(List.of(site.siteId().toString(), environment, days.from().toString(),
                     days.through().toString(), dimension.apiName()));
-            parameters.addAll(filter(site, environment, range));
+            parameters.addAll(filter(site, environment, range, Filters.NONE));
             parameters.addAll(List.of(days.from().toString(), days.through().toString()));
             sql = "SELECT value, sum(visitors) AS visitors, sum(pageviews) AS pageviews FROM (SELECT value, visitors,"
                     + " pageviews FROM breakdowns_daily WHERE site_id = ? AND environment = ? AND local_date BETWEEN ?"
@@ -284,23 +292,23 @@ final class StatsQueries {
      * @param rollup the days built into {@code events_daily}, or {@code null} for none
      */
     Query events(final ReadableSite site, final String environment, final StatsRange range, final int limit,
-            final long offset, final RollupWindow.@Nullable Days rollup) {
+            final long offset, final Filters filters, final RollupWindow.@Nullable Days rollup) {
         page(limit, offset);
         final String raw = "SELECT name, " + Metric.CUSTOM_EVENTS.expression() + " AS custom_events, "
-                + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER
+                + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER + filters.and()
                 + " AND name != 'pageview'";
         final String order = " ORDER BY custom_events DESC, visitors DESC, name ASC LIMIT ? OFFSET ? " + settings;
-        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        final RollupWindow.@Nullable Days days = overlap(range, rollup, filters);
         final List<Object> parameters = new ArrayList<>();
         final String sql;
         if (days == null) {
-            parameters.addAll(filter(site, environment, range));
+            parameters.addAll(filter(site, environment, range, filters));
             sql = raw + " GROUP BY name" + order;
         } else {
             // Visitors of a name are summed over days, as for the totals: one row per built day and name.
             parameters.addAll(List.of(site.siteId().toString(), environment, days.from().toString(),
                     days.through().toString()));
-            parameters.addAll(filter(site, environment, range));
+            parameters.addAll(filter(site, environment, range, Filters.NONE));
             parameters.addAll(List.of(days.from().toString(), days.through().toString()));
             sql = "SELECT name, sum(custom_events) AS custom_events, sum(visitors) AS visitors FROM (SELECT name, "
                     + Metric.CUSTOM_EVENTS.daily() + " AS custom_events, " + Metric.VISITORS.daily()
@@ -319,13 +327,14 @@ final class StatsQueries {
      * event was that pageview), {@code exits}, {@code pageviews}, {@code timed_pageviews} (those followed by another
      * pageview of the visit) and {@code time_ms} (the sum of their times to it), by the sort column descending, then
      * pageviews descending, then page. Reads one row more than {@code limit}, which tells whether there is a next page.
+     * With filters, only the visits with an event that matches them.
      */
     Query pages(final ReadableSite site, final String environment, final StatsRange range, final PageSort sort,
-            final int limit, final long offset) {
+            final int limit, final long offset, final Filters filters) {
         Objects.requireNonNull(sort, "sort must not be null");
         page(limit, offset);
         final Query source = SessionsSql.pageviews(new SessionsSql.SiteEnvironment(site.siteId(), environment),
-                range.from(), range.to());
+                range.from(), range.to(), filters);
         final List<Object> parameters = new ArrayList<>(source.parameters());
         parameters.add(limit + 1);
         parameters.add(offset);
@@ -377,11 +386,15 @@ final class StatsQueries {
                 .collect(Collectors.joining(", "));
     }
 
-    private static List<Object> filter(final ReadableSite site, final String environment, final StatsRange range) {
+    /** The parameters of {@code FILTER} and then of the filters' conditions. */
+    private static List<Object> filter(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters) {
         Objects.requireNonNull(site, "site must not be null");
         Objects.requireNonNull(environment, "environment must not be null");
         Objects.requireNonNull(range, "range must not be null");
-        return new ArrayList<>(List.of(site.siteId().toString(), environment, range.from().toString(),
-                range.to().toString()));
+        final List<Object> parameters = new ArrayList<>(List.of(site.siteId().toString(), environment,
+                range.from().toString(), range.to().toString()));
+        parameters.addAll(filters.parameters());
+        return parameters;
     }
 }
