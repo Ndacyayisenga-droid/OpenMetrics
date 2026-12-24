@@ -28,6 +28,7 @@ test("one row per step, sorted by rate, with latencies, failures and drops", () 
       http_req_duration: { values: { med: 4, "p(95)": p95, "p(99)": p95 * 2 } },
       checks: { values: { rate: passRate } },
       dropped_iterations: { values: { count: dropped } },
+      ...(passRate < 1 ? { "ingest_answers{status:503}": { values: { count: 120 } }, "ingest_answers{status:202}": { values: { count: 9000 } } } : {}),
     } },
   });
   writeFileSync(join(dir, "ingest-1000.json"), JSON.stringify(ingest(1000, 998.6, 12.4, 1, 0)));
@@ -51,7 +52,7 @@ test("one row per step, sorted by rate, with latencies, failures and drops", () 
   const first = lines.findIndex((line) => line.startsWith("| 1000 "));
   assert.ok(first > 0 && lines[first + 1].startsWith("| 4000 "), "sorted by rate");
   assert.equal(lines[first], "| 1000 | 999 | 4 ms | 12 ms | 25 ms | 0.00 % | 0 | – |");
-  assert.equal(lines[first + 1], "| 4000 | 2710 | 4 ms | 950 ms | 1900 ms | 3.00 % | 4211 | backend 183 % (612MiB), clickhouse 95 % (900MiB), caddy 40 % (60MiB) |");
+  assert.equal(lines[first + 1], "| 4000 | 2710 | 4 ms | 950 ms | 1900 ms | 3.00 % (503: 120) | 4211 | backend 183 % (612MiB), clickhouse 95 % (900MiB), caddy 40 % (60MiB) |");
   assert.match(text, /\| 2 \| 1\.99 \| 180 ms \| 420 ms \| 390 ms \| 0\.00 % \| 0 \| – \|/);
   assert.match(text, /Events stored from the ingest steps: 123\./);
   assert.match(text, /History: 3000000 events over 30 days\. Each step: 60 s\./);

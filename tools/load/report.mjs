@@ -33,7 +33,12 @@ export function row(summary, stats) {
   const busiest = stats ? topContainers(stats) : "–";
   if (summary.kind === "ingest") {
     const d = m["http_req_duration{name:ingest}"] ?? m.http_req_duration;
-    return `| ${summary.rate} | ${m.http_reqs.values.rate.toFixed(0)} | ${ms(d.values.med)} | ${ms(d.values["p(95)"])} | ${ms(d.values["p(99)"])} | ${percent(failed)} | ${dropped} | ${busiest} |`;
+    const answers = Object.entries(m)
+      .map(([name, metric]) => [/^ingest_answers\{status:(\d+)\}$/.exec(name)?.[1], metric.values?.count])
+      .filter(([status, count]) => status && status !== "202" && count > 0)
+      .map(([status, count]) => `${status === "0" ? "no answer" : status}: ${count}`)
+      .join(", ");
+    return `| ${summary.rate} | ${m.http_reqs.values.rate.toFixed(0)} | ${ms(d.values.med)} | ${ms(d.values["p(95)"])} | ${ms(d.values["p(99)"])} | ${percent(failed)}${answers ? ` (${answers})` : ""} | ${dropped} | ${busiest} |`;
   }
   const v = m.view_duration.values;
   const r = m.http_req_duration.values;

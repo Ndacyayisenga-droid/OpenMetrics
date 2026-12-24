@@ -10,6 +10,9 @@ import { Counter } from "k6/metrics";
 
 const rate = Number(__ENV.RATE ?? 100);
 const accepted = new Counter("events_accepted");
+/** Requests by answer, tagged with the status (0: no answer), to tell rate limits, overload and rejections apart. */
+const answers = new Counter("ingest_answers");
+let logged = 0;
 
 export const options = {
   insecureSkipTLSVerify: true,
@@ -26,6 +29,9 @@ export const options = {
     },
   },
   summaryTrendStats: ["avg", "med", "p(95)", "p(99)", "max"],
+  // A sub-metric per status, so the summary counts the answers of each kind.
+  thresholds: Object.fromEntries(["0", "202", "400", "403", "413", "422", "429", "502", "503", "504"]
+    .map((status) => [`ingest_answers{status:${status}}`, ["count>=0"]])),
 };
 
 /** A UUIDv7 (RFC 9562): 48 bits of Unix milliseconds, then random bits. */
@@ -51,7 +57,9 @@ export default function () {
     },
   );
   const ok = check(response, { "202 accepted": (r) => r.status === 202 && r.json("accepted") === 1 });
+  answers.add(1, { status: String(response.status) });
   if (ok) accepted.add(1);
+  else if (logged++ < 3) console.warn(`Not accepted: ${response.status} ${response.error} ${String(response.body).slice(0, 300)}`);
 }
 
 export function handleSummary(data) {

@@ -135,6 +135,7 @@ for rate in $dashboard_rates; do
     -e TOKEN_URL=http://load-issuer:8080/token -e SITE_ID="$site_id" "$k6_image" run --quiet /load/dashboard.js
 done
 
+docker logs openmetrics-prod-blue-backend-1 > "$out/backend.log" 2>&1 || true
 docker info --format '{{.NCPU}} CPUs, {{.MemTotal}} bytes of memory' > "$out/machine.txt"
 node "$here/report.mjs" "$out" > "$out/report.md"
 cat "$out/report.md"
