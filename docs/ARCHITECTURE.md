@@ -744,7 +744,7 @@ Flyway migrations only. Changes follow the **expand → migrate → contract** p
 | `is_bot` | `Bool` | Kept for transparency; excluded from metrics |
 | `ingest_version` | `LowCardinality(String)` | For debugging and reprocessing |
 
-Typed maps were chosen over the ClickHouse `JSON` type because many tenants with different property names would create a very large number of dynamic paths in one table, which makes performance hard to predict. The `JSON` type will be benchmarked as an alternative before Phase 3 (ADR 009).
+Typed maps were chosen over the ClickHouse `JSON` type because many tenants with different property names would create a very large number of dynamic paths in one table, which makes performance hard to predict. The benchmark before Phase 3 confirmed it: with 1,003 tenants and about 40,000 paths, the `JSON` table could not be loaded and merged within 12 GiB, and reading whole property sets was 17–54 times slower (ADR 009, #109).
 
 ### 8.3 Query workload and ordering key
 
@@ -1418,7 +1418,7 @@ Path filters keep frontend-only changes from building the backend, and the rever
 | [006](adr/006-abstractions-around-real-responsibilities.md) | Abstractions only around real responsibilities (event storage, jobs, modules, identity admin); no speculative infrastructure interfaces | Accepted |
 | [007](adr/007-contract-first.md) | Contract-first: OpenAPI and tracking protocol; generated clients, server interfaces and fixtures | Accepted |
 | [008](adr/008-visitor-identification.md) | Visitor identification with per-site, per-local-date salts; IPs never stored; metric definitions per section 6 | Accepted |
-| [009](adr/009-typed-property-maps.md) | Typed property storage in typed maps; `JSON` type benchmarked before Phase 3 | Accepted |
+| [009](adr/009-typed-property-maps.md) | Typed property storage in typed maps; the `JSON` type benchmarked before Phase 3 and rejected | Accepted |
 | [010](adr/010-identity-provider.md) | Identity provider: managed Zitadel, Keycloak as fallback; standard OIDC; application profile mapped to issuer and subject | Accepted |
 | [011](adr/011-docker-compose-zero-downtime.md) | Docker Compose on Hetzner (no Coolify, decision 7 in section 21.1) with zero-downtime deploys; Kubernetes only when triggered. Amended: staging runs on Coolify ([staging.md](staging.md)) | Accepted |
 | [012](adr/012-scheduled-tasks-with-database-lock.md) | Scheduled tasks with a database lock first; PostgreSQL-backed job runner in Phase 4; no broker for jobs | Accepted |
@@ -1462,7 +1462,7 @@ Decisions 1–7 were approved on 13 December 2026 (issue #1).
 ### 21.3 Technical questions (can be settled through ADRs during implementation)
 
 7. Final ClickHouse ordering key (after the benchmark).
-8. Typed maps or the ClickHouse `JSON` type for properties (benchmark before Phase 3).
+8. Typed maps or the ClickHouse `JSON` type for properties (benchmark before Phase 3). Settled: typed maps (ADR 009, benchmark of #109).
 9. Whether to enable `fsync_after_insert`, and how often to run incremental ClickHouse backups, based on measured cost.
 10. Whether a longer, opt-in visitor-identification window should be offered (requires legal assessment).
 11. Whether to null `visitor_id` in raw events after N days.
