@@ -7,12 +7,14 @@ import com.openmetrics.sites.SiteAccess.ReadableSite;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
@@ -172,6 +174,49 @@ class StatsRepository {
                 row.getLong("events"),
                 row.getLong("pageviews"), row.getString("entry_page"), row.getString("exit_page"),
                 row.getString("referrer_host"), row.getString("channel")), query.parameters().toArray()));
+    }
+
+    /**
+     * The session totals of a range (docs/ARCHITECTURE.md section 6.4), from which the session metrics are computed.
+     *
+     * @param visits the visits (sessions) that started in the range
+     * @param bounces the visits whose only event is one pageview: one pageview and no engagement event
+     * @param pageviews the pageviews in the visits
+     * @param timedVisits the visits with more than one event, over which the visit duration is averaged
+     * @param durationMillis the sum of the durations of the timed visits (last event time minus first)
+     */
+    record SessionTotals(long visits, long bounces, long pageviews, long timedVisits, long durationMillis) {
+
+        /** Bounces divided by visits, to three decimal places; empty without visits. */
+        Optional<BigDecimal> bounceRate() {
+            return visits == 0 ? Optional.empty() : Optional.of(BigDecimal.valueOf(bounces)
+                    .divide(BigDecimal.valueOf(visits), 3, RoundingMode.HALF_UP));
+        }
+
+        /**
+         * The average duration of the visits with more than one event, to the second; empty without such visits.
+         * Single-event visits have no duration and are left out.
+         */
+        Optional<Duration> visitDuration() {
+            return timedVisits == 0 ? Optional.empty() : Optional.of(Duration.ofSeconds(BigDecimal.valueOf(
+                    durationMillis).divide(BigDecimal.valueOf(timedVisits * 1000), 0, RoundingMode.HALF_UP)
+                    .longValueExact()));
+        }
+
+        /** Pageviews in visits divided by visits, to two decimal places; empty without visits. */
+        Optional<BigDecimal> viewsPerVisit() {
+            return visits == 0 ? Optional.empty() : Optional.of(BigDecimal.valueOf(pageviews)
+                    .divide(BigDecimal.valueOf(visits), 2, RoundingMode.HALF_UP));
+        }
+    }
+
+    /** The session totals of a range, from the table for built days and from the raw events for the others. */
+    SessionTotals sessionTotals(final ReadableSite site, final String environment, final StatsRange range) {
+        final StatsQueries.Query query = queries.sessionTotals(site, environment, range,
+                rollup.current(RollupWindow.SESSIONS));
+        return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> new SessionTotals(
+                row.getLong("visits"), row.getLong("bounces"), row.getLong("visit_pageviews"), row.getLong("timed_visits"),
+                row.getLong("duration_ms")), query.parameters().toArray()));
     }
 
     /** The distinct visitors with an event after {@code from} up to {@code to}. */

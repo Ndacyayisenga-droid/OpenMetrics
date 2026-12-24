@@ -1,0 +1,152 @@
+{
+  "description": "Session golden dataset (docs/ARCHITECTURE.md sections 6.3 and 6.4). Each case has its own site and is sent through the tracking endpoint. Day 0 of a case is chosen by the test from its anchor: 'regular' is a day at least ten days back without a daylight-saving change around it, '23h' and '25h' are the most recent such days of the site's timezone at least ten days back. A time without an offset is the local time in the site's timezone at that moment; a time with an offset (or Z) is that exact moment on the day. See README.md for how the expected values were counted.",
+  "visitors": {
+    "A": {
+      "ip": "81.2.69.142",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    },
+    "B": {
+      "ip": "89.160.20.112",
+      "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    },
+    "C": {
+      "ip": "216.160.83.56",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0"
+    },
+    "D": {
+      "ip": "81.2.69.142",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0"
+    },
+    "E": {
+      "ip": "89.160.20.112",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    },
+    "F": {
+      "ip": "216.160.83.56",
+      "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    }
+  },
+  "cases": {
+    "midnight": {
+      "timezone": "Europe/Berlin",
+      "anchor": "regular",
+      "requests": [
+        { "day": 0, "time": "10:00:00", "visitor": "A", "events": [{ "id": "m1", "name": "pageview", "path": "/", "referrer": "https://www.google.com/" }] },
+        { "day": 0, "time": "10:05:00", "visitor": "A", "events": [{ "id": "m2", "name": "pageview", "path": "/pricing", "referrer": "/" }] },
+        { "day": 0, "time": "10:06:00", "visitor": "A", "events": [{ "id": "m3", "name": "signup", "path": "/pricing" }] },
+        { "day": 0, "time": "10:20:00", "visitor": "A", "events": [{ "id": "m4", "name": "pageview", "path": "/docs" }] },
+        { "day": 0, "time": "10:40:00", "visitor": "A", "comment": "retry after the retry window: stored again, counted once, and does not make the visit longer", "events": [{ "id": "m4", "name": "pageview", "path": "/docs" }] },
+        { "day": 0, "time": "11:00:00", "visitor": "B", "comment": "single pageview: a bounce", "events": [{ "id": "m5", "name": "pageview", "path": "/blog" }] },
+        { "day": 0, "time": "12:00:00", "visitor": "C", "events": [{ "id": "m6", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "12:00:30", "visitor": "C", "comment": "one pageview and an engagement event: not a bounce", "events": [{ "id": "m7", "name": "click", "path": "/" }] },
+        { "day": 0, "time": "13:00:00", "visitor": "D", "comment": "only a custom event: no pageview, not a bounce, no entry or exit page", "events": [{ "id": "m8", "name": "download", "path": "/files" }] },
+        { "day": 0, "time": "15:00:00", "visitor": "B", "comment": "four hours after B's first visit: a new visit", "events": [{ "id": "m9", "name": "pageview", "path": "/pricing" }] },
+        { "day": 0, "time": "23:40:00", "visitor": "E", "events": [{ "id": "m10", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "23:50:00", "visitor": "F", "events": [{ "id": "m11", "name": "pageview", "path": "/" }] },
+        { "day": 1, "time": "00:10:00", "visitor": "F", "comment": "20 minutes after midnight: carried over, the visit of day 0 goes on", "events": [{ "id": "m12", "name": "pageview", "path": "/pricing" }] },
+        { "day": 1, "time": "00:20:00", "visitor": "E", "comment": "40 minutes after E's last event: a new visit on day 1", "events": [{ "id": "m13", "name": "pageview", "path": "/about" }] },
+        { "day": 1, "time": "00:35:00", "visitor": "F", "comment": "after the carry-over window, but the visit goes on", "events": [{ "id": "m14", "name": "pageview", "path": "/docs" }] },
+        { "day": 1, "time": "09:00:00", "visitor": "A", "events": [{ "id": "m15", "name": "pageview", "path": "/" }] },
+        { "day": 1, "time": "09:10:00", "visitor": "A", "events": [{ "id": "m16", "name": "pageview", "path": "/pricing" }] }
+      ],
+      "expected": [
+        {
+          "from": 0, "to": 0,
+          "totals": { "visits": 7, "bounces": 3, "pageviews": 10, "timed_visits": 3, "duration_ms": 3930000, "bounce_rate": "0.429", "visit_duration_seconds": 1310, "views_per_visit": "1.43" },
+          "sessions": [
+            { "started": "10:00:00", "ended": "10:20:00", "events": 4, "pageviews": 3, "entry_page": "/", "exit_page": "/docs" },
+            { "started": "11:00:00", "ended": "11:00:00", "events": 1, "pageviews": 1, "entry_page": "/blog", "exit_page": "/blog" },
+            { "started": "12:00:00", "ended": "12:00:30", "events": 2, "pageviews": 1, "entry_page": "/", "exit_page": "/" },
+            { "started": "13:00:00", "ended": "13:00:00", "events": 1, "pageviews": 0, "entry_page": "", "exit_page": "" },
+            { "started": "15:00:00", "ended": "15:00:00", "events": 1, "pageviews": 1, "entry_page": "/pricing", "exit_page": "/pricing" },
+            { "started": "23:40:00", "ended": "23:40:00", "events": 1, "pageviews": 1, "entry_page": "/", "exit_page": "/" },
+            { "started": "23:50:00", "ended_day": 1, "ended": "00:35:00", "events": 3, "pageviews": 3, "entry_page": "/", "exit_page": "/docs" }
+          ]
+        },
+        {
+          "from": 1, "to": 1,
+          "totals": { "visits": 2, "bounces": 1, "pageviews": 3, "timed_visits": 1, "duration_ms": 600000, "bounce_rate": "0.500", "visit_duration_seconds": 600, "views_per_visit": "1.50" },
+          "sessions": [
+            { "started": "00:20:00", "ended": "00:20:00", "events": 1, "pageviews": 1, "entry_page": "/about", "exit_page": "/about" },
+            { "started": "09:00:00", "ended": "09:10:00", "events": 2, "pageviews": 2, "entry_page": "/", "exit_page": "/pricing" }
+          ]
+        },
+        {
+          "from": 0, "to": 1,
+          "totals": { "visits": 9, "bounces": 4, "pageviews": 13, "timed_visits": 4, "duration_ms": 4530000, "bounce_rate": "0.444", "visit_duration_seconds": 1133, "views_per_visit": "1.44" }
+        }
+      ]
+    },
+    "spring_forward": {
+      "timezone": "Europe/Berlin",
+      "anchor": "23h",
+      "requests": [
+        { "day": 0, "time": "00:30:00", "visitor": "A", "events": [{ "id": "s1", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "01:50:00", "visitor": "B", "comment": "00:50 UTC", "events": [{ "id": "s2", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "03:10:00", "visitor": "B", "comment": "01:10 UTC: 80 minutes later on the wall clock, 20 minutes later in fact; one visit", "events": [{ "id": "s3", "name": "pageview", "path": "/pricing" }] },
+        { "day": 0, "time": "23:30:00", "visitor": "A", "comment": "the last hour of the 23-hour day", "events": [{ "id": "s4", "name": "pageview", "path": "/pricing" }] }
+      ],
+      "expected": [
+        {
+          "from": 0, "to": 0,
+          "totals": { "visits": 3, "bounces": 2, "pageviews": 4, "timed_visits": 1, "duration_ms": 1200000, "bounce_rate": "0.667", "visit_duration_seconds": 1200, "views_per_visit": "1.33" },
+          "sessions": [
+            { "started": "00:30:00", "ended": "00:30:00", "events": 1, "pageviews": 1, "entry_page": "/", "exit_page": "/" },
+            { "started": "01:50:00", "ended": "03:10:00", "events": 2, "pageviews": 2, "entry_page": "/", "exit_page": "/pricing" },
+            { "started": "23:30:00", "ended": "23:30:00", "events": 1, "pageviews": 1, "entry_page": "/pricing", "exit_page": "/pricing" }
+          ]
+        }
+      ]
+    },
+    "fall_back": {
+      "timezone": "Europe/Berlin",
+      "anchor": "25h",
+      "requests": [
+        { "day": 0, "time": "02:15:00+02:00", "visitor": "B", "comment": "00:15 UTC, the first 02:15", "events": [{ "id": "f1", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "02:50:00+02:00", "visitor": "A", "comment": "00:50 UTC", "events": [{ "id": "f2", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "02:10:00+01:00", "visitor": "A", "comment": "01:10 UTC: earlier on the wall clock, 20 minutes later in fact; one visit", "events": [{ "id": "f3", "name": "pageview", "path": "/pricing" }] },
+        { "day": 0, "time": "02:15:00+01:00", "visitor": "B", "comment": "01:15 UTC, the second 02:15: the same wall-clock time, an hour later; a new visit", "events": [{ "id": "f4", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "23:30:00", "visitor": "C", "comment": "the last hour of the 25-hour day", "events": [{ "id": "f5", "name": "pageview", "path": "/" }] }
+      ],
+      "expected": [
+        {
+          "from": 0, "to": 0,
+          "totals": { "visits": 4, "bounces": 3, "pageviews": 5, "timed_visits": 1, "duration_ms": 1200000, "bounce_rate": "0.750", "visit_duration_seconds": 1200, "views_per_visit": "1.25" },
+          "sessions": [
+            { "started": "02:15:00+02:00", "ended": "02:15:00+02:00", "events": 1, "pageviews": 1, "entry_page": "/", "exit_page": "/" },
+            { "started": "02:50:00+02:00", "ended": "02:10:00+01:00", "events": 2, "pageviews": 2, "entry_page": "/", "exit_page": "/pricing" },
+            { "started": "02:15:00+01:00", "ended": "02:15:00+01:00", "events": 1, "pageviews": 1, "entry_page": "/", "exit_page": "/" },
+            { "started": "23:30:00", "ended": "23:30:00", "events": 1, "pageviews": 1, "entry_page": "/", "exit_page": "/" }
+          ]
+        }
+      ]
+    },
+    "timezone_change": {
+      "timezone": "Europe/Berlin",
+      "anchor": "regular",
+      "timezone_changes": [
+        { "day": 0, "time": "10:10:00Z", "timezone": "America/New_York" }
+      ],
+      "requests": [
+        { "day": 0, "time": "10:00:00Z", "visitor": "A", "comment": "11:00 in Berlin", "events": [{ "id": "t1", "name": "pageview", "path": "/" }] },
+        { "day": 0, "time": "10:20:00Z", "visitor": "A", "comment": "06:20 in New York, after the change: the same local date, so the same visitor and visit", "events": [{ "id": "t2", "name": "pageview", "path": "/pricing" }] },
+        { "day": 0, "time": "23:30:00Z", "visitor": "B", "comment": "18:30 on day 0 in New York; in Berlin it would be day 1", "events": [{ "id": "t3", "name": "pageview", "path": "/" }] }
+      ],
+      "expected": [
+        {
+          "from": 0, "to": 0,
+          "totals": { "visits": 2, "bounces": 1, "pageviews": 3, "timed_visits": 1, "duration_ms": 1200000, "bounce_rate": "0.500", "visit_duration_seconds": 1200, "views_per_visit": "1.50" },
+          "sessions": [
+            { "started": "10:00:00Z", "ended": "10:20:00Z", "events": 2, "pageviews": 2, "entry_page": "/", "exit_page": "/pricing" },
+            { "started": "23:30:00Z", "ended": "23:30:00Z", "events": 1, "pageviews": 1, "entry_page": "/", "exit_page": "/" }
+          ]
+        },
+        {
+          "from": 1, "to": 1,
+          "totals": { "visits": 0, "bounces": 0, "pageviews": 0, "timed_visits": 0, "duration_ms": 0, "bounce_rate": null, "visit_duration_seconds": null, "views_per_visit": null },
+          "sessions": []
+        }
+      ]
+    }
+  }
+}

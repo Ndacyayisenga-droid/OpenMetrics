@@ -190,6 +190,23 @@ final class StatsQueries {
                 source.parameters());
     }
 
+    /**
+     * The session totals of a range ({@link #sessionSource}): {@code visits}; {@code bounces}, the visits whose only
+     * event is one pageview; {@code visit_pageviews}, the pageviews in the visits; {@code timed_visits}, the visits with
+     * more than one event; and {@code duration_ms}, the sum of their durations (last event time minus first) in
+     * milliseconds.
+     *
+     * @param rollup the start dates built into {@code sessions}, or {@code null} for none
+     */
+    Query sessionTotals(final ReadableSite site, final String environment, final StatsRange range,
+            final RollupWindow.@Nullable Days rollup) {
+        final Query source = sessionSource(site, environment, range, rollup);
+        return new Query("SELECT count() AS visits, countIf(events = 1 AND pageviews = 1) AS bounces,"
+                + " sum(pageviews) AS visit_pageviews, countIf(events > 1) AS timed_visits,"
+                + " sumIf(toUnixTimestamp64Milli(ended_at) - toUnixTimestamp64Milli(started_at), events > 1)"
+                + " AS duration_ms FROM (" + source.sql() + ") " + settings, source.parameters());
+    }
+
     /** The built days within the range, or {@code null} if there are none. */
     private static RollupWindow.@Nullable Days overlap(final StatsRange range,
             final RollupWindow.@Nullable Days rollup) {
