@@ -15,6 +15,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @openmetrics/web test:e2e",
+    "test:journeys": "node tools/journeys.mjs",
     "generate": "turbo run generate"
   },
   "devDependencies": {

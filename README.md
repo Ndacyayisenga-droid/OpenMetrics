@@ -91,6 +91,7 @@ Run these from the repository root. [Turborepo](https://turborepo.com) runs each
 | `pnpm typecheck` | Generate route types and type-check |
 | `pnpm test` | Run unit and component tests (Vitest + Testing Library) and the contract checks; use `pnpm --filter @openmetrics/web test:watch` for watch mode |
 | `pnpm test:e2e` | Run the Playwright smoke tests with axe accessibility checks against the production build (run `pnpm build` first) |
+| `pnpm test:journeys` | Run the user journeys against the full stack: Zitadel, the backend and the production build (see [User journeys](#user-journeys)) |
 | `pnpm generate` | Regenerate code from the contracts (the API client types) |
 
 To run a command in one package only, use a filter, for example `pnpm --filter @openmetrics/web dev`.
@@ -112,6 +113,22 @@ pnpm test:e2e
 ```
 
 Playwright starts the server on port 3100 (`E2E_PORT` to change it) or reuses one already running there. On failure, open the report with `pnpm --filter @openmetrics/web exec playwright show-report`; in CI it is uploaded as the `playwright-report` artifact.
+
+### User journeys
+
+`apps/web/journeys` holds journeys that run against the real thing instead of the mocks:
+
+- a new user signs up on Zitadel's hosted pages (with the verification code from Mailpit), adds a website, a visitor opens a page with the tracking snippet, and the event shows on the onboarding check and the dashboard;
+- the user rotates the website's tracking key, changes its timezone and removes it, each checked again after a reload.
+
+axe checks the web app's pages along the way. One command builds and starts everything, runs the journeys and removes it all again:
+
+```bash
+pnpm --filter @openmetrics/web exec playwright install chromium   # once
+pnpm test:journeys
+```
+
+`tools/journeys.mjs` starts the Compose stack as its own project (`openmetrics-journeys`) on its own ports (web 3200, backend 18080, Zitadel 18081, Mailpit 18025, PostgreSQL 15432, ClickHouse 18123 and 19000), so a running `pnpm dev:all` is not touched. It needs Docker, JDK 25 and those ports free. `JOURNEYS_SKIP_BUILD=1` reuses the last backend jar and web build; further arguments go to Playwright, for example `pnpm test:journeys --headed`. On failure, the backend and web logs are in `apps/web/test-results-journeys` and the report opens with `pnpm --filter @openmetrics/web exec playwright show-report playwright-report-journeys`; in CI both are uploaded as the `journeys-report` artifact.
 
 ## Data in the web app
 

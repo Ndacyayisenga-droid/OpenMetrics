@@ -1348,7 +1348,7 @@ openmetrics/
 flowchart LR
     PR[Pull request] --> Q[Lint, typecheck, unit, boundary tests]
     Q --> IT[Integration tests, Testcontainers]
-    IT --> E2E[Playwright e2e + axe]
+    IT --> E2E[Playwright e2e + axe, user journeys on the full stack]
     E2E --> S[Security scans]
     S --> M[Merge to main]
     M --> IMG[Build images, push to GHCR]
@@ -1357,7 +1357,7 @@ flowchart LR
     SMK -->|Tag release| PRD[Zero-downtime deploy to production]
 ```
 
-Path filters keep frontend-only changes from building the backend, and the reverse. Cloud credentials use GitHub OIDC where the provider supports it.
+Path filters keep frontend-only changes from building the backend, and the reverse. The user journeys (`pnpm test:journeys`) run the web app, the backend and the Compose stack together, so they run for changes to any of them. Cloud credentials use GitHub OIDC where the provider supports it.
 
 ---
 

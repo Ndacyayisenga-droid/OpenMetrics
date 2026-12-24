@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+// `pnpm test:journeys`: the user journeys (apps/web/journeys/) against the full stack.
+//
+// 1. Starts deploy/docker-compose.yml as its own Compose project (openmetrics-journeys) on its own ports, so a
+//    running `pnpm dev:all` is not touched, and configures its Zitadel (deploy/zitadel/setup.mjs) with an env
+//    file in a temporary directory.
+// 2. Builds the backend jar and the web app (JOURNEYS_SKIP_BUILD=1 reuses the last builds) and starts both: the
+//    backend on the stack's databases and Zitadel, the web app with `next start`, signed in with that Zitadel and
+//    reading from that backend.
+// 3. Runs Playwright with apps/web/playwright.journeys.config.ts; further arguments go to Playwright.
+// 4. Stops the web app and the backend and removes the stack with its volumes. The logs of both are in
+//    apps/web/test-results-journeys/.
+//
+// No dependencies: Node.js built-ins only.
+
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createConnection } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const web = join(root, "apps", "web");
+const logs = join(web, "test-results-journeys");
+
+const PORTS = { web: 3200, backend: 18080, postgres: 15432, clickhouseHttp: 18123, clickhouseNative: 19000, zitadel: 18081, mailpitUi: 18025, mailpitSmtp: 11025 };
+const webUrl = `http://localhost:${PORTS.web}`;
+const backendUrl = `http://localhost:${PORTS.backend}`;
+const zitadelUrl = `http://localhost:${PORTS.zitadel}`;
+
+// Every docker compose call below, also the ones setup.mjs makes, uses this project and these ports.
+const stackEnv = {
+  ...process.env,
+  COMPOSE_PROJECT_NAME: "openmetrics-journeys",
+  POSTGRES_PORT: String(PORTS.postgres),
+  CLICKHOUSE_HTTP_PORT: String(PORTS.clickhouseHttp),
+  CLICKHOUSE_NATIVE_PORT: String(PORTS.clickhouseNative),
+  ZITADEL_PORT: String(PORTS.zitadel),
+  MAILPIT_UI_PORT: String(PORTS.mailpitUi),
+  MAILPIT_SMTP_PORT: String(PORTS.mailpitSmtp),
+};
+const compose = ["compose", "-f", join(root, "deploy", "docker-compose.yml")];
+
+function step(message) {
+  console.log(`\n\x1b[1m▸ ${message}\x1b[0m`);
+}
+
+function sh(command, args, options = {}) {
+  execFileSync(command, args, { stdio: "inherit", env: stackEnv, ...options });
+}
+
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const socket = createConnection({ port, host: "127.0.0.1" });
+    socket.once("connect", () => socket.end(() => resolve(true)));
+    socket.once("error", () => resolve(false));
+  });
+}
+
+async function waitFor(name, url, child) {
+  const deadline = Date.now() + 3 * 60_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`${name} exited with code ${child.exitCode}; see ${join(logs, `${name}.log`)}.`);
+    try {
+      if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok) return;
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`${name} did not answer at ${url} within 3 minutes; see ${join(logs, `${name}.log`)}.`);
+}
+
+const children = [];
+
+function start(name, command, args, options) {
+  const log = createWriteStream(join(logs, `${name}.log`));
+  const child = spawn(command, args, { ...options, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  child.stdout.pipe(log);
+  child.stderr.pipe(log);
+  children.push(child);
+  return child;
+}
+
+function readEnvFile(file) {
+  return Object.fromEntries(
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line) => line.match(/^([A-Z_]+)=(.*)$/))
+      .filter(Boolean)
+      .map(([, key, value]) => [key, value.replace(/^"(.*)"$/, "$1")]),
+  );
+}
+
+let exitCode = 1;
+const temp = mkdtempSync(join(tmpdir(), "openmetrics-journeys-"));
+try {
+  for (const [name, port] of Object.entries(PORTS)) {
+    if (await portInUse(port)) throw new Error(`Port ${port} (${name}) is already in use; the journeys need it.`);
+  }
+  rmSync(logs, { recursive: true, force: true });
+  mkdirSync(logs, { recursive: true });
+
+  step("Starting the stack (Compose project openmetrics-journeys)");
+  sh("docker", [...compose, "up", "-d", "--wait", "--wait-timeout", "300"]);
+
+  step("Configuring Zitadel");
+  const envFile = join(temp, "web.env");
+  sh(process.execPath, [join(root, "deploy", "zitadel", "setup.mjs")], {
+    env: { ...stackEnv, ZITADEL_URL: zitadelUrl, WEB_URL: webUrl, EXTRA_WEB_URLS: "", ENV_FILE: envFile },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const identity = readEnvFile(envFile);
+
+  if (process.env.JOURNEYS_SKIP_BUILD !== "1") {
+    step("Building the backend and the web app");
+    sh(join(root, "services", "backend", process.platform === "win32" ? "mvnw.cmd" : "mvnw"), ["-B", "-q", "package", "-DskipTests"], {
+      cwd: join(root, "services", "backend"),
+    });
+    sh("pnpm", ["--filter", "@openmetrics/web", "build"], { cwd: root });
+  }
+
+  step("Starting the backend and the web app");
+  const backend = start("backend", "java", ["-jar", join(root, "services", "backend", "target", "backend.jar")], {
+    env: {
+      ...process.env,
+      SERVER_PORT: String(PORTS.backend),
+      SPRING_DATASOURCE_URL: `jdbc:postgresql://localhost:${PORTS.postgres}/openmetrics`,
+      OPENMETRICS_CLICKHOUSE_URL: `jdbc:clickhouse://localhost:${PORTS.clickhouseHttp}/openmetrics`,
+      OPENMETRICS_IDENTITY_ISSUER: zitadelUrl,
+      OPENMETRICS_IDENTITY_AUDIENCE: identity.AUTH_ZITADEL_PROJECT_ID,
+    },
+  });
+  const nextServer = start("web", "pnpm", ["exec", "next", "start", "--port", String(PORTS.web)], {
+    cwd: web,
+    env: {
+      ...process.env,
+      ...identity,
+      // Not apps/web/.env.local's values (Next.js keeps variables that are already set).
+      API_MOCKING: "disabled",
+      AUTH_MOCKING: "disabled",
+      AUTH_SECRET: randomBytes(32).toString("base64url"),
+      AUTH_URL: webUrl,
+      BACKEND_URL: backendUrl,
+      TRACKING_API_URL: backendUrl,
+      TRACKER_SCRIPT_URL: `${webUrl}/om.js`,
+      TZ: "UTC",
+    },
+  });
+  await waitFor("backend", `${backendUrl}/actuator/health/readiness`, backend);
+  await waitFor("web", `${webUrl}/login`, nextServer);
+
+  step("Running the journeys");
+  try {
+    sh("pnpm", ["exec", "playwright", "test", "-c", "playwright.journeys.config.ts", ...process.argv.slice(2)], {
+      cwd: web,
+      env: { ...process.env, JOURNEYS_WEB_URL: webUrl, JOURNEYS_MAILPIT_URL: `http://localhost:${PORTS.mailpitUi}` },
+    });
+    exitCode = 0;
+  } catch {
+    console.error(`\nThe journeys failed. Logs: ${logs}; report: pnpm --filter @openmetrics/web exec playwright show-report playwright-report-journeys`);
+  }
+} catch (error) {
+  console.error(`\n✖ ${error.message}`);
+} finally {
+  for (const child of children) {
+    try {
+      // The process group, so Next.js's workers stop too.
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+  step("Removing the stack");
+  try {
+    sh("docker", [...compose, "down", "-v", "--remove-orphans"], { stdio: "ignore" });
+  } catch {
+    console.error("The stack could not be removed: COMPOSE_PROJECT_NAME=openmetrics-journeys docker compose -f deploy/docker-compose.yml down -v");
+  }
+  rmSync(temp, { recursive: true, force: true });
+  process.exit(exitCode);
+}
