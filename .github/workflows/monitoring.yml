@@ -1,6 +1,6 @@
 # Checks the production monitoring (deploy/monitoring, docs/operations.md "Monitoring") on pull requests that change
 # it: the Prometheus configuration and alert rules with their unit tests, both Alertmanager configurations, that the
-# Grafana dashboards match their generator, and that the three images build.
+# Grafana dashboards match their generator and are provisioned with a data volume, and that the three images build.
 name: Monitoring
 
 on:
@@ -43,3 +43,19 @@ jobs:
         run: |
           python3 deploy/monitoring/grafana/dashboards.py deploy/monitoring/grafana/dashboards
           git diff --exit-code deploy/monitoring/grafana/dashboards
+
+      - name: Check that Grafana provisions every dashboard with its data volume mounted
+        run: |
+          # A volume that is not empty, like production's after its first deploy: Docker copies nothing into it.
+          docker run --rm -v grafana-data:/v alpine:3 sh -c 'touch /v/.earlier-deploy && chown -R 472:0 /v'
+          docker run -d --name grafana -p 127.0.0.1:3000:3000 -v grafana-data:/var/lib/grafana \
+            -e GF_SECURITY_ADMIN_PASSWORD=ci-only monitoring-grafana
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1 && break
+            sleep 2
+          done
+          expected=$(ls deploy/monitoring/grafana/dashboards | wc -l)
+          provisioned=$(curl -fsS -u admin:ci-only 'http://127.0.0.1:3000/api/search?type=dash-db&tag=openmetrics' \
+            | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))')
+          echo "provisioned $provisioned of $expected dashboards"
+          test "$provisioned" -eq "$expected" || { docker logs grafana | tail -50; exit 1; }
