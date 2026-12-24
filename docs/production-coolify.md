@@ -7,7 +7,6 @@ Until the project is close to done, production runs on the same server as stagin
 | https://open-metrics.com | `web` | The dashboard; sign-in through Zitadel |
 | https://api.open-metrics.com | `backend` | Tracking endpoint `/t/v1/events`, `/api/v1/…`, `/actuator/health` |
 | https://auth.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
-| https://mail.open-metrics.com | `mailpit` | Catches Zitadel's emails until a mail provider is set up; browser basic auth |
 
 In Coolify: project *OpenMetrics* → environment *production* → application *openmetrics-production*, on the server `localhost`, next to *openmetrics-staging*.
 
@@ -42,7 +41,7 @@ Coolify generates every secret on the first deployment and keeps it. Nobody type
 | `SERVICE_PASSWORD_ZITADELMASTERKEY` | 32 characters; encrypts Zitadel's secrets |
 | `SERVICE_PASSWORDWITHSYMBOLS_ZITADELADMIN` | The first Zitadel admin, login name `admin@openmetrics.auth.open-metrics.com`. With symbols, because Zitadel's default password policy requires one |
 | `SERVICE_PASSWORD_ZITADELCOOKIE` | Session cookie secret of the Zitadel login UI |
-| `SERVICE_USER_MAILPIT`, `SERVICE_PASSWORD_MAILPIT` | Basic auth of https://mail.open-metrics.com |
+| `SERVICE_USER_MAILPIT`, `SERVICE_PASSWORD_MAILPIT` | Basic auth of Mailpit's UI, which has no domain in production |
 
 **Never regenerate or change the database passwords or the master key** on a running production: the data was created with them.
 
@@ -68,7 +67,7 @@ Zitadel sends verification codes and password resets through **Brevo** (EU, free
 - **Activation can take a minute:** Zitadel applies the change to the provider in the background, so the first emails after a deployment may still go to Mailpit.
 - **Tracking:** Brevo has no switch to turn off open and click tracking for SMTP emails. Keep "Anonymous email tracking" set to Yes in Brevo (Transactional → Settings → Tracking), so opens and clicks aren't linked to the address. The privacy page says so.
 
-Mailpit (https://mail.open-metrics.com) still holds the emails sent before Brevo was active; remove its domain in Coolify once Brevo is confirmed working.
+Mailpit still runs as Zitadel's first, inactive provider, but has no domain since 24 December 2026, when Brevo was confirmed working. Staging keeps its own Mailpit. To read production's Mailpit again, for example after deactivating Brevo, add a domain to the `mailpit` service in Coolify (port 8025) and redeploy.
 
 ## Checking it
 
