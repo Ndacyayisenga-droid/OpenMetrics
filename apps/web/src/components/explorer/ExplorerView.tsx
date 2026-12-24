@@ -52,9 +52,7 @@ function headersOf(e: TrackedEvent) {
   return JSON.stringify(
     {
       "Content-Type": "application/json",
-      "User-Agent": e.userAgent,
       Referer: e.referrer || undefined,
-      "X-Forwarded-For": `${e.ip} (anonymized)`,
     },
     null,
     2,

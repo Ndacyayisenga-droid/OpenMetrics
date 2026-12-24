@@ -28,8 +28,6 @@ export function EventsProvider({ children }: { children: ReactNode }) {
           website,
           properties: { source: "dashboard" },
           referrer: "",
-          userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
-          ip: "127.0.0.0",
         };
         setEvents((prev) => [event, ...prev]);
         return event;

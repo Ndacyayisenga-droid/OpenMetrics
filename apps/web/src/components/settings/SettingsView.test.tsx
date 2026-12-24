@@ -74,3 +74,15 @@ describe("SettingsView, General", () => {
     expect(deleteAccount).not.toHaveBeenCalled();
   });
 });
+
+describe("SettingsView, privacy", () => {
+  // The facts of the privacy method (docs/legal/privacy-assessment.md), not settings the product does not have.
+  it("shows the privacy facts and no claims the method does not make", () => {
+    render(<SettingsView account={account} />);
+
+    expect(screen.getByText("24 months")).toBeInTheDocument();
+    expect(screen.getByText("Never stored")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How Open Metrics processes visitor data" })).toHaveAttribute("href", "/docs/privacy");
+    expect(document.body.textContent).not.toMatch(/anonymi|do not track|14 months/i);
+  });
+});
