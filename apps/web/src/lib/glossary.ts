@@ -30,6 +30,7 @@ export const GLOSSARY_IDS = [
   "comparison",
   "conversions",
   "conversion-rate",
+  "funnel-steps",
 ] as const;
 
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];

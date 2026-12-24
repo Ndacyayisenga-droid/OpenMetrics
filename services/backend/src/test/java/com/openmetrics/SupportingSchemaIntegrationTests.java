@@ -675,6 +675,117 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
         }
     }
 
+    @Nested
+    class Funnels {
+
+        @Test
+        void shouldStoreAFunnelWithItsStepsInOrder() {
+            // GIVEN
+            final UUID funnel = insertFunnel(insertSite(insertOrganization()), "Signup");
+
+            // WHEN
+            insertStep(funnel, 1, "pageview", "/pricing*", null);
+            insertStep(funnel, 2, "event", null, "signup");
+
+            // THEN
+            assertThat(jdbc.queryForList("""
+                    SELECT position || ' ' || type || ' ' || coalesce(path, event_name) FROM funnel_steps
+                    WHERE funnel_id = ? ORDER BY position
+                    """, String.class, funnel)).as("steps").containsExactly("1 pageview /pricing*", "2 event signup");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(nullValues = "null", textBlock = """
+                pageview without a path,     1, pageview, null,     null
+                pageview with an event name, 1, pageview, /pricing, signup
+                event without a name,        1, event,    null,     null
+                event with a path,           1, event,    /pricing, signup
+                a revenue step,              1, revenue,  null,     purchase
+                the pageview event,          1, event,    null,     pageview
+                a path without a slash,      1, pageview, pricing,  null
+                position 0,                  0, pageview, /pricing, null
+                position 9,                  9, pageview, /pricing, null
+                """)
+        void shouldRejectAnInconsistentStep(final String label, final int position, final String type,
+                final String path, final String eventName) {
+            // GIVEN
+            final UUID funnel = insertFunnel(insertSite(insertOrganization()), "Funnel");
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertStep(funnel, position, type, path, eventName)).as(label)
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldRejectTwoStepsAtOnePosition() {
+            // GIVEN
+            final UUID funnel = insertFunnel(insertSite(insertOrganization()), "Funnel");
+            insertStep(funnel, 1, "pageview", "/", null);
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertStep(funnel, 1, "event", null, "signup")).as("same position")
+                    .isInstanceOf(DuplicateKeyException.class);
+        }
+
+        @Test
+        void shouldRejectTheSameNameInAnotherCase() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertFunnel(site, "Signup");
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertFunnel(site, "SIGNUP")).as("same name, other case")
+                    .isInstanceOf(DuplicateKeyException.class);
+        }
+
+        @Test
+        void shouldRejectANameWithSurroundingSpaces() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertFunnel(site, " Signup")).as("leading space")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldDeleteTheFunnelsAndStepsWithTheSiteAndKeepThemWithoutACreator() {
+            // GIVEN
+            final UUID user = jdbc.queryForObject(
+                    "INSERT INTO users (idp_issuer, idp_subject, email) VALUES ('https://idp.test', ?, 'a@example.com') "
+                            + "RETURNING id", UUID.class, UUID.randomUUID().toString());
+            final UUID site = insertSite(insertOrganization());
+            final UUID funnel = insertFunnel(site, "Signup");
+            insertStep(funnel, 1, "pageview", "/", null);
+            jdbc.update("UPDATE funnels SET created_by = ? WHERE id = ?", user, funnel);
+
+            // WHEN
+            jdbc.update("DELETE FROM users WHERE id = ?", user);
+
+            // THEN
+            assertThat(jdbc.queryForObject("SELECT created_by FROM funnels WHERE id = ?", UUID.class, funnel))
+                    .as("creator after deleting the user").isNull();
+
+            // WHEN
+            jdbc.update("DELETE FROM sites WHERE id = ?", site);
+
+            // THEN
+            assertThat(count("funnels")).as("funnels after deleting the site").isZero();
+            assertThat(count("funnel_steps")).as("steps after deleting the site").isZero();
+        }
+    }
+
+    private UUID insertFunnel(final UUID site, final String name) {
+        return jdbc.queryForObject("INSERT INTO funnels (site_id, name) VALUES (?, ?) RETURNING id", UUID.class, site,
+                name);
+    }
+
+    private void insertStep(final UUID funnel, final int position, final String type, final @Nullable String path,
+            final @Nullable String eventName) {
+        jdbc.update("INSERT INTO funnel_steps (funnel_id, position, type, path, event_name) VALUES (?, ?, ?, ?, ?)",
+                funnel, position, type, path, eventName);
+    }
+
     private UUID insertOrganization() {
         return jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Acme') RETURNING id", UUID.class);
     }

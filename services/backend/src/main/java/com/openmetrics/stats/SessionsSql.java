@@ -124,6 +124,59 @@ final class SessionsSql {
     }
 
     /**
+     * The funnel of the sessions that started on the given local dates: one row per {@code level}, the number of
+     * steps a session reached (0 to the number of steps), with the {@code visits} that reached it and no further.
+     *
+     * <p>A session's events are walked in order (timestamp, then {@code event_id}); an event that meets the condition
+     * of the next step moves the session to it. So the steps are completed in order by different events, each later
+     * than the one before, and other events may come in between. ClickHouse's {@code windowFunnel} is not used: for
+     * an event that meets the conditions of two consecutive steps it starts the funnel again before it checks the
+     * later step, so a repeated step (two pageviews of {@code /}) or overlapping ones ({@code /blog/*}, then
+     * {@code /blog/post}) would never be reached.
+     *
+     * @param site the site and environment
+     * @param from the first start date
+     * @param through the last start date
+     * @param steps the steps' conditions, in order; at most 16
+     * @param filters the filters, which every event that completes a step must also match
+     * @return the query, with its parameters
+     */
+    static StatsQueries.Query funnel(final SiteEnvironment site, final LocalDate from, final LocalDate through,
+            final List<Filters.Condition> steps, final Filters filters) {
+        Objects.requireNonNull(site, "site must not be null");
+        Objects.requireNonNull(filters, "filters must not be null");
+        if (steps.isEmpty() || steps.size() > 16) {
+            throw new IllegalArgumentException("a funnel has 1 to 16 steps");
+        }
+        // Bit i of an event's mask says whether it meets the condition of step i.
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> bits = new ArrayList<>();
+        for (int i = 0; i < steps.size(); i++) {
+            final Filters.Condition step = steps.get(i);
+            bits.add("bitShiftLeft(toUInt16((" + step.sql() + ")" + (filters.isEmpty() ? "" : " AND matches = 1")
+                    + "), " + i + ")");
+            parameters.addAll(step.parameters());
+        }
+        // The steps' masks come before the events' conditions in the SQL text, so do their parameters.
+        parameters.addAll(filters.parameters());
+        final String filter = filter(site, from, through, parameters);
+        final String sql = "SELECT level, count() AS visits FROM (SELECT"
+                + " argMin(local_date, " + FIRST + ") AS start_date,"
+                + " arrayFold((reached, mask) -> if(reached < " + steps.size() + " AND bitTest(mask, reached),"
+                + " toUInt16(reached + 1), reached),"
+                + " arrayMap(event -> event.3, arraySort(groupArray((timestamp, event_id, mask)))), toUInt16(0))"
+                + " AS level"
+                + " FROM (SELECT site_id, environment, visitor_id, session, local_date, timestamp, event_id, toUInt16("
+                + String.join(" + ", bits) + ") AS mask"
+                + " FROM (" + (filters.isEmpty() ? sessionEvents(filter)
+                        : "SELECT *, toUInt8(" + filters.condition() + ") AS matches FROM (" + sessionEvents(filter)
+                                + ")") + "))"
+                + " GROUP BY site_id, environment, visitor_id, session)"
+                + " WHERE start_date BETWEEN ? AND ? GROUP BY level";
+        return new StatsQueries.Query(sql, parameters);
+    }
+
+    /**
      * The condition on {@code events} for sessions starting from {@code from} through {@code through}: the day before
      * and the day after are read too. Adds its parameters, then those of the start dates, which the caller's
      * {@code start_date BETWEEN ? AND ?} uses.

@@ -524,6 +524,37 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    void shouldCountTheVisitsAtEachStepOfEachFunnel() {
+        for (final GoldenSite site : sites) {
+            for (final JsonNode expected : expected(site).get("funnels")) {
+                // GIVEN
+                final List<String> filter = new ArrayList<>();
+                expected.get("filters").forEach(value -> filter.add(value.asString()));
+                final Filters filters = Filters.parse(filter);
+                final List<String> rows = new ArrayList<>();
+                expected.get("funnels").forEach(row -> rows.add(row.get("funnel").asString() + " "
+                        + row.get("visits")));
+
+                // WHEN: funnels always read the raw events
+                final List<String> actual = new ArrayList<>();
+                for (final JsonNode funnel : dataset.get("funnels")) {
+                    final List<Filters.Condition> steps = new ArrayList<>();
+                    funnel.get("steps").forEach(step -> steps.add(new FunnelRepository.Step(
+                            FunnelRepository.StepType.valueOf(step.get("type").asString().toUpperCase(Locale.ROOT)),
+                            step.has("path") ? step.get("path").asString() : null,
+                            step.has("event_name") ? step.get("event_name").asString() : null).condition()));
+                    final List<Long> visits = sources.get("raw").funnel(site.site(), ENVIRONMENT, range(site), steps,
+                            filters);
+                    actual.add(funnel.get("name").asString() + " " + visits.toString().replace(" ", ""));
+                }
+
+                // THEN
+                assertThat(actual).as("%s funnels with %s", site.name(), filter).isEqualTo(rows);
+            }
+        }
+    }
+
     private static GoalRepository.Definition definition(final JsonNode goal) {
         final GoalRepository.Type type = GoalRepository.Type.valueOf(goal.get("type").asString()
                 .toUpperCase(Locale.ROOT));

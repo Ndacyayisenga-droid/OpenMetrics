@@ -4,7 +4,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 
 | File | Test | Covers |
 | --- | --- | --- |
-| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, region, city, device, browser, OS) and custom events by name; also filters, comparisons and the conversions of goals |
+| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, region, city, device, browser, OS) and custom events by name; also filters, comparisons, the conversions of goals and the visits at each step of funnels |
 | [sessions.json](sessions.json) | `services/backend/.../stats/SessionGoldenDatasetIntegrationTests` | The session metrics: visits, bounce rate, visit duration, views per visit, and the entry and exit page of every visit; around midnight, on the 23- and 25-hour days of daylight-saving time, across a timezone change, and for single-event visits |
 
 ## How the Phase 1 test uses the dataset
@@ -86,6 +86,13 @@ A row of a table below is one local date. Visitors are counted once per date (do
 - With `country:is:GB`, only A's events match (A's IP address is in GB), and the event that completes the goal must match too: Pricing 2 of A's 4 visits (0.5); Signup 1 of A's visitors (3 in Berlin, 0.333; 2 in New York, 0.5); Click 1 of 4 (0.25).
 
 The comparison's points are the days of the tables above, in order.
+
+**Funnels** (`funnels`) count, per step, the visits of the table above that reached it: a visit reaches a step when one of its events matches the step after the events that reached the earlier steps.
+
+- Signup (`/`, `/pri*`, event `signup`): the 7 visits with a pageview of `/`; of them, A's day-1 visit (e1, then e2) and C's day-3 visit (e10, then e12) view /pricing afterwards (2); only A's continues with the signup (e3): 7, 2, 1.
+- Pages to pricing (`/*`, `/pricing`): the 9 visits with a pageview (C's day-4 visit has only a click); B's day-2 visit and A's last visit start on /pricing, so no later pageview of /pricing follows: 9, 2.
+- With `country:is:GB`, only A's 4 visits count: Signup 3, 1, 1 (e1, e7 and e13 view `/`); Pages to pricing 4, 1.
+- The steps never depend on the order of events with the same timestamp (e8 and e9, e10 and e11), whose event IDs are random.
 
 **Breakdowns.** These count pageviews only; visitors are (date, visitor) pairs among those pageviews.
 

@@ -29,7 +29,7 @@ info:
     | Role | Can |
     | --- | --- |
     | `viewer` | Read the organization, its sites and their settings; save segments and delete their own |
-    | `admin` | Also create sites and change site settings, hostnames, tracking keys and goals; delete any segment |
+    | `admin` | Also create sites and change site settings, hostnames, tracking keys, goals and funnels; delete any segment |
     | `owner` | Also delete sites |
 
     `self` means the operation acts only on the caller's own account. A caller who is not a
@@ -182,6 +182,22 @@ tags:
       most 20 goals, with names unique regardless of case. Every member can list goals; admins
       and owners create, change and delete them. The conversions are in
       `GET /api/v1/sites/{site_id}/stats/conversions`.
+  - name: Funnels
+    description: |
+      The funnels of a site: steps a visit goes through in order, such as a pricing page, then a
+      signup. A funnel has 2 to 8 steps, each one of
+
+      | Type | The step is completed by |
+      | --- | --- |
+      | `pageview` | a pageview whose page (pathname) matches `path`; `*` matches any characters, `/` included |
+      | `event` | a custom event named `event_name` |
+
+      A visit reaches a step when it has events that complete every step up to that one, in
+      order, each a different and later event of the visit than the one before; other events
+      may come in between. Events with the same timestamp are taken in the order of their
+      `event_id`. A site has at most 20 funnels, with names unique regardless of case. Every
+      member can list funnels; admins and owners create, change and delete them. The visits at
+      each step are in `GET /api/v1/sites/{site_id}/stats/funnels/{funnel_id}`.
 
 paths:
   /api/v1/me:
@@ -1386,6 +1402,63 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/stats/funnels/{funnel_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - $ref: "#/components/parameters/FunnelId"
+    get:
+      operationId: getStatsFunnel
+      tags: [Stats]
+      summary: Get the visits at each step of a funnel
+      description: |
+        For each step of the funnel (see the Funnels tag), in order:
+
+        - `visits`: the visits that started in the range and reached the step. A visit counts
+          on the date it started.
+        - `conversion_rate`: visits ÷ the visits of the first step, from 0 to 1, rounded to
+          three decimal places; null when the first step has no visits.
+        - `drop_off`: the visits of the step before that did not reach this one; 0 for the
+          first step.
+        - `drop_off_rate`: drop-off ÷ the visits of the step before, rounded to three decimal
+          places; null for the first step and when the step before has no visits.
+
+        With filters, every event that completes a step must also match them. Funnels read the
+        raw events, never rollups.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
+      responses:
+        "200":
+          description: The visits at each step.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsFunnel"
+              examples:
+                funnel:
+                  $ref: "#/components/examples/StatsFunnel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidStatsQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/goals:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -1563,6 +1636,197 @@ paths:
       responses:
         "204":
           description: The goal was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/funnels:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listFunnels
+      tags: [Funnels]
+      summary: List a site's funnels
+      description: Sorted by name, regardless of case. A site has at most 20, so the list is not paged.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's funnels.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FunnelList"
+              examples:
+                funnels:
+                  $ref: "#/components/examples/FunnelList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createFunnel
+      tags: [Funnels]
+      summary: Create a funnel
+      description: |
+        A `pageview` step needs `path` and no `event_name`; an `event` step needs `event_name`
+        and no `path`. Returns `409 conflict` if the site already has a funnel with this name,
+        regardless of case, or already has 20.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FunnelInput"
+            examples:
+              signup:
+                summary: From the home page to a signup
+                value:
+                  name: Signup funnel
+                  steps:
+                    - type: pageview
+                      path: /
+                    - type: pageview
+                      path: /pricing*
+                    - type: event
+                      event_name: signup
+      responses:
+        "201":
+          description: The funnel was created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Funnel"
+              examples:
+                signup:
+                  $ref: "#/components/examples/Funnel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/funnels/{funnel_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - $ref: "#/components/parameters/FunnelId"
+    put:
+      operationId: updateFunnel
+      tags: [Funnels]
+      summary: Change a funnel
+      description: |
+        Replaces the funnel's name and steps with the ones sent, under the same rules as
+        creating it. Funnels are always computed from the events, so past numbers follow the new
+        steps. Returns `409 conflict` if another funnel of the site has this name, regardless of
+        case.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FunnelInput"
+            examples:
+              shorter:
+                summary: Two steps
+                value:
+                  name: Signup funnel
+                  steps:
+                    - type: pageview
+                      path: /pricing*
+                    - type: event
+                      event_name: signup
+      responses:
+        "200":
+          description: The changed funnel.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Funnel"
+              examples:
+                signup:
+                  $ref: "#/components/examples/Funnel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteFunnel
+      tags: [Funnels]
+      summary: Delete a funnel
+      description: Deletes the funnel; the events stay.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The funnel was deleted.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -1856,6 +2120,14 @@ components:
       schema:
         $ref: "#/components/schemas/Id"
       example: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+    FunnelId:
+      name: funnel_id
+      in: path
+      required: true
+      description: The funnel's ID.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
     Limit:
       name: limit
       in: query
@@ -2276,6 +2548,149 @@ components:
           minimum: 0
         conversion_rate:
           description: Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0.
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+
+    FunnelName:
+      description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
+      type: string
+      minLength: 1
+      maxLength: 60
+      examples: ["Signup funnel"]
+
+    FunnelStepType:
+      description: What completes the step (see the Funnels tag).
+      type: string
+      enum: [pageview, event]
+
+    FunnelStepInput:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          $ref: "#/components/schemas/FunnelStepType"
+        path:
+          $ref: "#/components/schemas/GoalPath"
+        event_name:
+          $ref: "#/components/schemas/GoalEventName"
+
+    FunnelInput:
+      type: object
+      additionalProperties: false
+      required: [name, steps]
+      properties:
+        name:
+          $ref: "#/components/schemas/FunnelName"
+        steps:
+          type: array
+          minItems: 2
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/FunnelStepInput"
+
+    FunnelStep:
+      description: A step of a funnel.
+      type: object
+      required: [type, path, event_name]
+      properties:
+        type:
+          $ref: "#/components/schemas/FunnelStepType"
+        path:
+          description: The page of a `pageview` step; null for an `event` step.
+          oneOf:
+            - $ref: "#/components/schemas/GoalPath"
+            - type: "null"
+        event_name:
+          description: The custom event of an `event` step; null for a `pageview` step.
+          oneOf:
+            - $ref: "#/components/schemas/GoalEventName"
+            - type: "null"
+
+    Funnel:
+      description: A funnel of a site.
+      type: object
+      required: [id, name, steps, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/FunnelName"
+        steps:
+          type: array
+          minItems: 2
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/FunnelStep"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    FunnelList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/Funnel"
+
+    StatsFunnel:
+      type: object
+      required: [site_id, environment, range, funnel_id, name, steps]
+      properties:
+        site_id:
+          $ref: "#/components/schemas/Id"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        range:
+          $ref: "#/components/schemas/ResolvedRange"
+        funnel_id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/FunnelName"
+        steps:
+          type: array
+          minItems: 2
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/FunnelStepResult"
+
+    FunnelStepResult:
+      description: The visits at one step of a funnel in the range.
+      type: object
+      required: [type, path, event_name, visits, conversion_rate, drop_off, drop_off_rate]
+      properties:
+        type:
+          $ref: "#/components/schemas/FunnelStepType"
+        path:
+          description: The page of a `pageview` step; null for an `event` step.
+          oneOf:
+            - $ref: "#/components/schemas/GoalPath"
+            - type: "null"
+        event_name:
+          description: The custom event of an `event` step; null for a `pageview` step.
+          oneOf:
+            - $ref: "#/components/schemas/GoalEventName"
+            - type: "null"
+        visits:
+          description: Visits that reached the step.
+          type: integer
+          format: int64
+          minimum: 0
+        conversion_rate:
+          description: Visits ÷ the visits of the first step, from 0 to 1, rounded to three decimal places; null when the first step has none.
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+        drop_off:
+          description: Visits of the step before that did not reach this one; 0 for the first step.
+          type: integer
+          format: int64
+          minimum: 0
+        drop_off_rate:
+          description: Drop-off ÷ the visits of the step before, rounded to three decimal places; null for the first step and when the step before has none.
           type: [number, "null"]
           minimum: 0
           maximum: 1
@@ -3340,6 +3755,74 @@ components:
             conversions: 1290
             total: 61200
             conversion_rate: 0.021
+    Funnel:
+      summary: A funnel
+      value:
+        id: 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+        name: Signup funnel
+        steps:
+          - type: pageview
+            path: /
+            event_name: null
+          - type: pageview
+            path: /pricing*
+            event_name: null
+          - type: event
+            path: null
+            event_name: signup
+        created_at: "2026-12-14T10:30:00Z"
+    FunnelList:
+      summary: One funnel
+      value:
+        data:
+          - id: 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+            name: Signup funnel
+            steps:
+              - type: pageview
+                path: /
+                event_name: null
+              - type: pageview
+                path: /pricing*
+                event_name: null
+              - type: event
+                path: null
+                event_name: signup
+            created_at: "2026-12-14T10:30:00Z"
+    StatsFunnel:
+      summary: A funnel over the last 30 days
+      value:
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        environment: production
+        range:
+          preset: 30d
+          from: "2026-11-14"
+          to: "2026-12-13"
+          timezone: Europe/Berlin
+          days: 30
+        funnel_id: 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+        name: Signup funnel
+        steps:
+          - type: pageview
+            path: /
+            event_name: null
+            visits: 24180
+            conversion_rate: 1
+            drop_off: 0
+            drop_off_rate: null
+          - type: pageview
+            path: /pricing*
+            event_name: null
+            visits: 5320
+            conversion_rate: 0.22
+            drop_off: 18860
+            drop_off_rate: 0.78
+          - type: event
+            path: null
+            event_name: signup
+            visits: 912
+            conversion_rate: 0.038
+            drop_off: 4408
+            drop_off_rate: 0.829
     SegmentList:
       summary: Two segments
       value:

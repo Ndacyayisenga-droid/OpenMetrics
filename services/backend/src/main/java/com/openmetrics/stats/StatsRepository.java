@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -356,6 +357,29 @@ class StatsRepository {
         return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> new SessionTotals(
                 row.getLong("visits"), row.getLong("bounces"), row.getLong("visit_pageviews"), row.getLong("timed_visits"),
                 row.getLong("duration_ms")), query.parameters().toArray()));
+    }
+
+    /**
+     * The visits that started in the range and reached each step of a funnel, from the raw events.
+     *
+     * @param steps the steps' conditions, in order
+     * @param filters the filters, which every event that completes a step must also match
+     * @return the visits at each step, in the steps' order
+     */
+    List<Long> funnel(final ReadableSite site, final String environment, final StatsRange range,
+            final List<Filters.Condition> steps, final Filters filters) {
+        final StatsQueries.Query query = queries.funnel(site, environment, range, steps, filters);
+        final long[] atLevel = new long[steps.size() + 1];
+        run(() -> clickHouse.query(query.sql(), (row, number) -> atLevel[row.getInt("level")] = row.getLong("visits"),
+                query.parameters().toArray()));
+        // A visit that reached a step also reached every step before it.
+        final List<Long> visits = new ArrayList<>();
+        long reached = 0;
+        for (int level = steps.size(); level >= 1; level--) {
+            reached += atLevel[level];
+            visits.addFirst(reached);
+        }
+        return List.copyOf(visits);
     }
 
     /** The distinct visitors with an event after {@code from} up to {@code to}. */

@@ -578,6 +578,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The funnel's ID.
+                 * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+                 */
+                funnel_id: components["parameters"]["FunnelId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the visits at each step of a funnel
+         * @description For each step of the funnel (see the Funnels tag), in order:
+         *
+         *     - `visits`: the visits that started in the range and reached the step. A visit counts
+         *       on the date it started.
+         *     - `conversion_rate`: visits ÷ the visits of the first step, from 0 to 1, rounded to
+         *       three decimal places; null when the first step has no visits.
+         *     - `drop_off`: the visits of the step before that did not reach this one; 0 for the
+         *       first step.
+         *     - `drop_off_rate`: drop-off ÷ the visits of the step before, rounded to three decimal
+         *       places; null for the first step and when the step before has no visits.
+         *
+         *     With filters, every event that completes a step must also match them. Funnels read the
+         *     raw events, never rollups.
+         */
+        get: operations["getStatsFunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/goals": {
         parameters: {
             query?: never;
@@ -643,6 +686,76 @@ export interface paths {
          * @description Deletes the goal; its conversions are no longer reported. The events stay.
          */
         delete: operations["deleteGoal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/funnels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's funnels
+         * @description Sorted by name, regardless of case. A site has at most 20, so the list is not paged.
+         */
+        get: operations["listFunnels"];
+        put?: never;
+        /**
+         * Create a funnel
+         * @description A `pageview` step needs `path` and no `event_name`; an `event` step needs `event_name`
+         *     and no `path`. Returns `409 conflict` if the site already has a funnel with this name,
+         *     regardless of case, or already has 20.
+         */
+        post: operations["createFunnel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/funnels/{funnel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The funnel's ID.
+                 * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+                 */
+                funnel_id: components["parameters"]["FunnelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a funnel
+         * @description Replaces the funnel's name and steps with the ones sent, under the same rules as
+         *     creating it. Funnels are always computed from the events, so past numbers follow the new
+         *     steps. Returns `409 conflict` if another funnel of the site has this name, regardless of
+         *     case.
+         */
+        put: operations["updateFunnel"];
+        post?: never;
+        /**
+         * Delete a funnel
+         * @description Deletes the funnel; the events stay.
+         */
+        delete: operations["deleteFunnel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -944,6 +1057,73 @@ export interface components {
             total: number;
             /** @description Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0. */
             conversion_rate: number | null;
+        };
+        /**
+         * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
+         * @example Signup funnel
+         */
+        FunnelName: string;
+        /**
+         * @description What completes the step (see the Funnels tag).
+         * @enum {string}
+         */
+        FunnelStepType: "pageview" | "event";
+        FunnelStepInput: {
+            type: components["schemas"]["FunnelStepType"];
+            path?: components["schemas"]["GoalPath"];
+            event_name?: components["schemas"]["GoalEventName"];
+        };
+        FunnelInput: {
+            name: components["schemas"]["FunnelName"];
+            steps: components["schemas"]["FunnelStepInput"][];
+        };
+        /** @description A step of a funnel. */
+        FunnelStep: {
+            type: components["schemas"]["FunnelStepType"];
+            /** @description The page of a `pageview` step; null for an `event` step. */
+            path: components["schemas"]["GoalPath"] | null;
+            /** @description The custom event of an `event` step; null for a `pageview` step. */
+            event_name: components["schemas"]["GoalEventName"] | null;
+        };
+        /** @description A funnel of a site. */
+        Funnel: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["FunnelName"];
+            steps: components["schemas"]["FunnelStep"][];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        FunnelList: {
+            data: components["schemas"]["Funnel"][];
+        };
+        StatsFunnel: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            funnel_id: components["schemas"]["Id"];
+            name: components["schemas"]["FunnelName"];
+            steps: components["schemas"]["FunnelStepResult"][];
+        };
+        /** @description The visits at one step of a funnel in the range. */
+        FunnelStepResult: {
+            type: components["schemas"]["FunnelStepType"];
+            /** @description The page of a `pageview` step; null for an `event` step. */
+            path: components["schemas"]["GoalPath"] | null;
+            /** @description The custom event of an `event` step; null for a `pageview` step. */
+            event_name: components["schemas"]["GoalEventName"] | null;
+            /**
+             * Format: int64
+             * @description Visits that reached the step.
+             */
+            visits: number;
+            /** @description Visits ÷ the visits of the first step, from 0 to 1, rounded to three decimal places; null when the first step has none. */
+            conversion_rate: number | null;
+            /**
+             * Format: int64
+             * @description Visits of the step before that did not reach this one; 0 for the first step.
+             */
+            drop_off: number;
+            /** @description Drop-off ÷ the visits of the step before, rounded to three decimal places; null for the first step and when the step before has none. */
+            drop_off_rate: number | null;
         };
         /**
          * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -1507,6 +1687,11 @@ export interface components {
          * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
          */
         SiteId: components["schemas"]["Id"];
+        /**
+         * @description The funnel's ID.
+         * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+         */
+        FunnelId: components["schemas"]["Id"];
         /** @description Maximum number of items on the page. */
         Limit: number;
         /** @description The `next_cursor` of the previous page. Omit it for the first page. */
@@ -2661,6 +2846,69 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    getStatsFunnel: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The funnel's ID.
+                 * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+                 */
+                funnel_id: components["parameters"]["FunnelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visits at each step. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsFunnel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     listGoals: {
         parameters: {
             query?: never;
@@ -2822,6 +3070,184 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The goal was deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listFunnels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's funnels. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunnelList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createFunnel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FunnelInput"];
+            };
+        };
+        responses: {
+            /** @description The funnel was created. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Funnel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateFunnel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The funnel's ID.
+                 * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+                 */
+                funnel_id: components["parameters"]["FunnelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FunnelInput"];
+            };
+        };
+        responses: {
+            /** @description The changed funnel. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Funnel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteFunnel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The funnel's ID.
+                 * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
+                 */
+                funnel_id: components["parameters"]["FunnelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The funnel was deleted. */
             204: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];

@@ -24,7 +24,8 @@ public abstract class AbstractIntegrationTest {
 
     /** The PostgreSQL container (database {@code openmetrics}). */
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7-alpine")
-            .withDatabaseName("openmetrics");
+            .withDatabaseName("openmetrics")
+            .withCommand("postgres", "-c", "max_connections=300");
 
     /** The ClickHouse container (database {@code openmetrics}). */
     protected static final ClickHouseContainer CLICKHOUSE =
@@ -39,8 +40,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        // Spring keeps the context of every test class with its own settings, each with its own pool, and they all
-        // share this container: small pools keep them below PostgreSQL's limit of 100 connections.
+        // Spring keeps the context of every test class with its own settings (up to 32), each with its own pool, and
+        // they all share this container: small pools and a raised connection limit (300) leave room for all of them.
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "4");
         registry.add("openmetrics.clickhouse.url", CLICKHOUSE::getJdbcUrl);
         registry.add("openmetrics.clickhouse.username", CLICKHOUSE::getUsername);

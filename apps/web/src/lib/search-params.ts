@@ -11,6 +11,11 @@ export const siteParser = parseAsString.withOptions({ shallow: false });
 /** Reads `?site=` from a page's `searchParams`. */
 export const loadSiteParam = createLoader({ site: siteParser });
 
+/** The funnel shown on the Funnels page (`?funnel=`); without one, or with an unknown one, the first. */
+export const funnelParser = parseAsString.withOptions({ shallow: false });
+
+export const loadFunnelParam = createLoader({ funnel: funnelParser });
+
 /** `href` with the selected site kept, so navigating does not lose it. */
 export function withSite(href: string, site: string | null): string {
   return site ? `${href}?${new URLSearchParams({ site })}` : href;

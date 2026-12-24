@@ -576,6 +576,55 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsConversions", 200>,
     },
   },
+  getStatsFunnel: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}",
+    status: 200,
+    examples: {
+      "funnel": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "30d",
+          "from": "2026-11-14",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 30
+        },
+        "funnel_id": "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
+        "name": "Signup funnel",
+        "steps": [
+          {
+            "type": "pageview",
+            "path": "/",
+            "event_name": null,
+            "visits": 24180,
+            "conversion_rate": 1,
+            "drop_off": 0,
+            "drop_off_rate": null
+          },
+          {
+            "type": "pageview",
+            "path": "/pricing*",
+            "event_name": null,
+            "visits": 5320,
+            "conversion_rate": 0.22,
+            "drop_off": 18860,
+            "drop_off_rate": 0.78
+          },
+          {
+            "type": "event",
+            "path": null,
+            "event_name": "signup",
+            "visits": 912,
+            "conversion_rate": 0.038,
+            "drop_off": 4408,
+            "drop_off_rate": 0.829
+          }
+        ]
+      } satisfies JsonBody<"getStatsFunnel", 200>,
+    },
+  },
   listGoals: {
     method: "get",
     path: "/api/v1/sites/{site_id}/goals",
@@ -640,6 +689,102 @@ export const operationExamples = {
   deleteGoal: {
     method: "delete",
     path: "/api/v1/sites/{site_id}/goals/{goal_id}",
+    status: 204,
+  },
+  listFunnels: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/funnels",
+    status: 200,
+    examples: {
+      "funnels": {
+        "data": [
+          {
+            "id": "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
+            "name": "Signup funnel",
+            "steps": [
+              {
+                "type": "pageview",
+                "path": "/",
+                "event_name": null
+              },
+              {
+                "type": "pageview",
+                "path": "/pricing*",
+                "event_name": null
+              },
+              {
+                "type": "event",
+                "path": null,
+                "event_name": "signup"
+              }
+            ],
+            "created_at": "2026-12-14T10:30:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listFunnels", 200>,
+    },
+  },
+  createFunnel: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/funnels",
+    status: 201,
+    examples: {
+      "signup": {
+        "id": "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
+        "name": "Signup funnel",
+        "steps": [
+          {
+            "type": "pageview",
+            "path": "/",
+            "event_name": null
+          },
+          {
+            "type": "pageview",
+            "path": "/pricing*",
+            "event_name": null
+          },
+          {
+            "type": "event",
+            "path": null,
+            "event_name": "signup"
+          }
+        ],
+        "created_at": "2026-12-14T10:30:00Z"
+      } satisfies JsonBody<"createFunnel", 201>,
+    },
+  },
+  updateFunnel: {
+    method: "put",
+    path: "/api/v1/sites/{site_id}/funnels/{funnel_id}",
+    status: 200,
+    examples: {
+      "signup": {
+        "id": "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
+        "name": "Signup funnel",
+        "steps": [
+          {
+            "type": "pageview",
+            "path": "/",
+            "event_name": null
+          },
+          {
+            "type": "pageview",
+            "path": "/pricing*",
+            "event_name": null
+          },
+          {
+            "type": "event",
+            "path": null,
+            "event_name": "signup"
+          }
+        ],
+        "created_at": "2026-12-14T10:30:00Z"
+      } satisfies JsonBody<"updateFunnel", 200>,
+    },
+  },
+  deleteFunnel: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/funnels/{funnel_id}",
     status: 204,
   },
   listSegments: {
@@ -793,10 +938,15 @@ export type OperationSuccessBody = {
   getStatsPages: JsonBody<"getStatsPages", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
   getStatsConversions: JsonBody<"getStatsConversions", 200>;
+  getStatsFunnel: JsonBody<"getStatsFunnel", 200>;
   listGoals: JsonBody<"listGoals", 200>;
   createGoal: JsonBody<"createGoal", 201>;
   updateGoal: JsonBody<"updateGoal", 200>;
   deleteGoal: never;
+  listFunnels: JsonBody<"listFunnels", 200>;
+  createFunnel: JsonBody<"createFunnel", 201>;
+  updateFunnel: JsonBody<"updateFunnel", 200>;
+  deleteFunnel: never;
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;
