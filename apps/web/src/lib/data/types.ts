@@ -60,6 +60,26 @@ export interface ValueShare {
   share: number;
 }
 
+/** A breakdown value with its counts over the range and its share of the visitors of all returned values; null for none. */
+export interface BreakdownShare {
+  value: string | null;
+  visitors: number;
+  pageviews: number;
+  share: number;
+}
+
+/** The dimensions of Reports → Acquisition. */
+export const ACQUISITION_DIMENSIONS = ["channel", "source", "medium", "campaign", "term", "content"] as const;
+
+export type AcquisitionDimension = (typeof ACQUISITION_DIMENSIONS)[number];
+
+/** Reports → Acquisition: where visitors came from, by channel, source and UTM parameter. */
+export interface AcquisitionData {
+  /** The resolved range; null without data (no site, or no stats API). */
+  range: DashboardRange | null;
+  breakdowns: Record<AcquisitionDimension, BreakdownShare[]>;
+}
+
 /** A custom event name with its counts over the range. */
 export interface EventCount {
   name: string;

@@ -103,14 +103,6 @@ export const trafficSources = [
   { key: "social", label: "Social Media", share: 8.9, color: "var(--chart-4)" },
 ];
 
-export const topReferrers = [
-  { label: "google.com", share: 41.6 },
-  { label: "github.com", share: 18.2 },
-  { label: "news.ycombinator.com", share: 11.4 },
-  { label: "mastodon.social", share: 7.9 },
-  { label: "duckduckgo.com", share: 6.3 },
-];
-
 export const engagementStats = {
   bounceRate: { value: 38.4, change: -2.1 },
   pagesPerVisit: { value: 2.9, change: 4.6 },

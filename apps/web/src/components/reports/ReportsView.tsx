@@ -6,13 +6,16 @@ import { DonutChart } from "@/components/common/DonutChart";
 import { EmptyState } from "@/components/common/EmptyState";
 import { MetricCard } from "@/components/common/MetricCard";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
+import { SampleDataNotice } from "@/components/common/SampleData";
 import { ShareBar } from "@/components/common/ShareBar";
+import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
 import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-// TODO(P2-06 #91, P2-07 #92, P2-19 #104): Reports tabs from the stats API (Phase 2).
-import { engagementStats, initialGoals, reportStats, topReferrers, trafficSources } from "@/lib/app-data";
+// TODO(P2-07 #92, P2-19 #104): Reports tabs from the stats API (Phase 2).
+import { engagementStats, initialGoals, reportStats, trafficSources } from "@/lib/app-data";
+import type { AcquisitionData } from "@/lib/data/types";
 import { topPages, traffic } from "@/lib/dashboard-data";
 import { formatCompact, formatDuration, formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
@@ -64,7 +67,8 @@ function ShareList({ items, max }: { items: { label: string; share: number }[]; 
 
 const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600 after:bg-violet-600!";
 
-export function ReportsView() {
+/** The Reports tabs. Acquisition shows the site's data; the other tabs still show sample data and say so. */
+export function ReportsView({ acquisition }: { acquisition: AcquisitionData }) {
   const goalTotal = initialGoals.reduce((sum, g) => sum + g.conversions, 0);
 
   return (
@@ -78,6 +82,7 @@ export function ReportsView() {
       </TabsList>
 
       <TabsContent value="overview" className="flex flex-col gap-5">
+        <SampleDataNotice />
         <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <Stat icon={Users} tone="bg-violet-100 text-violet-600" label={t("stats.visitors")} value={formatNumber(reportStats.visitors.value)} change={reportStats.visitors.change} />
           <Stat icon={Eye} tone="bg-blue-100 text-blue-600" label={t("stats.pageviews")} value={formatNumber(reportStats.pageviews.value)} change={reportStats.pageviews.change} />
@@ -101,16 +106,12 @@ export function ReportsView() {
         </section>
       </TabsContent>
 
-      <TabsContent value="acquisition" className="grid gap-5 xl:grid-cols-2">
-        <Panel title={t("reportsPage.sources")}>
-          <DonutChart slices={trafficSources} />
-        </Panel>
-        <Panel title={t("reportsPage.referrers")}>
-          <ShareList items={topReferrers} max={50} />
-        </Panel>
+      <TabsContent value="acquisition" className="grid gap-5 xl:grid-cols-[1fr_1.4fr]">
+        <AcquisitionTab data={acquisition} />
       </TabsContent>
 
       <TabsContent value="engagement" className="flex flex-col gap-5">
+        <SampleDataNotice />
         <section className="grid gap-5 md:grid-cols-3">
           <Stat icon={Timer} tone="bg-fuchsia-100 text-fuchsia-600" label={t("reportsPage.avgDuration")} value={formatDuration(engagementStats.avgDurationSeconds.value)} change={engagementStats.avgDurationSeconds.change} />
           <Stat icon={ArrowDownRight} tone="bg-orange-100 text-orange-500" label={t("reportsPage.bounceRate")} value={formatPercent(engagementStats.bounceRate.value)} change={engagementStats.bounceRate.change} invert />
@@ -121,7 +122,8 @@ export function ReportsView() {
         </Panel>
       </TabsContent>
 
-      <TabsContent value="conversions">
+      <TabsContent value="conversions" className="flex flex-col gap-5">
+        <SampleDataNotice />
         <Panel title={t("goalsPage.yourGoals")} action={<ViewAllLink href="/goals" />}>
           <ShareList
             items={initialGoals.map((g) => ({ label: `${g.name} · ${formatNumber(g.conversions)}`, share: goalTotal > 0 ? (g.conversions / goalTotal) * 100 : 0 }))}

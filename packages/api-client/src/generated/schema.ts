@@ -420,6 +420,11 @@ export interface paths {
          *     | `page` | URL path without query string, for example `/pricing` | never null |
          *     | `referrer` | Hostname of the referring page | No referrer (direct) |
          *     | `source` | `utm_source` if the URL had one, otherwise the referrer hostname | Direct |
+         *     | `channel` | `paid`, `email`, `social`, `organic_search`, `referral` or `direct`, classified when the event is received (see the metric glossary) | never null |
+         *     | `medium` | `utm_medium` | The URL had none |
+         *     | `campaign` | `utm_campaign` | The URL had none |
+         *     | `term` | `utm_term` | The URL had none |
+         *     | `content` | `utm_content` | The URL had none |
          *     | `country` | ISO 3166-1 alpha-2 code, for example `DE` | Unknown |
          *     | `device` | `desktop`, `mobile` or `tablet` | Unknown |
          *     | `browser` | Browser name, for example `Firefox` | Unknown |
@@ -773,7 +778,7 @@ export interface components {
          * @description A dimension of the breakdown; the values are explained on `getStatsBreakdown`.
          * @enum {string}
          */
-        Dimension: "page" | "referrer" | "source" | "country" | "device" | "browser" | "os";
+        Dimension: "page" | "referrer" | "source" | "channel" | "medium" | "campaign" | "term" | "content" | "country" | "device" | "browser" | "os";
         /** @description The range the numbers are for, as resolved by the server. */
         ResolvedRange: {
             preset: components["schemas"]["RangePreset"];

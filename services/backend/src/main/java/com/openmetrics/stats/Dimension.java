@@ -23,6 +23,22 @@ enum Dimension {
     /** {@code utm_source}, else the referrer's host as for {@link #REFERRER}. */
     SOURCE("nullIf(if(utm_source != '', utm_source, if(referrer_host = hostname, '', referrer_host)), '')"),
 
+    /** The channel classified at ingest: {@code paid}, {@code email}, {@code social}, {@code organic_search},
+     * {@code referral} or {@code direct}. */
+    CHANNEL("nullIf(channel, '')"),
+
+    /** {@code utm_medium}. */
+    MEDIUM("nullIf(utm_medium, '')"),
+
+    /** {@code utm_campaign}. */
+    CAMPAIGN("nullIf(utm_campaign, '')"),
+
+    /** {@code utm_term}. */
+    TERM("nullIf(utm_term, '')"),
+
+    /** {@code utm_content}. */
+    CONTENT("nullIf(utm_content, '')"),
+
     /** The ISO 3166-1 alpha-2 country code. */
     COUNTRY("nullIf(country_code, '')"),
 

@@ -4,7 +4,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 
 | File | Test | Covers |
 | --- | --- | --- |
-| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, country, device, browser, OS) and custom events by name |
+| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, device, browser, OS) and custom events by name |
 | [sessions.json](sessions.json) | `services/backend/.../stats/SessionGoldenDatasetIntegrationTests` | The session metrics: visits, bounce rate, visit duration, views per visit, and the entry and exit page of every visit; around midnight, on the 23- and 25-hour days of daylight-saving time, across a timezone change, and for single-event visits |
 
 ## How the Phase 1 test uses the dataset
@@ -36,6 +36,7 @@ The cases that matter:
 - **Referrers:**
   - An internal referrer (`e2`, from `/`) counts as no referrer.
   - The UTM source `newsletter` counts as a source, but not as a referrer.
+  - `e4` also has a UTM medium, campaign, term and content, each with its own value, so every UTM breakdown has one row with a value besides its "none" row.
 - **Visitors now:**
   - Visitors now counts the visitors with an event in the 5 minutes up to `now`, but not exactly 5 minutes before.
   - A's pageview at 17:55:00 is therefore left out. C at 17:56 and B at 17:57 count, so visitors now is 2.
@@ -70,6 +71,10 @@ A row of a table below is one local date. Visitors are counted once per date (do
   - Berlin: e1, e4, e6, e7, e10, e13 and e16 are 7 pageviews and 7 pairs.
   - New York: the same 7 pageviews, but e1 and e7 are both (day 1, A), so there are 6 pairs.
 - **Page `/pricing`:** e2, e8, e12 and e17 are 4 pageviews and 4 pairs in both sites.
+- **Channel:** e1 has a search engine as referrer (organic search), e4's `utm_source=newsletter` is an email source (email), and e6 has an external referrer (referral). Each is 1 pageview and 1 pair. Every other pageview is direct, e2's internal referrer included:
+  - Berlin: 8 pageviews in 6 pairs: (1, A), (2, A), (2, B), (3, C), (4, A), (4, B).
+  - New York: 8 pageviews in 5 pairs, because e2 and e7 are both (day 1, A).
+- **UTM medium, campaign, term and content:** only e4, (day 1, B), has them, so each has a row of 1 pageview and 1 pair. B has no other pageview on day 1, so the "none" row is the rest: Berlin 10 pageviews in 7 pairs, New York 10 pageviews in 6 pairs.
 - **Rows that are equal on visitors** are ordered by pageviews, then by value. For example, Berlin's GB row (3 visitors, 5 pageviews) comes before its SE row (3 visitors, 3 pageviews).
 
 **Custom events by name:**

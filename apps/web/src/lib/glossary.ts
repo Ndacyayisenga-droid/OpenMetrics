@@ -20,6 +20,8 @@ export const GLOSSARY_IDS = [
   "visitors-now",
   "custom-events-by-name",
   "breakdowns",
+  "channel",
+  "acquisition-breakdowns",
 ] as const;
 
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];
