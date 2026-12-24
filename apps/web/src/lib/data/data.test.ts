@@ -4,9 +4,12 @@ import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
 import {
+  emptyAcquisition,
   emptyDashboard,
   emptyEvents,
   expectedPeriod,
+  getAcquisitionData,
+  getAcquisitionForRange,
   getDashboardData,
   getDashboardForRange,
   getEventsData,
@@ -55,6 +58,7 @@ describe("the dashboard for the URL's range", () => {
   it("is empty without a site", async () => {
     expect(await getDashboardForRange(undefined, { range: "30d" })).toEqual(emptyDashboard);
     expect(await getEventsForRange(undefined, { range: "30d" })).toEqual(emptyEvents);
+    expect(await getAcquisitionForRange(undefined, { range: "30d" })).toEqual(emptyAcquisition);
   });
 
   it("is null for a range the stats API refuses", async () => {
@@ -75,6 +79,7 @@ describe("the dashboard for the URL's range", () => {
 
     expect(await getDashboardForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
     expect(await getEventsForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
+    expect(await getAcquisitionForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
   });
 
   it("still fails for other errors", async () => {
@@ -89,6 +94,7 @@ describe("the dashboard for the URL's range", () => {
 
     await expect(getDashboardForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
     await expect(getEventsForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(getAcquisitionForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
   });
 });
 
@@ -237,6 +243,23 @@ describe("data functions on the mock source", () => {
       ["Linux", 2.3],
     ]);
     expect(data.traffic).toHaveLength(30);
+  });
+
+  it("load Reports → Acquisition: the top values of each acquisition dimension", async () => {
+    const data = await getAcquisitionData(siteId, { range: "7d" });
+
+    expect(data.range).toEqual({ from: "2026-12-25", to: "2026-12-31", timezone: "Europe/Berlin" });
+    expect(Object.keys(data.breakdowns)).toEqual(["channel", "source", "medium", "campaign", "term", "content"]);
+    expect(data.breakdowns.channel.map((row) => [row.value, row.share])).toEqual([
+      ["organic_search", 34.1],
+      ["direct", 28.7],
+      ["referral", 21],
+      ["email", 9.2],
+      ["social", 5.6],
+      ["paid", 1.4],
+    ]);
+    expect(data.breakdowns.medium[0]).toMatchObject({ value: null, share: 89.4 });
+    expect(data.breakdowns.campaign.map((row) => row.value)).toEqual([null, "december-launch", "weekly-digest", "brand-search"]);
   });
 
   it("load the Events page: custom events in total, per day and by name", async () => {
@@ -409,6 +432,7 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
 
     expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
     expect(await getEventsData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEvents);
+    expect(await getAcquisitionData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyAcquisition);
   });
 
   it("also treat a 404 without a reason code as a missing endpoint", async () => {

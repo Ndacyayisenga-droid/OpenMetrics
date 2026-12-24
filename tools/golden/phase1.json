@@ -26,8 +26,8 @@
     { "day": 1, "time": "10:00:00", "visitor": "A", "events": [{ "id": "e1", "name": "pageview", "path": "/", "referrer": "https://www.google.com/" }] },
     { "day": 1, "time": "10:01:00", "visitor": "A", "events": [{ "id": "e2", "name": "pageview", "path": "/pricing", "referrer": "/" }] },
     { "day": 1, "time": "10:02:00", "visitor": "A", "events": [{ "id": "e3", "name": "signup", "path": "/pricing" }] },
-    { "day": 1, "time": "12:00:00", "visitor": "B", "events": [{ "id": "e4", "name": "pageview", "path": "/?utm_source=newsletter" }] },
-    { "day": 1, "time": "12:05:00", "visitor": "B", "comment": "retry within the 15 minutes: not stored again", "events": [{ "id": "e4", "name": "pageview", "path": "/?utm_source=newsletter" }] },
+    { "day": 1, "time": "12:00:00", "visitor": "B", "events": [{ "id": "e4", "name": "pageview", "path": "/?utm_source=newsletter&utm_medium=email&utm_campaign=winter_sale&utm_term=analytics&utm_content=header" }] },
+    { "day": 1, "time": "12:05:00", "visitor": "B", "comment": "retry within the 15 minutes: not stored again", "events": [{ "id": "e4", "name": "pageview", "path": "/?utm_source=newsletter&utm_medium=email&utm_campaign=winter_sale&utm_term=analytics&utm_content=header" }] },
     { "day": 1, "time": "13:00:00", "visitor": "bot", "comment": "bot: stored, never counted", "events": [{ "id": "e5", "name": "pageview", "path": "/" }] },
     { "day": 1, "time": "23:30:00", "visitor": "C", "comment": "day 2 in Berlin, day 1 in New York", "events": [{ "id": "e6", "name": "pageview", "path": "/", "referrer": "https://news.ycombinator.com/" }] },
     { "day": 2, "time": "02:00:00", "visitor": "A", "comment": "day 2 in Berlin, day 1 in New York", "events": [{ "id": "e7", "name": "pageview", "path": "/" }] },
@@ -73,6 +73,28 @@
           { "value": "news.ycombinator.com", "visitors": 1, "pageviews": 1 },
           { "value": "newsletter", "visitors": 1, "pageviews": 1 },
           { "value": "www.google.com", "visitors": 1, "pageviews": 1 }
+        ],
+        "channel": [
+          { "value": "direct", "visitors": 6, "pageviews": 8 },
+          { "value": "email", "visitors": 1, "pageviews": 1 },
+          { "value": "organic_search", "visitors": 1, "pageviews": 1 },
+          { "value": "referral", "visitors": 1, "pageviews": 1 }
+        ],
+        "medium": [
+          { "value": null, "visitors": 7, "pageviews": 10 },
+          { "value": "email", "visitors": 1, "pageviews": 1 }
+        ],
+        "campaign": [
+          { "value": null, "visitors": 7, "pageviews": 10 },
+          { "value": "winter_sale", "visitors": 1, "pageviews": 1 }
+        ],
+        "term": [
+          { "value": null, "visitors": 7, "pageviews": 10 },
+          { "value": "analytics", "visitors": 1, "pageviews": 1 }
+        ],
+        "content": [
+          { "value": null, "visitors": 7, "pageviews": 10 },
+          { "value": "header", "visitors": 1, "pageviews": 1 }
         ],
         "country": [
           { "value": "GB", "visitors": 3, "pageviews": 5 },
@@ -123,6 +145,28 @@
           { "value": "news.ycombinator.com", "visitors": 1, "pageviews": 1 },
           { "value": "newsletter", "visitors": 1, "pageviews": 1 },
           { "value": "www.google.com", "visitors": 1, "pageviews": 1 }
+        ],
+        "channel": [
+          { "value": "direct", "visitors": 5, "pageviews": 8 },
+          { "value": "email", "visitors": 1, "pageviews": 1 },
+          { "value": "organic_search", "visitors": 1, "pageviews": 1 },
+          { "value": "referral", "visitors": 1, "pageviews": 1 }
+        ],
+        "medium": [
+          { "value": null, "visitors": 6, "pageviews": 10 },
+          { "value": "email", "visitors": 1, "pageviews": 1 }
+        ],
+        "campaign": [
+          { "value": null, "visitors": 6, "pageviews": 10 },
+          { "value": "winter_sale", "visitors": 1, "pageviews": 1 }
+        ],
+        "term": [
+          { "value": null, "visitors": 6, "pageviews": 10 },
+          { "value": "analytics", "visitors": 1, "pageviews": 1 }
+        ],
+        "content": [
+          { "value": null, "visitors": 6, "pageviews": 10 },
+          { "value": "header", "visitors": 1, "pageviews": 1 }
         ],
         "country": [
           { "value": "SE", "visitors": 3, "pageviews": 3 },

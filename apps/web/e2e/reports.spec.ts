@@ -1,0 +1,50 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { t } from "../src/lib/messages";
+
+// Reports → Acquisition against the mock API, whose breakdown rows (src/mocks/seeds.ts) are for the last 30 days and
+// scaled by visitors for other ranges.
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+test("shows visitors by channel, source and UTM parameter on the Acquisition tab", async ({ page }) => {
+  await page.goto("/reports");
+  await expect(page.getByText(t("dashboard.range", { dates: "Dec 2 – Dec 31, 2026", timezone: "Europe/Berlin" })))
+    .toBeVisible();
+
+  await page.getByRole("tab", { name: t("reportsPage.tabAcquisition") }).click();
+
+  const channels = page.getByRole("listitem").filter({ hasText: t("acquisition.channel.organic_search") });
+  await expect(channels).toHaveText(`${t("acquisition.channel.organic_search")}34.1%`);
+  await expect(page.getByRole("row", { name: /^google\.com/ }).getByRole("cell").nth(1)).toHaveText("2,950 (33.4%)");
+  await expect(page.getByRole("rowheader", { name: t("acquisition.direct") })).toBeVisible();
+  for (const label of ["acquisition.channels", "acquisition.sources"] as const) {
+    await expect(page.getByRole("button", { name: t("glossary.about", { metric: t(label) }) })).toBeVisible();
+  }
+
+  const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+
+  await page.getByRole("tab", { name: t("acquisition.campaign") }).click();
+  await expect(page.getByRole("rowheader", { name: "december-launch" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: t("acquisition.none") })).toBeVisible();
+});
+
+test("keeps the sample data notice off the Acquisition tab only", async ({ page }) => {
+  await page.goto("/reports");
+  await expect(page.getByRole("note")).toContainText(t("sample.noticeTitle"));
+
+  await page.getByRole("tab", { name: t("reportsPage.tabAcquisition") }).click();
+
+  await expect(page.getByRole("note")).toHaveCount(0);
+});
+
+test("changes the range from the top bar", async ({ page }) => {
+  await page.goto("/reports");
+  await page.getByRole("button", { name: new RegExp(`^${t("topbar.range")}:`) }).click();
+  await page.getByRole("menuitemradio", { name: t("topbar.range.7d") }).click();
+
+  await expect(page).toHaveURL(/\/reports\?range=7d$/);
+  await expect(page.getByText(t("dashboard.range", { dates: "Dec 25 – Dec 31, 2026", timezone: "Europe/Berlin" })))
+    .toBeVisible();
+});

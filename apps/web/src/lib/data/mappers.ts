@@ -2,6 +2,7 @@ import type { Schemas } from "@openmetrics/api-client";
 import countryCodes from "i18n-iso-countries";
 import type {
   AccountProfile,
+  BreakdownShare,
   CountryShare,
   CurrentUser,
   DeviceShare,
@@ -166,6 +167,13 @@ export function toValueShares(breakdown: Schemas["StatsBreakdown"], top = 5): Va
   return shares(breakdown.rows, "visitors")
     .slice(0, top)
     .map(({ row, share }) => ({ value: row.value, share: round1(share) }));
+}
+
+/** The top `top` values by visitors (none included, as null), with their counts and share of the returned rows. */
+export function toBreakdownShares(breakdown: Schemas["StatsBreakdown"], top = 10): BreakdownShare[] {
+  return shares(breakdown.rows, "visitors")
+    .slice(0, top)
+    .map(({ row, share }) => ({ value: row.value, visitors: row.visitors, pageviews: row.pageviews, share: round1(share) }));
 }
 
 export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostnames">): SiteOption {

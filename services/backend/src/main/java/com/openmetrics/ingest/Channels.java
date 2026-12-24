@@ -7,8 +7,8 @@ import java.util.regex.Pattern;
 
 /**
  * Classifies how a visitor arrived (docs/ARCHITECTURE.md, section 8.2, column {@code channel}), from the UTM
- * parameters of the page URL and the referrer. A basic classification for Phase 1; the acquisition reports of Phase 2
- * (feature A6) build on it. The first rule that applies wins:
+ * parameters of the page URL and the referrer, as the metric glossary (docs/metrics.md, Channel) states it for the
+ * acquisition reports. The first rule that applies wins:
  *
  * <ol>
  *   <li>{@code paid}: {@code utm_medium} names paid traffic ({@code cpc}, {@code ppc}, {@code paid…}, {@code cpm},

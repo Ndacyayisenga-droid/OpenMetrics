@@ -1,6 +1,7 @@
 import type { Schemas } from "@openmetrics/api-client";
 import { describe, expect, it } from "vitest";
 import {
+  toBreakdownShares,
   percentChange,
   toCountryShares,
   toAccountProfile,
@@ -187,6 +188,21 @@ describe("toPageShares and toDeviceShares", () => {
       { key: "desktop", labelKey: "devices.desktop", share: 60 },
       { key: "mobile", labelKey: "devices.mobile", share: 40 },
     ]);
+  });
+});
+
+describe("toBreakdownShares", () => {
+  it("lists the top values by visitors, none included, with their counts and share of all rows", () => {
+    const rows = breakdown("source", [["google.com", 60, 90], [null, 30, 31], ["github.com", 10, 12]]);
+
+    expect(toBreakdownShares(rows, 2)).toEqual([
+      { value: "google.com", visitors: 60, pageviews: 90, share: 60 },
+      { value: null, visitors: 30, pageviews: 31, share: 30 },
+    ]);
+  });
+
+  it("is empty without data", () => {
+    expect(toBreakdownShares(breakdown("campaign", []))).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import { ApiError } from "@openmetrics/api-client";
 import { dateIn, daysIncluded, shiftDate } from "@/lib/data/dates";
 import {
   percentChange,
+  toBreakdownShares,
   toCountryShares,
   toDeviceShares,
   toEventCounts,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/data/mappers";
 import { isMissingEndpoint } from "@/lib/data/missing-endpoint";
 import { getDataSource } from "@/lib/data/source";
-import type { DashboardData, EventsData } from "@/lib/data/types";
+import { ACQUISITION_DIMENSIONS, type AcquisitionData, type DashboardData, type EventsData } from "@/lib/data/types";
 import { DEFAULT_RANGE, isSingleDay, type RangeQuery } from "@/lib/search-params";
 
 /** Number of rows fetched for the breakdown cards; shares are computed over these rows. */
@@ -205,6 +206,42 @@ export async function getEventsForRange(
 ): Promise<EventsData | null> {
   if (!site) return emptyEvents;
   return refusedAsNull(() => getEventsData(site.id, range, site.timezone));
+}
+
+/** Reports → Acquisition with no data: for an organization without sites, and while the backend has no stats API. */
+export const emptyAcquisition: AcquisitionData = {
+  range: null,
+  breakdowns: { channel: [], source: [], medium: [], campaign: [], term: [], content: [] },
+};
+
+/** Reports → Acquisition for one site and range: the top values of each acquisition dimension. */
+export async function getAcquisitionData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<AcquisitionData> {
+  const source = await getDataSource();
+  let results;
+  try {
+    results = await Promise.all(
+      ACQUISITION_DIMENSIONS.map((dimension) => source.getBreakdown(siteId, { ...range, dimension, limit: BREAKDOWN_ROWS })),
+    );
+  } catch (error) {
+    if (isMissingEndpoint(error)) return emptyAcquisition;
+    throw error;
+  }
+  const { from, to, timezone } = results[0].range;
+  return {
+    range: { from, to, timezone },
+    breakdowns: Object.fromEntries(
+      ACQUISITION_DIMENSIONS.map((dimension, i) => [dimension, toBreakdownShares(results[i])]),
+    ) as AcquisitionData["breakdowns"],
+  };
+}
+
+/** Reports → Acquisition for the site and the URL's range: empty without a site, null for a range the API refuses. */
+export async function getAcquisitionForRange(
+  site: { id: string } | undefined,
+  range: RangeQuery,
+): Promise<AcquisitionData | null> {
+  if (!site) return emptyAcquisition;
+  return refusedAsNull(() => getAcquisitionData(site.id, range));
 }
 
 /**
