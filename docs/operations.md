@@ -81,6 +81,8 @@ wget -qO- http://backend:9090/actuator/prometheus | grep openmetrics_ingest_even
 | `openmetrics_ingest_events_total` | Received events by `outcome`: `stored`, `bot`, `retried` (duplicates of stored events) and `rejected` |
 | `openmetrics_usage_reconciliation_deviations_total` | Days where the usage ledger and ClickHouse disagree |
 | `openmetrics_job_duration_seconds` | Job runs by `task` (the job's name; Spring's tag `job`, renamed by Prometheus) and `outcome`, with durations |
+| `openmetrics_stats_requests_total` | Answered Stats API requests by `report` (the endpoint), `dimension`, `range` and `compare`: allow-listed names only, never a site or a value ([validation/phase-2.md](validation/phase-2.md)) |
+| `openmetrics_stats_filters_total` | The filters of answered Stats API requests by `field` (the filter's dimension; never its value) |
 | `jvm_*`, `process_*`, `disk_*`, `hikaricp_*` | The JVM, the process, the disk and the database pool |
 
 The counters start at zero when the backend starts; Prometheus' `rate()` and `increase()` handle the restarts.
@@ -90,10 +92,11 @@ The counters start at zero when the backend starts; Prometheus' `rate()` and `in
 Production runs Prometheus, Alertmanager and Grafana next to the application ([`deploy/monitoring`](../deploy/monitoring), services in [`docker-compose.coolify-production.yml`](../deploy/docker-compose.coolify-production.yml)). Their images carry the configuration, so a deploy is all a change needs.
 
 - **Prometheus** scrapes the backend every 30 seconds, keeps 15 days (at most 2 GB) and evaluates the alert rules ([`alerts.yml`](../deploy/monitoring/alerts.yml)). It has no domain.
-- **Grafana** at https://grafana.open-metrics.com: user `admin`, password `SERVICE_PASSWORD_GRAFANA` in Coolify's environment variables. Sign-up and anonymous access are off. The folder *Open Metrics* holds three dashboards, read-only in Grafana because they come from the repository:
+- **Grafana** at https://grafana.open-metrics.com: user `admin`, password `SERVICE_PASSWORD_GRAFANA` in Coolify's environment variables. Sign-up and anonymous access are off. The folder *Open Metrics* holds four dashboards, read-only in Grafana because they come from the repository:
   - *Ingest*: events per minute by outcome, tracking requests by status, the rejected, retried and 503 shares with their alert thresholds, tracking latency, and the alerts that fire now;
   - *Queries*: the stats API's p95 duration, requests and errors by endpoint (each endpoint runs the ClickHouse queries), all API requests, the database pool, the JVM heap and the disk;
-  - *Jobs*: runs per hour by job and outcome, average and longest durations, and failed runs in the last 24 hours.
+  - *Jobs*: runs per hour by job and outcome, average and longest durations, and failed runs in the last 24 hours;
+  - *Usage*: which reports, breakdowns, filters, ranges and comparisons the stats API answered in the time range (14 days by default), for the Phase 2 usage review ([validation/phase-2.md](validation/phase-2.md)).
 - **Changing a dashboard:** edit [`grafana/dashboards.py`](../deploy/monitoring/grafana/dashboards.py), run `python3 deploy/monitoring/grafana/dashboards.py deploy/monitoring/grafana/dashboards` and commit both. The *Monitoring* workflow checks that they match, tests the alert rules (`promtool test rules`) and checks the configurations.
 - **Alertmanager** sends the alerts by email (below). It has no domain.
 

@@ -7,6 +7,8 @@ import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.ClickHouse;
 import com.openmetrics.identity.TestIdentityProvider;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -71,6 +73,9 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     @Autowired
     @ClickHouse
     private DataSource clickHouse;
+
+    @Autowired
+    private MeterRegistry meters;
 
     private final List<UUID> sites = new ArrayList<>();
 
@@ -591,5 +596,34 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         // THEN
         assertThat(cached).as("same query within the cache time").isEqualTo(4);
         assertThat(otherQuery).as("other metrics").isEqualTo(5);
+    }
+
+    private double count(final String name, final String... tags) {
+        final Counter counter = meters.find(name).tags(tags).counter();
+        return counter == null ? 0 : counter.count();
+    }
+
+    @Test
+    void shouldCountTheAnsweredReportsAndTheirFilterFields() throws IOException, InterruptedException {
+        // GIVEN
+        final String[] breakdown = {"report", "breakdown", "dimension", "country", "range", "custom",
+            "compare", "none"};
+        final double breakdownsBefore = count(StatsUsage.REQUESTS, breakdown);
+        final double pageFiltersBefore = count(StatsUsage.FILTERS, "field", "page");
+
+        // WHEN: one answered breakdown with a filter, and one rejected for its unknown dimension
+        ok("breakdown", custom(first, second) + "&dimension=country&filter=page:contains:pric");
+        assertThat(stats("breakdown", custom(first, second) + "&dimension=nope").statusCode()).as("rejected")
+                .isEqualTo(422);
+
+        // THEN: counted once the response is complete, which may be just after the client has read it
+        final long deadline = System.nanoTime() + 5_000_000_000L;
+        while (count(StatsUsage.REQUESTS, breakdown) == breakdownsBefore && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(count(StatsUsage.REQUESTS, breakdown) - breakdownsBefore).as("breakdowns").isEqualTo(1);
+        assertThat(count(StatsUsage.FILTERS, "field", "page") - pageFiltersBefore).as("page filters").isEqualTo(1);
+        assertThat(count(StatsUsage.REQUESTS, "report", "breakdown", "dimension", "other")).as("rejected request")
+                .isZero();
     }
 }
