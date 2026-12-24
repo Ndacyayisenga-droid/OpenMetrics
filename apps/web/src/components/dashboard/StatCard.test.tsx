@@ -16,6 +16,7 @@ const metric: StatMetric = {
   format: "number",
   lowerIsBetter: false,
   change: 12.5,
+  comparedWith: "the previous period",
   tone: "violet",
   trend: [1, 2, 3, 4],
 };
@@ -37,18 +38,27 @@ describe("StatCard", () => {
     render(<StatCard metric={metric} />);
 
     const change = screen.getByText("+12.5%");
-    expect(change).toHaveAttribute("title", "+12.5% compared to previous period");
+    expect(change).toHaveAttribute("title", "+12.5% compared to the previous period");
   });
 
   it("shows a drop with a minus sign and no change without a sign", () => {
     const { unmount } = render(<StatCard metric={{ ...metric, change: -3 }} />);
-    expect(screen.getByText("−3.0%")).toHaveAttribute("title", "−3.0% compared to previous period");
+    expect(screen.getByText("−3.0%")).toHaveAttribute("title", "−3.0% compared to the previous period");
     expect(screen.getByText("−3.0%")).toHaveClass("text-destructive");
     unmount();
 
     render(<StatCard metric={{ ...metric, change: 0 }} />);
     expect(screen.getByText("0.0%")).toHaveClass("text-muted-foreground");
     expect(screen.getByText("0.0%").querySelector("svg")).toBeNull();
+  });
+
+  it("shows no change without a comparison, and names a custom one", () => {
+    const { unmount } = render(<StatCard metric={{ ...metric, change: null, comparedWith: null }} />);
+    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    unmount();
+
+    render(<StatCard metric={{ ...metric, comparedWith: "Nov 1 – Nov 30" }} />);
+    expect(screen.getByText("+12.5%")).toHaveAttribute("title", "+12.5% compared to Nov 1 – Nov 30");
   });
 
   it("shows a percentage, colours a rise as bad news where lower is better, and a dash without a value", () => {

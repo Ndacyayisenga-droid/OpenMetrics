@@ -14,29 +14,47 @@ import { getEventsForRange } from "@/lib/data/stats";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
-import { loadFilterParams, loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
+import {
+  loadCompareParams,
+  loadFilterParams,
+  loadRangeParams,
+  loadSiteParam,
+  toCompareQuery,
+  toRangeQuery,
+  type CompareQuery,
+  type RangeQuery,
+} from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("eventsPage.title") };
 
 // Phase 1 shows custom events by name; properties, the live feed and test events come with the Event Explorer (P3).
 
 export default async function EventsPage({ searchParams }: PageProps<"/events">) {
-  const [{ site }, range, { filter }] = await Promise.all([
+  const [{ site }, range, { filter }, compare] = await Promise.all([
     loadSiteParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
+    loadCompareParams(searchParams),
   ]);
   const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
   return (
     <Suspense fallback={<PageSkeleton stats={3} />}>
-      <Events selected={site} query={query} />
+      <Events selected={site} query={query} compare={toCompareQuery(compare)} />
     </Suspense>
   );
 }
 
-async function Events({ selected, query }: { selected: string | null; query: RangeQuery }) {
+async function Events({
+  selected,
+  query,
+  compare,
+}: {
+  selected: string | null;
+  query: RangeQuery;
+  compare: CompareQuery;
+}) {
   const site = await getCurrentSite(selected);
-  const [data, segments] = await Promise.all([getEventsForRange(site, query), getSegments(site?.id)]);
+  const [data, segments] = await Promise.all([getEventsForRange(site, query, compare), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/events" selected={selected} />;
   const top = data.names[0];
 
@@ -55,7 +73,15 @@ async function Events({ selected, query }: { selected: string | null; query: Ran
           label={t("eventsPage.customEvents")}
           info={<MetricInfo ids={["custom-events"]} label={t("eventsPage.customEvents")} />}
           value={formatNumber(data.total)}
-          footer={data.range && <ChangeBadge value={data.change} />}
+          footer={
+            data.range &&
+            data.change !== null && (
+              <ChangeBadge
+                value={data.change}
+                title={t("stats.changeLabel", { change: `${data.change.toFixed(1)}%`, period: data.comparedWith ?? "" })}
+              />
+            )
+          }
         />
         <MetricCard
           icon={Tags}

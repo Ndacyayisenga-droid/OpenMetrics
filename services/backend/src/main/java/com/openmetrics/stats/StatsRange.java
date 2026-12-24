@@ -109,9 +109,79 @@ record StatsRange(Preset preset, LocalDate from, LocalDate to, ZoneId timezone) 
         return new StatsRange(preset, first, last, timezone);
     }
 
+    /**
+     * Resolves the comparison query parameters against this range (contracts/openapi.yaml, Stats tag,
+     * "Comparisons").
+     *
+     * @param compare the {@code compare} parameter, or {@code null} for no comparison
+     * @param compareFrom the {@code compare_from} parameter: only with {@code custom}, then required
+     * @param compareTo the {@code compare_to} parameter: only with {@code custom}, then required
+     * @param clock the current time
+     * @return the comparison range, a {@code custom} range of whole dates, or {@code null} without {@code compare}
+     * @throws ValidationFailedException if a parameter is unknown, missing, not allowed or out of range, or the
+     *         comparison ends before the retention period
+     */
+    @Nullable StatsRange comparison(final @Nullable String compare, final @Nullable String compareFrom,
+            final @Nullable String compareTo, final Clock clock) {
+        if (compare == null) {
+            if (compareFrom != null || compareTo != null) {
+                throw invalid(compareFrom != null ? "compare_from" : "compare_to", "out_of_range",
+                        "compare_from and compare_to are allowed only with compare=custom.");
+            }
+            return null;
+        }
+        final Comparison comparison = Arrays.stream(Comparison.values())
+                .filter(value -> value.apiName.equals(compare)).findFirst()
+                .orElseThrow(() -> invalid("compare", FieldError.INVALID_FORMAT,
+                        "compare is one of previous_period, previous_year and custom."));
+        final LocalDate today = LocalDate.now(clock.withZone(timezone));
+        final LocalDate earliest = today.minus(RETENTION);
+        if (comparison == Comparison.CUSTOM) {
+            final LocalDate first = date("compare_from", compareFrom, "compare=custom");
+            final LocalDate last = date("compare_to", compareTo, "compare=custom");
+            if (first.isBefore(earliest)) {
+                throw invalid("compare_from", "out_of_range", "compare_from cannot be before " + earliest
+                        + ": data is kept for 24 months.");
+            }
+            if (last.isAfter(today)) {
+                throw invalid("compare_to", "out_of_range", "compare_to cannot be after today (" + today + ").");
+            }
+            if (first.isAfter(last)) {
+                throw invalid("compare_from", "out_of_range", "compare_from cannot be after compare_to.");
+            }
+            return new StatsRange(Preset.CUSTOM, first, last, timezone);
+        }
+        if (compareFrom != null || compareTo != null) {
+            throw invalid(compareFrom != null ? "compare_from" : "compare_to", "out_of_range",
+                    "compare_from and compare_to are allowed only with compare=custom.");
+        }
+        final LocalDate first = comparison == Comparison.PREVIOUS_PERIOD ? from.minusDays(days()) : from.minusYears(1);
+        final LocalDate last = comparison == Comparison.PREVIOUS_PERIOD ? from.minusDays(1) : to.minusYears(1);
+        if (last.isBefore(earliest)) {
+            throw invalid("compare", "out_of_range", "The comparison ends before " + earliest
+                    + ": data is kept for 24 months.");
+        }
+        return new StatsRange(Preset.CUSTOM, first.isBefore(earliest) ? earliest : first, last, timezone);
+    }
+
+    /** The values of the {@code compare} query parameter. */
+    private enum Comparison {
+        PREVIOUS_PERIOD("previous_period"), PREVIOUS_YEAR("previous_year"), CUSTOM("custom");
+
+        private final String apiName;
+
+        Comparison(final String apiName) {
+            this.apiName = apiName;
+        }
+    }
+
     private static LocalDate date(final String name, final @Nullable String value) {
+        return date(name, value, "range=custom");
+    }
+
+    private static LocalDate date(final String name, final @Nullable String value, final String requiredWith) {
         if (value == null) {
-            throw invalid(name, "required", name + " is required with range=custom.");
+            throw invalid(name, "required", name + " is required with " + requiredWith + ".");
         }
         try {
             return LocalDate.parse(value);

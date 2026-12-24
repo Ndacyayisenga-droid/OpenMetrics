@@ -13,7 +13,9 @@ export function ChartDataTable({
   rows: readonly (readonly string[])[];
 }) {
   return (
-    <table className="sr-only">
+    // The wrapper hides the table: overflow does not clip a table itself, so a wide one would widen the page.
+    <div className="sr-only">
+      <table>
       <caption>{caption}</caption>
       <thead>
         <tr>
@@ -34,6 +36,7 @@ export function ChartDataTable({
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }

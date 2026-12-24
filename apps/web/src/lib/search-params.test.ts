@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isIsoDate, isSingleDay, loadRangeParams, toRangeQuery } from "@/lib/search-params";
+import { isIsoDate, isSingleDay, loadCompareParams, loadRangeParams, toCompareQuery, toRangeQuery } from "@/lib/search-params";
 
 describe("isIsoDate", () => {
   it.each(["2026-12-31", "2028-02-29"])("accepts the calendar date %s", (value) => {
@@ -56,6 +56,42 @@ describe("toRangeQuery", () => {
     { from: "2026-12-08", to: "2026-12-07" },
   ])("falls back to the default range for a custom range from $from to $to", ({ from, to }) => {
     expect(toRangeQuery({ range: "custom", from, to })).toEqual({ range: "30d" });
+  });
+});
+
+describe("toCompareQuery", () => {
+  it("compares with the previous period without a comparison in the URL", () => {
+    expect(toCompareQuery(loadCompareParams({}))).toEqual({ compare: "previous_period" });
+    expect(toCompareQuery(loadCompareParams({ compare: "nonsense" }))).toEqual({ compare: "previous_period" });
+  });
+
+  it("keeps a preset and drops the dates it does not use", () => {
+    expect(toCompareQuery({ compare: "previous_year", compare_from: "2026-12-01", compare_to: "2026-12-07" })).toEqual({
+      compare: "previous_year",
+    });
+  });
+
+  it("asks for no comparison with none", () => {
+    expect(toCompareQuery({ compare: "none", compare_from: null, compare_to: null })).toEqual({});
+  });
+
+  it("keeps a custom comparison with both dates in order, one day included", () => {
+    expect(toCompareQuery({ compare: "custom", compare_from: "2026-12-01", compare_to: "2026-12-07" })).toEqual({
+      compare: "custom",
+      compare_from: "2026-12-01",
+      compare_to: "2026-12-07",
+    });
+    expect(toCompareQuery({ compare: "custom", compare_from: "2026-12-07", compare_to: "2026-12-07" })).toMatchObject({
+      compare: "custom",
+    });
+  });
+
+  it.each([
+    ["2026-12-01", null],
+    [null, "2026-12-07"],
+    ["2026-12-08", "2026-12-07"],
+  ])("falls back to the previous period for a custom comparison from %j to %j", (from, to) => {
+    expect(toCompareQuery({ compare: "custom", compare_from: from, compare_to: to })).toEqual({ compare: "previous_period" });
   });
 });
 

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSiteSettings, getWebsites } from "@/lib/data/sites";
@@ -9,7 +9,6 @@ import {
   emptyEngagement,
   emptyEvents,
   emptyLocations,
-  expectedPeriod,
   getAcquisitionData,
   getAcquisitionForRange,
   getDashboardData,
@@ -58,7 +57,12 @@ describe("the dashboard for the URL's range", () => {
       "2026-12-06",
       "2026-12-07",
     ]);
-    expect(data.traffic[0]).toEqual({ date: "2026-12-01", visitors: 5200, pageviews: 9400 });
+    expect(data.traffic[0]).toEqual({
+      date: "2026-12-01",
+      visitors: 5200,
+      pageviews: 9400,
+      previous: { date: "2026-11-24", visitors: 20_060, pageviews: 25_670 },
+    });
   });
 
   it("is empty without a site", async () => {
@@ -110,99 +114,75 @@ describe("the dashboard for the URL's range", () => {
   });
 });
 
-describe("the period the stats API resolves a range to", () => {
-  // 23:30 UTC on 31 December is already 1 January in Berlin.
-  const now = new Date("2026-12-31T23:30:00Z");
-
-  it.each([
-    [{ range: "today" }, { from: "2027-01-01", days: 1 }],
-    [{ range: "yesterday" }, { from: "2026-12-31", days: 1 }],
-    [{ range: "7d" }, { from: "2026-12-26", days: 7 }],
-    [{ range: "30d" }, { from: "2026-12-03", days: 30 }],
-    [{ range: "90d" }, { from: "2026-10-04", days: 90 }],
-    [{ range: "month" }, { from: "2027-01-01", days: 1 }],
-    [{ range: "last_month" }, { from: "2026-12-01", days: 31 }],
-    [{ range: "custom", from: "2026-02-01", to: "2026-03-01" }, { from: "2026-02-01", days: 29 }],
-  ] as const)("resolves %o on the site's date", (range, period) => {
-    expect(expectedPeriod(range, "Europe/Berlin", now)).toEqual(period);
-  });
-
-  it("uses the site's timezone, not UTC", () => {
-    expect(expectedPeriod({ range: "today" }, "UTC", now)).toEqual({ from: "2026-12-31", days: 1 });
-    expect(expectedPeriod({ range: "last_month" }, "America/New_York", new Date("2026-03-01T03:00:00Z"))).toEqual({
-      from: "2026-01-01",
-      days: 31,
-    });
-  });
-
-  it("is unknown for a timezone the runtime does not know", () => {
-    expect(expectedPeriod({ range: "today" }, "Mars/Olympus_Mons", now)).toBeUndefined();
-  });
-});
-
-describe("the previous period of the dashboard and the Events page", () => {
-  // The mock's today is 31 December 2026 in Europe/Berlin.
-  const mockToday = new Date("2026-12-31T12:00:00Z");
-
-  /**
-   * Records each aggregate request as it starts. The current range's is held back a moment before the mock answers
-   * it, so a previous period requested only after that answer would come after "current answered".
-   */
-  function recordAggregates() {
-    const timeline: string[] = [];
+describe("the comparison of the dashboard, the Events page and Reports → Engagement", () => {
+  /** Records the compare parameters of each aggregate and timeseries request. */
+  function recordCompare() {
+    const asked: string[] = [];
     server.use(
-      http.get("*/api/v1/sites/:site_id/stats/aggregate", async ({ request }) => {
+      http.get("*/api/v1/sites/:site_id/stats/:kind", ({ request, params }) => {
+        if (params.kind !== "aggregate" && params.kind !== "timeseries") return;
         const query = new URL(request.url).searchParams;
-        timeline.push(`start ${query.get("from") ?? query.get("range")}`);
-        if (query.get("range") !== "custom") {
-          await new Promise((resolve) => setTimeout(resolve, 20));
-          timeline.push("current answered");
-        }
+        asked.push(`${String(params.kind)} ${query.get("compare")} ${query.get("compare_from")} ${query.get("compare_to")}`);
         // Nothing returned: the mock's own handler answers.
       }),
     );
-    return timeline;
+    return asked;
   }
 
-  afterEach(() => vi.useRealTimers());
+  it("is the previous period by default, in one request with the range's own stats", async () => {
+    const asked = recordCompare();
 
-  it("is requested alongside the range's own stats, with the same result", async () => {
-    const sequential = await getDashboardData(siteId, { range: "7d" });
-    vi.useFakeTimers({ toFake: ["Date"], now: mockToday });
-    const timeline = recordAggregates();
+    const data = await getDashboardData(siteId, { range: "7d" });
 
-    const data = (await getDashboardForRange(site, { range: "7d" }))!;
-
-    expect(timeline.indexOf("start 2026-12-18")).toBeGreaterThanOrEqual(0);
-    expect(timeline.indexOf("start 2026-12-18")).toBeLessThan(timeline.indexOf("current answered"));
-    expect(timeline.filter((entry) => entry.startsWith("start"))).toHaveLength(2);
-    expect(data.stats).toEqual(sequential.stats);
+    expect(asked.sort()).toEqual(["aggregate previous_period null null", "timeseries previous_period null null"]);
+    expect(data.comparison).toEqual({ from: "2026-12-18", to: "2026-12-24", timezone: "Europe/Berlin" });
+    expect(data.stats[0]).toMatchObject({ id: "visitors", comparedWith: "the previous period" });
+    expect(data.stats[0]!.change).not.toBeNull();
+    expect(data.traffic[0]!.previous).toMatchObject({ date: "2026-12-18" });
   });
 
-  it("is requested again for the resolved dates when they are not the expected ones", async () => {
-    const sequential = await getEventsData(siteId, { range: "7d" });
-    // In Kiritimati (UTC+14) it is already 1 January, while the mock resolves the range on 31 December.
-    vi.useFakeTimers({ toFake: ["Date"], now: mockToday });
-    const timeline = recordAggregates();
+  it("passes a custom comparison and names its dates", async () => {
+    const asked = recordCompare();
 
-    const data = (await getEventsForRange({ id: siteId, timezone: "Pacific/Kiritimati" }, { range: "7d" }))!;
+    const data = await getDashboardData(siteId, { range: "7d" }, { compare: "custom", compare_from: "2026-12-01", compare_to: "2026-12-07" });
 
-    expect(timeline).toContain("start 2026-12-19");
-    expect(timeline.at(-1)).toBe("start 2026-12-18");
-    expect(data.change).toBe(sequential.change);
+    expect(asked).toContain("aggregate custom 2026-12-01 2026-12-07");
+    expect(data.comparison).toMatchObject({ from: "2026-12-01", to: "2026-12-07" });
+    expect(data.stats[0]!.comparedWith).toMatch(/^Dec 1 – Dec 7/);
   });
 
-  it("is requested again when only the number of days is not the expected one", async () => {
-    const sequential = await getDashboardData(siteId, { range: "month" });
-    // In Los Angeles it is still 30 December: the same month, one day less than the mock resolves.
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T05:00:00Z") });
-    const timeline = recordAggregates();
+  it("is a year earlier on request", async () => {
+    const data = await getEventsData(siteId, { range: "7d" }, { compare: "previous_year" });
 
-    const data = (await getDashboardForRange({ id: siteId, timezone: "America/Los_Angeles" }, { range: "month" }))!;
+    expect(data.comparedWith).toBe("the same dates a year earlier");
+    expect(data.change).not.toBeNull();
+  });
 
-    expect(timeline).toContain("start 2026-11-01");
-    expect(timeline.at(-1)).toBe("start 2026-10-31");
-    expect(data.stats).toEqual(sequential.stats);
+  it("leaves out every change without a comparison", async () => {
+    const asked = recordCompare();
+
+    const [dashboard, events, engagement] = await Promise.all([
+      getDashboardData(siteId, { range: "7d" }, {}),
+      getEventsData(siteId, { range: "7d" }, {}),
+      getEngagementData(siteId, { range: "7d" }, {}),
+    ]);
+
+    expect(asked.every((entry) => entry.endsWith("null null null"))).toBe(true);
+    expect(dashboard.comparison).toBeNull();
+    expect(dashboard.stats.every((stat) => stat.change === null && stat.comparedWith === null)).toBe(true);
+    expect(dashboard.traffic.every((point) => point.previous === undefined)).toBe(true);
+    expect([events.change, events.comparedWith]).toEqual([null, null]);
+    expect([engagement.visitDuration.change, engagement.bounceRate.change, engagement.viewsPerVisit.change]).toEqual([null, null, null]);
+  });
+
+  it("is passed on by the functions for the URL's range", async () => {
+    const asked = recordCompare();
+
+    await getDashboardForRange(site, { range: "7d" }, { compare: "previous_year" });
+    await getEventsForRange(site, { range: "7d" }, { compare: "previous_year" });
+    await getEngagementForRange(site, { range: "7d" }, { compare: "previous_year" });
+
+    expect(asked.filter((entry) => entry.startsWith("aggregate"))).toEqual(Array(3).fill("aggregate previous_year null null"));
   });
 });
 
@@ -274,17 +254,17 @@ describe("data functions on the mock source", () => {
     expect(data.breakdowns.campaign.map((row) => row.value)).toEqual([null, "december-launch", "weekly-digest", "brand-search"]);
   });
 
-  it("pass the filters to every stats request, the previous period's included", async () => {
+  it("pass the filters to every stats request, the comparison's included", async () => {
     // GIVEN: the mock keeps the share of visitors a filter matches in its 30-day breakdown, here DE's 18.7%
-    const all = await getDashboardData(siteId, { range: "7d" }, "Europe/Berlin");
+    const all = await getDashboardData(siteId, { range: "7d" });
 
     // WHEN
-    const germany = await getDashboardData(siteId, { range: "7d", filter: ["country:is:DE"] }, "Europe/Berlin");
+    const germany = await getDashboardData(siteId, { range: "7d", filter: ["country:is:DE"] });
 
     // THEN
     const visitors = (data: typeof all) => data.stats.find((stat) => stat.id === "visitors")!;
     expect(visitors(germany).value).toBe(Math.round(visitors(all).value! * 0.187));
-    // Filtered against the filtered previous period, the change stays about the same.
+    // Filtered against the filtered comparison, the change stays about the same.
     expect(visitors(germany).change).toBeCloseTo(visitors(all).change!, 0);
     expect(germany.countries.map((country) => country.code)).toEqual(["DE"]);
     expect(germany.traffic.reduce((sum, point) => sum + point.visitors, 0)).toBeLessThan(
@@ -314,7 +294,7 @@ describe("data functions on the mock source", () => {
   });
 
   it("load Reports → Engagement: the visit metrics with their change, and the pages in each order", async () => {
-    const data = await getEngagementData(siteId, { range: "7d" }, "Europe/Berlin");
+    const data = await getEngagementData(siteId, { range: "7d" });
 
     expect(data.range).toEqual({ from: "2026-12-25", to: "2026-12-31", timezone: "Europe/Berlin" });
     expect([data.visitDuration, data.bounceRate, data.viewsPerVisit]).toEqual([

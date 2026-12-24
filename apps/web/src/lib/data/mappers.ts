@@ -1,5 +1,6 @@
 import type { Schemas } from "@openmetrics/api-client";
 import countryCodes from "i18n-iso-countries";
+import { formatShortDate, t } from "@/lib/messages";
 import { placeName } from "@/lib/places";
 import type {
   AccountProfile,
@@ -23,9 +24,11 @@ import type {
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-/** Percentage change from `previous` to `current`, rounded to one decimal; 0 without a previous value. */
-export function percentChange(current: number, previous: number | undefined): number {
-  if (!previous) return 0;
+/** Percentage change from `previous` to `current`, rounded to one decimal; null without a previous value or from 0. */
+export function percentChange(current: number, previous: number | undefined): number | null {
+  if (previous === undefined) return null;
+  // A rise from nothing has no percentage.
+  if (previous === 0) return current === 0 ? 0 : null;
   return round1(((current - previous) / previous) * 100);
 }
 
@@ -56,22 +59,23 @@ const statCards = [
 const asPercent = (share: number | null | undefined) => (share == null ? null : round1(share * 100));
 
 /**
- * The six dashboard cards. `previous` is the aggregate of the period of the same length just
- * before the range; the sparkline is the metric per day (daily unique visitors for both visitor
- * cards; for bounce rate 0 on a day without visits).
+ * The six dashboard cards, each with its change against the aggregate's comparison, if it has one, and the
+ * sparkline: the metric per day (daily unique visitors for both visitor cards; for bounce rate 0 on a day without
+ * visits). `comparedWith` says what the comparison is, for the change's label.
  */
 export function toStatMetrics(
   current: Schemas["StatsAggregate"],
-  previous: Schemas["StatsAggregate"] | null,
   series: Schemas["StatsTimeseries"],
+  comparedWith: string | null = null,
 ): StatMetric[] {
+  const comparison = current.comparison?.results;
   return statCards.map(({ id, metric, series: seriesMetric, tone, glossary }) => {
     const percent = metric === "bounce_rate";
-    const read = (aggregate: Schemas["StatsAggregate"] | null) => {
-      const value = aggregate?.results[metric]?.value;
+    const read = (results: Schemas["AggregateResults"] | undefined) => {
+      const value = results?.[metric]?.value;
       return percent ? asPercent(value) : (value ?? 0);
     };
-    const value = read(current);
+    const value = read(current.results);
     return {
       id,
       labelKey: `stats.${id}`,
@@ -79,25 +83,48 @@ export function toStatMetrics(
       value,
       format: percent ? "percent" : "number",
       lowerIsBetter: percent,
-      change: value == null ? 0 : percentChange(value, read(previous) ?? undefined),
+      change: !comparison ? null : value == null ? 0 : percentChange(value, read(comparison) ?? undefined),
+      comparedWith: comparison ? comparedWith : null,
       tone,
       trend: series.points.map((p) => (percent ? (asPercent(p.bounce_rate) ?? 0) : (p[seriesMetric] ?? 0))),
     };
   });
 }
 
+/**
+ * What a comparison is, for labels: "the previous period", "the same dates a year earlier", or the dates of a custom
+ * comparison as the API resolved them; null without a comparison.
+ */
+export function comparedWith(
+  compare: string | undefined,
+  resolved: { from: string; to: string } | undefined,
+): string | null {
+  if (!compare || !resolved) return null;
+  if (compare === "previous_period") return t("compare.with.previous_period");
+  if (compare === "previous_year") return t("compare.with.previous_year");
+  return t("compare.with.custom", { from: formatShortDate(resolved.from), to: formatShortDate(resolved.to) });
+}
+
 /** The local date, and for hourly points the local hour, of a timeseries point. */
-function pointTime(series: Schemas["StatsTimeseries"], start: string) {
+function pointTime(series: Pick<Schemas["StatsTimeseries"], "interval">, start: string) {
   // `start` is a local time with the site's offset, so its date and time parts are the local date and hour.
   return { date: start.slice(0, 10), ...(series.interval === "hour" && { time: start.slice(11, 16) }) };
 }
 
+/** Visitors and pageviews of each point, with the comparison's point at the same position, if any. */
 export function toTrafficPoints(series: Schemas["StatsTimeseries"]): TrafficPoint[] {
-  return series.points.map((p) => ({
-    ...pointTime(series, p.start),
-    visitors: p.visitors ?? 0,
-    pageviews: p.pageviews ?? 0,
-  }));
+  const previous = series.comparison?.points ?? [];
+  return series.points.map((p, i) => {
+    const before = previous[i];
+    return {
+      ...pointTime(series, p.start),
+      visitors: p.visitors ?? 0,
+      pageviews: p.pageviews ?? 0,
+      ...(before && {
+        previous: { ...pointTime(series, before.start), visitors: before.visitors ?? 0, pageviews: before.pageviews ?? 0 },
+      }),
+    };
+  });
 }
 
 export function toEventPoints(series: Schemas["StatsTimeseries"]): EventPoint[] {

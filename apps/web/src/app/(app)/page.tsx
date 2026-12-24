@@ -18,14 +18,24 @@ import { getDashboardForRange, getVisitorsNow } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
-import { loadFilterParams, loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
+import {
+  loadCompareParams,
+  loadFilterParams,
+  loadRangeParams,
+  loadSiteParam,
+  toCompareQuery,
+  toRangeQuery,
+  type CompareQuery,
+  type RangeQuery,
+} from "@/lib/search-params";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // The user's name loads alongside the sites, not after them (getCurrentUser is cached per request).
-  const [{ site }, range, { filter }, sites] = await Promise.all([
+  const [{ site }, range, { filter }, compare, sites] = await Promise.all([
     loadSiteParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
+    loadCompareParams(searchParams),
     getSites(),
     getCurrentUser(),
   ]);
@@ -36,15 +46,23 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // until the new ones are ready. The skeleton shows only when the dashboard has nothing to show yet.
   return (
     <Suspense fallback={<PageSkeleton layout="dashboard" stats={6} />}>
-      <Dashboard selected={site} query={query} />
+      <Dashboard selected={site} query={query} compare={toCompareQuery(compare)} />
     </Suspense>
   );
 }
 
-async function Dashboard({ selected, query }: { selected: string | null; query: RangeQuery }) {
+async function Dashboard({
+  selected,
+  query,
+  compare,
+}: {
+  selected: string | null;
+  query: RangeQuery;
+  compare: CompareQuery;
+}) {
   const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
   const [data, visitorsNow, segments] = await Promise.all([
-    getDashboardForRange(site, query),
+    getDashboardForRange(site, query, compare),
     site ? getVisitorsNow(site.id) : null,
     getSegments(site?.id),
   ]);

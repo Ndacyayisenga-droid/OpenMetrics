@@ -27,6 +27,7 @@ export const GLOSSARY_IDS = [
   "time-on-page",
   "locations",
   "filters",
+  "comparison",
 ] as const;
 
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];

@@ -442,4 +442,65 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
             }
         }
     }
+
+    @Test
+    void shouldCountTheRangeAndItsComparison() {
+        for (final GoldenSite site : sites) {
+            final ZoneId zone = ZoneId.of(site.site().timezone());
+            for (final JsonNode compared : expected(site).get("comparisons")) {
+                // GIVEN
+                final StatsRange range = StatsRange.resolve("custom",
+                        date(compared.get("range").get("from_day")).toString(),
+                        date(compared.get("range").get("to_day")).toString(), zone, clock);
+                final String compare = compared.get("compare").asString();
+                final String customFrom = date(compared.get("comparison").get("from_day")).toString();
+                final String customTo = date(compared.get("comparison").get("to_day")).toString();
+
+                // WHEN
+                final StatsRange comparison = "custom".equals(compare)
+                        ? range.comparison(compare, customFrom, customTo, clock)
+                        : range.comparison(compare, null, null, clock);
+
+                // THEN
+                final String description = site.name() + " compared with " + compare;
+                assertThat(comparison).as("comparison of %s", description).isNotNull();
+                assertThat(comparison.from()).as("from of %s", description).isEqualTo(LocalDate.parse(customFrom));
+                assertThat(comparison.to()).as("to of %s", description).isEqualTo(LocalDate.parse(customTo));
+                final List<StatsRepository.Point> points = new ArrayList<>();
+                for (final JsonNode day : compared.get("comparison_timeseries")) {
+                    final Map<Metric, Number> values = new EnumMap<>(Metric.class);
+                    for (final Metric metric : PHASE1_TIMESERIES) {
+                        values.put(metric, day.get(metric.apiName()).asLong());
+                    }
+                    points.add(new StatsRepository.Point(date(day.get("day")).atStartOfDay(zone).toInstant(), values));
+                }
+                sources.forEach((name, source) -> {
+                    assertThat(totals(source, site, range)).as("%s, range, from %s", description, name)
+                            .isEqualTo(totals(compared.get("aggregate")));
+                    assertThat(totals(source, site, comparison)).as("%s, comparison, from %s", description, name)
+                            .isEqualTo(totals(compared.get("comparison_aggregate")));
+                    assertThat(StatsController.points(comparison, Interval.DAY, PHASE1_TIMESERIES,
+                            source.timeseries(site.site(), ENVIRONMENT, comparison, Interval.DAY, PHASE1_TIMESERIES),
+                            now)).as("%s, comparison points, from %s", description, name).isEqualTo(points);
+                });
+            }
+        }
+    }
+
+    /** Visitors, average daily visitors, pageviews and custom events of a range, as text for comparison. */
+    private static Map<String, String> totals(final StatsRepository source, final GoldenSite site,
+            final StatsRange range) {
+        final Map<Metric, @Nullable Number> values = source.aggregate(site.site(), ENVIRONMENT, range, Metric.EVENTS);
+        return Map.of("visitors", String.valueOf(values.get(Metric.VISITORS)),
+                "average_daily_visitors", String.valueOf(values.get(Metric.AVERAGE_DAILY_VISITORS)),
+                "pageviews", String.valueOf(values.get(Metric.PAGEVIEWS)),
+                "custom_events", String.valueOf(values.get(Metric.CUSTOM_EVENTS)));
+    }
+
+    private static Map<String, String> totals(final JsonNode expected) {
+        return Map.of("visitors", expected.get("visitors").asString(),
+                "average_daily_visitors", expected.get("average_daily_visitors").asString(),
+                "pageviews", expected.get("pageviews").asString(),
+                "custom_events", expected.get("custom_events").asString());
+    }
 }

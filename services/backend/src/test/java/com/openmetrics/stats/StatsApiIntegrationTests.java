@@ -188,6 +188,52 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldReturnTheComparisonWithTheSameMetricsAsItsOwnRange() throws IOException, InterruptedException {
+        // WHEN: the second day compared with the first, the previous period of one day
+        final JsonNode aggregate = ok("aggregate", custom(second, second)
+                + "&compare=previous_period&metrics=visitors,pageviews,bounce_rate");
+        final JsonNode alone = ok("aggregate", custom(first, first) + "&metrics=visitors,pageviews,bounce_rate");
+        final JsonNode timeseries = ok("timeseries", custom(second, second) + "&compare=custom&compare_from="
+                + first + "&compare_to=" + second + "&metrics=pageviews");
+        final JsonNode uncompared = ok("aggregate", custom(second, second));
+
+        // THEN
+        final JsonNode comparison = aggregate.get("comparison");
+        assertThat(List.of(comparison.get("range").get("preset").asString(),
+                comparison.get("range").get("from").asString(), comparison.get("range").get("to").asString(),
+                comparison.get("range").get("days").asInt()))
+                .as("comparison range").containsExactly("custom", first.toString(), first.toString(), 1);
+        assertThat(comparison.get("results")).as("comparison results, as the first day's own")
+                .isEqualTo(alone.get("results"));
+        assertThat(comparison.get("results").propertyNames()).as("comparison metrics")
+                .containsExactlyInAnyOrder("visitors", "pageviews", "bounce_rate");
+        final JsonNode points = timeseries.get("comparison").get("points");
+        assertThat(points.size()).as("comparison points: both days").isEqualTo(2);
+        assertThat(points.get(0).get("pageviews").asLong() + points.get(1).get("pageviews").asLong())
+                .as("comparison pageviews of both days").isEqualTo(4);
+        assertThat(timeseries.get("points").size()).as("points of the range").isEqualTo(1);
+        assertThat(uncompared.has("comparison")).as("comparison without compare").isFalse();
+    }
+
+    @Test
+    void shouldFilterTheComparisonLikeItsRange() throws IOException, InterruptedException {
+        // WHEN
+        final String filter = "&filter=page:is:/pricing&metrics=visitors,pageviews";
+        final JsonNode aggregate = ok("aggregate", custom(second, second) + "&compare=previous_period" + filter);
+        final JsonNode alone = ok("aggregate", custom(first, first) + filter);
+        final JsonNode unfiltered = ok("aggregate", custom(first, first) + "&metrics=visitors,pageviews");
+        final JsonNode timeseries = ok("timeseries", custom(second, second) + "&compare=previous_period" + filter);
+
+        // THEN
+        assertThat(alone.get("results")).as("the filter narrows the first day").isNotEqualTo(unfiltered.get("results"));
+        assertThat(aggregate.get("comparison").get("results")).as("comparison results, as the first day's filtered")
+                .isEqualTo(alone.get("results"));
+        assertThat(timeseries.get("comparison").get("points").get(0).get("pageviews").asLong())
+                .as("comparison pageviews, filtered")
+                .isEqualTo(alone.get("results").get("pageviews").get("value").asLong());
+    }
+
+    @Test
     void shouldReturnOnlyTheRequestedMetrics() throws IOException, InterruptedException {
         // WHEN
         final JsonNode results = ok("aggregate", custom(first, second) + "&metrics=visitors,custom_events")
@@ -443,6 +489,10 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             breakdown  | dimension=page&filter=country:is:     | #/query/filter/0 | invalid_format
             events     | filter=country:is                     | #/query/filter/0 | invalid_format
             pages      | filter=country:LIKE:DE                | #/query/filter/0 | invalid_format
+            aggregate  | compare=last_week                     | #/query/compare  | invalid_format
+            aggregate  | compare=custom&compare_to=2026-01-01  | #/query/compare_from | required
+            timeseries | compare_from=2026-01-01               | #/query/compare_from | out_of_range
+            timeseries | compare=previous_year&compare_to=2026-01-01 | #/query/compare_to | out_of_range
             """)
     void shouldRejectAnInvalidQuery(final String operation, final String query, final String pointer,
             final String code) throws IOException, InterruptedException {

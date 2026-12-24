@@ -20,13 +20,15 @@ const icons: Record<string, LucideIcon> = {
 export function StatCard({ metric }: { metric: StatMetric }) {
   const tone = tones[metric.tone];
   const Icon = icons[metric.id] ?? Eye;
+  // Without a comparison there is no change to show.
+  const delta = metric.change ?? 0;
   // Signed, with a typographic minus: "+12.5%", "−3.0%", "0.0%".
-  const sign = metric.change > 0 ? "+" : metric.change < 0 ? "−" : "";
-  const change = `${sign}${Math.abs(metric.change).toFixed(1)}%`;
-  const Trend = metric.change > 0 ? ArrowUp : metric.change < 0 ? ArrowDown : null;
+  const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+  const change = `${sign}${Math.abs(delta).toFixed(1)}%`;
+  const Trend = delta > 0 ? ArrowUp : delta < 0 ? ArrowDown : null;
   // For a metric where lower is better (bounce rate), a rise is the bad news.
-  const good = metric.lowerIsBetter ? metric.change < 0 : metric.change > 0;
-  const bad = metric.lowerIsBetter ? metric.change > 0 : metric.change < 0;
+  const good = metric.lowerIsBetter ? delta < 0 : delta > 0;
+  const bad = metric.lowerIsBetter ? delta > 0 : delta < 0;
   const label = t(metric.labelKey);
   const value =
     metric.value == null ? "–" : metric.format === "percent" ? formatPercent(metric.value) : formatNumber(metric.value);
@@ -44,16 +46,18 @@ export function StatCard({ metric }: { metric: StatMetric }) {
         <p className="text-[28px] leading-none font-normal tracking-tight tabular-nums compact:text-2xl">
           {value}
         </p>
-        <p
-          className={cn(
-            "flex items-center gap-0.5 text-[13px] tabular-nums",
-            good ? "text-success" : bad ? "text-destructive" : "text-muted-foreground",
-          )}
-          title={t("stats.changeLabel", { change })}
-        >
-          {Trend && <Trend className="size-3.5" strokeWidth={2} aria-hidden />}
-          {change}
-        </p>
+        {metric.change !== null && (
+          <p
+            className={cn(
+              "flex items-center gap-0.5 text-[13px] tabular-nums",
+              good ? "text-success" : bad ? "text-destructive" : "text-muted-foreground",
+            )}
+            title={t("stats.changeLabel", { change, period: metric.comparedWith ?? "" })}
+          >
+            {Trend && <Trend className="size-3.5" strokeWidth={2} aria-hidden />}
+            {change}
+          </p>
+        )}
       </div>
       <Sparkline data={metric.trend} color={tone.stroke} />
     </Card>

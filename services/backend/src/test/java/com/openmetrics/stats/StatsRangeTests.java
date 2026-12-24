@@ -76,4 +76,110 @@ class StatsRangeTests {
                         .extracting(FieldError::pointer, FieldError::code)
                         .containsExactly(tuple(pointer, code)));
     }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "today,      null,       null,       previous_period, 2026-12-16, 2026-12-16",
+        "7d,         null,       null,       previous_period, 2026-12-04, 2026-12-10",
+        "month,      null,       null,       previous_period, 2026-11-14, 2026-11-30",
+        "last_month, null,       null,       previous_period, 2026-10-02, 2026-10-31",
+        "7d,         null,       null,       previous_year,   2025-12-11, 2025-12-17",
+        "custom,     2026-02-01, 2026-02-28, previous_period, 2026-01-04, 2026-01-31"})
+    void shouldResolveTheComparisonOfARange(final String preset, final String from, final String to,
+            final String compare, final LocalDate expectedFrom, final LocalDate expectedTo) {
+        // GIVEN
+        final StatsRange range = resolve(preset, from, to);
+
+        // WHEN
+        final StatsRange comparison = range.comparison(compare, null, null, CLOCK);
+
+        // THEN
+        assertThat(comparison).isNotNull();
+        assertThat(comparison.from()).as("from").isEqualTo(expectedFrom);
+        assertThat(comparison.to()).as("to").isEqualTo(expectedTo);
+        assertThat(comparison.preset()).as("preset").isEqualTo(StatsRange.Preset.CUSTOM);
+        assertThat(comparison.timezone()).as("timezone").isEqualTo(BERLIN);
+    }
+
+    @Test
+    void shouldCompareLeapDayWithTheTwentyEighthOfFebruaryOfThePreviousYear() {
+        // GIVEN: 2025-02-28 to 2025-03-01 is within retention of a later clock
+        final Clock later = Clock.fixed(Instant.parse("2026-02-01T12:00:00Z"), ZoneOffset.UTC);
+        final StatsRange range = StatsRange.resolve("custom", "2025-02-28", "2025-03-01", BERLIN, later);
+        final StatsRange leap = new StatsRange(StatsRange.Preset.CUSTOM, LocalDate.parse("2028-02-29"),
+                LocalDate.parse("2028-02-29"), BERLIN);
+
+        // WHEN
+        final StatsRange comparison = range.comparison("previous_year", null, null, later);
+        final StatsRange leapComparison = leap.comparison("previous_year", null, null,
+                Clock.fixed(Instant.parse("2028-03-01T12:00:00Z"), ZoneOffset.UTC));
+
+        // THEN
+        assertThat(comparison.from()).isEqualTo(LocalDate.parse("2024-02-28"));
+        assertThat(comparison.to()).isEqualTo(LocalDate.parse("2024-03-01"));
+        assertThat(comparison.days()).as("days, with the leap day").isEqualTo(3);
+        assertThat(leapComparison.from()).isEqualTo(LocalDate.parse("2027-02-28"));
+        assertThat(leapComparison.to()).isEqualTo(LocalDate.parse("2027-02-28"));
+    }
+
+    @Test
+    void shouldCutAComparisonThatStartsBeforeRetention() {
+        // GIVEN: from the first date of retention; the previous period would start 10 days earlier
+        final StatsRange range = resolve("custom", "2024-12-17", "2024-12-26");
+
+        // WHEN / THEN: it ends before retention, so it is refused
+        assertThatThrownBy(() -> range.comparison("previous_period", null, null, CLOCK))
+                .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                        .extracting(FieldError::pointer, FieldError::code)
+                        .containsExactly(tuple("#/query/compare", "out_of_range")));
+
+        // GIVEN: a range whose previous period starts before retention and ends after its start
+        final StatsRange later = resolve("custom", "2024-12-22", "2025-01-10");
+
+        // WHEN
+        final StatsRange comparison = later.comparison("previous_period", null, null, CLOCK);
+
+        // THEN: 2024-12-02 to 2024-12-21, cut to 2024-12-17 to 2024-12-21
+        assertThat(comparison.from()).as("from, cut to retention").isEqualTo(LocalDate.parse("2024-12-17"));
+        assertThat(comparison.to()).as("to").isEqualTo(LocalDate.parse("2024-12-21"));
+    }
+
+    @Test
+    void shouldResolveACustomComparisonAndNoneWithoutCompare() {
+        // GIVEN
+        final StatsRange range = resolve("7d", null, null);
+
+        // WHEN
+        final StatsRange comparison = range.comparison("custom", "2026-01-01", "2026-01-31", CLOCK);
+
+        // THEN
+        assertThat(comparison.from()).isEqualTo(LocalDate.parse("2026-01-01"));
+        assertThat(comparison.to()).isEqualTo(LocalDate.parse("2026-01-31"));
+        assertThat(range.comparison(null, null, null, CLOCK)).as("without compare").isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "week,            null,       null,       #/query/compare,      invalid_format",
+        "null,            2026-12-01, null,       #/query/compare_from, out_of_range",
+        "null,            null,       2026-12-01, #/query/compare_to,   out_of_range",
+        "previous_period, 2026-12-01, null,       #/query/compare_from, out_of_range",
+        "previous_year,   null,       2026-12-01, #/query/compare_to,   out_of_range",
+        "custom,          null,       2026-12-01, #/query/compare_from, required",
+        "custom,          2026-12-01, null,       #/query/compare_to,   required",
+        "custom,          01.12.2026, 2026-12-02, #/query/compare_from, invalid_format",
+        "custom,          2024-12-16, 2026-12-01, #/query/compare_from, out_of_range",
+        "custom,          2026-12-01, 2026-12-18, #/query/compare_to,   out_of_range",
+        "custom,          2026-12-02, 2026-12-01, #/query/compare_from, out_of_range"})
+    void shouldRefuseAnInvalidComparison(final String compare, final String from, final String to,
+            final String pointer, final String code) {
+        // GIVEN
+        final StatsRange range = resolve("7d", null, null);
+
+        // WHEN / THEN
+        assertThatThrownBy(() -> range.comparison(compare, from, to, CLOCK))
+                .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                        .extracting(FieldError::pointer, FieldError::code)
+                        .containsExactly(tuple(pointer, code)));
+    }
 }

@@ -7,11 +7,11 @@ describe("t", () => {
   });
 
   it("fills in parameters", () => {
-    expect(t("stats.changeLabel", { change: "+12.5%" })).toBe("+12.5% compared to previous period");
+    expect(t("stats.changeLabel", { change: "+12.5%", period: "the previous period" })).toBe("+12.5% compared to the previous period");
   });
 
   it("keeps placeholders that have no matching parameter", () => {
-    expect(t("stats.changeLabel", { other: "x" })).toBe("{change} compared to previous period");
+    expect(t("stats.changeLabel", { other: "x" })).toBe("{change} compared to {period}");
   });
 });
 
