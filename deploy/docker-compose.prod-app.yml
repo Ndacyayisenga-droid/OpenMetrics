@@ -31,8 +31,10 @@ services:
       AUTH_ZITADEL_SECRET: ${AUTH_ZITADEL_SECRET:?}
       # The backend of the same color.
       BACKEND_URL: http://backend-${COLOR}:8080
-      # The tracker script and the tracking endpoint share the public origin (/om.js, /t/v1/events).
+      # The tracking endpoint is on the public origin (/t/v1/events). The script is too (/s/om.<hash>.js), unless
+      # TRACKER_CDN_URL names a CDN in front of it (docs/production.md, "Tracker CDN").
       TRACKING_API_URL: https://${DOMAIN}
+      TRACKER_CDN_URL: ${TRACKER_CDN_URL:-}
     networks:
       edge:
         aliases:

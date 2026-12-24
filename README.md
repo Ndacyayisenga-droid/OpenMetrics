@@ -153,10 +153,14 @@ Tests use the same handlers (`vitest.setup.ts`); override them per test with `se
 
 ### Tracking snippet
 
-The web app serves the tracking script at `/om.js` until it moves to a CDN (#76): `pnpm build` and `pnpm dev` first build `packages/tracker` and copy it to `apps/web/public/om.js` (`apps/web/scripts/tracker.mjs`; git-ignored). Onboarding (`/onboarding`) and API & SDKs show the selected site's snippet with its production tracking key. Two runtime settings of the web server shape it:
+The web app serves the tracking script (`apps/web/scripts/tracker.mjs`, run first by `pnpm build` and `pnpm dev`; the copies are git-ignored):
+- every release from `packages/tracker/releases` at `/s/om.<hash>.js`, cached for a year;
+- the current build at `/om.js`.
 
-- `TRACKER_SCRIPT_URL`: where the snippet loads the script from. Defaults to `/om.js` on `AUTH_URL` (`http://localhost:3000` without it).
-- `TRACKING_API_URL`: the public origin of the backend, which receives the events (`data-api`). Development falls back to `BACKEND_URL` or `http://localhost:8080`; in production the snippet has no `data-api` without it, and the script then sends to its own origin.
+Onboarding (`/onboarding`) and API & SDKs show the selected site's snippet with its production tracking key. The snippet loads the latest release (`releases/latest.json`) with its integrity hash. After changing the tracker, run `pnpm --filter @openmetrics/tracker release` and commit the new release; CI fails until you do. Two runtime settings of the web server shape the snippet:
+
+- `TRACKER_CDN_URL`: the origin of a pull CDN in front of the web app that delivers the script ([docs/production.md](docs/production.md), "Tracker CDN"). Without it the script comes from `AUTH_URL` (`http://localhost:3000` without it).
+- `TRACKING_API_URL`: the public origin of the backend, which receives the events (`data-api`). Development falls back to `BACKEND_URL` or `http://localhost:8080`. In production without it, the script sends to its own origin; with a CDN, the snippet names `AUTH_URL` instead.
 
 Data the contract does not cover yet (retention choices, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
 

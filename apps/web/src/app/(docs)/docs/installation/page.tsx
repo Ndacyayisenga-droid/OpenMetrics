@@ -61,6 +61,12 @@ export default function InstallationPage() {
         <code>data-key</code> is required. <code>data-api</code> is the address the script sends events to; without it, the script
         sends them to the address it was loaded from.
       </p>
+      <p>
+        The script&apos;s address names one release of the script, and <code>integrity</code> is that release&apos;s hash: the
+        browser runs the script only if it is exactly that file. A release never changes, so browsers keep it for a year. Keep
+        both attributes as they are, together with <code>crossorigin=&quot;anonymous&quot;</code>, which the check needs. A
+        new release of the script comes with a new snippet; the one you installed keeps working.
+      </p>
 
       <h2 id="single-page-apps">Single-page apps</h2>
       <p>

@@ -145,7 +145,6 @@ try {
       AUTH_URL: webUrl,
       BACKEND_URL: backendUrl,
       TRACKING_API_URL: backendUrl,
-      TRACKER_SCRIPT_URL: `${webUrl}/om.js`,
       TZ: "UTC",
     },
   });

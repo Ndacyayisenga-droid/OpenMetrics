@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     "test-results-journeys/**",
     // The built tracking script, copied by scripts/tracker.mjs (git-ignored).
     "public/om.js",
+    "public/s/**",
   ]),
 ]);
 

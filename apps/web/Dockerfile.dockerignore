@@ -15,3 +15,4 @@ apps/web/test-results
 # Built inside the image.
 packages/tracker/dist
 apps/web/public/om.js
+apps/web/public/s

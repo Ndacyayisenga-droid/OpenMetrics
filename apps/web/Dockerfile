@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 #
 # Web app image (Next.js standalone server). Build from the repository root, because the app uses the
-# workspace packages @openmetrics/api-client and @openmetrics/tracker (served at /om.js):
+# workspace packages @openmetrics/api-client and @openmetrics/tracker (served at /om.js and /s/om.<hash>.js):
 #   docker build -f apps/web/Dockerfile -t openmetrics-web .
 # Runtime settings (docs/identity.md, README "Data in the web app"): AUTH_URL, AUTH_SECRET,
 # AUTH_ZITADEL_ISSUER, AUTH_ZITADEL_ID, AUTH_ZITADEL_SECRET, BACKEND_URL or API_MOCKING=enabled, and for
-# the tracking snippet TRACKING_API_URL and TRACKER_SCRIPT_URL.
+# the tracking snippet TRACKING_API_URL and TRACKER_CDN_URL.
 
 FROM node:24-alpine AS build
 WORKDIR /workspace

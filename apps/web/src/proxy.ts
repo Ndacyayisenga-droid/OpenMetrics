@@ -12,7 +12,7 @@
  *
  * The sign-in page is matched for its policy only; it needs no session, and its form is a server action, which
  * Next.js checks itself. Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files and
- * the tracking script (`/om.js`, loaded by the tracked websites) are not matched.
+ * the tracking script (`/om.js` and the releases at `/s/om.<hash>.js`, loaded by the tracked websites) are not matched.
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { encode } from "next-auth/jwt";
@@ -102,5 +102,5 @@ function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: s
 }
 
 export const config = {
-  matcher: ["/((?!api/auth/|_next/static|_next/image|favicon\\.ico|om\\.js$|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
+  matcher: ["/((?!api/auth/|_next/static|_next/image|favicon\\.ico|om\\.js$|s/om\\.[0-9a-f]+\\.js$|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
 };
