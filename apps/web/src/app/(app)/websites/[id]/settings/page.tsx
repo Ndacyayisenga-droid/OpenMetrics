@@ -37,7 +37,7 @@ export default async function WebsiteSettingsPage({ params }: PageProps<"/websit
       <PageHeader title={t("siteSettings.title", { name: site.name })} subtitle={t("siteSettings.subtitle")} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <div className="flex flex-col gap-5">
-          <GeneralCard siteId={site.id} name={site.name} timezone={site.timezone} />
+          <GeneralCard siteId={site.id} name={site.name} timezone={site.timezone} reportingCurrency={site.reporting_currency} />
           <HostnamesCard siteId={site.id} hostnames={site.hostnames} />
         </div>
         <div className="flex flex-col gap-5">

@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 class ApiExceptionHandlerTests {
 
@@ -49,6 +50,27 @@ class ApiExceptionHandlerTests {
         assertThat(problem).isNotNull();
         assertThat(problem.getType()).as("type").isEqualTo(URI.create("https://docs.open-metrics.com/problems/bad_request"));
         assertThat(problem.getProperties()).as("extension members").containsEntry("code", "bad_request");
+    }
+
+    @Test
+    void shouldAnswerAValueOutsideAnEnumerationWithTheMembersPointer() {
+        // GIVEN
+        final InvalidFormatException invalid = InvalidFormatException.from(null, "not a state", "WAITING_LONG",
+                Thread.State.class);
+        invalid.prependPath(new Object(), "reporting_currency");
+        final HttpMessageNotReadableException exception =
+                new HttpMessageNotReadableException("invalid value", invalid, new MockHttpInputMessage(new byte[0]));
+
+        // WHEN
+        final ResponseEntity<ProblemDetail> response = handler.badRequest(exception);
+
+        // THEN
+        assertThat(response.getStatusCode().value()).as("status").isEqualTo(422);
+        final ProblemDetail problem = response.getBody();
+        assertThat(problem).isNotNull();
+        assertThat(problem.getProperties()).as("extension members").containsEntry("code", "validation_failed")
+                .containsEntry("errors", List.of(new FieldError("/reporting_currency", "invalid_format",
+                        "Has a value that is not allowed.")));
     }
 
     @Test

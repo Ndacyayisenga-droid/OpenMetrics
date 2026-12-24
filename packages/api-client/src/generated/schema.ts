@@ -156,10 +156,12 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update a site's name or timezone
+         * Update a site's name, timezone or reporting currency
          * @description Changes only the members sent. A new timezone applies to events received from now on.
          *     Events already stored keep their local date, so past daily numbers do not change, and
-         *     the day of the change can be shorter or longer than 24 hours (section 6.3).
+         *     the day of the change can be shorter or longer than 24 hours (section 6.3). A new
+         *     reporting currency applies to every revenue report, past days included: amounts are
+         *     stored in their original currency and converted when a report is made.
          */
         patch: operations["updateSite"];
         trace?: never;
@@ -570,6 +572,47 @@ export interface paths {
          *     list.
          */
         get: operations["getStatsConversions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/stats/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the revenue in the site's reporting currency
+         * @description Revenue of the events in the range that carry `revenue` (section 8.5), duplicates removed
+         *     and bots left out:
+         *
+         *     - `refunds`: the amounts of the events named `refund` and the negative amounts of other
+         *       events, as positive amounts, on the refund's date;
+         *     - `gross`: the other amounts;
+         *     - `net`: gross − refunds.
+         *
+         *     Amounts are stored in their original currency and converted to the site's
+         *     `reporting_currency` when the report is made, at the European Central Bank's euro reference
+         *     rate of each event's local date (or of the last earlier date with rates, up to 7 days
+         *     before). `rates` says which rates were used. An amount without such a rate is not in the
+         *     converted amounts; `currencies` lists the totals in every original currency and how many
+         *     events were left out. Revenue figures are analytics, not accounting records.
+         *
+         *     Filters narrow the events: an event with revenue counts only if it matches them.
+         */
+        get: operations["getStatsRevenue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1039,6 +1082,94 @@ export interface components {
             range: components["schemas"]["ResolvedRange"];
             goals: components["schemas"]["GoalConversions"][];
         };
+        /**
+         * @description An amount of money as a decimal string, for example `"1234.50"`; negative for a net
+         *     revenue below zero. Converted amounts are rounded to the reporting currency's minor unit
+         *     (two decimal places for most currencies, none for `JPY`, `KRW`, `ISK` and `IDR`...).
+         *     Amounts in an original currency are exact.
+         * @example 1234.50
+         */
+        Amount: string;
+        StatsRevenue: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            reporting_currency: components["schemas"]["ReportingCurrency"];
+            /** @description Revenue of the events that are not refunds, in the reporting currency. */
+            gross: components["schemas"]["Amount"];
+            /**
+             * @description Refunds in the reporting currency: the amounts of the events named `refund` and the
+             *     negative amounts of other events, as positive amounts.
+             */
+            refunds: components["schemas"]["Amount"];
+            /** @description Gross revenue − refunds. */
+            net: components["schemas"]["Amount"];
+            /**
+             * Format: int64
+             * @description Events with revenue that are not refunds, in any currency.
+             */
+            revenue_events: number;
+            /**
+             * Format: int64
+             * @description Refunds (events named `refund`, and negative amounts), in any currency.
+             */
+            refund_events: number;
+            /**
+             * @description The reference rates the amounts were converted with; null when no amount needed a
+             *     conversion (all of them were in the reporting currency, or there were none).
+             */
+            rates: components["schemas"]["RevenueRates"] | null;
+            /** @description The totals in each original currency, sorted by currency code. */
+            currencies: components["schemas"]["RevenueCurrencyTotal"][];
+            /** @description Each local date of the range, oldest first, in the reporting currency. */
+            days: components["schemas"]["RevenueDay"][];
+        };
+        /**
+         * @description The euro reference rates of the European Central Bank used for a revenue report: each
+         *     amount is converted at the rate of its event's local date, or of the last earlier date
+         *     with rates (weekends and holidays have none).
+         */
+        RevenueRates: {
+            /** @enum {string} */
+            source: "ecb";
+            /**
+             * Format: date
+             * @description The earliest date of a rate used.
+             */
+            first_date: string;
+            /**
+             * Format: date
+             * @description The latest date of a rate used.
+             */
+            last_date: string;
+        };
+        /** @description The revenue of one original currency in the range. */
+        RevenueCurrencyTotal: {
+            /** @description The ISO 4217 code the events were sent with. */
+            currency: string;
+            gross: components["schemas"]["Amount"];
+            refunds: components["schemas"]["Amount"];
+            net: components["schemas"]["Amount"];
+            /** Format: int64 */
+            revenue_events: number;
+            /** Format: int64 */
+            refund_events: number;
+            /**
+             * Format: int64
+             * @description Events of this currency left out of the converted amounts: no reference rate of the
+             *     currency within 7 days before the event's date (a currency the European Central Bank
+             *     does not publish, or a date before the first rate loaded).
+             */
+            unconverted_events: number;
+        };
+        /** @description The revenue of one local date, in the reporting currency. */
+        RevenueDay: {
+            /** Format: date */
+            date: string;
+            gross: components["schemas"]["Amount"];
+            refunds: components["schemas"]["Amount"];
+            net: components["schemas"]["Amount"];
+        };
         /** @description The conversions of one goal in the range. */
         GoalConversions: {
             goal_id: components["schemas"]["Id"];
@@ -1160,6 +1291,7 @@ export interface components {
             organization_id: components["schemas"]["Id"];
             name: components["schemas"]["SiteName"];
             timezone: components["schemas"]["Timezone"];
+            reporting_currency: components["schemas"]["ReportingCurrency"];
             /** @description The allowed hostnames, sorted. Change them with the Hostnames endpoints. */
             hostnames: components["schemas"]["HostnameValue"][];
             created_at: components["schemas"]["Timestamp"];
@@ -1172,6 +1304,8 @@ export interface components {
         SiteCreate: {
             name: components["schemas"]["SiteName"];
             timezone: components["schemas"]["Timezone"];
+            /** @description The currency revenue is reported in; `EUR` when left out. */
+            reporting_currency?: components["schemas"]["ReportingCurrency"];
             /** @description Between 1 and 20 hostnames, none of them used by another site of the organization. */
             hostnames: components["schemas"]["HostnameValue"][];
         };
@@ -1179,7 +1313,16 @@ export interface components {
         SiteUpdate: {
             name?: components["schemas"]["SiteName"];
             timezone?: components["schemas"]["Timezone"];
+            reporting_currency?: components["schemas"]["ReportingCurrency"];
         };
+        /**
+         * @description The currency a site's revenue is reported in (ISO 4217): the euro or one of the
+         *     currencies of the European Central Bank's euro reference rates, which revenue is
+         *     converted with.
+         * @example EUR
+         * @enum {string}
+         */
+        ReportingCurrency: "EUR" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "GBP" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "JPY" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "USD" | "ZAR";
         /**
          * @description Name of an environment of a site. Phase 1 sites have one, `production`.
          * @example production
@@ -2835,6 +2978,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsConversions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsRevenue: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revenue of the range. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsRevenue"];
                 };
             };
             400: components["responses"]["BadRequest"];

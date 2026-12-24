@@ -21,6 +21,7 @@ Two Compose files, with their settings in an environment file on the server ([`d
 - **Routing:** Caddy sends the tracking endpoint (`/t/*`) to the backend and everything else to the web app. The tracker script (`/s/om.<hash>.js`, see "Tracker CDN") and the tracking endpoint share the public origin. The backend's API and `/actuator` are reachable only on the Docker network.
 - **Isolation:** the databases are on an internal Docker network, which only the backends share; it has no internet access and no published port.
 - **Identity:** the managed identity provider. No identity provider runs on the VM.
+- **Reference rates:** the backend's worker downloads the European Central Bank's euro reference rates for revenue reports every 6 hours (job `fx-rates`, `https://www.ecb.europa.eu/stats/eurofxref/`), so it needs outbound HTTPS to that host. A failed download is logged as an error; reports then use the last rates loaded, for up to 7 days.
 - **Health:** every service has a health check. The backend reports healthy once it is ready (databases reachable, migrations applied); Caddy sends traffic to a color only after its web app and backend are healthy.
 - **Logs:** each container's log is capped at five files of 10 MB; the backend logs JSON.
 - **Monitoring:** error tracking, uptime checks, metrics and alerts ([operations.md](operations.md)).

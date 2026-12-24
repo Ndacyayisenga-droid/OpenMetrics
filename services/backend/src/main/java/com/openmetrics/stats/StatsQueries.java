@@ -358,6 +358,33 @@ final class StatsQueries {
     }
 
     /**
+     * The revenue of the range (docs/ARCHITECTURE.md section 8.5): the events with revenue, duplicates removed, summed
+     * as absolute amounts per local date, original currency and whether they are refunds ({@code refund}: 1 for events
+     * named {@code refund} and for negative amounts), with their count ({@code events}). Each row has the reference rate of its currency
+     * ({@code from_rate}, {@code from_date}) and of the reporting currency ({@code to_rate}, {@code to_date}): the
+     * latest rate in {@code fx_rates} on or before the row's date, or nulls if there is none (always for EUR, which has
+     * no rates).
+     */
+    Query revenue(final ReadableSite site, final String environment, final StatsRange range, final Filters filters) {
+        final String rates = "(SELECT currency, date, argMax(rate, loaded_at) AS rate FROM fx_rates"
+                + " GROUP BY currency, date)";
+        final List<Object> parameters = new ArrayList<>();
+        parameters.add(site.reportingCurrency());
+        parameters.addAll(filter(site, environment, range, filters));
+        return new Query("SELECT g.local_date AS local_date, g.currency AS currency, g.refund AS refund,"
+                + " g.amount AS amount, g.events AS events, f.rate AS from_rate, f.date AS from_date,"
+                + " t.rate AS to_rate, t.date AS to_date FROM (SELECT local_date, revenue_currency AS currency,"
+                + " toUInt8(name = 'refund' OR revenue_amount < 0) AS refund, sum(abs(revenue_amount)) AS amount,"
+                + " count() AS events,"
+                + " ? AS reporting FROM (SELECT local_date, revenue_currency, name, revenue_amount FROM events WHERE "
+                + FILTER + filters.and() + " AND revenue_amount IS NOT NULL LIMIT 1 BY event_id)"
+                + " GROUP BY local_date, currency, refund) AS g"
+                + " ASOF LEFT JOIN " + rates + " AS f ON g.currency = f.currency AND g.local_date >= f.date"
+                + " ASOF LEFT JOIN " + rates + " AS t ON g.reporting = t.currency AND g.local_date >= t.date"
+                + " ORDER BY local_date, currency, refund " + settings + ", join_use_nulls = 1", parameters);
+    }
+
+    /**
      * Visitors now: the distinct visitors with an event after {@code from} up to {@code to}, in one column
      * {@code visitors}. The local dates of the two instants narrow the parts read.
      */

@@ -87,6 +87,7 @@ export const operationExamples = {
             "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
             "name": "Blog",
             "timezone": "UTC",
+            "reporting_currency": "USD",
             "hostnames": [
               "blog.example.com"
             ],
@@ -98,6 +99,7 @@ export const operationExamples = {
             "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
             "name": "Shop",
             "timezone": "Europe/Berlin",
+            "reporting_currency": "EUR",
             "hostnames": [
               "shop.example.com",
               "www.shop.example.com"
@@ -120,6 +122,7 @@ export const operationExamples = {
         "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
         "name": "Shop",
         "timezone": "Europe/Berlin",
+        "reporting_currency": "EUR",
         "hostnames": [
           "shop.example.com"
         ],
@@ -138,6 +141,7 @@ export const operationExamples = {
         "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
         "name": "Shop",
         "timezone": "Europe/Berlin",
+        "reporting_currency": "EUR",
         "hostnames": [
           "shop.example.com"
         ],
@@ -156,6 +160,7 @@ export const operationExamples = {
         "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
         "name": "Shop",
         "timezone": "Europe/Lisbon",
+        "reporting_currency": "EUR",
         "hostnames": [
           "shop.example.com",
           "www.shop.example.com"
@@ -576,6 +581,99 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsConversions", 200>,
     },
   },
+  getStatsRevenue: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/revenue",
+    status: 200,
+    examples: {
+      "revenue": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "7d",
+          "from": "2026-12-07",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 7
+        },
+        "reporting_currency": "EUR",
+        "gross": "3692.85",
+        "refunds": "120.00",
+        "net": "3572.85",
+        "revenue_events": 119,
+        "refund_events": 3,
+        "rates": {
+          "source": "ecb",
+          "first_date": "2026-12-07",
+          "last_date": "2026-12-11"
+        },
+        "currencies": [
+          {
+            "currency": "EUR",
+            "gross": "2980.50",
+            "refunds": "120.00",
+            "net": "2860.50",
+            "revenue_events": 98,
+            "refund_events": 3,
+            "unconverted_events": 0
+          },
+          {
+            "currency": "USD",
+            "gross": "750.00",
+            "refunds": "0.00",
+            "net": "750.00",
+            "revenue_events": 21,
+            "refund_events": 0,
+            "unconverted_events": 0
+          }
+        ],
+        "days": [
+          {
+            "date": "2026-12-07",
+            "gross": "512.40",
+            "refunds": "0.00",
+            "net": "512.40"
+          },
+          {
+            "date": "2026-12-08",
+            "gross": "498.10",
+            "refunds": "40.00",
+            "net": "458.10"
+          },
+          {
+            "date": "2026-12-09",
+            "gross": "530.25",
+            "refunds": "0.00",
+            "net": "530.25"
+          },
+          {
+            "date": "2026-12-10",
+            "gross": "601.30",
+            "refunds": "0.00",
+            "net": "601.30"
+          },
+          {
+            "date": "2026-12-11",
+            "gross": "455.80",
+            "refunds": "80.00",
+            "net": "375.80"
+          },
+          {
+            "date": "2026-12-12",
+            "gross": "570.00",
+            "refunds": "0.00",
+            "net": "570.00"
+          },
+          {
+            "date": "2026-12-13",
+            "gross": "525.00",
+            "refunds": "0.00",
+            "net": "525.00"
+          }
+        ]
+      } satisfies JsonBody<"getStatsRevenue", 200>,
+    },
+  },
   getStatsFunnel: {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}",
@@ -938,6 +1036,7 @@ export type OperationSuccessBody = {
   getStatsPages: JsonBody<"getStatsPages", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
   getStatsConversions: JsonBody<"getStatsConversions", 200>;
+  getStatsRevenue: JsonBody<"getStatsRevenue", 200>;
   getStatsFunnel: JsonBody<"getStatsFunnel", 200>;
   listGoals: JsonBody<"listGoals", 200>;
   createGoal: JsonBody<"createGoal", 201>;

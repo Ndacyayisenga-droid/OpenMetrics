@@ -48,6 +48,7 @@ The IP address and user agent are only used in memory to compute the hash. They 
 | **Conversions** | Visits, or visitors (chosen per goal), with at least one event that completes a goal: a pageview of a page that matches the goal's path, where * matches any characters, or a custom event of the goal's name (for a revenue goal, one that carries revenue). A visit counts on the date it started; visitors are counted per day, as above. With filters, the event that completes the goal must also match them. The Dashboard card adds up the conversions of all goals. | Dashboard card (once the website has goals), Goals page, Reports → Conversions |
 | **Conversion rate** | Conversions ÷ all visits (or visitors, as the goal counts) in the range, rounded to three decimal places, for example 0.132 (13.2 %). With filters, both numbers count only what matches them. None without visits. | Goals page, Reports → Conversions |
 | **Funnel steps** | Visits that started in the range and completed a funnel's steps in order up to a step. A step is completed by a pageview of a page that matches its path, where * matches any characters, or by a custom event of its name; each step needs a later event of the visit than the step before, and other events may come in between. Each step also shows its share of the first step's visits and its drop-off: the visits of the step before that did not reach it. A visit counts on the date it started. With filters, every event that completes a step must also match them. | Funnels page |
+| **Revenue** | The amounts sent with events, in their original currency, duplicates removed and bots left out. Refunds adds up the events named refund and the negative amounts of other events, as positive amounts and on the refund's date; Gross revenue adds up the other amounts; Net revenue is gross revenue minus refunds. Amounts are converted into the website's reporting currency at the European Central Bank's euro reference rate of each event's date, or of the last earlier date with rates, up to 7 days back, and rounded to the currency's minor unit. Amounts without such a rate are left out and counted in the totals per original currency, which are exact. With filters, an event with revenue counts only if it matches them. Revenue figures are analytics, not accounting records. | Reports → Conversions |
 
 ### Why "Visitors" and not "Unique visitors"
 
@@ -68,10 +69,6 @@ Visitor counts are estimates. These effects are known and accepted:
 | A visit across midnight splits in two if the service restarted just before or after midnight. | Over-count of visits, rare | The midnight carry-over is kept in memory only. |
 
 Visits are affected in the same way. Pageviews and Custom events are not affected. They count events, not people.
-
-## Coming in Phase 2
-
-Revenue is defined in ARCHITECTURE.md section 6.4. It will be added here when it ships.
 
 ## Testing
 

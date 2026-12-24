@@ -5,16 +5,35 @@ import { Panel } from "@/components/common/Panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FieldError, MAX_NAME_LENGTH, selectClass, useTimezoneOptions } from "@/components/websites/fields";
+import {
+  currencyLabel,
+  FieldError,
+  MAX_NAME_LENGTH,
+  REPORTING_CURRENCIES,
+  selectClass,
+  useTimezoneOptions,
+  type ReportingCurrency,
+} from "@/components/websites/fields";
 import { updateWebsite, type SettingsField, type WebsiteUpdate } from "@/lib/data/site-settings-actions";
 import { t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { cn } from "@/lib/utils";
 
-/** The website's name and timezone. Only changed values are sent. */
-export function GeneralCard({ siteId, name: savedName, timezone: savedTimezone }: { siteId: string; name: string; timezone: string }) {
+/** The website's name, timezone and reporting currency. Only changed values are sent. */
+export function GeneralCard({
+  siteId,
+  name: savedName,
+  timezone: savedTimezone,
+  reportingCurrency: savedCurrency,
+}: {
+  siteId: string;
+  name: string;
+  timezone: string;
+  reportingCurrency: ReportingCurrency;
+}) {
   const [name, setName] = useState(savedName);
   const [timezone, setTimezone] = useState(savedTimezone);
+  const [currency, setCurrency] = useState<ReportingCurrency>(savedCurrency);
   const zones = useTimezoneOptions(savedTimezone);
   const [errors, setErrors] = useState<Partial<Record<SettingsField, MessageKey>>>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
@@ -25,6 +44,7 @@ export function GeneralCard({ siteId, name: savedName, timezone: savedTimezone }
   const update: WebsiteUpdate = {};
   if (name.trim() !== savedName) update.name = name.trim();
   if (timezone !== savedTimezone) update.timezone = timezone;
+  if (currency !== savedCurrency) update.reporting_currency = currency;
   const changed = Object.keys(update).length > 0;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -100,6 +120,28 @@ export function GeneralCard({ siteId, name: savedName, timezone: savedTimezone }
             </p>
           )}
           <FieldError id="general-timezone-error" error={errors.timezone} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="general-currency" className="font-normal">{t("siteSettings.reportingCurrency")}</Label>
+          <select
+            id="general-currency"
+            value={currency}
+            onChange={(e) => {
+              setCurrency(e.target.value as ReportingCurrency);
+              setSaved(false);
+            }}
+            aria-invalid={errors.reportingCurrency ? true : undefined}
+            aria-describedby={described("reportingCurrency", "general-currency-hint")}
+            className={selectClass}
+          >
+            {REPORTING_CURRENCIES.map((code) => (
+              <option key={code} value={code}>
+                {currencyLabel(code)}
+              </option>
+            ))}
+          </select>
+          <p id="general-currency-hint" className="text-[13px] text-muted-foreground">{t("siteSettings.reportingCurrencyHint")}</p>
+          <FieldError id="general-reportingCurrency-error" error={errors.reportingCurrency} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending || !changed} className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700">

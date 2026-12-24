@@ -85,6 +85,13 @@ openmetrics:
     # Time between two runs of the rollup jobs: events_daily, sessions and breakdowns_daily (DailyRollup,
     # SessionRollup, BreakdownRollup; worker role).
     rollup-interval: 1h
+    # The euro reference rates of the European Central Bank for revenue reports (FxRates, worker role): where they
+    # are downloaded from, and the time between two runs of the job and before its first run after start.
+    fx-rates:
+      url: https://www.ecb.europa.eu/stats/eurofxref/
+      timeout: 60s
+      interval: 6h
+      initial-delay: 1m
   usage:
     # Time between two runs of the usage metering job (UsageMetering, worker role).
     metering-interval: 1h

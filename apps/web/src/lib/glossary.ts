@@ -31,6 +31,7 @@ export const GLOSSARY_IDS = [
   "conversions",
   "conversion-rate",
   "funnel-steps",
+  "revenue",
 ] as const;
 
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];

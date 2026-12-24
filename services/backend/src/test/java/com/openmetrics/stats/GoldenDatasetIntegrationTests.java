@@ -208,7 +208,7 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                 "INSERT INTO environments (site_id, name) VALUES (?, ?) RETURNING id", UUID.class, site, ENVIRONMENT);
         final String key = "om_pk_" + UUID.randomUUID().toString().replace("-", "");
         jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", environment, key);
-        return new GoldenSite(name, new ReadableSite(organization, site, timezone), hostname, key);
+        return new GoldenSite(name, new ReadableSite(organization, site, timezone, "EUR"), hostname, key);
     }
 
     /** The request of the dataset to the site, as the browser script sends it. */

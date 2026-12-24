@@ -159,6 +159,8 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(site.get("organization_id").asString()).as("organization").isEqualTo(organization.toString());
             assertThat(site.get("name").asString()).as("name").isEqualTo("Shop");
             assertThat(site.get("timezone").asString()).as("timezone").isEqualTo("Europe/Berlin");
+            assertThat(site.get("reporting_currency").asString()).as("reporting currency, by default")
+                    .isEqualTo("EUR");
             assertThat(site.get("hostnames").valueStream().map(JsonNode::asString)).as("hostnames, lowercase and sorted")
                     .containsExactly("shop.example.com", "www.shop.example.com");
             assertThat(jdbc.queryForList("SELECT name FROM environments WHERE site_id = ?::uuid", String.class, id))
@@ -383,12 +385,46 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
         }
 
         @Test
+        void shouldChangeTheReportingCurrencyAndRecordTheChange() throws IOException, InterruptedException {
+            // GIVEN
+            final HttpResponse<String> created = send("POST", "/api/v1/organizations/" + organization + "/sites",
+                    owner, "{\"name\":\"Shop\",\"timezone\":\"Europe/Berlin\",\"reporting_currency\":\"GBP\","
+                            + "\"hostnames\":[\"shop.example.com\"]}");
+            assertThat(created.statusCode()).as("status code of creating the site").isEqualTo(201);
+            assertThat(json(created).get("reporting_currency").asString()).as("currency sent at creation")
+                    .isEqualTo("GBP");
+            final String site = json(created).get("id").asString();
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", "/api/v1/sites/" + site, owner,
+                    "{\"reporting_currency\":\"USD\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(200);
+            assertThat(json(response).get("reporting_currency").asString()).as("currency").isEqualTo("USD");
+            assertThat(json(response).get("timezone").asString()).as("timezone, unchanged").isEqualTo("Europe/Berlin");
+            assertThat(json(send("GET", "/api/v1/sites/" + site, owner, null)).get("reporting_currency").asString())
+                    .as("currency read back").isEqualTo("USD");
+            assertThat(jdbc.queryForMap("""
+                    SELECT actor_type, details->>'from' AS old_currency, details->>'to' AS new_currency FROM audit_log
+                    WHERE target_type = 'site' AND target_id = ?::uuid AND action = 'site.reporting_currency_changed'
+                    """, site)).as("audit record")
+                    .containsEntry("actor_type", "user")
+                    .containsEntry("old_currency", "GBP")
+                    .containsEntry("new_currency", "USD");
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action = 'site.timezone_changed'
+                    """, Integer.class, site)).as("timezone changes").isZero();
+        }
+
+        @Test
         void shouldNotRecordAnUnchangedTimezone() throws IOException, InterruptedException {
             // GIVEN
             final String site = createdSite("Shop", "shop.example.com");
 
             // WHEN
-            send("PATCH", "/api/v1/sites/" + site, owner, "{\"timezone\":\"Europe/Berlin\"}");
+            send("PATCH", "/api/v1/sites/" + site, owner,
+                    "{\"timezone\":\"Europe/Berlin\",\"reporting_currency\":\"EUR\"}");
 
             // THEN
             assertThat(jdbc.queryForObject(
@@ -406,6 +442,13 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"timezone\":\"Mars/Olympus\"}"), 422,
                     "validation_failed");
             assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"name\":\"  \"}"), 422, "validation_failed");
+            // Not a currency of the reference rates (the Bulgarian lev has none since 2026), and lowercase.
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"reporting_currency\":\"BGN\"}"), 422,
+                    "validation_failed");
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"reporting_currency\":\"usd\"}"), 422,
+                    "validation_failed");
+            assertThat(json(send("PATCH", "/api/v1/sites/" + site, owner, "{\"reporting_currency\":\"BGN\"}"))
+                    .get("errors").get(0).get("pointer").asString()).as("pointer").isEqualTo("/reporting_currency");
         }
     }
 

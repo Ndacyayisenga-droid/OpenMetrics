@@ -17,6 +17,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,7 +29,7 @@ class StatsQueriesTests {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     private static final ReadableSite SITE = new ReadableSite(UUID.randomUUID(),
-            UUID.fromString("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"), BERLIN.getId());
+            UUID.fromString("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"), BERLIN.getId(), "EUR");
 
     private static final StatsQueries QUERIES = new StatsQueries(
             new StatsProperties(Duration.ofSeconds(5), 1_000_000, DataSize.ofMegabytes(512)));
@@ -91,6 +92,12 @@ class StatsQueriesTests {
                 filters);
         assertThat(pages.sql()).contains("OVER whole AS matched", "WHERE name = 'pageview' AND matched > 0");
         assertThat(pages.parameters()).startsWith("DE' OR 1=1 --", "/docs", SITE.siteId().toString());
+        final StatsQueries.Query revenue = QUERIES.revenue(SITE, "production", range("7d"), filters);
+        assertThat(revenue.sql()).as("revenue").doesNotContain("DE'").contains("NOT is_bot" + conditions
+                + " AND revenue_amount IS NOT NULL LIMIT 1 BY event_id");
+        assertThat(revenue.parameters()).as("revenue: the reporting currency, then the range and filters")
+                .containsExactlyElementsOf(Stream.concat(Stream.of("EUR"),
+                        raw.stream()).toList());
     }
 
     @Test
@@ -114,6 +121,8 @@ class StatsQueriesTests {
                 .endsWith(limits);
         assertThat(QUERIES.realtime(SITE, "production", Instant.parse("2026-12-17T09:55:00Z"),
                 Instant.parse("2026-12-17T10:00:00Z")).sql()).endsWith(limits);
+        assertThat(QUERIES.revenue(SITE, "production", range("7d"), Filters.NONE).sql())
+                .endsWith(limits + ", join_use_nulls = 1");
     }
 
     @Test

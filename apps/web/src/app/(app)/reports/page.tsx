@@ -8,6 +8,7 @@ import { ReportsView } from "@/components/reports/ReportsView";
 // TODO(P2-19, #104): export the stats of the selected tab.
 import { traffic } from "@/lib/dashboard-data";
 import { getGoalsForRange } from "@/lib/data/goals";
+import { getRevenueForRange } from "@/lib/data/revenue";
 import { getSegments } from "@/lib/data/segments";
 import { getCurrentSite } from "@/lib/data/sites";
 import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange } from "@/lib/data/stats";
@@ -52,14 +53,15 @@ async function Reports({
   compare: CompareQuery;
 }) {
   const site = await getCurrentSite(selected);
-  const [acquisition, engagement, locations, conversions, segments] = await Promise.all([
+  const [acquisition, engagement, locations, conversions, revenue, segments] = await Promise.all([
     getAcquisitionForRange(site, query),
     getEngagementForRange(site, query, compare),
     getLocationsForRange(site, query),
     getGoalsForRange(site, query),
+    getRevenueForRange(site, query),
     getSegments(site?.id),
   ]);
-  if (!acquisition || !engagement || !locations || !conversions) return <InvalidRange path="/reports" selected={selected} />;
+  if (!acquisition || !engagement || !locations || !conversions || !revenue) return <InvalidRange path="/reports" selected={selected} />;
 
   return (
     <PageShell>
@@ -69,7 +71,13 @@ async function Reports({
         actions={<ExportMenu rows={traffic.map(({ date, visitors, pageviews }) => ({ date, visitors, pageviews }))} filename="open-metrics-traffic" />}
       />
       <FilterBar siteId={site?.id} segments={segments} />
-      <ReportsView acquisition={acquisition} engagement={engagement} locations={locations} conversions={conversions} />
+      <ReportsView
+        acquisition={acquisition}
+        engagement={engagement}
+        locations={locations}
+        conversions={conversions}
+        revenue={revenue}
+      />
     </PageShell>
   );
 }

@@ -5,6 +5,7 @@ import com.openmetrics.PageCursor;
 import com.openmetrics.Role;
 import com.openmetrics.api.SitesApi;
 import com.openmetrics.api.model.DeletionRequest;
+import com.openmetrics.api.model.ReportingCurrency;
 import com.openmetrics.api.model.Site;
 import com.openmetrics.api.model.SiteCreate;
 import com.openmetrics.api.model.SitePage;
@@ -55,7 +56,8 @@ class SitesController implements SitesApi {
     public ResponseEntity<Site> createSite(final UUID organizationId, final SiteCreate siteCreate,
             final @Nullable String idempotencyKey) {
         final StoredSite site = sites.create(userProfiles.current().id(), organizationId, siteCreate.name(),
-                siteCreate.timezone(), List.copyOf(siteCreate.hostnames()));
+                siteCreate.timezone(), siteCreate.reportingCurrency() == null ? ReportingCurrency.EUR.getValue()
+                        : siteCreate.reportingCurrency().getValue(), List.copyOf(siteCreate.hostnames()));
         return ResponseEntity.created(URI.create("/api/v1/sites/" + site.id())).body(site(site));
     }
 
@@ -68,7 +70,8 @@ class SitesController implements SitesApi {
     public ResponseEntity<Site> updateSite(final UUID siteId, final SiteUpdate siteUpdate,
             final @Nullable String idempotencyKey) {
         return ResponseEntity.ok(site(sites.update(userProfiles.current().id(), siteId, siteUpdate.name(),
-                siteUpdate.timezone())));
+                siteUpdate.timezone(),
+                siteUpdate.reportingCurrency() == null ? null : siteUpdate.reportingCurrency().getValue())));
     }
 
     @Override
@@ -81,7 +84,8 @@ class SitesController implements SitesApi {
     }
 
     private static Site site(final StoredSite site) {
-        return new Site(site.id(), site.organizationId(), site.name(), site.timezone(), site.hostnames(),
+        return new Site(site.id(), site.organizationId(), site.name(), site.timezone(),
+                ReportingCurrency.fromValue(site.reportingCurrency()), site.hostnames(),
                 site.createdAt().atOffset(ZoneOffset.UTC), site.updatedAt().atOffset(ZoneOffset.UTC));
     }
 }

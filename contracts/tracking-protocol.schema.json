@@ -93,14 +93,14 @@
       }
     },
     "Revenue": {
-      "description": "Revenue attached to the event. Stored in Phase 1, reported in Phase 2.",
+      "description": "Revenue attached to the event, in its original currency; reports convert it into the site's reporting currency (stats/revenue).",
       "type": "object",
       "required": ["amount", "currency"],
       "additionalProperties": false,
       "x-reason-code": "invalid_revenue",
       "properties": {
         "amount": {
-          "description": "Decimal with at most 4 decimal places and at most 14 digits before the decimal point (the range of Decimal(18, 4)). A string is preferred because it keeps the exact value. Negative amounts record refunds.",
+          "description": "Decimal with at most 4 decimal places and at most 14 digits before the decimal point (the range of Decimal(18, 4)). A string is preferred because it keeps the exact value. Negative amounts record refunds, as do events named refund (with a positive amount, the recommended way).",
           "oneOf": [
             { "type": "string", "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$" },
             { "type": "number", "exclusiveMinimum": -1e14, "exclusiveMaximum": 1e14 }

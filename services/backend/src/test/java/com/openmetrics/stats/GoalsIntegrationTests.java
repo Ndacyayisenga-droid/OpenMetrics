@@ -281,7 +281,7 @@ class GoalsIntegrationTests extends AbstractIntegrationTest {
 
         @BeforeEach
         void insertEvents() {
-            final ReadableSite readable = new ReadableSite(organization, UUID.fromString(site), "Europe/Berlin");
+            final ReadableSite readable = new ReadableSite(organization, UUID.fromString(site), "Europe/Berlin", "EUR");
             StatsDataset.insert(clickHouse, readable, first, second);
             purchase(7, "12:00", "19.90");
             purchase(8, "12:30", null);

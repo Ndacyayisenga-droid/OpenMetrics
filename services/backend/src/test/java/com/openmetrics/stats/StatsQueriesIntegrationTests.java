@@ -138,7 +138,7 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
     @Test
     void shouldNameRegionsAndCitiesWithTheirCountry() {
         // GIVEN: a site whose pageviews are each by another visitor, with locations as a city database gives them
-        final ReadableSite located = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId());
+        final ReadableSite located = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId(), "EUR");
         final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
         located(jdbc, located, 1, "DE", "Bavaria", "Munich");
         located(jdbc, located, 2, "DE", "Bavaria", "Munich");

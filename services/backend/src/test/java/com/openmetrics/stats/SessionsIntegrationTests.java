@@ -48,7 +48,7 @@ class SessionsIntegrationTests extends AbstractIntegrationTest {
     private final LocalDate after = day.plusDays(1);
 
     private final ReadableSite site = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(),
-            StatsDataset.BERLIN.getId());
+            StatsDataset.BERLIN.getId(), "EUR");
 
     private JdbcTemplate events;
 

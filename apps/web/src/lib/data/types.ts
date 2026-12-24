@@ -284,6 +284,36 @@ export interface GoalsData {
   goals: GoalRow[];
 }
 
+/** Gross, refunds and net as decimal strings, as the stats API sends them (contracts/openapi.yaml, `Amount`). */
+export interface RevenueAmounts {
+  gross: string;
+  refunds: string;
+  net: string;
+}
+
+/** The revenue of one original currency in the range. */
+export interface RevenueCurrencyRow extends RevenueAmounts {
+  currency: string;
+  revenueEvents: number;
+  refundEvents: number;
+  /** Events left out of the converted amounts: no reference rate of the currency for their date. */
+  unconvertedEvents: number;
+}
+
+/** Reports → Conversions, Revenue (`stats/revenue`). */
+export interface RevenueData {
+  /** The reporting currency (ISO 4217); null without data. */
+  currency: string | null;
+  total: RevenueAmounts;
+  revenueEvents: number;
+  refundEvents: number;
+  /** The dates of the ECB reference rates used; null when no amount needed converting. */
+  rates: { from: string; to: string } | null;
+  currencies: RevenueCurrencyRow[];
+  /** Each local date of the range, in the reporting currency. */
+  days: ({ date: string } & RevenueAmounts)[];
+}
+
 /** What completes a funnel step (contracts/openapi.yaml, Funnels tag). */
 export type FunnelStepType = "pageview" | "event";
 

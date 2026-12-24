@@ -8,6 +8,7 @@ const site: Schemas["Site"] = {
   organization_id: "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
   name: "Shop",
   timezone: "Europe/Berlin",
+  reporting_currency: "EUR",
   hostnames: ["shop.example.com"],
   created_at: "2026-12-13T09:30:00Z",
   updated_at: "2026-12-13T09:30:00Z",

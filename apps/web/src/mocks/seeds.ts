@@ -45,6 +45,7 @@ const site: Schemas["Site"] = {
   organization_id: organizationId,
   name: "Open Metrics",
   timezone,
+  reporting_currency: "EUR",
   hostnames: ["open-metrics.com"],
   created_at: "2026-12-10T09:00:00Z",
   updated_at: "2026-12-10T09:00:00Z",
@@ -440,6 +441,14 @@ export const seeds: SeedResolvers = {
     const range = resolveRange(query);
     const example = Object.values(operationExamples.getStatsConversions.examples)[0] as Schemas["StatsConversions"];
     return params.site_id === siteId && range ? { ...example, range } : undefined;
+  },
+  // The contract's example revenue (euros and US dollars), its days repeated over the requested range.
+  getStatsRevenue: ({ params, query }) => {
+    const range = resolveRange(query);
+    const example = Object.values(operationExamples.getStatsRevenue.examples)[0] as Schemas["StatsRevenue"];
+    if (params.site_id !== siteId || !range) return undefined;
+    const days = Array.from({ length: range.days }, (_, i) => ({ ...example.days[i % example.days.length], date: addDays(range.from, i) }));
+    return { ...example, range, rates: { source: "ecb", first_date: range.from, last_date: range.to }, days };
   },
   // The contract's example funnel (FunnelList) with its example steps, for the requested range.
   getStatsFunnel: ({ params, query }) => {
