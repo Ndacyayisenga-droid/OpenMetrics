@@ -1,6 +1,6 @@
 # Metric glossary (Phase 1)
 
-This page defines every metric Open Metrics shows in Phase 1. The product shows the same definitions, ground rules and limitations on its Metric glossary page (`/glossary`), and every metric's info button links to its entry there. Those texts live in the web app's message catalogue (`glossary.*` in `apps/web/src/lib/messages.ts`); `apps/web/src/lib/glossary.test.ts` fails when they no longer say what this page says, so change both together. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
+This page defines every metric Open Metrics shows in Phase 1. The product shows the same definitions, ground rules and limitations on its Metric glossary page (`/glossary`, and publicly at `/docs/glossary`), and every metric's info button links to its entry there. Those texts live in the web app's message catalogue (`glossary.*` in `apps/web/src/lib/messages.ts`); `apps/web/src/lib/glossary.test.ts` fails when they no longer say what this page says, so change both together. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
 
 ## Ground rules
 

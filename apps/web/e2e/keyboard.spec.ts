@@ -5,7 +5,7 @@ import { t } from "../src/lib/messages";
 // shows where the focus is, and charts have a name and their values in a table for screen readers.
 
 const SEED_SITE = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
-const PAGES = ["/", "/onboarding", "/websites", `/websites/${SEED_SITE}/settings`, "/billing", "/settings"];
+const PAGES = ["/", "/onboarding", "/websites", `/websites/${SEED_SITE}/settings`, "/billing", "/settings", "/docs", "/docs/installation"];
 
 /** Tabs through the page until the focus comes back round; returns the stops without a visible focus indicator. */
 async function stopsWithoutFocusIndicator(page: Page): Promise<{ stops: number; missing: string[] }> {

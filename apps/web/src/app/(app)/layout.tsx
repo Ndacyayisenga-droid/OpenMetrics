@@ -5,8 +5,8 @@ import {
   PageTransitionProvider,
 } from "@/components/layout/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { SkipLink } from "@/components/layout/SkipLink";
 import { TopBarFallback, TopBarLoader } from "@/components/layout/TopBarLoader";
-import { t } from "@/lib/messages";
 
 /**
  * The dashboard: sidebar, top bar and the page. Only signed-in users get here (src/proxy.ts). The selected
@@ -16,13 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <EventsProvider>
       <PageTransitionProvider>
-        {/* The first Tab stop: past the sidebar's links and the top bar to the page (WCAG 2.4.1). */}
-        <a
-          href="#main"
-          className="fixed top-3 left-3 z-50 -translate-y-24 rounded-lg bg-background px-4 py-2 text-sm font-medium shadow-md ring-2 ring-violet-600 outline-none focus:translate-y-0"
-        >
-          {t("nav.skipToMain")}
-        </a>
+        <SkipLink />
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Suspense fallback={<TopBarFallback />}>

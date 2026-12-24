@@ -1,7 +1,8 @@
 /**
  * Runs before every page request (Next.js proxy, formerly middleware).
  *
- * - Pages need a signed-in user; anyone else is sent to `/login`, which sends them back afterwards.
+ * - Pages need a signed-in user; anyone else is sent to `/login`, which sends them back afterwards. The sign-in
+ *   page and the documentation under `/docs` are public.
  * - The access token is refreshed here, shortly before it expires. This is the only place that can both
  *   store the new session cookie and pass the new token to the page rendered in the same request
  *   (src/lib/auth/tokens.ts explains why it must be one place).
@@ -37,7 +38,7 @@ export async function proxy(request: NextRequest) {
 
 /** Sends a request without a usable session to the sign-in page, and refreshes the access token when it is due. */
 async function guard(request: NextRequest): Promise<NextResponse> {
-  if (isLoginPage(request.nextUrl.pathname)) return pass(request);
+  if (isPublicPage(request.nextUrl.pathname)) return pass(request);
 
   if (authMode() === "fixtures") {
     return request.cookies.has(FIXTURES_SIGNED_OUT_COOKIE) ? toLogin(request) : pass(request);
@@ -81,8 +82,9 @@ function pass(request: NextRequest) {
   return NextResponse.next({ request: { headers: request.headers } });
 }
 
-function isLoginPage(pathname: string) {
-  return pathname === "/login" || pathname.startsWith("/login/");
+/** Pages anyone may open: the sign-in page and the public documentation (installation, glossary, privacy). */
+function isPublicPage(pathname: string) {
+  return ["/login", "/docs"].some((page) => pathname === page || pathname.startsWith(`${page}/`));
 }
 
 function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: string) {

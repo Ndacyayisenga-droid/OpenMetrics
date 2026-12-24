@@ -80,6 +80,11 @@ function InstallStep({ siteId, hostnames, snippets }: { siteId: string; hostname
           {t("onboarding.settings")}
         </Link>
       </p>
+      <p className="text-[13px]">
+        <Link href="/docs/installation" className="text-link underline underline-offset-2">
+          {t("onboarding.installGuide")}
+        </Link>
+      </p>
     </div>
   );
 }

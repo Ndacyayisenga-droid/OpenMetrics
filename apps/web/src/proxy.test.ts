@@ -99,6 +99,15 @@ describe("proxy with the identity provider", () => {
     expect((await proxy(request("/"))).headers.get("location")).toBe("http://localhost:3000/login");
   });
 
+  it("lets anyone read the documentation, but not pages that only start like it", async () => {
+    for (const path of ["/docs", "/docs/privacy"]) {
+      const response = await proxy(request(path));
+      expect(response.headers.get("location"), path).toBeNull();
+      expect(response.headers.get("x-middleware-next"), path).toBe("1");
+    }
+    expect((await proxy(request("/docsearch"))).headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fdocsearch");
+  });
+
   it("ignores a session sent as bearer token instead of a cookie", async () => {
     const value = await encode({ token: { ...signedIn, expiresAt: now() + 3600 }, secret: SECRET, salt: COOKIE });
     const response = await proxy(new NextRequest("http://localhost:3000/", { headers: { authorization: `Bearer ${value}` } }));
