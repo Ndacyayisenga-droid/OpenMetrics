@@ -193,7 +193,8 @@ class StatsRepository {
     /** One page of a dimension's values. */
     Page<Row> breakdown(final ReadableSite site, final String environment, final StatsRange range,
             final Dimension dimension, final int limit, final long offset) {
-        final StatsQueries.Query query = queries.breakdown(site, environment, range, dimension, limit, offset);
+        final StatsQueries.Query query = queries.breakdown(site, environment, range, dimension, limit, offset,
+                rollup.current(dimension.rollup()));
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
                 row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray())), limit);
     }

@@ -48,7 +48,7 @@ class StatsQueriesTests {
 
         // WHEN
         final StatsQueries.Query query = QUERIES.breakdown(SITE, environment, range("7d"), Dimension.REFERRER, 10,
-                20);
+                20, null);
 
         // THEN
         assertThat(query.sql()).doesNotContain(environment, SITE.siteId().toString(), "2026-12-11", "2026-12-17")
@@ -66,7 +66,8 @@ class StatsQueriesTests {
         assertThat(QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY, EVENT_TIMESERIES, null)
                 .sql())
                 .endsWith(limits);
-        assertThat(QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, 10, 0).sql()).endsWith(limits);
+        assertThat(QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, 10, 0, null).sql())
+                .endsWith(limits);
         assertThat(QUERIES.sessionTotals(SITE, "production", range("7d"), null).sql()).endsWith(limits);
         assertThat(QUERIES.sessionTimeseries(SITE, "production", range("7d"), Interval.DAY, null).sql())
                 .endsWith(limits);
@@ -177,7 +178,7 @@ class StatsQueriesTests {
     @ParameterizedTest
     @ValueSource(ints = {0, StatsQueries.MAX_BREAKDOWN_ROWS + 1})
     void shouldRefuseAPageOfAnInvalidSize(final int limit) {
-        assertThatThrownBy(() -> QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, limit, 0))
+        assertThatThrownBy(() -> QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, limit, 0, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> QUERIES.events(SITE, "production", range("7d"), limit, 0, null))
                 .isInstanceOf(IllegalArgumentException.class);

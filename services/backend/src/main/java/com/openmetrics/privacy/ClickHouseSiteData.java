@@ -22,7 +22,7 @@ class ClickHouseSiteData implements SiteDataStore {
 
     /** Every ClickHouse table with site data. A new table is added here in the migration's change (ADR 015). */
     static final List<String> TABLES = List.of("events", "events_daily", "events_daily_staging", "sessions",
-            "sessions_staging");
+            "sessions_staging", "breakdowns_daily", "breakdowns_daily_staging");
 
     private final JdbcTemplate clickHouse;
 
