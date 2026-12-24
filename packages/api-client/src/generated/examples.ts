@@ -297,6 +297,18 @@ export const operationExamples = {
           },
           "custom_events": {
             "value": 9120
+          },
+          "visits": {
+            "value": 61240
+          },
+          "bounce_rate": {
+            "value": 0.412
+          },
+          "visit_duration": {
+            "value": 154
+          },
+          "views_per_visit": {
+            "value": 2.1
           }
         }
       } satisfies JsonBody<"getStatsAggregate", 200>,
@@ -323,19 +335,25 @@ export const operationExamples = {
             "start": "2026-12-11T00:00:00+01:00",
             "pageviews": 4310,
             "visitors": 1702,
-            "custom_events": 301
+            "custom_events": 301,
+            "visits": 2051,
+            "bounce_rate": 0.398
           },
           {
             "start": "2026-12-12T00:00:00+01:00",
             "pageviews": 3988,
             "visitors": 1588,
-            "custom_events": 276
+            "custom_events": 276,
+            "visits": 1903,
+            "bounce_rate": 0.421
           },
           {
             "start": "2026-12-13T00:00:00+01:00",
             "pageviews": 1204,
             "visitors": 611,
-            "custom_events": 88
+            "custom_events": 88,
+            "visits": 702,
+            "bounce_rate": 0.437
           }
         ]
       } satisfies JsonBody<"getStatsTimeseries", 200>,

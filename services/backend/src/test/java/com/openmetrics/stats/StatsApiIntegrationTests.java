@@ -175,6 +175,16 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         assertThat(results.get("average_daily_visitors").get("value").decimalValue())
                 .as("average daily visitors").isEqualByComparingTo(new BigDecimal("1.5"));
         assertThat(results.get("custom_events").get("value").asLong()).as("custom events").isEqualTo(1);
+        // Visits: visitor 1 at 20:30 and 23:30 on the first day and 09:10 on the second, visitor 2 at 09:50 and at
+        // 14:00 (only the signup); every gap is over 30 minutes. All but the signup visit are one pageview.
+        assertThat(results.get("visits").get("value").asLong()).as("visits").isEqualTo(5);
+        assertThat(results.get("bounce_rate").get("value").decimalValue()).as("bounce rate")
+                .isEqualByComparingTo(new BigDecimal("0.8"));
+        assertThat(results.get("visit_duration").has("value")).as("visit duration present").isTrue();
+        assertThat(results.get("visit_duration").get("value").isNull()).as("visit duration: no visit has two events")
+                .isTrue();
+        assertThat(results.get("views_per_visit").get("value").decimalValue()).as("views per visit")
+                .isEqualByComparingTo(new BigDecimal("0.8"));
     }
 
     @Test
@@ -188,6 +198,23 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         assertThat(results.get("custom_events").get("value").asLong()).as("custom events").isEqualTo(1);
         assertThat(absent(results, "pageviews")).as("pageviews absent").isTrue();
         assertThat(absent(results, "average_daily_visitors")).as("average absent").isTrue();
+        assertThat(results.has("visits")).as("visits absent").isFalse();
+        assertThat(results.has("bounce_rate")).as("bounce rate absent").isFalse();
+    }
+
+    @Test
+    void shouldReturnOnlyTheRequestedVisitMetrics() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode duration = ok("aggregate", custom(first, second) + "&metrics=visit_duration").get("results");
+        final JsonNode bounces = ok("aggregate", custom(first, second) + "&metrics=bounce_rate,visits").get("results");
+
+        // THEN
+        assertThat(duration.properties()).as("members").extracting(Map.Entry::getKey)
+                .containsExactly("visit_duration");
+        assertThat(bounces.properties()).as("members").extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrder("visits", "bounce_rate");
+        assertThat(bounces.get("bounce_rate").get("value").decimalValue()).as("bounce rate")
+                .isEqualByComparingTo(new BigDecimal("0.8"));
     }
 
     @Test
@@ -212,10 +239,12 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         for (final JsonNode point : timeseries.get("points")) {
             points.add(OffsetDateTime.parse(point.get("start").asString()).toLocalDate() + " "
                     + point.get("pageviews").asLong() + "/" + point.get("visitors").asLong() + "/"
-                    + point.get("custom_events").asLong());
+                    + point.get("custom_events").asLong() + "/" + point.get("visits").asLong() + "/"
+                    + (point.has("bounce_rate") ? point.get("bounce_rate").decimalValue().toPlainString() : "-"));
         }
-        assertThat(points).as("date pageviews/visitors/custom events").containsExactly(first + " 2/1/0",
-                second + " 2/2/1", second.plusDays(1) + " 0/0/0");
+        // Bounce rate is absent from a day without visits.
+        assertThat(points).as("date pageviews/visitors/custom events/visits/bounce rate").containsExactly(
+                first + " 2/1/0/2/1.0", second + " 2/2/1/3/0.667", second.plusDays(1) + " 0/0/0/0/-");
     }
 
     @Test

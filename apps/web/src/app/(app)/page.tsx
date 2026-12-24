@@ -31,7 +31,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // Another site or range reloads the data in a transition (PageTransition.tsx): the current numbers stay, dimmed,
   // until the new ones are ready. The skeleton shows only when the dashboard has nothing to show yet.
   return (
-    <Suspense fallback={<PageSkeleton layout="dashboard" stats={4} />}>
+    <Suspense fallback={<PageSkeleton layout="dashboard" stats={6} />}>
       <Dashboard selected={site} query={query} />
     </Suspense>
   );
@@ -58,7 +58,7 @@ async function Dashboard({ selected, query }: { selected: string | null; query: 
         }
       />
 
-      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 compact:gap-4">
+      <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 compact:gap-4">
         {data.stats.map((metric) => (
           <StatCard key={metric.id} metric={metric} />
         ))}

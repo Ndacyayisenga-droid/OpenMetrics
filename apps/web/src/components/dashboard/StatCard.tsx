@@ -1,15 +1,17 @@
-import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, MousePointerClick, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, LogOut, MousePointerClick, Route, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Card } from "@/components/ui/card";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import { tones } from "@/components/dashboard/tones";
 import type { StatMetric } from "@/lib/data/types";
-import { formatNumber, t } from "@/lib/messages";
+import { formatNumber, formatPercent, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const icons: Record<string, LucideIcon> = {
   visitors: Users,
+  visits: Route,
+  bounceRate: LogOut,
   avgDailyVisitors: CalendarDays,
   pageviews: FileText,
   customEvents: MousePointerClick,
@@ -22,7 +24,12 @@ export function StatCard({ metric }: { metric: StatMetric }) {
   const sign = metric.change > 0 ? "+" : metric.change < 0 ? "−" : "";
   const change = `${sign}${Math.abs(metric.change).toFixed(1)}%`;
   const Trend = metric.change > 0 ? ArrowUp : metric.change < 0 ? ArrowDown : null;
+  // For a metric where lower is better (bounce rate), a rise is the bad news.
+  const good = metric.lowerIsBetter ? metric.change < 0 : metric.change > 0;
+  const bad = metric.lowerIsBetter ? metric.change > 0 : metric.change < 0;
   const label = t(metric.labelKey);
+  const value =
+    metric.value == null ? "–" : metric.format === "percent" ? formatPercent(metric.value) : formatNumber(metric.value);
 
   return (
     <Card className="gap-3 px-6 pt-5 pb-4 compact:gap-2 compact:pt-4 compact:pb-3">
@@ -35,12 +42,12 @@ export function StatCard({ metric }: { metric: StatMetric }) {
       </div>
       <div className="flex items-baseline gap-3">
         <p className="text-[28px] leading-none font-normal tracking-tight tabular-nums compact:text-2xl">
-          {formatNumber(metric.value)}
+          {value}
         </p>
         <p
           className={cn(
             "flex items-center gap-0.5 text-[13px] tabular-nums",
-            metric.change > 0 ? "text-success" : metric.change < 0 ? "text-destructive" : "text-muted-foreground",
+            good ? "text-success" : bad ? "text-destructive" : "text-muted-foreground",
           )}
           title={t("stats.changeLabel", { change })}
         >

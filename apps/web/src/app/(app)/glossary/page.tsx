@@ -5,7 +5,7 @@ import { t } from "@/lib/messages";
 
 export const metadata: Metadata = { title: t("glossary.title") };
 
-/** The Phase 1 metric glossary in the dashboard; the public documentation shows the same at /docs/glossary. */
+/** The metric glossary in the dashboard; the public documentation shows the same at /docs/glossary. */
 export default function GlossaryPage() {
   return (
     <PageShell>

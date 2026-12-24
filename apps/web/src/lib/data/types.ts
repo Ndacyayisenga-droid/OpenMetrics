@@ -7,14 +7,19 @@ import type { MessageKey } from "@/lib/messages";
  * never depend on the API's shapes.
  */
 
-export type StatTone = "violet" | "blue" | "green" | "orange";
+export type StatTone = "violet" | "blue" | "green" | "orange" | "cyan" | "pink";
 
 export interface StatMetric {
-  id: "visitors" | "avgDailyVisitors" | "pageviews" | "customEvents";
+  id: "visitors" | "visits" | "pageviews" | "bounceRate" | "avgDailyVisitors" | "customEvents";
   labelKey: MessageKey;
   /** The card's glossary entry, shown in its info popover (docs/metrics.md). */
   glossary: GlossaryId;
-  value: number;
+  /** The value; a percentage for `format: "percent"`; null when it has none (bounce rate without visits). */
+  value: number | null;
+  /** How the value is shown: a count or average, or a percentage. */
+  format: "number" | "percent";
+  /** Whether a fall is good news, as for bounce rate: the change is then coloured the other way round. */
+  lowerIsBetter: boolean;
   /** Change against the previous period of the same length, in percent. */
   change: number;
   tone: StatTone;

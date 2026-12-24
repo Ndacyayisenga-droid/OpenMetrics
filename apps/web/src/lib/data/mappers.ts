@@ -42,15 +42,20 @@ export function toAccountProfile(user: Schemas["User"]): AccountProfile {
 
 const statCards = [
   { id: "visitors", metric: "visitors", series: "visitors", tone: "violet", glossary: "visitors" },
-  { id: "avgDailyVisitors", metric: "average_daily_visitors", series: "visitors", tone: "blue", glossary: "average-daily-visitors" },
+  { id: "visits", metric: "visits", series: "visits", tone: "cyan", glossary: "visits" },
   { id: "pageviews", metric: "pageviews", series: "pageviews", tone: "green", glossary: "pageviews" },
+  { id: "bounceRate", metric: "bounce_rate", series: "bounce_rate", tone: "pink", glossary: "bounce-rate" },
+  { id: "avgDailyVisitors", metric: "average_daily_visitors", series: "visitors", tone: "blue", glossary: "average-daily-visitors" },
   { id: "customEvents", metric: "custom_events", series: "custom_events", tone: "orange", glossary: "custom-events" },
 ] as const;
 
+/** Bounce rate is a share from 0 to 1; the card shows it as a percentage with one decimal. */
+const asPercent = (share: number | null | undefined) => (share == null ? null : round1(share * 100));
+
 /**
- * The four dashboard cards. `previous` is the aggregate of the period of the same length just
+ * The six dashboard cards. `previous` is the aggregate of the period of the same length just
  * before the range; the sparkline is the metric per day (daily unique visitors for both visitor
- * cards).
+ * cards; for bounce rate 0 on a day without visits).
  */
 export function toStatMetrics(
   current: Schemas["StatsAggregate"],
@@ -58,15 +63,22 @@ export function toStatMetrics(
   series: Schemas["StatsTimeseries"],
 ): StatMetric[] {
   return statCards.map(({ id, metric, series: seriesMetric, tone, glossary }) => {
-    const value = current.results[metric]?.value ?? 0;
+    const percent = metric === "bounce_rate";
+    const read = (aggregate: Schemas["StatsAggregate"] | null) => {
+      const value = aggregate?.results[metric]?.value;
+      return percent ? asPercent(value) : (value ?? 0);
+    };
+    const value = read(current);
     return {
       id,
       labelKey: `stats.${id}`,
       glossary,
       value,
-      change: percentChange(value, previous?.results[metric]?.value),
+      format: percent ? "percent" : "number",
+      lowerIsBetter: percent,
+      change: value == null ? 0 : percentChange(value, read(previous) ?? undefined),
       tone,
-      trend: series.points.map((p) => p[seriesMetric] ?? 0),
+      trend: series.points.map((p) => (percent ? (asPercent(p.bounce_rate) ?? 0) : (p[seriesMetric] ?? 0))),
     };
   });
 }

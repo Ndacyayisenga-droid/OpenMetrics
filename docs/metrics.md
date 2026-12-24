@@ -1,6 +1,6 @@
-# Metric glossary (Phase 1)
+# Metric glossary
 
-This page defines every metric Open Metrics shows in Phase 1. The product shows the same definitions, ground rules and limitations on its Metric glossary page (`/glossary`, and publicly at `/docs/glossary`), and every metric's info button links to its entry there. Those texts live in the web app's message catalogue (`glossary.*` in `apps/web/src/lib/messages.ts`); `apps/web/src/lib/glossary.test.ts` fails when they no longer say what this page says, so change both together. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
+This page defines every metric Open Metrics shows. The product shows the same definitions, ground rules and limitations on its Metric glossary page (`/glossary`, and publicly at `/docs/glossary`), and every metric's info button links to its entry there. Those texts live in the web app's message catalogue (`glossary.*` in `apps/web/src/lib/messages.ts`); `apps/web/src/lib/glossary.test.ts` fails when they no longer say what this page says, so change both together. The source of truth is [ARCHITECTURE.md section 6.4](ARCHITECTURE.md#64-metric-definitions). If the two ever disagree, that section wins and this page must be fixed.
 
 ## Ground rules
 
@@ -30,6 +30,10 @@ The IP address and user agent are only used in memory to compute the hash. They 
 | **Visitors** | Sum of daily unique visitors over the local dates in the range. A person who visits on three different days counts three times. | Dashboard card, traffic chart |
 | **Average daily visitors** | Visitors ÷ number of local dates in the range. | Dashboard card |
 | **Custom events** | Number of distinct events with any name other than `pageview`, such as `signup` or `button_click`. | Dashboard card, Events page |
+| **Visits** | Number of visits that started in the range. A visit is one visitor's sequence of events with no gap over 30 minutes. It belongs to the local date on which it started, also when it goes on past midnight. | Dashboard card |
+| **Bounce rate** | Share of visits whose only event is one pageview. A visit with any other event, such as a custom event, is not a bounce, and neither is a visit without a pageview. | Dashboard card |
+| **Visit duration** | Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a single event has no duration and is left out. | Stats API |
+| **Views per visit** | Pageviews in visits ÷ visits. | Stats API |
 | **Visitors now** | Distinct visitors with at least one event in the last 5 minutes. | Live indicator in the dashboard header |
 | **Custom events by name** | Custom events and Visitors, as defined above, grouped by event name, for every name other than `pageview`. Each row counts on its own: a visitor who sent two event names on one day appears in both rows. | Events page |
 | **Top pages, referrers, countries, devices, browsers, operating systems** | Pageviews and Visitors, as defined above, grouped by that dimension and sorted by count. Each row counts on its own: a visitor who used two browsers on one day appears in both browser rows. | Dashboard breakdown cards |
@@ -52,11 +56,11 @@ Visitor counts are estimates. These effects are known and accepted:
 | One person using two browsers or devices counts as two. | Over-count | No cross-device identification, by design. |
 | A visit across midnight splits in two if the service restarted just before or after midnight. | Over-count of visits, rare | The midnight carry-over is kept in memory only. |
 
-Pageviews and Custom events are not affected. They count events, not people.
+Visits are affected in the same way. Pageviews and Custom events are not affected. They count events, not people.
 
 ## Coming in Phase 2
 
-Visits (sessions), bounce rate, visit duration, views per visit, entry and exit pages, conversions, conversion rate and revenue are defined in ARCHITECTURE.md section 6.4. They will be added here when they ship. "Custom events" on the dashboard will then be replaced by "Conversions", and cards for Visits and Bounce rate will be added.
+Entry and exit pages, conversions, conversion rate and revenue are defined in ARCHITECTURE.md section 6.4. They will be added here when they ship. "Custom events" on the dashboard will then be replaced by "Conversions".
 
 ## Testing
 
