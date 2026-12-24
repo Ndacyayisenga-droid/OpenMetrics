@@ -11,15 +11,21 @@ import { EventsTrendCard } from "@/components/events/EventsTrendCard";
 import { getCurrentSite } from "@/lib/data/sites";
 import { getEventsForRange } from "@/lib/data/stats";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
-import { loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
+import { FilterBar } from "@/components/filters/FilterBar";
+import { toFilterQuery } from "@/lib/filters";
+import { loadFilterParams, loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("eventsPage.title") };
 
 // Phase 1 shows custom events by name; properties, the live feed and test events come with the Event Explorer (P3).
 
 export default async function EventsPage({ searchParams }: PageProps<"/events">) {
-  const [{ site }, range] = await Promise.all([loadSiteParam(searchParams), loadRangeParams(searchParams)]);
-  const query = toRangeQuery(range);
+  const [{ site }, range, { filter }] = await Promise.all([
+    loadSiteParam(searchParams),
+    loadRangeParams(searchParams),
+    loadFilterParams(searchParams),
+  ]);
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
   return (
     <Suspense fallback={<PageSkeleton stats={3} />}>
       <Events selected={site} query={query} />
@@ -39,6 +45,7 @@ async function Events({ selected, query }: { selected: string | null; query: Ran
         title={t("eventsPage.title")}
         subtitle={data.range ? rangeCaption(data.range) : t("eventsPage.subtitle")}
       />
+      <FilterBar />
 
       <section className="grid gap-5 md:grid-cols-3">
         <MetricCard

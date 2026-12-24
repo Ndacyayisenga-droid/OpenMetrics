@@ -15,19 +15,22 @@ import { getCurrentUser } from "@/lib/data/me";
 import { getCurrentSite, getSites } from "@/lib/data/sites";
 import { getDashboardForRange, getVisitorsNow } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
-import { loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
+import { FilterBar } from "@/components/filters/FilterBar";
+import { toFilterQuery } from "@/lib/filters";
+import { loadFilterParams, loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // The user's name loads alongside the sites, not after them (getCurrentUser is cached per request).
-  const [{ site }, range, sites] = await Promise.all([
+  const [{ site }, range, { filter }, sites] = await Promise.all([
     loadSiteParam(searchParams),
     loadRangeParams(searchParams),
+    loadFilterParams(searchParams),
     getSites(),
     getCurrentUser(),
   ]);
   // A new organization starts with onboarding: add a website, install the script, see the first event.
   if (sites.length === 0) redirect("/onboarding");
-  const query = toRangeQuery(range);
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
   // Another site or range reloads the data in a transition (PageTransition.tsx): the current numbers stay, dimmed,
   // until the new ones are ready. The skeleton shows only when the dashboard has nothing to show yet.
   return (
@@ -47,16 +50,20 @@ async function Dashboard({ selected, query }: { selected: string | null; query: 
 
   return (
     <div className="flex w-full flex-col gap-6 px-6 pt-8 pb-12 lg:px-10 fit:grid fit:h-full fit:grid-rows-[auto_auto_minmax(15rem,1.35fr)_minmax(12rem,1fr)] fit:gap-5 fit:pt-7 fit:pb-7 compact:gap-4 compact:pt-5 compact:pb-5">
-      <PageHeader
-        title={t("dashboard.welcome", { name: user.name })}
-        subtitle={data.range ? rangeCaption(data.range) : t("dashboard.subtitle")}
-        actions={
-          <>
-            {site && <VisitorsNow key={site.id} siteId={site.id} initial={visitorsNow} />}
-            <StatusIndicator />
-          </>
-        }
-      />
+      {/* One row of the fit layout: the header and the filters under it. */}
+      <div className="flex flex-col gap-4 compact:gap-3">
+        <PageHeader
+          title={t("dashboard.welcome", { name: user.name })}
+          subtitle={data.range ? rangeCaption(data.range) : t("dashboard.subtitle")}
+          actions={
+            <>
+              {site && <VisitorsNow key={site.id} siteId={site.id} initial={visitorsNow} />}
+              <StatusIndicator />
+            </>
+          }
+        />
+        <FilterBar />
+      </div>
 
       <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 compact:gap-4">
         {data.stats.map((metric) => (

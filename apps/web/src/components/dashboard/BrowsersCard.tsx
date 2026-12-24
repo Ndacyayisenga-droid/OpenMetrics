@@ -5,11 +5,12 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { ShareBar } from "@/components/common/ShareBar";
+import { FilterButton } from "@/components/filters/FilterButton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ValueShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
-function ShareList({ items }: { items: readonly ValueShare[] }) {
+function ShareList({ items, dimension }: { items: readonly ValueShare[]; dimension: "browser" | "os" }) {
   if (items.length === 0) {
     return <EmptyState icon={AppWindow} title={t("empty.noData.title")} description={t("empty.noData.text")} />;
   }
@@ -20,7 +21,9 @@ function ShareList({ items }: { items: readonly ValueShare[] }) {
         const label = item.value ?? t("browsers.unknown");
         return (
           <li key={label} className="grid grid-cols-[6rem_1fr_3.5rem] items-center gap-4">
-            <span className="truncate text-sm">{label}</span>
+            <span className="min-w-0 truncate text-sm">
+              {item.value !== null ? <FilterButton dimension={dimension} value={item.value} label={label} /> : label}
+            </span>
             <ShareBar value={item.share} max={max} label={label} />
             <span className="text-right text-sm text-foreground/80 tabular-nums">{formatPercent(item.share)}</span>
           </li>
@@ -47,10 +50,10 @@ export function BrowsersCard({ browsers, os }: { browsers: readonly ValueShare[]
           </TabsTrigger>
         </TabsList>
         <TabsContent value="browser" className="fit:min-h-0">
-          <ShareList items={browsers} />
+          <ShareList items={browsers} dimension="browser" />
         </TabsContent>
         <TabsContent value="os" className="fit:min-h-0">
-          <ShareList items={os} />
+          <ShareList items={os} dimension="os" />
         </TabsContent>
       </Tabs>
     </Panel>

@@ -138,11 +138,18 @@ class StatsRepository {
      */
     Map<Metric, @Nullable Number> aggregate(final ReadableSite site, final String environment,
             final StatsRange range, final Set<Metric> metrics) {
+        return aggregate(site, environment, range, metrics, Filters.NONE);
+    }
+
+    /** The totals of a range over the events that match the filters, as {@link #aggregate} without filters. */
+    Map<Metric, @Nullable Number> aggregate(final ReadableSite site, final String environment,
+            final StatsRange range, final Set<Metric> metrics, final Filters filters) {
         final Map<Metric, @Nullable Number> values = new EnumMap<>(Metric.class);
         final Set<Metric> events = EnumSet.copyOf(Metric.EVENTS);
         events.retainAll(metrics);
         if (!events.isEmpty()) {
-            final StatsQueries.Query query = queries.aggregate(site, environment, range, events, rollup.current());
+            final StatsQueries.Query query = queries.aggregate(site, environment, range, events, filters,
+                    rollup.current());
             run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> {
                 for (final Metric metric : events) {
                     values.put(metric, metric == Metric.AVERAGE_DAILY_VISITORS
@@ -154,7 +161,7 @@ class StatsRepository {
             }, query.parameters().toArray()));
         }
         if (!Collections.disjoint(metrics, Metric.SESSIONS)) {
-            final SessionTotals totals = sessionTotals(site, environment, range);
+            final SessionTotals totals = sessionTotals(site, environment, range, filters);
             for (final Metric metric : metrics) {
                 switch (metric) {
                     case VISITS -> values.put(metric, totals.visits());
@@ -177,12 +184,18 @@ class StatsRepository {
      */
     List<Point> timeseries(final ReadableSite site, final String environment, final StatsRange range,
             final Interval interval, final Set<Metric> metrics) {
+        return timeseries(site, environment, range, interval, metrics, Filters.NONE);
+    }
+
+    /** The intervals of a range over the events that match the filters, as {@link #timeseries} without filters. */
+    List<Point> timeseries(final ReadableSite site, final String environment, final StatsRange range,
+            final Interval interval, final Set<Metric> metrics, final Filters filters) {
         final Map<Instant, Map<Metric, Number>> points = new TreeMap<>();
         final Set<Metric> events = EnumSet.copyOf(Metric.EVENTS);
         events.retainAll(metrics);
         if (!events.isEmpty()) {
             final StatsQueries.Query query = queries.timeseries(site, environment, range, interval, events,
-                    rollup.current());
+                    filters, rollup.current());
             run(() -> clickHouse.query(query.sql(), (row, number) -> {
                 final Map<Metric, Number> values = point(points, row.getLong("start"));
                 for (final Metric metric : events) {
@@ -193,7 +206,7 @@ class StatsRepository {
         }
         if (!Collections.disjoint(metrics, Metric.SESSIONS)) {
             final StatsQueries.Query query = queries.sessionTimeseries(site, environment, range, interval,
-                    rollup.current(RollupWindow.SESSIONS));
+                    filters, rollup.current(RollupWindow.SESSIONS));
             run(() -> clickHouse.query(query.sql(), (row, number) -> {
                 final Map<Metric, Number> values = point(points, row.getLong("start"));
                 final long visits = row.getLong("visits");
@@ -224,8 +237,14 @@ class StatsRepository {
     /** One page of a dimension's values. */
     Page<Row> breakdown(final ReadableSite site, final String environment, final StatsRange range,
             final Dimension dimension, final int limit, final long offset) {
+        return breakdown(site, environment, range, dimension, limit, offset, Filters.NONE);
+    }
+
+    /** One page of a dimension's values over the pageviews that match the filters. */
+    Page<Row> breakdown(final ReadableSite site, final String environment, final StatsRange range,
+            final Dimension dimension, final int limit, final long offset, final Filters filters) {
         final StatsQueries.Query query = queries.breakdown(site, environment, range, dimension, limit, offset,
-                rollup.current(dimension.rollup()));
+                filters, rollup.current(dimension.rollup()));
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
                 row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray())), limit);
     }
@@ -233,7 +252,14 @@ class StatsRepository {
     /** One page of the custom events by name. */
     Page<EventRow> events(final ReadableSite site, final String environment, final StatsRange range,
             final int limit, final long offset) {
-        final StatsQueries.Query query = queries.events(site, environment, range, limit, offset, rollup.current());
+        return events(site, environment, range, limit, offset, Filters.NONE);
+    }
+
+    /** One page of the custom events by name, over the events that match the filters. */
+    Page<EventRow> events(final ReadableSite site, final String environment, final StatsRange range,
+            final int limit, final long offset, final Filters filters) {
+        final StatsQueries.Query query = queries.events(site, environment, range, limit, offset, filters,
+                rollup.current());
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new EventRow(row.getString("name"),
                 row.getLong("custom_events"), row.getLong("visitors")), query.parameters().toArray())), limit);
     }
@@ -241,7 +267,13 @@ class StatsRepository {
     /** One page of the pages of the visits that started in the range, from the raw events. */
     Page<PageRow> pages(final ReadableSite site, final String environment, final StatsRange range,
             final PageSort sort, final int limit, final long offset) {
-        final StatsQueries.Query query = queries.pages(site, environment, range, sort, limit, offset);
+        return pages(site, environment, range, sort, limit, offset, Filters.NONE);
+    }
+
+    /** One page of the pages of the visits that started in the range and have an event matching the filters. */
+    Page<PageRow> pages(final ReadableSite site, final String environment, final StatsRange range,
+            final PageSort sort, final int limit, final long offset, final Filters filters) {
+        final StatsQueries.Query query = queries.pages(site, environment, range, sort, limit, offset, filters);
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new PageRow(row.getString("page"),
                 row.getLong("entries"), row.getLong("bounces"), row.getLong("exits"), row.getLong("pageviews"),
                 row.getLong("timed_pageviews"), row.getLong("time_ms")), query.parameters().toArray())), limit);
@@ -313,7 +345,13 @@ class StatsRepository {
 
     /** The session totals of a range, from the table for built days and from the raw events for the others. */
     SessionTotals sessionTotals(final ReadableSite site, final String environment, final StatsRange range) {
-        final StatsQueries.Query query = queries.sessionTotals(site, environment, range,
+        return sessionTotals(site, environment, range, Filters.NONE);
+    }
+
+    /** The session totals of the sessions with an event matching the filters, from the raw events. */
+    SessionTotals sessionTotals(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters) {
+        final StatsQueries.Query query = queries.sessionTotals(site, environment, range, filters,
                 rollup.current(RollupWindow.SESSIONS));
         return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> new SessionTotals(
                 row.getLong("visits"), row.getLong("bounces"), row.getLong("visit_pageviews"), row.getLong("timed_visits"),

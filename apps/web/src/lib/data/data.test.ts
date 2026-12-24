@@ -274,14 +274,35 @@ describe("data functions on the mock source", () => {
     expect(data.breakdowns.campaign.map((row) => row.value)).toEqual([null, "december-launch", "weekly-digest", "brand-search"]);
   });
 
+  it("pass the filters to every stats request, the previous period's included", async () => {
+    // GIVEN: the mock keeps the share of visitors a filter matches in its 30-day breakdown, here DE's 18.7%
+    const all = await getDashboardData(siteId, { range: "7d" }, "Europe/Berlin");
+
+    // WHEN
+    const germany = await getDashboardData(siteId, { range: "7d", filter: ["country:is:DE"] }, "Europe/Berlin");
+
+    // THEN
+    const visitors = (data: typeof all) => data.stats.find((stat) => stat.id === "visitors")!;
+    expect(visitors(germany).value).toBe(Math.round(visitors(all).value! * 0.187));
+    // Filtered against the filtered previous period, the change stays about the same.
+    expect(visitors(germany).change).toBeCloseTo(visitors(all).change!, 0);
+    expect(germany.countries.map((country) => country.code)).toEqual(["DE"]);
+    expect(germany.traffic.reduce((sum, point) => sum + point.visitors, 0)).toBeLessThan(
+      all.traffic.reduce((sum, point) => sum + point.visitors, 0) / 4,
+    );
+  });
+
   it("load Reports → Locations: the top countries, regions and cities, with the countries spelled out", async () => {
     const data = await getLocationData(siteId, { range: "7d" });
 
     expect(data.range).toEqual({ from: "2026-12-25", to: "2026-12-31", timezone: "Europe/Berlin" });
     expect(Object.keys(data.breakdowns)).toEqual(["country", "region", "city"]);
-    expect(data.breakdowns.country.slice(0, 2).map((row) => row.value)).toEqual(["United States", "Germany"]);
-    expect(data.breakdowns.region[0].value).toBe("California, United States");
-    expect(data.breakdowns.city.map((row) => row.value)).toEqual([
+    expect(data.breakdowns.country.slice(0, 2).map((row) => [row.value, row.label])).toEqual([
+      ["US", "United States"],
+      ["DE", "Germany"],
+    ]);
+    expect(data.breakdowns.region[0]).toMatchObject({ value: "California, US", label: "California, United States" });
+    expect(data.breakdowns.city.map((row) => row.label ?? row.value)).toEqual([
       "Berlin, Berlin, Germany",
       "San Francisco, California, United States",
       "London, England, United Kingdom",

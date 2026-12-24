@@ -47,7 +47,23 @@ final class SessionsSql {
      */
     static StatsQueries.Query sessions(final @Nullable SiteEnvironment site, final LocalDate from,
             final LocalDate through) {
-        final List<Object> parameters = new ArrayList<>();
+        return sessions(site, from, through, Filters.NONE);
+    }
+
+    /**
+     * The sessions that started on the given local dates and have at least one event that matches the filters.
+     *
+     * @param site the site and environment to compute, or {@code null} for every site and environment
+     * @param from the first start date
+     * @param through the last start date
+     * @param filters the filters, which one event of a session must match
+     * @return the query, with its parameters
+     */
+    static StatsQueries.Query sessions(final @Nullable SiteEnvironment site, final LocalDate from,
+            final LocalDate through, final Filters filters) {
+        Objects.requireNonNull(filters, "filters must not be null");
+        // The matched column comes before the events' condition in the SQL text, so do its parameters.
+        final List<Object> parameters = new ArrayList<>(filters.parameters());
         final String filter = filter(site, from, through, parameters);
         final String sql = "SELECT " + COLUMNS + " FROM (SELECT"
                 + " argMin(local_date, " + FIRST + ") AS start_date, site_id, environment, visitor_id,"
@@ -60,9 +76,14 @@ final class SessionsSql {
                 + first("utm_medium") + first("utm_campaign") + first("utm_term") + first("utm_content")
                 + first("country_code") + first("browser") + first("os")
                 + " argMin(device_type, " + FIRST + ") AS device_type"
-                + " FROM (" + sessionEvents(filter) + ")"
+                + (filters.isEmpty() ? "" : ", sum(matches) AS matched")
+                // The condition is computed per event first: inside the aggregation its column names would be
+                // those of the aggregates above.
+                + " FROM (" + (filters.isEmpty() ? sessionEvents(filter)
+                        : "SELECT *, toUInt8(" + filters.condition() + ") AS matches FROM (" + sessionEvents(filter)
+                                + ")") + ")"
                 + " GROUP BY site_id, environment, visitor_id, session)"
-                + " WHERE start_date BETWEEN ? AND ?";
+                + " WHERE start_date BETWEEN ? AND ?" + (filters.isEmpty() ? "" : " AND matched > 0");
         return new StatsQueries.Query(sql, parameters);
     }
 
@@ -75,11 +96,14 @@ final class SessionsSql {
      * @param site the site and environment
      * @param from the first start date
      * @param through the last start date
+     * @param filters the filters; with any, only the pageviews of sessions with an event that matches them
      * @return the query, with its parameters
      */
-    static StatsQueries.Query pageviews(final SiteEnvironment site, final LocalDate from, final LocalDate through) {
+    static StatsQueries.Query pageviews(final SiteEnvironment site, final LocalDate from, final LocalDate through,
+            final Filters filters) {
         Objects.requireNonNull(site, "site must not be null");
-        final List<Object> parameters = new ArrayList<>();
+        Objects.requireNonNull(filters, "filters must not be null");
+        final List<Object> parameters = new ArrayList<>(filters.parameters());
         final String filter = filter(site, from, through, parameters);
         final String sql = "SELECT start_date, pathname AS page, toUInt8(position = 1) AS entry,"
                 + " toUInt8(position = visit_pageviews) AS exit, toUInt8(position = 1 AND visit_events = 1) AS bounce,"
@@ -89,9 +113,10 @@ final class SessionsSql {
                 + " leadInFrame(toNullable(timestamp)) OVER visit AS next_at"
                 + " FROM (SELECT site_id, environment, visitor_id, session, event_id, name, pathname, timestamp,"
                 + " argMin(local_date, " + FIRST + ") OVER whole AS start_date, count() OVER whole AS visit_events"
+                + (filters.isEmpty() ? "" : ", countIf(" + filters.condition() + ") OVER whole AS matched")
                 + " FROM (" + sessionEvents(filter) + ")"
                 + " WINDOW whole AS (PARTITION BY site_id, environment, visitor_id, session))"
-                + " WHERE name = 'pageview'"
+                + " WHERE name = 'pageview'" + (filters.isEmpty() ? "" : " AND matched > 0")
                 + " WINDOW visit AS (PARTITION BY site_id, environment, visitor_id, session ORDER BY timestamp, event_id"
                 + " ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))"
                 + " WHERE start_date BETWEEN ? AND ?";
@@ -134,7 +159,7 @@ final class SessionsSql {
                 + " CURRENT ROW), timestamp) > " + GAP_MINUTES * 60_000 + ", 1, 0) AS new_session"
                 + " FROM (SELECT site_id, environment, local_date, timestamp, event_id, name, visitor_id, hostname,"
                 + " pathname, referrer_host, referrer_path, channel, utm_source, utm_medium, utm_campaign, utm_term,"
-                + " utm_content, country_code, browser, os, device_type FROM events WHERE " + filter
+                + " utm_content, country_code, region, city, browser, os, device_type FROM events WHERE " + filter
                 + " ORDER BY site_id, environment, event_id, received_at LIMIT 1 BY site_id, environment, event_id))";
     }
 

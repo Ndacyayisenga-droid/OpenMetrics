@@ -383,4 +383,63 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                     0)).as("%s from %s", site.name(), name).isEqualTo(new StatsRepository.Page<>(rows, false)));
         }
     }
+
+    @Test
+    void shouldCountOnlyTheEventsThatMatchTheFilters() {
+        for (final GoldenSite site : sites) {
+            for (final JsonNode filtered : expected(site).get("filtered")) {
+                final List<String> texts = new ArrayList<>();
+                filtered.get("filters").forEach(text -> texts.add(text.asString()));
+                final Filters filters = Filters.parse(texts);
+                final JsonNode totals = filtered.get("aggregate");
+                final List<StatsRepository.Row> pages = new ArrayList<>();
+                for (final JsonNode row : filtered.get("page")) {
+                    pages.add(new StatsRepository.Row(row.get("value").asString(), row.get("visitors").asLong(),
+                            row.get("pageviews").asLong()));
+                }
+                final List<StatsRepository.EventRow> events = new ArrayList<>();
+                for (final JsonNode row : filtered.get("events")) {
+                    events.add(new StatsRepository.EventRow(row.get("name").asString(),
+                            row.get("custom_events").asLong(), row.get("visitors").asLong()));
+                }
+                // The rollup source has days 1 to 3 built, which a filtered query must not read.
+                sources.forEach((name, source) -> {
+                    final String description = site.name() + " with " + texts + " from " + name;
+                    final Map<Metric, @Nullable Number> values = source.aggregate(site.site(), ENVIRONMENT,
+                            range(site), EnumSet.of(Metric.VISITORS, Metric.PAGEVIEWS, Metric.CUSTOM_EVENTS), filters);
+                    assertThat(values).as(description).containsExactlyInAnyOrderEntriesOf(Map.of(
+                            Metric.VISITORS, totals.get("visitors").asLong(),
+                            Metric.PAGEVIEWS, totals.get("pageviews").asLong(),
+                            Metric.CUSTOM_EVENTS, totals.get("custom_events").asLong()));
+                    assertThat(source.timeseries(site.site(), ENVIRONMENT, range(site), Interval.DAY,
+                            EnumSet.of(Metric.PAGEVIEWS), filters).stream()
+                            .mapToLong(point -> point.values().get(Metric.PAGEVIEWS).longValue()).sum())
+                            .as("daily pageviews of %s", description).isEqualTo(totals.get("pageviews").asLong());
+                    assertThat(source.breakdown(site.site(), ENVIRONMENT, range(site), Dimension.PAGE, 100, 0,
+                            filters)).as("pages of %s", description)
+                            .isEqualTo(new StatsRepository.Page<>(pages, false));
+                    assertThat(source.events(site.site(), ENVIRONMENT, range(site), 100, 0, filters))
+                            .as("events of %s", description).isEqualTo(new StatsRepository.Page<>(events, false));
+                });
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Dimension.class)
+    void shouldGiveThePageviewsOfABreakdownRowWithItsFilter(final Dimension dimension) {
+        for (final GoldenSite site : sites) {
+            for (final JsonNode row : expected(site).get("breakdowns").get(dimension.apiName())) {
+                if (row.get("value").isNull()) {
+                    continue;
+                }
+                final Filters filters = new Filters(List.of(new Filters.Filter(dimension, Filters.Operator.IS,
+                        row.get("value").asString())));
+                sources.forEach((name, source) -> assertThat(source.aggregate(site.site(), ENVIRONMENT, range(site),
+                        EnumSet.of(Metric.PAGEVIEWS), filters).get(Metric.PAGEVIEWS))
+                        .as("%s with %s from %s", site.name(), filters, name)
+                        .isEqualTo(row.get("pageviews").asLong()));
+            }
+        }
+    }
 }

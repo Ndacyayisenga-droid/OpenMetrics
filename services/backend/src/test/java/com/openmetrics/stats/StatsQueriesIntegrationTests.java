@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -171,6 +172,60 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
                     'unvalidated', 'test')
                 """, located.siteId().toString(), second.toString(), at, at, UUID.randomUUID().toString(),
                 visitor, country, region, city);
+    }
+
+    @Test
+    void shouldCountOnlyTheEventsThatMatchEachOperator() {
+        // Visitor 1 (DE): /pricing and / on the first date, / on the second; visitor 2 (no country): /pricing and a
+        // signup on / on the second date.
+        assertThat(filtered("country:is:DE")).containsExactly(3L, 2L, 0L);
+        // An event without a country is not DE.
+        assertThat(filtered("country:is_not:DE")).containsExactly(1L, 1L, 1L);
+        assertThat(filtered("page:contains:PRIC")).containsExactly(2L, 2L, 0L);
+        assertThat(filtered("page:does_not_contain:pric")).containsExactly(2L, 3L, 1L);
+        assertThat(filtered("country:is:DE", "page:is:/")).containsExactly(2L, 2L, 0L);
+        assertThat(filtered("source:is:newsletter")).containsExactly(1L, 1L, 0L);
+    }
+
+    @Test
+    void shouldMatchNothingWithValuesThatWouldChangeTheQuery() {
+        for (final String value : List.of("DE' OR '1'='1", "DE') OR (1=1", "%", "_", "DE\\' OR 1=1 --")) {
+            assertThat(filtered("country:is:" + value)).as(value).containsExactly(0L, 0L, 0L);
+            assertThat(filtered("page:contains:" + value)).as(value).containsExactly(0L, 0L, 0L);
+        }
+        assertThat(filtered("country:is_not:DE' OR '1'='1")).as("is not").containsExactly(4L, 3L, 1L);
+    }
+
+    @Test
+    void shouldCountTheVisitsWithAMatchingEventWhole() {
+        // GIVEN: visitor 1's three visits of one pageview each; visitor 2's pageview, then a signup 4 hours later
+        final StatsRepository.SessionTotals all = stats.sessionTotals(site, "production", range);
+
+        // WHEN
+        final StatsRepository.SessionTotals german = stats.sessionTotals(site, "production", range,
+                Filters.parse(List.of("country:is:DE")));
+        final StatsRepository.SessionTotals pricing = stats.sessionTotals(site, "production", range,
+                Filters.parse(List.of("page:is:/pricing")));
+
+        // THEN
+        assertThat(all.visits()).isEqualTo(5);
+        assertThat(german).isEqualTo(new StatsRepository.SessionTotals(3, 3, 3, 0, 0));
+        assertThat(pricing).isEqualTo(new StatsRepository.SessionTotals(2, 2, 2, 0, 0));
+        assertThat(stats.pages(site, "production", range, PageSort.ENTRIES, 10, 0,
+                Filters.parse(List.of("country:is:DE"))).rows())
+                .extracting(StatsRepository.PageRow::page, StatsRepository.PageRow::entries)
+                .containsExactly(tuple("/", 2L), tuple("/pricing", 1L));
+        assertThat(stats.timeseries(site, "production", range, Interval.DAY, EnumSet.of(Metric.VISITS),
+                Filters.parse(List.of("page:is:/pricing"))))
+                .extracting(point -> point.values().get(Metric.VISITS)).containsExactly(1L, 1L);
+    }
+
+    /** Pageviews, visitors and custom events with the filters. */
+    private List<Number> filtered(final String... filters) {
+        final Map<Metric, @Nullable Number> totals = stats.aggregate(site, "production", range,
+                EnumSet.of(Metric.PAGEVIEWS, Metric.VISITORS, Metric.CUSTOM_EVENTS), Filters.parse(List.of(filters)));
+        return Arrays.asList(totals.get(Metric.PAGEVIEWS), totals.get(Metric.VISITORS),
+                totals.get(Metric.CUSTOM_EVENTS));
     }
 
     @Test

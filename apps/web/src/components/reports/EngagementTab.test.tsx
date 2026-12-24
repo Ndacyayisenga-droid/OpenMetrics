@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { EngagementTab } from "@/components/reports/EngagementTab";
@@ -22,7 +23,7 @@ const cells = (name: string) =>
 describe("EngagementTab", () => {
   it("shows visit duration, bounce rate and views per visit, a rising bounce rate in red", () => {
     // GIVEN
-    render(<EngagementTab data={data} />);
+    render(<EngagementTab data={data} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getByText("2m 34s")).toBeInTheDocument();
@@ -35,7 +36,7 @@ describe("EngagementTab", () => {
 
   it("lists entry pages, then exit pages and time on page on their tabs", async () => {
     // GIVEN
-    render(<EngagementTab data={data} />);
+    render(<EngagementTab data={data} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Page", "Entries", "Bounce rate"]);
@@ -59,7 +60,7 @@ describe("EngagementTab", () => {
 
   it("shows dashes and no data without any", () => {
     // GIVEN
-    render(<EngagementTab data={emptyEngagement} />);
+    render(<EngagementTab data={emptyEngagement} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getAllByText("–")).toHaveLength(3);

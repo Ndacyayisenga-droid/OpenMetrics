@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
@@ -29,7 +30,7 @@ const data: AcquisitionData = {
 describe("AcquisitionTab", () => {
   it("shows visitors by channel with the glossary's channel names", () => {
     // GIVEN
-    render(<AcquisitionTab data={data} />);
+    render(<AcquisitionTab data={data} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     const channels = screen.getAllByRole("list")[0];
@@ -42,7 +43,7 @@ describe("AcquisitionTab", () => {
 
   it("lists sources with direct for none, then each UTM parameter on its own tab", async () => {
     // GIVEN
-    render(<AcquisitionTab data={data} />);
+    render(<AcquisitionTab data={data} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getByRole("rowheader", { name: "google.com" })).toBeInTheDocument();
@@ -69,7 +70,7 @@ describe("AcquisitionTab", () => {
 
   it("says there is no data yet without any", () => {
     // GIVEN
-    render(<AcquisitionTab data={emptyAcquisition} />);
+    render(<AcquisitionTab data={emptyAcquisition} />, { wrapper: NuqsTestingAdapter });
 
     // THEN
     expect(screen.getAllByText("No data for this period")).toHaveLength(2);

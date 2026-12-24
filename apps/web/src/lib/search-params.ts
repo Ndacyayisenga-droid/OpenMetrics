@@ -1,4 +1,4 @@
-import { createLoader, createParser, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import { createLoader, createParser, parseAsNativeArrayOf, parseAsString, parseAsStringLiteral } from "nuqs/server";
 
 // URL state shared by server and client components (docs/ARCHITECTURE.md, section 5.7).
 
@@ -52,10 +52,23 @@ export const rangeParsers = {
 /** Reads `?range=`, `?from=` and `?to=` from a page's `searchParams`. */
 export const loadRangeParams = createLoader(rangeParsers);
 
-/** The range of a stats request: a preset, or a custom range with both dates. */
-export type RangeQuery =
+/**
+ * `?filter=<dimension:operator:value>`, repeated for each filter (src/lib/filters.ts). Changing them reloads the
+ * page's server data.
+ */
+export const filterParser = parseAsNativeArrayOf(parseAsString).withOptions({ shallow: false });
+
+/** Reads the `?filter=` parameters from a page's `searchParams`. */
+export const loadFilterParams = createLoader({ filter: filterParser });
+
+/**
+ * The range of a stats request: a preset, or a custom range with both dates; with the filters, if any, as the stats
+ * API's `filter` parameters.
+ */
+export type RangeQuery = (
   | { range: Exclude<RangePreset, "custom"> }
-  | { range: "custom"; from: string; to: string };
+  | { range: "custom"; from: string; to: string }
+) & { filter?: string[] };
 
 /**
  * The stats request for the URL's range. A custom range without both dates, or with `from` after `to`, falls back to

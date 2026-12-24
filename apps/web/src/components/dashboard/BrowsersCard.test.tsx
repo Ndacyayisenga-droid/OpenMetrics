@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BrowsersCard } from "@/components/dashboard/BrowsersCard";
@@ -14,6 +15,7 @@ describe("BrowsersCard", () => {
         ]}
         os={[{ value: "Linux", share: 100 }]}
       />,
+      { wrapper: NuqsTestingAdapter },
     );
 
     // THEN

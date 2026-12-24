@@ -285,6 +285,32 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldCountOnlyTheEventsThatMatchTheFilters() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode totals = ok("aggregate", custom(first, second) + "&filter=country:is:DE").get("results");
+        final JsonNode rows = ok("breakdown", custom(first, second) + "&dimension=country&filter=page:contains:pric"
+                + "&filter=source:is_not:newsletter").get("rows");
+
+        // THEN
+        assertThat(List.of("pageviews", "visitors", "custom_events", "visits").stream()
+                .map(metric -> totals.get(metric).get("value").asLong()).toList()).containsExactly(3L, 2L, 0L, 3L);
+        assertThat(rows).as("only visitor 1's /pricing from google.com").hasSize(1);
+        assertThat(row(rows.get(0), "value", "visitors", "pageviews")).isEqualTo("DE 1 1");
+    }
+
+    @Test
+    void shouldRefuseMoreThanFiveFilters() throws IOException, InterruptedException {
+        // WHEN
+        final HttpResponse<String> response = stats("aggregate", "filter=country:is:DE"
+                + "&filter=country:is:DE".repeat(Filters.MAX));
+
+        // THEN
+        assertThat(response.statusCode()).as("status code of %s", response.body()).isEqualTo(422);
+        ValidationFailedAssertions.assertValidationFailed(response.body());
+        assertThat(json(response).get("errors").get(0).get("pointer").asString()).startsWith("#/query/filter");
+    }
+
+    @Test
     void shouldReturnNullForAnUnknownValue() throws IOException, InterruptedException {
         // WHEN
         final JsonNode rows = ok("breakdown", custom(first, second) + "&dimension=country").get("rows");
@@ -412,6 +438,11 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             events     | range=custom&from=2026-01-01          | #/query/to       | required
             pages      | sort=visitors                         | #/query/sort     | invalid_format
             pages      | limit=101                             | #/query/limit    | out_of_range
+            aggregate  | filter=country:equals:DE              | #/query/filter/0 | invalid_format
+            timeseries | filter=page:is:/&filter=pathname:is:/ | #/query/filter/1 | invalid_format
+            breakdown  | dimension=page&filter=country:is:     | #/query/filter/0 | invalid_format
+            events     | filter=country:is                     | #/query/filter/0 | invalid_format
+            pages      | filter=country:LIKE:DE                | #/query/filter/0 | invalid_format
             """)
     void shouldRejectAnInvalidQuery(final String operation, final String query, final String pointer,
             final String code) throws IOException, InterruptedException {
