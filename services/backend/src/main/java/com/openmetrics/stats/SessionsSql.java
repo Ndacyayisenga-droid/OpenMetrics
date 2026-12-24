@@ -1,0 +1,106 @@
+package com.openmetrics.stats;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The SQL that computes sessions from raw events (docs/ARCHITECTURE.md section 6.3), shared by the job that builds
+ * {@code sessions} ({@link SessionRollup}) and the queries for days it has not built ({@link StatsQueries}), so both
+ * give the same sessions for a day.
+ *
+ * <p>A session is a sequence of events of one {@code visitor_id} with no gap over {@value #GAP_MINUTES} minutes; it
+ * belongs to the local date of its first event. Duplicates of an {@code event_id} count once (the first received
+ * copy) and bots are left out. Events of the day before and the day after the dates are read too: a session that
+ * started the day before keeps its {@code visitor_id} after midnight (the midnight carry-over) and must not be
+ * counted again as one that starts at midnight, and a session of the last date may go on after its midnight.
+ *
+ * <p>The columns are those of the table {@code sessions}, in its order, with the start date named
+ * {@code start_date}. Ties between events with the same timestamp are broken by {@code event_id}, so the result does
+ * not depend on the order in which ClickHouse reads the rows.
+ */
+final class SessionsSql {
+
+    /** The longest gap between two events of a session. */
+    static final int GAP_MINUTES = 30;
+
+    /** The columns of {@code sessions}, in order, as this SQL names them. */
+    static final String COLUMNS = "start_date, site_id, environment, visitor_id, started_at, ended_at, events,"
+            + " pageviews, hostname, entry_page, exit_page, referrer_host, referrer_path, channel, utm_source,"
+            + " utm_medium, utm_campaign, utm_term, utm_content, country_code, browser, os, device_type";
+
+    private static final String FIRST = "(timestamp, event_id)";
+
+    private SessionsSql() {
+    }
+
+    /**
+     * The sessions that started on the given local dates.
+     *
+     * @param site the site and environment to compute, or {@code null} for every site and environment
+     * @param from the first start date
+     * @param through the last start date
+     * @return the query, with its parameters
+     */
+    static StatsQueries.Query sessions(final @Nullable SiteEnvironment site, final LocalDate from,
+            final LocalDate through) {
+        Objects.requireNonNull(from, "from must not be null");
+        Objects.requireNonNull(through, "through must not be null");
+        final List<Object> parameters = new ArrayList<>();
+        final StringBuilder filter = new StringBuilder();
+        if (site != null) {
+            filter.append("site_id = ? AND environment = ? AND ");
+            parameters.add(site.siteId().toString());
+            parameters.add(site.environment());
+        }
+        filter.append("local_date BETWEEN ? AND ? AND NOT is_bot");
+        parameters.add(from.minusDays(1).toString());
+        parameters.add(through.plusDays(1).toString());
+        parameters.add(from.toString());
+        parameters.add(through.toString());
+        final String sql = "SELECT " + COLUMNS + " FROM (SELECT"
+                + " argMin(local_date, " + FIRST + ") AS start_date, site_id, environment, visitor_id,"
+                + " min(timestamp) AS started_at, max(timestamp) AS ended_at,"
+                + " toUInt32(count()) AS events, toUInt32(countIf(name = 'pageview')) AS pageviews,"
+                + " argMin(hostname, " + FIRST + ") AS hostname,"
+                + " argMinIf(pathname, " + FIRST + ", name = 'pageview') AS entry_page,"
+                + " argMaxIf(pathname, " + FIRST + ", name = 'pageview') AS exit_page,"
+                + first("referrer_host") + first("referrer_path") + first("channel") + first("utm_source")
+                + first("utm_medium") + first("utm_campaign") + first("utm_term") + first("utm_content")
+                + first("country_code") + first("browser") + first("os")
+                + " argMin(device_type, " + FIRST + ") AS device_type"
+                + " FROM (SELECT *, sum(new_session) OVER (PARTITION BY site_id, environment, visitor_id"
+                + " ORDER BY timestamp, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session"
+                + " FROM (SELECT *, if(dateDiff('millisecond', lagInFrame(timestamp) OVER (PARTITION BY site_id,"
+                + " environment, visitor_id ORDER BY timestamp, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND"
+                + " CURRENT ROW), timestamp) > " + GAP_MINUTES * 60_000 + ", 1, 0) AS new_session"
+                + " FROM (SELECT site_id, environment, local_date, timestamp, event_id, name, visitor_id, hostname,"
+                + " pathname, referrer_host, referrer_path, channel, utm_source, utm_medium, utm_campaign, utm_term,"
+                + " utm_content, country_code, browser, os, device_type FROM events WHERE " + filter
+                + " ORDER BY site_id, environment, event_id, received_at LIMIT 1 BY site_id, environment, event_id)))"
+                + " GROUP BY site_id, environment, visitor_id, session)"
+                + " WHERE start_date BETWEEN ? AND ?";
+        return new StatsQueries.Query(sql, parameters);
+    }
+
+    private static String first(final String column) {
+        return " argMin(" + column + ", " + FIRST + ") AS " + column + ",";
+    }
+
+    /**
+     * One site's environment.
+     *
+     * @param siteId the site
+     * @param environment the environment's name
+     */
+    record SiteEnvironment(UUID siteId, String environment) {
+
+        SiteEnvironment {
+            Objects.requireNonNull(siteId, "siteId must not be null");
+            Objects.requireNonNull(environment, "environment must not be null");
+        }
+    }
+}

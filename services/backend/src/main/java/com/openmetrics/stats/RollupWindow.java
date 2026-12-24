@@ -12,13 +12,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * The local dates {@code events_daily} holds, from the PostgreSQL table {@code rollup_progress}: stats queries read
- * these days from the rollup and every other day from the raw events.
+ * The local dates a rollup holds ({@code events_daily}, or the start dates of {@code sessions}), from the PostgreSQL
+ * table {@code rollup_progress}: stats queries read these days from the rollup and every other day from the raw
+ * events. The methods without a rollup name are those of {@code events_daily}.
  */
 @Component
 class RollupWindow {
 
     static final String EVENTS_DAILY = "events_daily";
+
+    static final String SESSIONS = "sessions";
 
     /**
      * The first and the last built local date; every date between them is built.
@@ -41,7 +44,7 @@ class RollupWindow {
     RollupWindow(final JdbcTemplate jdbc) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.cached = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1))
-                .build(rollup -> Optional.ofNullable(read()));
+                .build(rollup -> Optional.ofNullable(read(rollup)));
     }
 
     /**
@@ -51,15 +54,30 @@ class RollupWindow {
      * @return the days, or {@code null} if none is built
      */
     @Nullable Days current() {
-        return cached.get(EVENTS_DAILY).orElse(null);
+        return current(EVENTS_DAILY);
+    }
+
+    /**
+     * The built days of a rollup, as known at most a minute ago (see {@link #current()}).
+     *
+     * @param rollup the rollup's name
+     * @return the days, or {@code null} if none is built
+     */
+    @Nullable Days current(final String rollup) {
+        return cached.get(rollup).orElse(null);
     }
 
     /** The built days, as stored now; {@code null} if none is built. */
     @Nullable Days read() {
+        return read(EVENTS_DAILY);
+    }
+
+    /** The built days of a rollup, as stored now; {@code null} if none is built. */
+    @Nullable Days read(final String rollup) {
         final List<Days> days = jdbc.query(
                 "SELECT built_from, built_through FROM rollup_progress WHERE rollup = ?",
                 (row, number) -> new Days(row.getObject(1, LocalDate.class), row.getObject(2, LocalDate.class)),
-                EVENTS_DAILY);
+                rollup);
         return days.isEmpty() ? null : days.getFirst();
     }
 
@@ -70,10 +88,20 @@ class RollupWindow {
      * @param day the built day
      */
     void built(final LocalDate day) {
+        built(EVENTS_DAILY, day);
+    }
+
+    /**
+     * Records that a day of a rollup is built, under the rules of {@link #built(LocalDate)}.
+     *
+     * @param rollup the rollup's name
+     * @param day the built day
+     */
+    void built(final String rollup, final LocalDate day) {
         jdbc.update("""
                 INSERT INTO rollup_progress (rollup, built_from, built_through) VALUES (?, ?, ?)
                 ON CONFLICT (rollup) DO UPDATE SET built_from = LEAST(rollup_progress.built_from, EXCLUDED.built_from),
                     built_through = GREATEST(rollup_progress.built_through, EXCLUDED.built_through), updated_at = now()
-                """, EVENTS_DAILY, day, day);
+                """, rollup, day, day);
     }
 }

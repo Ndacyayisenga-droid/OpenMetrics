@@ -137,6 +137,59 @@ final class StatsQueries {
                 + (start == null ? "" : " GROUP BY start ORDER BY start") + " " + settings, parameters);
     }
 
+    /**
+     * The sessions that started in a range (docs/ARCHITECTURE.md section 6.3): the built start dates from the table
+     * {@code sessions}, the others, such as today, computed from the raw events ({@link SessionsSql}). Its columns
+     * are those of {@link SessionsSql#COLUMNS}; it has no {@code SETTINGS}, so it can be the source of another query.
+     *
+     * @param rollup the start dates built into {@code sessions}, or {@code null} for none
+     */
+    static Query sessionSource(final ReadableSite site, final String environment, final StatsRange range,
+            final RollupWindow.@Nullable Days rollup) {
+        Objects.requireNonNull(site, "site must not be null");
+        Objects.requireNonNull(environment, "environment must not be null");
+        final SessionsSql.SiteEnvironment siteEnvironment = new SessionsSql.SiteEnvironment(site.siteId(),
+                environment);
+        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        if (days == null) {
+            return SessionsSql.sessions(siteEnvironment, range.from(), range.to());
+        }
+        final List<String> parts = new ArrayList<>();
+        final List<Object> parameters = new ArrayList<>();
+        parts.add("SELECT local_date AS start_date" + SessionsSql.COLUMNS.substring("start_date".length())
+                + " FROM sessions WHERE site_id = ? AND environment = ? AND local_date BETWEEN ? AND ?");
+        parameters.addAll(List.of(site.siteId().toString(), environment, days.from().toString(),
+                days.through().toString()));
+        // The built days are one unbroken range, so at most one part before and one after them is not built.
+        if (range.from().isBefore(days.from())) {
+            final Query before = SessionsSql.sessions(siteEnvironment, range.from(), days.from().minusDays(1));
+            parts.add(before.sql());
+            parameters.addAll(before.parameters());
+        }
+        if (range.to().isAfter(days.through())) {
+            final Query after = SessionsSql.sessions(siteEnvironment, days.through().plusDays(1), range.to());
+            parts.add(after.sql());
+            parameters.addAll(after.parameters());
+        }
+        return new Query(String.join(" UNION ALL ", parts), parameters);
+    }
+
+    /**
+     * Every session that started in a range ({@link #sessionSource}), by start time, with its start and end also in
+     * epoch milliseconds ({@code started_ms}, {@code ended_ms}): the JDBC driver reads a {@code DateTime64} in the
+     * JVM's timezone.
+     *
+     * @param rollup the start dates built into {@code sessions}, or {@code null} for none
+     */
+    Query sessions(final ReadableSite site, final String environment, final StatsRange range,
+            final RollupWindow.@Nullable Days rollup) {
+        final Query source = sessionSource(site, environment, range, rollup);
+        return new Query("SELECT *, toUnixTimestamp64Milli(started_at) AS started_ms,"
+                + " toUnixTimestamp64Milli(ended_at) AS ended_ms FROM (" + source.sql()
+                + ") ORDER BY started_at, visitor_id " + settings,
+                source.parameters());
+    }
+
     /** The built days within the range, or {@code null} if there are none. */
     private static RollupWindow.@Nullable Days overlap(final StatsRange range,
             final RollupWindow.@Nullable Days rollup) {

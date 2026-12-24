@@ -81,7 +81,7 @@ openmetrics:
     query-timeout: 5s
     max-rows-to-read: 1000000000
     max-memory-usage: 2GB
-    # Time between two runs of the events_daily rollup job (DailyRollup, worker role).
+    # Time between two runs of the events_daily and sessions rollup jobs (DailyRollup, SessionRollup; worker role).
     rollup-interval: 1h
   usage:
     # Time between two runs of the usage metering job (UsageMetering, worker role).

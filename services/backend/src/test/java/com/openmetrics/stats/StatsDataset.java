@@ -101,6 +101,11 @@ final class StatsDataset {
             RollupWindow.@Nullable Days current() {
                 return null;
             }
+
+            @Override
+            RollupWindow.@Nullable Days current(final String rollup) {
+                return null;
+            }
         });
     }
 }
