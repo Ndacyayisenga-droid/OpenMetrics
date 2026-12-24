@@ -1,0 +1,65 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import GuaranteesPage from "@/app/(docs)/docs/guarantees/page";
+import PrivacyPage from "@/app/(docs)/docs/privacy/page";
+
+// docs/ARCHITECTURE.md section 15.4 fixes what the public pages may say: the facts below, and no claim that the
+// data is anonymous, that Open Metrics is GDPR compliant or that consent is never needed.
+
+const textOf = (element: HTMLElement) => element.textContent!.replace(/\s+/g, " ");
+
+describe("Privacy page", () => {
+  it("states what is kept and for how long", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = textOf(container);
+
+    expect(text).toContain("IP addresses and user agents are used in memory and never stored.");
+    expect(text).toContain("deleted after two days");
+    expect(text).toContain("Event data is kept for 24 months, then deleted.");
+    expect(text).toContain("Location is stored at country level only.");
+    expect(screen.getByText(/HMAC-SHA256\(salt\[website, local date\], IP address ‖ user agent\)/)).toBeInTheDocument();
+    expect(screen.getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
+      "IP address",
+      "User agent",
+      "Page address",
+      "Referrer",
+      "Country",
+      "Visitor hash",
+      "Event name, properties, revenue",
+    ]);
+  });
+
+  it("makes no compliance or anonymity claim outside the section that disclaims them", () => {
+    const { container } = render(<PrivacyPage />);
+    const disclaimer = container.querySelector<HTMLElement>("#your-responsibility")!.nextElementSibling as HTMLElement;
+    expect(textOf(disclaimer)).toMatch(/^We do not claim that the data is anonymous, that using Open Metrics is “GDPR compliant”/);
+
+    disclaimer.remove();
+    const rest = textOf(container);
+    for (const claim of [/anonym/i, /\bGDPR\b/, /compliant/i, /no consent/i, /consent[- ]free/i]) {
+      expect(rest).not.toMatch(claim);
+    }
+  });
+});
+
+describe("Guarantees page", () => {
+  it("states the delivery and deletion promises", () => {
+    const { container } = render(<GuaranteesPage />);
+    const text = textOf(container);
+
+    expect(text).toContain("202 Accepted");
+    expect(text).toContain("503 Service Unavailable");
+    expect(text).toContain("15 minutes");
+    expect(text).toContain("up to 3 times, after 1, 2 and 4 seconds");
+    expect(text).toContain("up to 24 hours");
+    expect(text).toContain("deleted from the live databases within 7 days;");
+    expect(text).toContain("gone from backups when they expire, within 30 days.");
+    expect(text).toContain("24 months after the day they belong to");
+  });
+
+  it("makes no compliance or anonymity claim", () => {
+    const { container } = render(<GuaranteesPage />);
+
+    for (const claim of [/anonym/i, /\bGDPR\b/, /compliant/i]) expect(textOf(container)).not.toMatch(claim);
+  });
+});

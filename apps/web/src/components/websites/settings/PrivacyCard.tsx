@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Panel } from "@/components/common/Panel";
 import { t, type MessageKey } from "@/lib/messages";
 
@@ -23,6 +24,9 @@ export function PrivacyCard() {
           </div>
         ))}
       </dl>
+      <Link href="/docs/privacy" className="mt-3 inline-block text-[13px] text-link underline underline-offset-2">
+        {t("siteSettings.privacyDocs")}
+      </Link>
     </Panel>
   );
 }

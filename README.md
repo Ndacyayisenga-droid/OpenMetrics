@@ -202,12 +202,14 @@ apps/web/src/
   app/                 Routes (App Router)
     (app)/             Dashboard pages, with sidebar and top bar; signed-in users only
     (auth)/login/      Sign-in page
+    (docs)/docs/       Public documentation: installation, metric glossary, privacy, guarantees; open without signing in
     api/auth/          Auth.js endpoints (OIDC callback, sign-out, session)
   auth.ts              Auth.js configuration
   proxy.ts             Route protection, token refresh and the Content Security Policy
   components/
     common/            Shared building blocks (panels, charts, providers)
-    layout/            Sidebar and top bar
+    layout/            Sidebar, top bar and skip link
+    docs/              Documentation navigation, prose styles and the glossary content shared with /glossary
     dashboard/, events/, explorer/, goals/, reports/, websites/,
     settings/, developers/, billing/   Page-specific components
     ui/                shadcn/ui components

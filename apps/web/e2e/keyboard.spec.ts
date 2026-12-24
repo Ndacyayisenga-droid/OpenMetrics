@@ -5,7 +5,7 @@ import { t } from "../src/lib/messages";
 // shows where the focus is, and charts have a name and their values in a table for screen readers.
 
 const SEED_SITE = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
-const PAGES = ["/", "/onboarding", "/websites", `/websites/${SEED_SITE}/settings`, "/billing", "/settings"];
+const PAGES = ["/", "/onboarding", "/websites", `/websites/${SEED_SITE}/settings`, "/billing", "/settings", "/docs", "/docs/installation"];
 
 /** Tabs through the page until the focus comes back round; returns the stops without a visible focus indicator. */
 async function stopsWithoutFocusIndicator(page: Page): Promise<{ stops: number; missing: string[] }> {
@@ -59,8 +59,13 @@ test("the sign-in page can be used with the keyboard", async ({ page, baseURL })
   await page.context().addCookies([{ name: "om_fixtures_signed_out", value: "1", url: baseURL! }]);
   await page.goto("/login");
 
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: t("auth.signIn.button") })).toBeFocused();
+  // A Tab pressed while the page is still hydrating can lose the focus, so start again from the page until it lands.
+  const button = page.getByRole("button", { name: t("auth.signIn.button") });
+  await expect(async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused({ timeout: 1_000 });
+  }).toPass();
   const { missing } = await stopsWithoutFocusIndicator(page);
   expect(missing).toEqual([]);
 });

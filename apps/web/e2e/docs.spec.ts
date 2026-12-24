@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { t } from "../src/lib/messages";
+
+// The public documentation (issue #83): readable without an account, and linked from the places in the product
+// where its questions come up. pages.spec.ts checks each page for errors and accessibility.
+
+const SITE = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
+
+test.describe("without signing in", () => {
+  // Fixture sign-in counts everyone as signed in until this cookie is set (src/lib/auth/mode.ts).
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: "om_fixtures_signed_out", value: "1", url: baseURL! }]);
+  });
+
+  test("shows every documentation page instead of the sign-in page", async ({ page }) => {
+    await page.goto("/docs");
+    await expect(page).toHaveURL(/\/docs$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("docs.title"));
+
+    const nav = page.getByRole("navigation", { name: t("docs.nav") });
+    for (const [title, path] of [
+      ["docs.installation.title", "/docs/installation"],
+      ["docs.glossary.title", "/docs/glossary"],
+      ["docs.privacy.title", "/docs/privacy"],
+      ["docs.guarantees.title", "/docs/guarantees"],
+    ] as const) {
+      await nav.getByRole("link", { name: t(title) }).click();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t(title));
+      await expect(nav.getByRole("link", { name: t(title) })).toHaveAttribute("aria-current", "page");
+    }
+  });
+
+  test("shows the installation snippet with a placeholder key", async ({ page }) => {
+    await page.goto("/docs/installation");
+
+    await expect(page.getByRole("main")).toContainText("om_pk_YOUR_KEY");
+  });
+
+  test("still protects the app", async ({ page }) => {
+    await page.goto("/websites");
+
+    await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fwebsites$/);
+  });
+});
+
+test("the sidebar leads to the documentation", async ({ page }) => {
+  await page.goto("/websites");
+  const link = page.getByRole("link", { name: t("nav.documentation") });
+  // Below the lg breakpoint the navigation is behind the menu button, which does nothing until the page has hydrated.
+  const menu = page.getByRole("button", { name: t("nav.openMenu") });
+  if (page.viewportSize()!.width < 1024) {
+    await expect(async () => {
+      if (!(await link.isVisible())) await menu.click();
+      await expect(link).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+  }
+  await link.click();
+
+  await expect(page).toHaveURL(/\/docs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("docs.title"));
+});
+
+test("onboarding links to the installation guide", async ({ page }) => {
+  await page.goto(`/onboarding?site=${SITE}`);
+  await page.getByRole("link", { name: t("onboarding.installGuide") }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("docs.installation.title"));
+});
+
+test("a website's privacy settings link to the privacy page", async ({ page }) => {
+  await page.goto(`/websites/${SITE}/settings`);
+  await page.getByRole("link", { name: t("siteSettings.privacyDocs") }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("docs.privacy.title"));
+});
