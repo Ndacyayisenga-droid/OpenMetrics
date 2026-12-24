@@ -1070,7 +1070,7 @@ In addition to its own criteria, a phase is done when **all** of the following a
 | **Frontend** | Session metrics on the Dashboard; Reports (Overview, Acquisition, Engagement, Conversions); Goals; filter bar with click-to-filter; comparison toggle; funnel builder; annotations; live page; complete glossary. |
 | **Database / infrastructure** | PostgreSQL: `goals`, `funnels`, `funnel_steps`, `annotations`, `saved_segments`, `reporting_currency`. ClickHouse: `sessions`, dimension rollups, `fx_rates` reference rates (a table read with an ASOF JOIN, section 8.5). Prometheus + Grafana in a light form. |
 | **Security / privacy** | Allow-listed filters and operators only, parameterized; query cost limits; region/city precision documented. |
-| **Testing** | Golden datasets for sessions (including midnight, DST and timezone-change cases), goals, funnels and revenue (multi-currency, refunds); performance tests on large synthetic datasets with recorded p95 values. |
+| **Testing** | Golden datasets for sessions (including midnight, DST and timezone-change cases), goals, funnels and revenue (multi-currency, refunds); performance tests on large synthetic datasets with recorded p95 values ([query budgets](../tools/benchmark/README.md#query-budgets)). |
 | **Validation** | Ask early-access website owners whether the reports answer their questions; review which reports are used. |
 | **Dependencies** | Phase 1. |
 | **Definition of done** | Common criteria, plus: all session metrics are covered by golden tests, including the edge cases; performance regressions fail the benchmark job. |

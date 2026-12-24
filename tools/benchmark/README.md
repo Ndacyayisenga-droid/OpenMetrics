@@ -6,6 +6,9 @@
 | [ordering-key.mjs](ordering-key.mjs) | The variants, the data generator and the query workload, as pure functions |
 | [ordering-key.test.mjs](ordering-key.test.mjs) | Unit tests: `node --test tools/benchmark/ordering-key.test.mjs` |
 | [results/](results/) | The recorded runs, as Markdown and JSON |
+| [generate-events.mjs](generate-events.mjs) | Prints the generator's inserts for the `events` table as JSON, for the query budgets |
+| [generate-events.test.mjs](generate-events.test.mjs) | Unit tests: `node --test tools/benchmark/generate-events.test.mjs` |
+| [budgets.json](budgets.json) | The query budgets: the data's scale, the runs, and the p95 budget of each query in milliseconds |
 
 ## Ordering-key benchmark
 
@@ -68,3 +71,28 @@ Each query runs once per variant as a warm-up and then `--runs` times (default 5
 ### Reading the results
 
 Rows read and marks selected depend only on the key and the data, so they are the same on every machine and say how well a key prunes. Durations depend on the machine and are best compared between variants of one run.
+
+## Query budgets
+
+The performance budgets of the main stats queries (issue #105): `QueryBudgetsBenchmark` in the backend loads the
+generator's month of events (the sites above, at scale 0.1: 10 million events for the large site) into ClickHouse in
+Testcontainers, builds `events_daily`, `sessions` and `breakdowns_daily` with the real jobs for every closed day, and
+runs the queries of the Dashboard, the Reports tabs and the Live page through `StatsRepository`, as the API sends
+them. Each query runs once as a warm-up and then `runs` times for the large, the medium and the small site; the
+benchmark records the p50 and p95 durations and fails if a p95 is over its budget in [budgets.json](budgets.json), or
+if a measured query has no budget.
+
+```sh
+pnpm benchmark:budgets                     # the budgets' scale and runs; fails on a regression
+cd services/backend && ./mvnw verify -DskipUnitTests -Dit.test=QueryBudgetsBenchmark -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dbenchmark.scale=0.01 -Dbenchmark.runs=5   # a quick look; another scale or number of runs is only reported
+```
+
+It needs Docker and Node.js. The report is written to `services/backend/target/benchmark/` as Markdown and JSON.
+The workflow [query-budgets.yml](../../.github/workflows/query-budgets.yml) runs it weekly, by hand, and on pull
+requests that change the stats queries, the ClickHouse schema or the benchmark; the report is in the job summary.
+
+The budgets are set from runs on GitHub's standard runners, with room for their variance (see the comment in
+budgets.json). A query that gets slower than its budget fails the job; change a budget only with the reason in the pull
+request, for example a new query that reads more on purpose. Durations on another machine are not comparable with the
+budgets: compare runs on the same machine.

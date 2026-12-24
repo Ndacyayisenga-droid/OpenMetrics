@@ -9,6 +9,7 @@
     "identity:setup": "node deploy/zitadel/setup.mjs",
     "geoip:download": "node tools/geoip-download.mjs",
     "benchmark:ordering-key": "node tools/benchmark/clickhouse-ordering-key.mjs",
+    "benchmark:budgets": "cd services/backend && ./mvnw -q verify -DskipUnitTests -Dit.test=QueryBudgetsBenchmark -Dsurefire.failIfNoSpecifiedTests=false",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",
