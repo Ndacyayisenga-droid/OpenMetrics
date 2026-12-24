@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { t } from "../src/lib/messages";
@@ -9,6 +10,12 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 export async function expectAccessible(page: Page, title: string): Promise<void> {
   // Next.js streams the document title after a navigation; axe's document-title rule must not run before it.
   await expect(page).toHaveTitle(new RegExp(title));
+  // Dialogs fade in; colour contrast measured halfway through is wrong. Endless ones (spinners) are left alone.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(
     violations
@@ -42,8 +49,8 @@ async function verificationCode(email: string): Promise<string> {
  * verification code from Mailpit). New users have no website, so the web app sends them to the onboarding.
  */
 export async function signUp(page: Page): Promise<{ email: string }> {
-  const email = `journey-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
-  const password = `Journey-${Math.random().toString(36).slice(2, 10)}-9!`;
+  const email = `journey-${Date.now()}-${randomBytes(3).toString("hex")}@example.test`;
+  const password = `Journey-${randomBytes(9).toString("base64url")}-9!`;
 
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
