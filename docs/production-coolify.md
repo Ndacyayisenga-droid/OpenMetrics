@@ -5,7 +5,7 @@ Until the project is close to done, production runs on the same server as stagin
 | URL | Service | Notes |
 | --- | --- | --- |
 | https://open-metrics.com | `web` | The dashboard; sign-in through Zitadel |
-| https://api.open-metrics.com | `backend` | Tracking endpoint `/t/v1/events`, `/api/v1/…`, `/actuator/health` |
+| https://api.open-metrics.com | `backend` | Tracking endpoint `/t/v1/events`, `/api/v1/…` (the actuator is on port 9090, Docker network only) |
 | https://auth.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
 
 In Coolify: project *OpenMetrics* → environment *production* → application *openmetrics-production*, on the server `localhost`, next to *openmetrics-staging*.
@@ -72,7 +72,7 @@ Mailpit still runs as Zitadel's first, inactive provider, but has no domain sinc
 ## Checking it
 
 ```sh
-curl -fsS https://api.open-metrics.com/actuator/health                       # {"status":"UP"...}
+curl -s -o /dev/null -w '%{http_code}\n' https://api.open-metrics.com/api/v1/sites # 401: the backend answers
 curl -fsSI https://open-metrics.com/login | head -1                           # HTTP/2 200
 curl -fsS https://auth.open-metrics.com/.well-known/openid-configuration | head -c 100
 ```

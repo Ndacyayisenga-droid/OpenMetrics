@@ -117,11 +117,20 @@ management:
   endpoints:
     web:
       exposure:
-        # Only health by default: staging serves the backend publicly. Production, where /actuator is reachable only
-        # on the Docker network, adds metrics and errortracking (docker-compose.prod-app.yml, docs/operations.md).
+        # Only health by default: staging serves the backend publicly. Production adds prometheus, metrics and
+        # errortracking where /actuator is reachable only on the Docker network: on its own port on Coolify
+        # (MANAGEMENT_SERVER_PORT, docker-compose.coolify-production.yml), not routed by Caddy on the target VM
+        # (docker-compose.prod-app.yml). See docs/operations.md.
         include: health
   endpoint:
     health:
       # /actuator/health/liveness and /actuator/health/readiness for container health checks.
       probes:
         enabled: true
+  metrics:
+    distribution:
+      # Latency buckets for the dashboards' percentiles (deploy/monitoring/grafana): requests, among them the stats
+      # API's queries, and job runs.
+      slo:
+        http.server.requests: 25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s,10s
+        openmetrics.job.duration: 1s,5s,30s,60s,300s,900s,1800s,3600s

@@ -6,7 +6,6 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
@@ -51,8 +50,7 @@ class ErrorReporterTests {
     }
 
     private ErrorReporter reporter(final String dsn) {
-        return new ErrorReporter(new OperationsProperties(dsn, "production", "abc1234", Duration.ofMinutes(5), 100, 0.01,
-                0.1, 0.05, 0.85));
+        return new ErrorReporter(new OperationsProperties(dsn, "production", "abc1234"));
     }
 
     private String dsn() {
@@ -101,19 +99,6 @@ class ErrorReporterTests {
         assertThat(event.has("request")).isFalse();
         assertThat(event.has("server_name")).isFalse();
         assertThat(request.body()).doesNotContain("203.0.113.7", "2001:db8::1", "ada@example.org");
-    }
-
-    @Test
-    void shouldGroupAnAlertByItsName() throws InterruptedException {
-        // WHEN
-        reporter(dsn()).reportAlert("disk_usage", "91.0 % of the disk is in use", Map.of("used", 0.91));
-
-        // THEN
-        final JsonNode event = received.poll(5, TimeUnit.SECONDS).event();
-        assertThat(event.get("level").asString()).isEqualTo("warning");
-        assertThat(event.get("tags").get("alert").asString()).isEqualTo("disk_usage");
-        assertThat(event.get("fingerprint").toString()).isEqualTo("[\"alert\",\"disk_usage\"]");
-        assertThat(event.get("extra").get("used").asDouble()).isEqualTo(0.91);
     }
 
     @Test

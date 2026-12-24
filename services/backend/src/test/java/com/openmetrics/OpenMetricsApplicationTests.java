@@ -49,7 +49,7 @@ class OpenMetricsApplicationTests extends AbstractIntegrationTest {
 
     /** Staging serves the backend publicly; production adds metrics and errortracking (docker-compose.prod-app.yml). */
     @ParameterizedTest
-    @ValueSource(strings = {"/actuator/env", "/actuator/metrics", "/actuator/errortracking"})
+    @ValueSource(strings = {"/actuator/env", "/actuator/metrics", "/actuator/errortracking", "/actuator/prometheus"})
     void shouldExposeOnlyTheHealthEndpoint(final String path) throws IOException, InterruptedException {
         // GIVEN
         final HttpRequest post = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))

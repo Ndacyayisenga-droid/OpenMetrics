@@ -1,0 +1,183 @@
+# Unit tests of alerts.yml: docker run --rm -v "$PWD/deploy/monitoring:/m" --entrypoint promtool prom/prometheus:<tag> \
+#   test rules /m/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 30s
+
+tests:
+  # 2 of 100 tracking requests a minute answered 503: 2 %.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{uri="/t/v1/events", status="202"}'
+        values: '0+98x10'
+      - series: 'http_server_requests_seconds_count{uri="/t/v1/events", status="503"}'
+        values: '0+2x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: tracking_unavailable
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: More than 1 % of tracking requests were answered 503 in the last 5 minutes
+              description: '2% of tracking requests failed: check the health of PostgreSQL and ClickHouse and the backend log for the cause.'
+
+  # 1 % exactly does not fire, nor 50 % of too few requests.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{uri="/t/v1/events", status="202"}'
+        values: '0+99x10'
+      - series: 'http_server_requests_seconds_count{uri="/t/v1/events", status="503"}'
+        values: '0+1x10'
+      - series: 'http_server_requests_seconds_count{uri="/api/v1/sites", status="503"}'
+        values: '0+50x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: tracking_unavailable
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{uri="/t/v1/events", status="202"}'
+        values: '0+9x10'
+      - series: 'http_server_requests_seconds_count{uri="/t/v1/events", status="503"}'
+        values: '0+9x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: tracking_unavailable
+        exp_alerts: []
+
+  # Events: 15 % rejected, 6 % retried of 100 a minute.
+  - interval: 1m
+    input_series:
+      - series: 'openmetrics_ingest_events_total{outcome="stored"}'
+        values: '0+79x10'
+      - series: 'openmetrics_ingest_events_total{outcome="rejected"}'
+        values: '0+15x10'
+      - series: 'openmetrics_ingest_events_total{outcome="retried"}'
+        values: '0+6x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: events_rejected
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: More than 10 % of received events were rejected in the last 5 minutes
+              description: '15% of events were rejected: the backend log says why (a broken tracker release, a malformed body, a site over its quota).'
+      - eval_time: 6m
+        alertname: events_duplicated
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: More than 5 % of received events were retries of stored ones in the last 5 minutes
+              description: '6% were retries: responses are probably not reaching trackers (timeouts at the proxy or the network).'
+
+  # 10 % rejected and 5 % retried exactly do not fire; nor 50 % of 10 events a minute.
+  - interval: 1m
+    input_series:
+      - series: 'openmetrics_ingest_events_total{outcome="stored"}'
+        values: '0+85x10'
+      - series: 'openmetrics_ingest_events_total{outcome="rejected"}'
+        values: '0+10x10'
+      - series: 'openmetrics_ingest_events_total{outcome="retried"}'
+        values: '0+5x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: events_rejected
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: events_duplicated
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'openmetrics_ingest_events_total{outcome="stored"}'
+        values: '0+5x10'
+      - series: 'openmetrics_ingest_events_total{outcome="rejected"}'
+        values: '0+5x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: events_rejected
+        exp_alerts: []
+
+  # A deviation fires for an hour, also after the backend restarted.
+  - interval: 5m
+    input_series:
+      - series: 'openmetrics_usage_reconciliation_deviations_total'
+        values: '0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'openmetrics_usage_reconciliation_deviations_total{instance="restarted"}'
+        values: '_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 0 0'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ledger_deviation
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ledger_deviation
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The usage reconciliation found a day where the ledger and ClickHouse disagree
+              description: See the usage module's log for the site and day (ARCHITECTURE.md section 10).
+      - eval_time: 90m
+        alertname: ledger_deviation
+        exp_alerts: []
+
+  # The disk: 90 % for 10 minutes fires, 85 % does not.
+  - interval: 1m
+    input_series:
+      - series: 'disk_free_bytes{path="/app/."}'
+        values: '10x20'
+      - series: 'disk_total_bytes{path="/app/."}'
+        values: '100x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: disk_usage
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: disk_usage
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The server's disk is more than 85 % full
+              description: '90% in use: remove old images, check the ClickHouse backups volume, or grow the disk.'
+  - interval: 1m
+    input_series:
+      - series: 'disk_free_bytes{path="/app/."}'
+        values: '15x20'
+      - series: 'disk_total_bytes{path="/app/."}'
+        values: '100x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: disk_usage
+        exp_alerts: []
+
+  # The backend unreachable for 5 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="backend", instance="backend:9090"}'
+        values: '1 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: backend_down
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: backend_down
+        exp_alerts:
+          - exp_labels: { severity: page, job: backend, instance: "backend:9090" }
+            exp_annotations:
+              summary: Prometheus has not reached the backend for 5 minutes
+              description: Check docker ps for a restarting or stopped backend and its log.
+
+  # A failed job run, named by its task; successes do not fire.
+  - interval: 5m
+    input_series:
+      - series: 'openmetrics_job_duration_seconds_count{task="sessions-rollup", outcome="failure"}'
+        values: '0 0 1 1'
+      - series: 'openmetrics_job_duration_seconds_count{task="events-daily-rollup", outcome="success"}'
+        values: '0 1 2 3'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: job_failed
+        exp_alerts:
+          - exp_labels: { severity: page, task: sessions-rollup }
+            exp_annotations:
+              summary: The job sessions-rollup failed in the last hour
+              description: The backend log has the error, on the line "Job <name> run <id> failed".

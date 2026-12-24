@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -111,26 +110,6 @@ class ErrorReporter implements AutoCloseable {
         if (requestId != null) {
             tags(event).put("request_id", requestId);
         }
-        send(event);
-    }
-
-    /**
-     * Reports an alert: a warning grouped by its name, so the error tracker notifies once per alert and counts the
-     * repeats.
-     *
-     * @param name the alert, for example {@code tracking_unavailable}
-     * @param message what is wrong, with the measured value and the threshold
-     * @param data the measured values
-     */
-    void reportAlert(final String name, final String message, final Map<String, Object> data) {
-        Objects.requireNonNull(name, "name must not be null");
-        Objects.requireNonNull(message, "message must not be null");
-        Objects.requireNonNull(data, "data must not be null");
-        final ObjectNode event = event("warning", OperationalAlerts.class.getName(), message);
-        tags(event).put("alert", name);
-        event.putArray("fingerprint").add("alert").add(name);
-        final ObjectNode extra = event.putObject("extra");
-        data.forEach((key, value) -> extra.putPOJO(key, value));
         send(event);
     }
 

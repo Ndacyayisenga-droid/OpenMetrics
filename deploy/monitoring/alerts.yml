@@ -1,0 +1,72 @@
+# The operational alerts (docs/operations.md, "Alerts"), evaluated by Prometheus on the backend's metrics and sent by
+# Alertmanager. The rate alerts look at the last 5 minutes and need at least 100 tracking requests or events in them,
+# so a handful of bad requests on a quiet night do not page anyone. Tested by alerts.test.yml (promtool test rules).
+groups:
+  - name: openmetrics
+    rules:
+      - alert: tracking_unavailable
+        expr: |
+          sum(increase(http_server_requests_seconds_count{uri="/t/v1/events", status="503"}[5m]))
+            / sum(increase(http_server_requests_seconds_count{uri="/t/v1/events"}[5m])) > 0.01
+          and sum(increase(http_server_requests_seconds_count{uri="/t/v1/events"}[5m])) >= 100
+        labels:
+          severity: page
+        annotations:
+          summary: More than 1 % of tracking requests were answered 503 in the last 5 minutes
+          description: '{{ $value | humanizePercentage }} of tracking requests failed: check the health of PostgreSQL and ClickHouse and the backend log for the cause.'
+
+      - alert: events_rejected
+        expr: |
+          sum(increase(openmetrics_ingest_events_total{outcome="rejected"}[5m]))
+            / sum(increase(openmetrics_ingest_events_total[5m])) > 0.10
+          and sum(increase(openmetrics_ingest_events_total[5m])) >= 100
+        labels:
+          severity: page
+        annotations:
+          summary: More than 10 % of received events were rejected in the last 5 minutes
+          description: '{{ $value | humanizePercentage }} of events were rejected: the backend log says why (a broken tracker release, a malformed body, a site over its quota).'
+
+      - alert: events_duplicated
+        expr: |
+          sum(increase(openmetrics_ingest_events_total{outcome="retried"}[5m]))
+            / sum(increase(openmetrics_ingest_events_total[5m])) > 0.05
+          and sum(increase(openmetrics_ingest_events_total[5m])) >= 100
+        labels:
+          severity: page
+        annotations:
+          summary: More than 5 % of received events were retries of stored ones in the last 5 minutes
+          description: '{{ $value | humanizePercentage }} were retries: responses are probably not reaching trackers (timeouts at the proxy or the network).'
+
+      - alert: ledger_deviation
+        expr: sum(increase(openmetrics_usage_reconciliation_deviations_total[1h])) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: The usage reconciliation found a day where the ledger and ClickHouse disagree
+          description: See the usage module's log for the site and day (ARCHITECTURE.md section 10).
+
+      - alert: disk_usage
+        expr: max(1 - disk_free_bytes / disk_total_bytes) > 0.85
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: The server's disk is more than 85 % full
+          description: '{{ $value | humanizePercentage }} in use: remove old images, check the ClickHouse backups volume, or grow the disk.'
+
+      - alert: backend_down
+        expr: up{job="backend"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: Prometheus has not reached the backend for 5 minutes
+          description: Check docker ps for a restarting or stopped backend and its log.
+
+      - alert: job_failed
+        expr: sum by (task) (increase(openmetrics_job_duration_seconds_count{outcome="failure"}[1h])) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: 'The job {{ $labels.task }} failed in the last hour'
+          description: The backend log has the error, on the line "Job <name> run <id> failed".
