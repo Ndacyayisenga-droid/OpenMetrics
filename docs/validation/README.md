@@ -6,6 +6,7 @@ Records of the validation activities in [docs/ARCHITECTURE.md](../ARCHITECTURE.m
 | --- | --- | --- | --- |
 | 0 | 5–10 interviews with website owners, marketers and developers | [phase-0.md](phase-0.md), [phase-0-interview-guide.md](phase-0-interview-guide.md), [interview-notes-template.md](interview-notes-template.md) | Prepared; interviews not yet conducted |
 | 1 | Observed installs by 3–5 developers, side-by-side comparison on volunteer sites, early-access sites and activation measures | [phase-1.md](phase-1.md), [phase-1-install-guide.md](phase-1-install-guide.md), [activation-measures.sql](../../db/runbooks/activation-measures.sql) | Prepared; not yet conducted |
+| 2 | Usefulness of reports: which reports and filters are used (usage counters), interviews with 5–8 early-access site owners | [phase-2.md](phase-2.md), [interview-notes-template.md](interview-notes-template.md) | Prepared; usage counters running; interviews not yet conducted |
 
 ## Rules for interview records
 

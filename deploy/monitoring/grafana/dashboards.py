@@ -15,10 +15,10 @@ def panel(pid, title, exprs, unit, x, y, w=12, h=8, kind="timeseries", descripti
         p["targets"][0]["format"] = "table"
     return p
 
-def dashboard(uid, title, description, panels):
+def dashboard(uid, title, description, panels, since="now-6h"):
     return {"uid": uid, "title": title, "description": description, "tags": ["openmetrics"], "timezone": "utc",
             "schemaVersion": 41, "version": 1, "editable": False, "refresh": "1m",
-            "time": {"from": "now-6h", "to": "now"}, "panels": panels}
+            "time": {"from": since, "to": "now"}, "panels": panels}
 
 ingest = dashboard("openmetrics-ingest", "Ingest", "Tracking requests and received events (docs/operations.md).", [
     panel(1, "Events received per minute, by outcome",
@@ -78,7 +78,27 @@ jobs = dashboard("openmetrics-jobs", "Jobs", "Scheduled jobs: rollups, usage met
           "short", 12, 8, kind="table", description="Empty when every job succeeded; the alert job_failed fires on each"),
 ])
 
+def used(by, selector=""):
+    return f"sort_desc(sum by ({by}) (round(increase(openmetrics_stats_requests_total{selector}[$__range]))))"
+
+usage = dashboard("openmetrics-usage", "Usage",
+                  "Which reports, breakdowns, filters, ranges and comparisons the stats API answered in the time range "
+                  "(docs/validation/phase-2.md). Counted per API request, not per page view; no site or value is recorded.", [
+    panel(1, "Requests by report", [(used("report"), "")], "short", 0, 0, kind="table",
+          description="The stats endpoint: aggregate, timeseries, breakdown, pages, conversions, revenue, funnels, ..."),
+    panel(2, "Breakdowns by dimension", [(used("dimension", '{report="breakdown"}'), "")], "short", 12, 0,
+          kind="table"),
+    panel(3, "Filters by field",
+          [("sort_desc(sum by (field) (round(increase(openmetrics_stats_filters_total[$__range]))))", "")],
+          "short", 0, 8, kind="table", description="Each filter of a request counts once; the value is never recorded"),
+    panel(4, "Requests by range", [(used("range"), "")], "short", 12, 8, kind="table"),
+    panel(5, "Requests by comparison", [(used("compare"), "")], "short", 0, 16, kind="table",
+          description="none: the request compared with nothing"),
+    panel(6, "Requests per hour, by report",
+          [("sum by (report) (increase(openmetrics_stats_requests_total[1h]))", "{{report}}")], "short", 12, 16),
+], since="now-14d")
+
 out = sys.argv[1]
-for name, d in [("ingest", ingest), ("queries", queries), ("jobs", jobs)]:
+for name, d in [("ingest", ingest), ("queries", queries), ("jobs", jobs), ("usage", usage)]:
     with open(os.path.join(out, f"{name}.json"), "w") as f:
         f.write(json.dumps(d, indent=2) + "\n")
