@@ -30,13 +30,34 @@ test("shows visitors by channel, source and UTM parameter on the Acquisition tab
   await expect(page.getByRole("rowheader", { name: t("acquisition.none") })).toBeVisible();
 });
 
-test("keeps the sample data notice off the Acquisition tab only", async ({ page }) => {
+test("shows visit metrics and the entry pages, exit pages and time on page on the Engagement tab", async ({ page }) => {
+  await page.goto("/reports?range=7d");
+  await page.getByRole("tab", { name: t("reportsPage.tabEngagement") }).click();
+
+  await expect(page.getByText("2m 34s")).toBeVisible();
+  await expect(page.getByRole("row", { name: /^\/docs / }).getByRole("cell")).toHaveText(["922", "29.0%"]);
+  for (const label of ["reportsPage.avgDuration", "reportsPage.bounceRate", "reportsPage.pagesPerVisit", "engagement.pages"] as const) {
+    await expect(page.getByRole("button", { name: t("glossary.about", { metric: t(label) }) })).toBeVisible();
+  }
+
+  const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+
+  await page.getByRole("tab", { name: t("engagement.timeOnPage") }).click();
+  await expect(page.getByRole("row", { name: /^\/about / }).getByRole("cell")).toHaveText(["421", "–"]);
+});
+
+test("shows the sample data notice only on the tabs that still use sample data", async ({ page }) => {
   await page.goto("/reports");
   await expect(page.getByRole("note")).toContainText(t("sample.noticeTitle"));
 
-  await page.getByRole("tab", { name: t("reportsPage.tabAcquisition") }).click();
+  for (const tab of ["reportsPage.tabAcquisition", "reportsPage.tabEngagement"] as const) {
+    await page.getByRole("tab", { name: t(tab) }).click();
+    await expect(page.getByRole("note")).toHaveCount(0);
+  }
 
-  await expect(page.getByRole("note")).toHaveCount(0);
+  await page.getByRole("tab", { name: t("reportsPage.tabConversions") }).click();
+  await expect(page.getByRole("note")).toContainText(t("sample.noticeTitle"));
 });
 
 test("changes the range from the top bar", async ({ page }) => {

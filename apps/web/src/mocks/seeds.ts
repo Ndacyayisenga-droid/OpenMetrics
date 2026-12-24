@@ -189,6 +189,31 @@ const breakdownRows: Record<Schemas["Dimension"], Schemas["BreakdownRow"][]> = {
   os: [row("Windows", 3790, 6880), row("macOS", 2440, 4430), row("Android", 1980, 3600), row("iOS", 1560, 2830), row("Linux", 230, 410)],
 };
 
+/** The pages of the last 30 days' visits: page, entries, bounces, exits, pageviews, seconds to the next pageview. */
+const pageRows: [page: string, entries: number, bounces: number, exits: number, pageviews: number, timeOnPage: number | null][] = [
+  ["/", 5120, 2150, 3010, 7400, 42],
+  ["/docs", 2210, 640, 2480, 4890, 96],
+  ["/pricing", 1340, 520, 1720, 3110, 71],
+  ["/blog", 980, 610, 1050, 1620, 133],
+  ["/about", 350, 190, 740, 1010, null],
+];
+
+/** The pages of the visits in the range, sorted as asked; other ranges get the 30-day rows scaled by their visitors. */
+function pages(range: Schemas["ResolvedRange"], sort: Schemas["PageSort"]): Schemas["StatsPages"] {
+  const scale = aggregate(range).results.visitors!.value / thirtyDayVisitors;
+  const rows = pageRows
+    .map(([page, entries, bounces, exits, pageviews, timeOnPage]) => ({
+      page,
+      entries: Math.round(entries * scale),
+      bounce_rate: entries ? Math.round((bounces / entries) * 1000) / 1000 : null,
+      exits: Math.round(exits * scale),
+      pageviews: Math.round(pageviews * scale),
+      time_on_page: timeOnPage,
+    }))
+    .sort((a, b) => b[sort] - a[sort] || b.pageviews - a.pageviews || a.page.localeCompare(b.page));
+  return { site_id: siteId, environment: "production", range, sort, rows, next_cursor: null };
+}
+
 /** Each event name's part of the custom events, and the visitors per event of that name. */
 const eventNames: [name: string, share: number, visitorsPerEvent: number][] = [
   ["signup", 0.38, 0.92],
@@ -280,6 +305,10 @@ export const seeds: SeedResolvers = {
   getStatsEvents: ({ params, query }) => {
     const range = resolveRange(query);
     return params.site_id === siteId && range ? events(range) : undefined;
+  },
+  getStatsPages: ({ params, query }) => {
+    const range = resolveRange(query);
+    return params.site_id === siteId && range ? pages(range, (query.get("sort") ?? "entries") as Schemas["PageSort"]) : undefined;
   },
   getStatsRealtime: ({ params }) =>
     params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,

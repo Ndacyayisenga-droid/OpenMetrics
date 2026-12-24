@@ -31,14 +31,17 @@ The IP address and user agent are only used in memory to compute the hash. They 
 | **Average daily visitors** | Visitors ÷ number of local dates in the range. | Dashboard card |
 | **Custom events** | Number of distinct events with any name other than `pageview`, such as `signup` or `button_click`. | Dashboard card, Events page |
 | **Visits** | Number of visits that started in the range. A visit is one visitor's sequence of events with no gap over 30 minutes. It belongs to the local date on which it started, also when it goes on past midnight. | Dashboard card |
-| **Bounce rate** | Share of visits whose only event is one pageview. A visit with any other event, such as a custom event, is not a bounce, and neither is a visit without a pageview. | Dashboard card |
-| **Visit duration** | Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a single event has no duration and is left out. | Stats API |
-| **Views per visit** | Pageviews in visits ÷ visits. | Stats API |
+| **Bounce rate** | Share of visits whose only event is one pageview. A visit with any other event, such as a custom event, is not a bounce, and neither is a visit without a pageview. | Dashboard card, Reports → Engagement |
+| **Visit duration** | Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a single event has no duration and is left out. | Reports → Engagement |
+| **Views per visit** | Pageviews in visits ÷ visits. | Reports → Engagement |
 | **Visitors now** | Distinct visitors with at least one event in the last 5 minutes. | Live indicator in the dashboard header |
 | **Custom events by name** | Custom events and Visitors, as defined above, grouped by event name, for every name other than `pageview`. Each row counts on its own: a visitor who sent two event names on one day appears in both rows. | Events page |
 | **Top pages, referrers, countries, devices, browsers, operating systems** | Pageviews and Visitors, as defined above, grouped by that dimension and sorted by count. Each row counts on its own: a visitor who used two browsers on one day appears in both browser rows. | Dashboard breakdown cards |
 | **Channel** | How a pageview arrived, classified from its URL's UTM parameters and its referrer when the event is received. The first rule that applies wins: paid if `utm_medium` names paid traffic (cpc, ppc, cpm, cpv, cpa, display, banner, or a medium starting with paid); email if `utm_medium` or `utm_source` is an email medium, or the referrer is a webmail or mail app; social if `utm_medium` names social media, or the referrer or `utm_source` is a known social network; organic search if `utm_medium` is organic, or the referrer is a known search engine; referral for any other external referrer or `utm_source`; direct when there is no referrer, or the referrer is one of the site's own hostnames. | Reports → Acquisition |
 | **Acquisition breakdowns** | Pageviews and Visitors, as defined above, grouped by channel, source, UTM medium, UTM campaign, UTM term or UTM content and sorted by count. Source is `utm_source` if the URL had one, otherwise the referrer's hostname. Each pageview counts under its own channel and parameters: a visitor who arrives from a search engine and then opens two more pages appears under Organic search with one pageview and under Direct with two. | Reports → Acquisition |
+| **Entry pages** | Number of visits whose first pageview was this page, among the visits that started in the range. A visit without a pageview has no entry page. The bounce rate of an entry page is the share of those visits that bounced. | Reports → Engagement |
+| **Exit pages** | Number of visits whose last pageview was this page, among the visits that started in the range, also when the visit went on past the end of the range. | Reports → Engagement |
+| **Time on page** | Average time from a pageview to the next pageview of the same visit, over the pageviews of this page that have one, rounded to the second. The last pageview of a visit has no time on page and is left out, so a page that visits usually end on can show no time. | Reports → Engagement |
 
 ### Why "Visitors" and not "Unique visitors"
 
@@ -62,7 +65,7 @@ Visits are affected in the same way. Pageviews and Custom events are not affecte
 
 ## Coming in Phase 2
 
-Entry and exit pages, conversions, conversion rate and revenue are defined in ARCHITECTURE.md section 6.4. They will be added here when they ship. "Custom events" on the dashboard will then be replaced by "Conversions".
+Conversions, conversion rate and revenue are defined in ARCHITECTURE.md section 6.4. They will be added here when they ship. "Custom events" on the dashboard will then be replaced by "Conversions".
 
 ## Testing
 

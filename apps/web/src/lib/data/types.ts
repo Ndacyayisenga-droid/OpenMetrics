@@ -80,6 +80,43 @@ export interface AcquisitionData {
   breakdowns: Record<AcquisitionDimension, BreakdownShare[]>;
 }
 
+/** The orders of the pages on Reports → Engagement. */
+export const PAGE_SORTS = ["entries", "exits", "pageviews"] as const;
+
+export type PageSort = (typeof PAGE_SORTS)[number];
+
+/** A page of the visits in the range, with its entries, exits and time on page. */
+export interface PageStats {
+  page: string;
+  entries: number;
+  /** Share of the entries that bounced, in percent; null without entries. */
+  bounceRate: number | null;
+  exits: number;
+  pageviews: number;
+  /** Average seconds to the next pageview of the visit; null if no pageview has one. */
+  timeOnPage: number | null;
+}
+
+/** A value over the range and its change against the period of the same length before it, in percent. */
+export interface PeriodValue {
+  /** Null without a basis, such as visits. */
+  value: number | null;
+  /** Null when either period has no value. */
+  change: number | null;
+}
+
+/** Reports → Engagement: how visits went, and their pages. */
+export interface EngagementData {
+  /** The resolved range; null without data (no site, or no stats API). */
+  range: DashboardRange | null;
+  /** In seconds. */
+  visitDuration: PeriodValue;
+  /** In percent. */
+  bounceRate: PeriodValue;
+  viewsPerVisit: PeriodValue;
+  pages: Record<PageSort, PageStats[]>;
+}
+
 /** A custom event name with its counts over the range. */
 export interface EventCount {
   name: string;

@@ -111,6 +111,9 @@ export function createApiSource(client: ApiClient): DataSource {
     getEvents: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/events", { params: { path: { site_id: siteId }, query } })),
 
+    getPages: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/pages", { params: { path: { site_id: siteId }, query } })),
+
     getRealtime: (siteId) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/realtime", { params: { path: { site_id: siteId } } })),
 

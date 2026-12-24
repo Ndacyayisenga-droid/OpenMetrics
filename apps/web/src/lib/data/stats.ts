@@ -1,4 +1,4 @@
-import { ApiError } from "@openmetrics/api-client";
+import { ApiError, type Schemas } from "@openmetrics/api-client";
 import { dateIn, daysIncluded, shiftDate } from "@/lib/data/dates";
 import {
   percentChange,
@@ -8,13 +8,22 @@ import {
   toEventCounts,
   toEventPoints,
   toPageShares,
+  toPageStats,
   toStatMetrics,
   toTrafficPoints,
   toValueShares,
 } from "@/lib/data/mappers";
 import { isMissingEndpoint } from "@/lib/data/missing-endpoint";
 import { getDataSource } from "@/lib/data/source";
-import { ACQUISITION_DIMENSIONS, type AcquisitionData, type DashboardData, type EventsData } from "@/lib/data/types";
+import {
+  ACQUISITION_DIMENSIONS,
+  PAGE_SORTS,
+  type AcquisitionData,
+  type DashboardData,
+  type EngagementData,
+  type EventsData,
+  type PeriodValue,
+} from "@/lib/data/types";
 import { DEFAULT_RANGE, isSingleDay, type RangeQuery } from "@/lib/search-params";
 
 /** Number of rows fetched for the breakdown cards; shares are computed over these rows. */
@@ -242,6 +251,64 @@ export async function getAcquisitionForRange(
 ): Promise<AcquisitionData | null> {
   if (!site) return emptyAcquisition;
   return refusedAsNull(() => getAcquisitionData(site.id, range));
+}
+
+/** Reports → Engagement with no data: for an organization without sites, and while the backend has no stats API. */
+export const emptyEngagement: EngagementData = {
+  range: null,
+  visitDuration: { value: null, change: null },
+  bounceRate: { value: null, change: null },
+  viewsPerVisit: { value: null, change: null },
+  pages: { entries: [], exits: [], pageviews: [] },
+};
+
+/** Number of pages fetched for each order of Reports → Engagement. */
+const ENGAGEMENT_PAGES = 10;
+
+/**
+ * Reports → Engagement for one site and range: visit duration, bounce rate and views per visit with their change
+ * against the period of the same length before, and the top pages by entries, by exits and by pageviews.
+ */
+export async function getEngagementData(
+  siteId: string,
+  range: RangeQuery = { range: DEFAULT_RANGE },
+  timezone?: string,
+): Promise<EngagementData> {
+  const source = await getDataSource();
+  const previous = previousAggregateEarly(siteId, range, timezone);
+  let results;
+  try {
+    results = await Promise.all([
+      source.getAggregate(siteId, { ...range, metrics: ["visit_duration", "bounce_rate", "views_per_visit"] }),
+      ...PAGE_SORTS.map((sort) => source.getPages(siteId, { ...range, sort, limit: ENGAGEMENT_PAGES })),
+    ] as const);
+  } catch (error) {
+    if (isMissingEndpoint(error)) return emptyEngagement;
+    throw error;
+  }
+  const [current, ...pages] = results;
+  const before = (await previous(current.range))?.results;
+  const value = (now: number | null | undefined, then: number | null | undefined, scale = 1): PeriodValue => ({
+    value: now == null ? null : Math.round(now * scale * 100) / 100,
+    change: now == null || then == null ? null : percentChange(now, then),
+  });
+  const { from, to, timezone: zone } = current.range;
+  return {
+    range: { from, to, timezone: zone },
+    visitDuration: value(current.results.visit_duration?.value, before?.visit_duration?.value),
+    bounceRate: value(current.results.bounce_rate?.value, before?.bounce_rate?.value, 100),
+    viewsPerVisit: value(current.results.views_per_visit?.value, before?.views_per_visit?.value),
+    pages: Object.fromEntries(PAGE_SORTS.map((sort, i) => [sort, toPageStats(pages[i] as Schemas["StatsPages"])])) as EngagementData["pages"],
+  };
+}
+
+/** Reports → Engagement for the site and the URL's range: empty without a site, null for a range the API refuses. */
+export async function getEngagementForRange(
+  site: { id: string; timezone: string } | undefined,
+  range: RangeQuery,
+): Promise<EngagementData | null> {
+  if (!site) return emptyEngagement;
+  return refusedAsNull(() => getEngagementData(site.id, range, site.timezone));
 }
 
 /**

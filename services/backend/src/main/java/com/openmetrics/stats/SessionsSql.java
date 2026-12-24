@@ -47,20 +47,8 @@ final class SessionsSql {
      */
     static StatsQueries.Query sessions(final @Nullable SiteEnvironment site, final LocalDate from,
             final LocalDate through) {
-        Objects.requireNonNull(from, "from must not be null");
-        Objects.requireNonNull(through, "through must not be null");
         final List<Object> parameters = new ArrayList<>();
-        final StringBuilder filter = new StringBuilder();
-        if (site != null) {
-            filter.append("site_id = ? AND environment = ? AND ");
-            parameters.add(site.siteId().toString());
-            parameters.add(site.environment());
-        }
-        filter.append("local_date BETWEEN ? AND ? AND NOT is_bot");
-        parameters.add(from.minusDays(1).toString());
-        parameters.add(through.plusDays(1).toString());
-        parameters.add(from.toString());
-        parameters.add(through.toString());
+        final String filter = filter(site, from, through, parameters);
         final String sql = "SELECT " + COLUMNS + " FROM (SELECT"
                 + " argMin(local_date, " + FIRST + ") AS start_date, site_id, environment, visitor_id,"
                 + " min(timestamp) AS started_at, max(timestamp) AS ended_at,"
@@ -72,7 +60,74 @@ final class SessionsSql {
                 + first("utm_medium") + first("utm_campaign") + first("utm_term") + first("utm_content")
                 + first("country_code") + first("browser") + first("os")
                 + " argMin(device_type, " + FIRST + ") AS device_type"
-                + " FROM (SELECT *, sum(new_session) OVER (PARTITION BY site_id, environment, visitor_id"
+                + " FROM (" + sessionEvents(filter) + ")"
+                + " GROUP BY site_id, environment, visitor_id, session)"
+                + " WHERE start_date BETWEEN ? AND ?";
+        return new StatsQueries.Query(sql, parameters);
+    }
+
+    /**
+     * The pageviews of the sessions that started on the given local dates, one row each: {@code start_date} of its
+     * session, {@code page} (the pathname), {@code entry} and {@code exit} (1 for the first and the last pageview of
+     * the session, else 0), {@code bounce} (1 for the entry of a session whose only event is this pageview) and
+     * {@code time_to_next}, the milliseconds to the next pageview of the session, {@code NULL} for its last pageview.
+     *
+     * @param site the site and environment
+     * @param from the first start date
+     * @param through the last start date
+     * @return the query, with its parameters
+     */
+    static StatsQueries.Query pageviews(final SiteEnvironment site, final LocalDate from, final LocalDate through) {
+        Objects.requireNonNull(site, "site must not be null");
+        final List<Object> parameters = new ArrayList<>();
+        final String filter = filter(site, from, through, parameters);
+        final String sql = "SELECT start_date, pathname AS page, toUInt8(position = 1) AS entry,"
+                + " toUInt8(position = visit_pageviews) AS exit, toUInt8(position = 1 AND visit_events = 1) AS bounce,"
+                + " dateDiff('millisecond', timestamp, next_at) AS time_to_next"
+                + " FROM (SELECT start_date, visit_events, pathname, timestamp,"
+                + " row_number() OVER visit AS position, count() OVER visit AS visit_pageviews,"
+                + " leadInFrame(toNullable(timestamp)) OVER visit AS next_at"
+                + " FROM (SELECT site_id, environment, visitor_id, session, event_id, name, pathname, timestamp,"
+                + " argMin(local_date, " + FIRST + ") OVER whole AS start_date, count() OVER whole AS visit_events"
+                + " FROM (" + sessionEvents(filter) + ")"
+                + " WINDOW whole AS (PARTITION BY site_id, environment, visitor_id, session))"
+                + " WHERE name = 'pageview'"
+                + " WINDOW visit AS (PARTITION BY site_id, environment, visitor_id, session ORDER BY timestamp, event_id"
+                + " ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))"
+                + " WHERE start_date BETWEEN ? AND ?";
+        return new StatsQueries.Query(sql, parameters);
+    }
+
+    /**
+     * The condition on {@code events} for sessions starting from {@code from} through {@code through}: the day before
+     * and the day after are read too. Adds its parameters, then those of the start dates, which the caller's
+     * {@code start_date BETWEEN ? AND ?} uses.
+     */
+    private static String filter(final @Nullable SiteEnvironment site, final LocalDate from, final LocalDate through,
+            final List<Object> parameters) {
+        Objects.requireNonNull(from, "from must not be null");
+        Objects.requireNonNull(through, "through must not be null");
+        final StringBuilder filter = new StringBuilder();
+        if (site != null) {
+            filter.append("site_id = ? AND environment = ? AND ");
+            parameters.add(site.siteId().toString());
+            parameters.add(site.environment());
+        }
+        filter.append("local_date BETWEEN ? AND ? AND NOT is_bot");
+        parameters.add(from.minusDays(1).toString());
+        parameters.add(through.plusDays(1).toString());
+        parameters.add(from.toString());
+        parameters.add(through.toString());
+        return filter.toString();
+    }
+
+    /**
+     * The events matching {@code filter}, duplicates removed (the first received copy of an {@code event_id}), each
+     * with {@code session}: the number of its visitor's session, which goes up after every gap over
+     * {@value #GAP_MINUTES} minutes.
+     */
+    private static String sessionEvents(final String filter) {
+        return "SELECT *, sum(new_session) OVER (PARTITION BY site_id, environment, visitor_id"
                 + " ORDER BY timestamp, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session"
                 + " FROM (SELECT *, if(dateDiff('millisecond', lagInFrame(timestamp) OVER (PARTITION BY site_id,"
                 + " environment, visitor_id ORDER BY timestamp, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND"
@@ -80,10 +135,7 @@ final class SessionsSql {
                 + " FROM (SELECT site_id, environment, local_date, timestamp, event_id, name, visitor_id, hostname,"
                 + " pathname, referrer_host, referrer_path, channel, utm_source, utm_medium, utm_campaign, utm_term,"
                 + " utm_content, country_code, browser, os, device_type FROM events WHERE " + filter
-                + " ORDER BY site_id, environment, event_id, received_at LIMIT 1 BY site_id, environment, event_id)))"
-                + " GROUP BY site_id, environment, visitor_id, session)"
-                + " WHERE start_date BETWEEN ? AND ?";
-        return new StatsQueries.Query(sql, parameters);
+                + " ORDER BY site_id, environment, event_id, received_at LIMIT 1 BY site_id, environment, event_id))";
     }
 
     private static String first(final String column) {

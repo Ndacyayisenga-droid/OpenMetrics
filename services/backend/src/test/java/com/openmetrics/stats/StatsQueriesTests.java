@@ -272,6 +272,16 @@ class StatsQueriesTests {
     }
 
     @Test
+    void shouldReadThePageSortWithEntriesAsTheDefault() {
+        assertThat(PageSort.parse(null)).isEqualTo(PageSort.ENTRIES);
+        assertThat(PageSort.parse("exits")).isEqualTo(PageSort.EXITS);
+        assertThat(PageSort.parse("pageviews")).isEqualTo(PageSort.PAGEVIEWS);
+        assertThatThrownBy(() -> PageSort.parse("EXITS")).isInstanceOfSatisfying(ValidationFailedException.class,
+                exception -> assertThat(exception.errors()).extracting(FieldError::pointer, FieldError::code)
+                        .containsExactly(tuple("#/query/sort", "invalid_format")));
+    }
+
+    @Test
     void shouldRequireADimensionAndRefuseAnUnknownInterval() {
         assertThatThrownBy(() -> Dimension.parse(null)).isInstanceOfSatisfying(ValidationFailedException.class,
                 exception -> assertThat(exception.errors()).extracting(FieldError::code).containsExactly("required"));

@@ -146,6 +146,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getStatsTimeseries", Case.tenant()),
             Map.entry("getStatsBreakdown", Case.tenant().withQuery("dimension=page")),
             Map.entry("getStatsEvents", Case.tenant()),
+            Map.entry("getStatsPages", Case.tenant()),
             Map.entry("getStatsRealtime", Case.tenant()),
             Map.entry("getUsage", Case.tenant()),
             Map.entry("getDeletionRequest", Case.tenant()));

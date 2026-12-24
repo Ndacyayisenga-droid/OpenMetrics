@@ -103,9 +103,3 @@ export const trafficSources = [
   { key: "social", label: "Social Media", share: 8.9, color: "var(--chart-4)" },
 ];
 
-export const engagementStats = {
-  bounceRate: { value: 38.4, change: -2.1 },
-  pagesPerVisit: { value: 2.9, change: 4.6 },
-  avgDurationSeconds: { value: 204, change: 8.4 },
-};
-

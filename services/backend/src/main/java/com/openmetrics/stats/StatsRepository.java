@@ -81,6 +81,37 @@ class StatsRepository {
     }
 
     /**
+     * A page of the visits that started in a range.
+     *
+     * @param page the pathname
+     * @param entries the visits whose first pageview was this page
+     * @param bounces the entries of visits whose only event was that pageview
+     * @param exits the visits whose last pageview was this page
+     * @param pageviews the pageviews of this page in the visits
+     * @param timedPageviews the pageviews followed by another pageview of their visit
+     * @param timeMillis the sum of the times of those pageviews to the next pageview, in milliseconds
+     */
+    record PageRow(String page, long entries, long bounces, long exits, long pageviews, long timedPageviews,
+            long timeMillis) {
+
+        /** Bounces divided by entries, to three decimal places; empty without entries. */
+        Optional<BigDecimal> bounceRate() {
+            return entries == 0 ? Optional.empty() : Optional.of(BigDecimal.valueOf(bounces)
+                    .divide(BigDecimal.valueOf(entries), 3, RoundingMode.HALF_UP));
+        }
+
+        /**
+         * The average time to the next pageview of the visit, to the second; empty if no pageview has a next one.
+         * The last pageview of a visit has no time on page and is left out.
+         */
+        Optional<Duration> timeOnPage() {
+            return timedPageviews == 0 ? Optional.empty() : Optional.of(Duration.ofSeconds(BigDecimal.valueOf(
+                    timeMillis).divide(BigDecimal.valueOf(timedPageviews * 1000), 0, RoundingMode.HALF_UP)
+                    .longValueExact()));
+        }
+    }
+
+    /**
      * One page of rows.
      *
      * @param rows the rows, at most the requested number
@@ -205,6 +236,15 @@ class StatsRepository {
         final StatsQueries.Query query = queries.events(site, environment, range, limit, offset, rollup.current());
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new EventRow(row.getString("name"),
                 row.getLong("custom_events"), row.getLong("visitors")), query.parameters().toArray())), limit);
+    }
+
+    /** One page of the pages of the visits that started in the range, from the raw events. */
+    Page<PageRow> pages(final ReadableSite site, final String environment, final StatsRange range,
+            final PageSort sort, final int limit, final long offset) {
+        final StatsQueries.Query query = queries.pages(site, environment, range, sort, limit, offset);
+        return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new PageRow(row.getString("page"),
+                row.getLong("entries"), row.getLong("bounces"), row.getLong("exits"), row.getLong("pageviews"),
+                row.getLong("timed_pageviews"), row.getLong("time_ms")), query.parameters().toArray())), limit);
     }
 
     /**

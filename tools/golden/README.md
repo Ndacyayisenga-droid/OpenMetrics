@@ -113,6 +113,24 @@ A row of a table below is one local date. Visitors are counted once per date (do
 - Day 1: 2 visits, 1 bounce (0.500), 3 pageviews (1.50), duration 10 min.
 - Days 0 and 1: 9 visits, 4 bounces (0.444), 13 pageviews (1.44), duration 75 min 30 s ÷ 4 = 1,132.5 s, rounded to 1,133 s.
 
+**Pages of the midnight visits** (`pages`, ARCHITECTURE.md section 6.4): each pageview with the time to the next pageview of its visit. The last pageview of a visit has none.
+
+| Visit | Pageviews, with the time to the next |
+| --- | --- |
+| A, day 0 | / 5 min, /pricing 15 min (m3 is not a pageview), /docs |
+| B, day 0, 11:00 | /blog (a bounce) |
+| C, day 0 | / (m7 is not a pageview; not a bounce) |
+| B, day 0, 15:00 | /pricing (a bounce) |
+| E, day 0 | / (a bounce) |
+| F, day 0 | / 20 min, /pricing 25 min, /docs (on day 1, but in the visit of day 0) |
+| E, day 1 | /about (a bounce) |
+| A, day 1 | / 10 min, /pricing |
+
+- Day 0: / has 4 entries (A, C, E, F), 1 bounce (0.250), 2 exits (C, E), 4 pageviews, and time on page (5 + 20 min) ÷ 2 = 750 s. /pricing has 1 entry (B), which bounced, 1 exit, 3 pageviews, and (15 + 25 min) ÷ 2 = 1,200 s. /blog has 1 entry, 1 bounce, 1 exit and no time. /docs has 2 exits (A, F), no entries (bounce rate null) and no time.
+- Day 1: / has 1 entry, no bounce (0.000), 600 s. /about has 1 entry, 1 bounce, 1 exit. /pricing has 1 exit.
+- Days 0 and 1: the two days added up. / has (5 + 20 + 10 min) ÷ 3 = 700 s.
+- The test also sorts these rows by exits and by pageviews, as the contract says, and reads the second page of two rows.
+
 **Spring forward** (Europe/Berlin, `23h`; 02:00 becomes 03:00): B at 01:50 and 03:10 is one visit of 20 minutes, although the wall clock moved 80 minutes. A at 00:30 and at 23:30 (in the day's last hour) gives two single-pageview visits. So: 3 visits, 2 bounces (0.667), 4 pageviews (1.33), duration 20 min.
 
 **Fall back** (Europe/Berlin, `25h`; 03:00 becomes 02:00 again):

@@ -578,7 +578,8 @@ All definitions are for one site and environment over the selected range, using 
 | **Bounce rate** | Share of visits with exactly one pageview and no engagement event. An engagement event is any event other than a pageview (custom events, and the tracker opt-ins such as outbound clicks, downloads and scroll depth), so a visit bounces when its only event is one pageview. A visit without a pageview is not a bounce. Rounded to three decimal places, for example 0.429 (42.9 %) | 2 |
 | **Visit duration** | Average of (last event time − first event time) over visits with more than one event, rounded to the second; single-event visits are excluded from the average and the rule is stated | 2 |
 | **Views per visit** | Pageviews in visits ÷ visits, to two decimal places | 2 |
-| **Entry / exit page** | First / last pageview of a visit | 2 |
+| **Entry / exit page** | First / last pageview of a visit; per page, the visits that started in the range with it as their entry / exit page | 2 |
+| **Time on page** | Average of (next pageview time − pageview time) within the same visit, over the pageviews that have a next pageview, rounded to the second; the last pageview of a visit is excluded and the rule is stated | 2 |
 | **Conversions** | Visits (or visitors, chosen per goal) that completed the goal | 2 |
 | **Conversion rate** | Conversions ÷ visits (or visitors) | 2 |
 | **Revenue** | Section 8.5 | 2 |
@@ -753,7 +754,8 @@ Typed maps were chosen over the ClickHouse `JSON` type because many tenants with
 | Countries, devices, browsers, OS | Every dashboard load | Dimension rollups |
 | Custom event counts by name | Events page | Daily rollup by name |
 | Event property breakdowns | Events page, reports | Raw (filtered by name) |
-| Sessions, bounce rate, duration, entry and exit pages | Phase 2 dashboard | `sessions` table |
+| Sessions, bounce rate, duration | Phase 2 dashboard | `sessions` table (built days), raw (other days) |
+| Entry and exit pages, time on page | Reports → Engagement | Raw, with the sessions SQL (`SessionsSql.pageviews`); a pages rollup when ranges get too slow (issues.md) |
 | Goals, conversions, funnels | Phase 2 | Raw (`windowFunnel`) and `sessions` |
 | Event Explorer (latest events, filters) | Phase 3 | Raw, ordered by time |
 | Usage metering | Daily | Raw, by `received_at` |
