@@ -1147,6 +1147,68 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/stats/pages:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getStatsPages
+      tags: [Stats]
+      summary: Get entry pages, exit pages and time on page
+      description: |
+        Reports → Engagement: the pages of the visits that started in the range (see the metric
+        glossary). For each page:
+
+        - `entries`: visits whose first pageview was this page;
+        - `bounce_rate`: the share of those visits that bounced, null without entries;
+        - `exits`: visits whose last pageview was this page;
+        - `pageviews`: pageviews of this page in those visits;
+        - `time_on_page`: the average time in whole seconds from a pageview of this page to the
+          next pageview of the same visit, over the pageviews that have one; null if none has.
+
+        A visit without a pageview has no entry or exit page. Rows are sorted by `sort`
+        descending, then by pageviews descending, then by page.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: sort
+          in: query
+          required: false
+          description: The column to sort by.
+          schema:
+            $ref: "#/components/schemas/PageSort"
+        - $ref: "#/components/parameters/BreakdownLimit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of rows.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsPages"
+              examples:
+                pages:
+                  $ref: "#/components/examples/StatsPages"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidStatsQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/stats/realtime:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -1991,6 +2053,61 @@ components:
           type: integer
           minimum: 0
 
+    PageSort:
+      description: The column of `getStatsPages` to sort by.
+      type: string
+      enum: [entries, exits, pageviews]
+      default: entries
+
+    StatsPages:
+      type: object
+      required: [site_id, environment, range, sort, rows, next_cursor]
+      properties:
+        site_id:
+          $ref: "#/components/schemas/Id"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        range:
+          $ref: "#/components/schemas/ResolvedRange"
+        sort:
+          $ref: "#/components/schemas/PageSort"
+        rows:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/PageRow"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    PageRow:
+      type: object
+      required: [page, entries, bounce_rate, exits, pageviews, time_on_page]
+      properties:
+        page:
+          description: URL path without query string, for example `/pricing`.
+          type: string
+        entries:
+          description: Visits whose first pageview was this page.
+          type: integer
+          minimum: 0
+        bounce_rate:
+          description: Share of the entries that bounced, to three decimal places; null without entries.
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+        exits:
+          description: Visits whose last pageview was this page.
+          type: integer
+          minimum: 0
+        pageviews:
+          description: Pageviews of this page in the visits.
+          type: integer
+          minimum: 0
+        time_on_page:
+          description: Average seconds to the next pageview of the same visit; null if no pageview has one.
+          type: [integer, "null"]
+          minimum: 0
+
     StatsRealtime:
       type: object
       required: [visitors_now, window_minutes, as_of]
@@ -2564,6 +2681,32 @@ components:
             custom_events: 120
             visitors: 77
         next_cursor: null
+    StatsPages:
+      summary: Pages by entries, with more rows to come
+      value:
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        environment: production
+        range:
+          preset: 7d
+          from: "2026-12-07"
+          to: "2026-12-13"
+          timezone: Europe/Berlin
+          days: 7
+        sort: entries
+        rows:
+          - page: /
+            entries: 3410
+            bounce_rate: 0.412
+            exits: 1980
+            pageviews: 5230
+            time_on_page: 48
+          - page: /pricing
+            entries: 640
+            bounce_rate: 0.305
+            exits: 1120
+            pageviews: 2731
+            time_on_page: 71
+        next_cursor: eyJyIjoyLCJ2IjoiL3ByaWNpbmcifQ
     StatsBreakdownPages:
       summary: Top pages, with more rows to come
       value:

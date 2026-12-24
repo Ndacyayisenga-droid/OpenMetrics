@@ -436,6 +436,48 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                 .toList()).as("%s from %s", range, name).containsExactlyElementsOf(wanted));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("ranges")
+    void shouldGiveTheEntryAndExitPagesAndTheTimeOnPage(final String range) {
+        final Expected expected = expected(range);
+        if (!expected.values().has("pages")) {
+            return;
+        }
+        final GoldenCase golden = expected.golden();
+        final StatsRange resolved = range(golden, expected.values());
+        final List<StatsRepository.PageRow> byEntries = new ArrayList<>();
+        final Map<String, JsonNode> rates = new HashMap<>();
+        for (final JsonNode page : expected.values().get("pages")) {
+            byEntries.add(new StatsRepository.PageRow(page.get("page").asString(), page.get("entries").asLong(),
+                    page.get("bounces").asLong(), page.get("exits").asLong(), page.get("pageviews").asLong(),
+                    page.get("timed_pageviews").asLong(), page.get("time_ms").asLong()));
+            rates.put(page.get("page").asString(), page);
+        }
+        // The dataset lists the pages in the default order; the others are its rows sorted as the contract says.
+        final Map<PageSort, List<StatsRepository.PageRow>> wanted = new EnumMap<>(PageSort.class);
+        wanted.put(PageSort.ENTRIES, byEntries);
+        wanted.put(PageSort.EXITS, byEntries.stream().sorted(Comparator.comparingLong(StatsRepository.PageRow::exits)
+                .reversed().thenComparing(Comparator.comparingLong(StatsRepository.PageRow::pageviews).reversed())
+                .thenComparing(StatsRepository.PageRow::page)).toList());
+        wanted.put(PageSort.PAGEVIEWS, byEntries.stream().sorted(Comparator.comparingLong(
+                StatsRepository.PageRow::pageviews).reversed().thenComparing(StatsRepository.PageRow::page)).toList());
+        sources.get(golden.name()).forEach((name, source) -> {
+            wanted.forEach((sort, rows) -> assertThat(source.pages(site(golden), ENVIRONMENT, resolved, sort, 100, 0))
+                    .as("%s from %s by %s", range, name, sort).isEqualTo(new StatsRepository.Page<>(rows, false)));
+            for (final StatsRepository.PageRow row : byEntries) {
+                final JsonNode page = rates.get(row.page());
+                assertThat(row.bounceRate()).as("%s: bounce rate of %s", range, row.page())
+                        .isEqualTo(decimal(page.get("bounce_rate")));
+                assertThat(row.timeOnPage()).as("%s: time on page of %s", range, row.page())
+                        .isEqualTo(page.get("time_on_page_seconds").isNull() ? Optional.empty()
+                                : Optional.of(Duration.ofSeconds(page.get("time_on_page_seconds").asLong())));
+            }
+            assertThat(source.pages(site(golden), ENVIRONMENT, resolved, PageSort.ENTRIES, 2, 1))
+                    .as("%s from %s: the second page of two rows", range, name)
+                    .isEqualTo(new StatsRepository.Page<>(byEntries.subList(1, 3), byEntries.size() > 3));
+        });
+    }
+
     /** What the dataset says about a session: all but the visitor's hash, which the test cannot know. */
     private record Visit(LocalDate startDate, Instant started, Instant ended, long events, long pageviews,
             String entryPage, String exitPage) {

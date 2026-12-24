@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDownRight, ChartBar, Eye, FileText, LayoutTemplate, MousePointer2, Timer, Users, type LucideIcon } from "lucide-react";
+import { ChartBar, Eye, LayoutTemplate, MousePointer2, Timer, Users, type LucideIcon } from "lucide-react";
 import { DonutChart } from "@/components/common/DonutChart";
 import { EmptyState } from "@/components/common/EmptyState";
 import { MetricCard } from "@/components/common/MetricCard";
@@ -9,14 +9,15 @@ import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { SampleDataNotice } from "@/components/common/SampleData";
 import { ShareBar } from "@/components/common/ShareBar";
 import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
+import { EngagementTab } from "@/components/reports/EngagementTab";
 import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-// TODO(P2-07 #92, P2-19 #104): Reports tabs from the stats API (Phase 2).
-import { engagementStats, initialGoals, reportStats, trafficSources } from "@/lib/app-data";
-import type { AcquisitionData } from "@/lib/data/types";
-import { topPages, traffic } from "@/lib/dashboard-data";
+// TODO(P2-19 #104): Reports tabs from the stats API (Phase 2).
+import { initialGoals, reportStats, trafficSources } from "@/lib/app-data";
+import type { AcquisitionData, EngagementData } from "@/lib/data/types";
+import { traffic } from "@/lib/dashboard-data";
 import { formatCompact, formatDuration, formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -67,8 +68,8 @@ function ShareList({ items, max }: { items: { label: string; share: number }[]; 
 
 const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600 after:bg-violet-600!";
 
-/** The Reports tabs. Acquisition shows the site's data; the other tabs still show sample data and say so. */
-export function ReportsView({ acquisition }: { acquisition: AcquisitionData }) {
+/** The Reports tabs. Acquisition and Engagement show the site's data; the other tabs still show sample data and say so. */
+export function ReportsView({ acquisition, engagement }: { acquisition: AcquisitionData; engagement: EngagementData }) {
   const goalTotal = initialGoals.reduce((sum, g) => sum + g.conversions, 0);
 
   return (
@@ -111,15 +112,7 @@ export function ReportsView({ acquisition }: { acquisition: AcquisitionData }) {
       </TabsContent>
 
       <TabsContent value="engagement" className="flex flex-col gap-5">
-        <SampleDataNotice />
-        <section className="grid gap-5 md:grid-cols-3">
-          <Stat icon={Timer} tone="bg-fuchsia-100 text-fuchsia-600" label={t("reportsPage.avgDuration")} value={formatDuration(engagementStats.avgDurationSeconds.value)} change={engagementStats.avgDurationSeconds.change} />
-          <Stat icon={ArrowDownRight} tone="bg-orange-100 text-orange-500" label={t("reportsPage.bounceRate")} value={formatPercent(engagementStats.bounceRate.value)} change={engagementStats.bounceRate.change} invert />
-          <Stat icon={FileText} tone="bg-blue-100 text-blue-600" label={t("reportsPage.pagesPerVisit")} value={engagementStats.pagesPerVisit.value.toFixed(1)} change={engagementStats.pagesPerVisit.change} />
-        </section>
-        <Panel title={t("topPages.title")}>
-          <ShareList items={topPages.map((p) => ({ label: p.path, share: p.share }))} max={40} />
-        </Panel>
+        <EngagementTab data={engagement} />
       </TabsContent>
 
       <TabsContent value="conversions" className="flex flex-col gap-5">

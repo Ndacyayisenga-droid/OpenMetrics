@@ -32,9 +32,13 @@ export function MetricCard({ icon: Icon, iconClassName, label, value, footer, in
   );
 }
 
-/** A change in percent with one decimal: "↑ 7.0%" in green, "↓ 3.0%" in red, "0.0%" in grey. */
-export function ChangeBadge({ value }: { value: number }) {
+/**
+ * A change in percent with one decimal: "↑ 7.0%" in green, "↓ 3.0%" in red, "0.0%" in grey. With `lowerIsBetter`,
+ * such as for a bounce rate, a rise is red and a fall green.
+ */
+export function ChangeBadge({ value, lowerIsBetter = false }: { value: number; lowerIsBetter?: boolean }) {
   const arrow = value > 0 ? "↑ " : value < 0 ? "↓ " : "";
-  const tone = value > 0 ? "text-success" : value < 0 ? "text-destructive" : "text-muted-foreground";
+  const good = lowerIsBetter ? value < 0 : value > 0;
+  const tone = value === 0 ? "text-muted-foreground" : good ? "text-success" : "text-destructive";
   return <span className={cn(tone, "tabular-nums")}>{`${arrow}${Math.abs(value).toFixed(1)}%`}</span>;
 }

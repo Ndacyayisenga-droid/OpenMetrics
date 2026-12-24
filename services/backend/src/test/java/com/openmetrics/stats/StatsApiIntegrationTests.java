@@ -315,6 +315,52 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldListTheEntryAndExitPagesWithTheirTimeOnPage() throws IOException, InterruptedException {
+        // GIVEN: two minutes after visitor 1's pageview of / on the second day, a pageview of /docs in the same visit
+        StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", 1, second, "09:12",
+                "pageview", "/docs", "", "", "", "", "", "", false, UUID.randomUUID());
+
+        // WHEN
+        final JsonNode pages = ok("pages", custom(first, second));
+
+        // THEN: the visits are 1 at 20:30 (/pricing) and 23:30 (/) on the first day, and on the second day 1 at 09:10
+        // (/ then /docs), 2 at 09:50 (/pricing) and 2's signup at 14:00 (no pageview); visitor 3 is a bot
+        assertThat(pages.get("sort").asString()).as("default sort").isEqualTo("entries");
+        final List<String> rows = new ArrayList<>();
+        for (final JsonNode row : pages.get("rows")) {
+            rows.add(row.get("page").asString() + " " + row.get("entries").asLong() + " " + row.get("bounce_rate")
+                    + " " + row.get("exits").asLong() + " " + row.get("pageviews").asLong() + " "
+                    + row.get("time_on_page"));
+        }
+        assertThat(rows).as("page entries bounce_rate exits pageviews time_on_page")
+                .containsExactly("/ 2 0.5 1 2 120", "/pricing 2 1.0 2 2 null", "/docs 0 null 1 1 null");
+        assertThat(pages.get("next_cursor").isNull()).as("one page").isTrue();
+    }
+
+    @Test
+    void shouldSortThePagesAndPageThroughThem() throws IOException, InterruptedException {
+        // GIVEN: two single-page visits of /docs by visitor 7, and a visit of / then /docs by visitor 8
+        for (final String time : List.of("12:00", "18:00")) {
+            StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", 7, second, time,
+                    "pageview", "/docs", "", "", "", "", "", "", false, UUID.randomUUID());
+        }
+        StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", 8, second, "12:00",
+                "pageview", "/", "", "", "", "", "", "", false, UUID.randomUUID());
+        StatsDataset.insert(new JdbcTemplate(clickHouse), site.siteId(), "production", 8, second, "12:01",
+                "pageview", "/docs", "", "", "", "", "", "", false, UUID.randomUUID());
+
+        // WHEN
+        final JsonNode byExits = ok("pages", custom(first, second) + "&sort=exits&limit=1");
+        final JsonNode next = ok("pages", custom(first, second) + "&sort=exits&limit=1&cursor="
+                + byExits.get("next_cursor").asString());
+
+        // THEN: by exits, /docs has 3, then / and /pricing 2 each, / first with 3 pageviews to the 2 of /pricing
+        assertThat(byExits.get("sort").asString()).as("sort").isEqualTo("exits");
+        assertThat(byExits.get("rows").get(0).get("page").asString()).as("first").isEqualTo("/docs");
+        assertThat(next.get("rows").get(0).get("page").asString()).as("second").isEqualTo("/");
+    }
+
+    @Test
     void shouldCountVisitorsNow() throws IOException, InterruptedException {
         // GIVEN: visitor 11 two minutes ago, visitor 12 ten minutes ago
         final Instant now = Instant.now();
@@ -364,6 +410,8 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             breakdown  | dimension=page&cursor=bm9wZQ          | #/query/cursor   | invalid_format
             events     | cursor=bzo5OTk5OTk                    | #/query/cursor   | invalid_format
             events     | range=custom&from=2026-01-01          | #/query/to       | required
+            pages      | sort=visitors                         | #/query/sort     | invalid_format
+            pages      | limit=101                             | #/query/limit    | out_of_range
             """)
     void shouldRejectAnInvalidQuery(final String operation, final String query, final String pointer,
             final String code) throws IOException, InterruptedException {

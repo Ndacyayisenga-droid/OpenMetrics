@@ -314,6 +314,30 @@ final class StatsQueries {
     }
 
     /**
+     * One page of the pages of the visits that started in the range, from the raw events
+     * ({@link SessionsSql#pageviews}): {@code page}, {@code entries}, {@code bounces} (entries of visits whose only
+     * event was that pageview), {@code exits}, {@code pageviews}, {@code timed_pageviews} (those followed by another
+     * pageview of the visit) and {@code time_ms} (the sum of their times to it), by the sort column descending, then
+     * pageviews descending, then page. Reads one row more than {@code limit}, which tells whether there is a next page.
+     */
+    Query pages(final ReadableSite site, final String environment, final StatsRange range, final PageSort sort,
+            final int limit, final long offset) {
+        Objects.requireNonNull(sort, "sort must not be null");
+        page(limit, offset);
+        final Query source = SessionsSql.pageviews(new SessionsSql.SiteEnvironment(site.siteId(), environment),
+                range.from(), range.to());
+        final List<Object> parameters = new ArrayList<>(source.parameters());
+        parameters.add(limit + 1);
+        parameters.add(offset);
+        return new Query("SELECT page, sum(entry) AS entries, sum(bounce) AS bounces, sum(exit) AS exits,"
+                + " count() AS pageviews, count(time_to_next) AS timed_pageviews,"
+                + " sumIf(assumeNotNull(time_to_next), time_to_next IS NOT NULL) AS time_ms FROM (" + source.sql()
+                + ") GROUP BY page ORDER BY " + sort.column() + " DESC"
+                + (sort == PageSort.PAGEVIEWS ? "" : ", pageviews DESC") + ", page ASC LIMIT ? OFFSET ? " + settings,
+                parameters);
+    }
+
+    /**
      * Visitors now: the distinct visitors with an event after {@code from} up to {@code to}, in one column
      * {@code visitors}. The local dates of the two instants narrow the parts read.
      */

@@ -4,6 +4,7 @@ import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.api.model.AggregateMetric;
 import com.openmetrics.api.model.Dimension;
+import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
 import com.openmetrics.api.model.TimeseriesMetric;
 import org.springframework.context.annotation.Configuration;
@@ -28,5 +29,6 @@ class StatsQueryConverters implements WebMvcConfigurer {
         registry.addConverter(String.class, TimeseriesMetric.class,
                 (Converter<String, TimeseriesMetric>) TimeseriesMetric::fromValue);
         registry.addConverter(String.class, Dimension.class, (Converter<String, Dimension>) Dimension::fromValue);
+        registry.addConverter(String.class, PageSort.class, (Converter<String, PageSort>) PageSort::fromValue);
     }
 }

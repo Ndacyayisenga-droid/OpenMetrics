@@ -9,6 +9,7 @@ import type {
   EventCount,
   EventPoint,
   PageShare,
+  PageStats,
   SiteOption,
   StatMetric,
   TrafficPoint,
@@ -174,6 +175,18 @@ export function toBreakdownShares(breakdown: Schemas["StatsBreakdown"], top = 10
   return shares(breakdown.rows, "visitors")
     .slice(0, top)
     .map(({ row, share }) => ({ value: row.value, visitors: row.visitors, pageviews: row.pageviews, share: round1(share) }));
+}
+
+/** The pages of the visits, with bounce rates in percent. */
+export function toPageStats(pages: Schemas["StatsPages"]): PageStats[] {
+  return pages.rows.map((row) => ({
+    page: row.page,
+    entries: row.entries,
+    bounceRate: asPercent(row.bounce_rate),
+    exits: row.exits,
+    pageviews: row.pageviews,
+    timeOnPage: row.time_on_page,
+  }));
 }
 
 export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostnames">): SiteOption {

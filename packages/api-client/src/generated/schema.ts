@@ -471,6 +471,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/stats/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get entry pages, exit pages and time on page
+         * @description Reports → Engagement: the pages of the visits that started in the range (see the metric
+         *     glossary). For each page:
+         *
+         *     - `entries`: visits whose first pageview was this page;
+         *     - `bounce_rate`: the share of those visits that bounced, null without entries;
+         *     - `exits`: visits whose last pageview was this page;
+         *     - `pageviews`: pageviews of this page in those visits;
+         *     - `time_on_page`: the average time in whole seconds from a pageview of this page to the
+         *       next pageview of the same visit, over the pageviews that have one; null if none has.
+         *
+         *     A visit without a pageview has no entry or exit page. Rows are sorted by `sort`
+         *     descending, then by pageviews descending, then by page.
+         */
+        get: operations["getStatsPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/stats/realtime": {
         parameters: {
             query?: never;
@@ -886,6 +923,34 @@ export interface components {
             /** @description Distinct events with this name. */
             custom_events: number;
             visitors: number;
+        };
+        /**
+         * @description The column of `getStatsPages` to sort by.
+         * @default entries
+         * @enum {string}
+         */
+        PageSort: "entries" | "exits" | "pageviews";
+        StatsPages: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            sort: components["schemas"]["PageSort"];
+            rows: components["schemas"]["PageRow"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        PageRow: {
+            /** @description URL path without query string, for example `/pricing`. */
+            page: string;
+            /** @description Visits whose first pageview was this page. */
+            entries: number;
+            /** @description Share of the entries that bounced, to three decimal places; null without entries. */
+            bounce_rate: number | null;
+            /** @description Visits whose last pageview was this page. */
+            exits: number;
+            /** @description Pageviews of this page in the visits. */
+            pageviews: number;
+            /** @description Average seconds to the next pageview of the same visit; null if no pageview has one. */
+            time_on_page: number | null;
         };
         StatsRealtime: {
             /** @description Distinct visitors with at least one event in the window. */
@@ -2045,6 +2110,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsEvents"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsPages: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /** @description The column to sort by. */
+                sort?: components["schemas"]["PageSort"];
+                /** @description Maximum number of rows on the page. */
+                limit?: components["parameters"]["BreakdownLimit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rows. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsPages"];
                 };
             };
             400: components["responses"]["BadRequest"];

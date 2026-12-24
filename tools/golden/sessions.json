@@ -53,6 +53,12 @@
         {
           "from": 0, "to": 0,
           "totals": { "visits": 7, "bounces": 3, "pageviews": 10, "timed_visits": 3, "duration_ms": 3930000, "bounce_rate": "0.429", "visit_duration_seconds": 1310, "views_per_visit": "1.43" },
+          "pages": [
+            { "page": "/", "entries": 4, "bounces": 1, "bounce_rate": "0.250", "exits": 2, "pageviews": 4, "timed_pageviews": 2, "time_ms": 1500000, "time_on_page_seconds": 750 },
+            { "page": "/pricing", "entries": 1, "bounces": 1, "bounce_rate": "1.000", "exits": 1, "pageviews": 3, "timed_pageviews": 2, "time_ms": 2400000, "time_on_page_seconds": 1200 },
+            { "page": "/blog", "entries": 1, "bounces": 1, "bounce_rate": "1.000", "exits": 1, "pageviews": 1, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null },
+            { "page": "/docs", "entries": 0, "bounces": 0, "bounce_rate": null, "exits": 2, "pageviews": 2, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null }
+          ],
           "sessions": [
             { "started": "10:00:00", "ended": "10:20:00", "events": 4, "pageviews": 3, "entry_page": "/", "exit_page": "/docs" },
             { "started": "11:00:00", "ended": "11:00:00", "events": 1, "pageviews": 1, "entry_page": "/blog", "exit_page": "/blog" },
@@ -66,6 +72,11 @@
         {
           "from": 1, "to": 1,
           "totals": { "visits": 2, "bounces": 1, "pageviews": 3, "timed_visits": 1, "duration_ms": 600000, "bounce_rate": "0.500", "visit_duration_seconds": 600, "views_per_visit": "1.50" },
+          "pages": [
+            { "page": "/", "entries": 1, "bounces": 0, "bounce_rate": "0.000", "exits": 0, "pageviews": 1, "timed_pageviews": 1, "time_ms": 600000, "time_on_page_seconds": 600 },
+            { "page": "/about", "entries": 1, "bounces": 1, "bounce_rate": "1.000", "exits": 1, "pageviews": 1, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null },
+            { "page": "/pricing", "entries": 0, "bounces": 0, "bounce_rate": null, "exits": 1, "pageviews": 1, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null }
+          ],
           "sessions": [
             { "started": "00:20:00", "ended": "00:20:00", "events": 1, "pageviews": 1, "entry_page": "/about", "exit_page": "/about" },
             { "started": "09:00:00", "ended": "09:10:00", "events": 2, "pageviews": 2, "entry_page": "/", "exit_page": "/pricing" }
@@ -73,7 +84,14 @@
         },
         {
           "from": 0, "to": 1,
-          "totals": { "visits": 9, "bounces": 4, "pageviews": 13, "timed_visits": 4, "duration_ms": 4530000, "bounce_rate": "0.444", "visit_duration_seconds": 1133, "views_per_visit": "1.44" }
+          "totals": { "visits": 9, "bounces": 4, "pageviews": 13, "timed_visits": 4, "duration_ms": 4530000, "bounce_rate": "0.444", "visit_duration_seconds": 1133, "views_per_visit": "1.44" },
+          "pages": [
+            { "page": "/", "entries": 5, "bounces": 1, "bounce_rate": "0.200", "exits": 2, "pageviews": 5, "timed_pageviews": 3, "time_ms": 2100000, "time_on_page_seconds": 700 },
+            { "page": "/pricing", "entries": 1, "bounces": 1, "bounce_rate": "1.000", "exits": 2, "pageviews": 4, "timed_pageviews": 2, "time_ms": 2400000, "time_on_page_seconds": 1200 },
+            { "page": "/about", "entries": 1, "bounces": 1, "bounce_rate": "1.000", "exits": 1, "pageviews": 1, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null },
+            { "page": "/blog", "entries": 1, "bounces": 1, "bounce_rate": "1.000", "exits": 1, "pageviews": 1, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null },
+            { "page": "/docs", "entries": 0, "bounces": 0, "bounce_rate": null, "exits": 2, "pageviews": 2, "timed_pageviews": 0, "time_ms": 0, "time_on_page_seconds": null }
+          ]
         }
       ]
     },

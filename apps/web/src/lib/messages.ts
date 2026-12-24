@@ -197,14 +197,14 @@ export const messages = {
   "glossary.bounce-rate.term": "Bounce rate",
   "glossary.bounce-rate.definition":
     "Share of visits whose only event is one pageview. A visit with any other event, such as a custom event, is not a bounce, and neither is a visit without a pageview.",
-  "glossary.bounce-rate.shownOn": "Dashboard card",
+  "glossary.bounce-rate.shownOn": "Dashboard card, Reports → Engagement",
   "glossary.visit-duration.term": "Visit duration",
   "glossary.visit-duration.definition":
     "Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a single event has no duration and is left out.",
-  "glossary.visit-duration.shownOn": "Stats API",
+  "glossary.visit-duration.shownOn": "Reports → Engagement",
   "glossary.views-per-visit.term": "Views per visit",
   "glossary.views-per-visit.definition": "Pageviews in visits ÷ visits.",
-  "glossary.views-per-visit.shownOn": "Stats API",
+  "glossary.views-per-visit.shownOn": "Reports → Engagement",
   "glossary.visitors-now.term": "Visitors now",
   "glossary.visitors-now.definition": "Distinct visitors with at least one event in the last 5 minutes.",
   "glossary.visitors-now.shownOn": "Live indicator in the dashboard header",
@@ -224,6 +224,18 @@ export const messages = {
   "glossary.acquisition-breakdowns.definition":
     "Pageviews and Visitors, as defined above, grouped by channel, source, UTM medium, UTM campaign, UTM term or UTM content and sorted by count. Source is utm_source if the URL had one, otherwise the referrer’s hostname. Each pageview counts under its own channel and parameters: a visitor who arrives from a search engine and then opens two more pages appears under Organic search with one pageview and under Direct with two.",
   "glossary.acquisition-breakdowns.shownOn": "Reports → Acquisition",
+  "glossary.entry-pages.term": "Entry pages",
+  "glossary.entry-pages.definition":
+    "Number of visits whose first pageview was this page, among the visits that started in the range. A visit without a pageview has no entry page. The bounce rate of an entry page is the share of those visits that bounced.",
+  "glossary.entry-pages.shownOn": "Reports → Engagement",
+  "glossary.exit-pages.term": "Exit pages",
+  "glossary.exit-pages.definition":
+    "Number of visits whose last pageview was this page, among the visits that started in the range, also when the visit went on past the end of the range.",
+  "glossary.exit-pages.shownOn": "Reports → Engagement",
+  "glossary.time-on-page.term": "Time on page",
+  "glossary.time-on-page.definition":
+    "Average time from a pageview to the next pageview of the same visit, over the pageviews of this page that have one, rounded to the second. The last pageview of a visit has no time on page and is left out, so a page that visits usually end on can show no time.",
+  "glossary.time-on-page.shownOn": "Reports → Engagement",
   "glossary.why.title": "Why “Visitors” and not “Unique visitors”",
   "glossary.why.text":
     "A visitor can only be recognised within a single day, because the salt changes every day. Counting “unique visitors” over a whole month would need a stable identifier, which is exactly what Open Metrics avoids. So Visitors adds up each day’s unique visitors. This is an honest number, and it is higher than a cookie-based “monthly unique visitors” figure for the same traffic.",
@@ -464,6 +476,14 @@ export const messages = {
   "goalsPage.nameRequired": "Give your goal a name.",
 
   "reportsPage.title": "Reports",
+  "engagement.pages": "Pages",
+  "engagement.page": "Page",
+  "engagement.entryPages": "Entry pages",
+  "engagement.exitPages": "Exit pages",
+  "engagement.timeOnPage": "Time on page",
+  "engagement.entries": "Entries",
+  "engagement.exits": "Exits",
+  "engagement.bounceRate": "Bounce rate",
   "acquisition.channels": "Channels",
   "acquisition.sources": "Sources and campaigns",
   "acquisition.source": "Source",
@@ -490,7 +510,7 @@ export const messages = {
   "reportsPage.trend": "Overview Trend",
   "reportsPage.sources": "Traffic Sources",
   "reportsPage.bounceRate": "Bounce Rate",
-  "reportsPage.pagesPerVisit": "Pages per Visit",
+  "reportsPage.pagesPerVisit": "Views per Visit",
   "reportsPage.customTitle": "Build a custom report",
   "reportsPage.customText": "Pick metrics, filters and a schedule. Custom reports are coming soon.",
 

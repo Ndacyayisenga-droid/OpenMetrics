@@ -10,6 +10,8 @@ import com.openmetrics.api.model.BreakdownRow;
 import com.openmetrics.api.model.CountResult;
 import com.openmetrics.api.model.Dimension;
 import com.openmetrics.api.model.EventRow;
+import com.openmetrics.api.model.PageRow;
+import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
 import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.StatsAggregate;
@@ -20,6 +22,7 @@ import com.openmetrics.api.model.StatsAggregateResultsViewsPerVisit;
 import com.openmetrics.api.model.StatsAggregateResultsVisitDuration;
 import com.openmetrics.api.model.StatsBreakdown;
 import com.openmetrics.api.model.StatsEvents;
+import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
 import com.openmetrics.api.model.StatsTimeseries;
 import com.openmetrics.api.model.TimeseriesMetric;
@@ -50,7 +53,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The Stats API (contracts/openapi.yaml, docs/metrics.md): {@code stats/aggregate} and {@code stats/timeseries} for
  * the dashboard cards and the traffic chart, {@code stats/breakdown} for the breakdown cards, {@code stats/events}
- * for the Events page and {@code stats/realtime} for visitors now.
+ * for the Events page, {@code stats/pages} for Reports → Engagement and {@code stats/realtime} for visitors
+ * now.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
  * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
@@ -81,6 +85,10 @@ class StatsController implements StatsApi {
     private record EventsKey(UUID siteId, String environment, StatsRange range, int limit, long offset) {
     }
 
+    private record PagesKey(UUID siteId, String environment, StatsRange range, com.openmetrics.stats.PageSort sort,
+            int limit, long offset) {
+    }
+
     private record RealtimeKey(UUID siteId, String environment) {
     }
 
@@ -102,6 +110,8 @@ class StatsController implements StatsApi {
     private final Cache<BreakdownKey, StatsRepository.Page<StatsRepository.Row>> breakdowns = cache();
 
     private final Cache<EventsKey, StatsRepository.Page<StatsRepository.EventRow>> events = cache();
+
+    private final Cache<PagesKey, StatsRepository.Page<StatsRepository.PageRow>> pages = cache();
 
     private final Cache<RealtimeKey, Realtime> realtime = cache();
 
@@ -238,6 +248,25 @@ class StatsController implements StatsApi {
         return ResponseEntity.ok(new StatsEvents(site.siteId(), name, resolved(resolved),
                 page.rows().stream().map(row -> new EventRow(row.name(), integer(row.customEvents()),
                         integer(row.visitors()))).toList(),
+                RowCursor.next(offset, page.rows().size(), page.more())));
+    }
+
+    @Override
+    public ResponseEntity<StatsPages> getStatsPages(final UUID siteId, final @Nullable String environment,
+            final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
+            final PageSort sort, final Integer limit, final @Nullable String cursor) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final StatsRange resolved = range(site, range, from, to);
+        final com.openmetrics.stats.PageSort column = com.openmetrics.stats.PageSort.parse(sort.getValue());
+        final long offset = RowCursor.offset(cursor);
+        final StatsRepository.Page<StatsRepository.PageRow> page = pages.get(
+                new PagesKey(site.siteId(), name, resolved, column, limit, offset),
+                key -> stats.pages(site, name, resolved, column, limit, offset));
+        return ResponseEntity.ok(new StatsPages(site.siteId(), name, resolved(resolved), sort,
+                page.rows().stream().map(row -> new PageRow(row.page(), integer(row.entries()),
+                        row.bounceRate().orElse(null), integer(row.exits()), integer(row.pageviews()),
+                        row.timeOnPage().map(time -> integer(time.toSeconds())).orElse(null))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more())));
     }
 

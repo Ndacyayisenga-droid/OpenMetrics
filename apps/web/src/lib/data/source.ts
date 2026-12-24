@@ -9,6 +9,7 @@ export type AggregateQuery = Query<"getStatsAggregate">;
 export type TimeseriesQuery = Query<"getStatsTimeseries">;
 export type BreakdownQuery = Query<"getStatsBreakdown">;
 export type EventsQuery = Query<"getStatsEvents">;
+export type PagesQuery = Query<"getStatsPages">;
 export type UsageQuery = Query<"getUsage">;
 
 /**
@@ -46,6 +47,8 @@ export interface DataSource {
   getBreakdown(siteId: string, query: BreakdownQuery): Promise<Schemas["StatsBreakdown"]>;
   /** One page of custom events by name. */
   getEvents(siteId: string, query: EventsQuery): Promise<Schemas["StatsEvents"]>;
+  /** One page of the entry pages, exit pages and time on page of the visits in the range. */
+  getPages(siteId: string, query: PagesQuery): Promise<Schemas["StatsPages"]>;
   getRealtime(siteId: string): Promise<Schemas["StatsRealtime"]>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
 }

@@ -10,6 +10,7 @@ import {
   toEventCounts,
   toEventPoints,
   toPageShares,
+  toPageStats,
   toStatMetrics,
   toTrafficPoints,
   toUsageSummary,
@@ -187,6 +188,27 @@ describe("toPageShares and toDeviceShares", () => {
     expect(toDeviceShares(breakdown("device", [["desktop", 60, 0], [null, 50, 0], ["mobile", 40, 0]]))).toEqual([
       { key: "desktop", labelKey: "devices.desktop", share: 60 },
       { key: "mobile", labelKey: "devices.mobile", share: 40 },
+    ]);
+  });
+});
+
+describe("toPageStats", () => {
+  it("gives the pages with bounce rates in percent, and null where there is no basis", () => {
+    const pages: Schemas["StatsPages"] = {
+      site_id: siteId,
+      environment: "production",
+      range,
+      sort: "entries",
+      rows: [
+        { page: "/", entries: 8, bounce_rate: 0.375, exits: 5, pageviews: 12, time_on_page: 47 },
+        { page: "/docs", entries: 0, bounce_rate: null, exits: 3, pageviews: 3, time_on_page: null },
+      ],
+      next_cursor: null,
+    };
+
+    expect(toPageStats(pages)).toEqual([
+      { page: "/", entries: 8, bounceRate: 37.5, exits: 5, pageviews: 12, timeOnPage: 47 },
+      { page: "/docs", entries: 0, bounceRate: null, exits: 3, pageviews: 3, timeOnPage: null },
     ]);
   });
 });

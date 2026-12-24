@@ -452,6 +452,44 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsEvents", 200>,
     },
   },
+  getStatsPages: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/pages",
+    status: 200,
+    examples: {
+      "pages": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "7d",
+          "from": "2026-12-07",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 7
+        },
+        "sort": "entries",
+        "rows": [
+          {
+            "page": "/",
+            "entries": 3410,
+            "bounce_rate": 0.412,
+            "exits": 1980,
+            "pageviews": 5230,
+            "time_on_page": 48
+          },
+          {
+            "page": "/pricing",
+            "entries": 640,
+            "bounce_rate": 0.305,
+            "exits": 1120,
+            "pageviews": 2731,
+            "time_on_page": 71
+          }
+        ],
+        "next_cursor": "eyJyIjoyLCJ2IjoiL3ByaWNpbmcifQ"
+      } satisfies JsonBody<"getStatsPages", 200>,
+    },
+  },
   getStatsRealtime: {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/realtime",
@@ -560,6 +598,7 @@ export type OperationSuccessBody = {
   getStatsTimeseries: JsonBody<"getStatsTimeseries", 200>;
   getStatsBreakdown: JsonBody<"getStatsBreakdown", 200>;
   getStatsEvents: JsonBody<"getStatsEvents", 200>;
+  getStatsPages: JsonBody<"getStatsPages", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
