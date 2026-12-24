@@ -441,6 +441,12 @@ export const seeds: SeedResolvers = {
     const example = Object.values(operationExamples.getStatsConversions.examples)[0] as Schemas["StatsConversions"];
     return params.site_id === siteId && range ? { ...example, range } : undefined;
   },
+  // The contract's example funnel (FunnelList) with its example steps, for the requested range.
+  getStatsFunnel: ({ params, query }) => {
+    const range = resolveRange(query);
+    const example = Object.values(operationExamples.getStatsFunnel.examples)[0] as Schemas["StatsFunnel"];
+    return params.site_id === siteId && params.funnel_id === example.funnel_id && range ? { ...example, range } : undefined;
+  },
   getStatsRealtime: ({ params }) =>
     params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,
   getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),

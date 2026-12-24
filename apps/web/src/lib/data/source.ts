@@ -11,6 +11,7 @@ export type BreakdownQuery = Query<"getStatsBreakdown">;
 export type EventsQuery = Query<"getStatsEvents">;
 export type PagesQuery = Query<"getStatsPages">;
 export type ConversionsQuery = Query<"getStatsConversions">;
+export type FunnelQuery = Query<"getStatsFunnel">;
 export type UsageQuery = Query<"getUsage">;
 
 /**
@@ -65,6 +66,21 @@ export interface DataSource {
   /** Replaces a goal's definition. Owners and admins only. */
   updateGoal(siteId: string, goalId: string, goal: Schemas["GoalInput"], idempotencyKey: string): Promise<Schemas["Goal"]>;
   deleteGoal(siteId: string, goalId: string, idempotencyKey: string): Promise<void>;
+  /** The visits at each step of a funnel in the range (contracts/openapi.yaml, `getStatsFunnel`). */
+  getFunnelStats(siteId: string, funnelId: string, query: FunnelQuery): Promise<Schemas["StatsFunnel"]>;
+  /** The site's funnels, sorted by name (Funnels tag). */
+  listFunnels(siteId: string): Promise<Schemas["Funnel"][]>;
+  /** Creates a funnel; owners and admins only. */
+  createFunnel(siteId: string, funnel: Schemas["FunnelInput"], idempotencyKey: string): Promise<Schemas["Funnel"]>;
+  /** Replaces a funnel's name and steps; owners and admins only. */
+  updateFunnel(
+    siteId: string,
+    funnelId: string,
+    funnel: Schemas["FunnelInput"],
+    idempotencyKey: string,
+  ): Promise<Schemas["Funnel"]>;
+  /** Deletes a funnel; owners and admins only. */
+  deleteFunnel(siteId: string, funnelId: string, idempotencyKey: string): Promise<void>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
 }
 

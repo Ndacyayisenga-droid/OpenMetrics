@@ -30,8 +30,8 @@ import { usePageTransition } from "@/components/layout/PageTransition";
 const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 
 /** Pages whose data depends on the selected date range. */
-const RANGE_PAGES = ["/", "/events", "/reports", "/goals"];
-/** Of those, the pages that compare with an earlier period; Goals has no comparison yet (issues.md). */
+const RANGE_PAGES = ["/", "/events", "/reports", "/goals", "/funnels"];
+/** Of those, the pages that compare with an earlier period; Goals and Funnels have none yet (issues.md). */
 const COMPARE_PAGES = ["/", "/events", "/reports"];
 
 const pillClass =

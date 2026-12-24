@@ -294,7 +294,8 @@ The prototype's stat cards must match the metric definitions in section 6:
 | Settings → General | `me`, account deletion | 1 | Security section links to the identity provider's account page |
 | Settings → Privacy | `sites/{id}/privacy` | 1 (read-only defaults), 4 (full) | Exclusions, location precision, DNT/GPC |
 | Reports | `stats/*` with filters and dimensions | 2 (tabs 1–4), 4 (Custom) | Report builder, scheduling |
-| Goals | `goals` CRUD, `stats/conversions`, `funnels` | 2 | Funnel builder page; conversions over time and compared with another period |
+| Goals | `goals` CRUD, `stats/conversions` | 2 | Conversions over time and compared with another period |
+| Funnels | `funnels` CRUD, `stats/funnels/{id}` | 2 | Funnels compared with another period or over time; steps that test event properties (issues.md) |
 | Events | `stats` by event name and property | 1 (counts), 3 (full) | Environment switcher |
 | Event Explorer | `events` query, `events/stream` (SSE), `diagnostics` | 3 | "Rejected" tab, enrichment details, schema link |
 | API & SDKs | `api-keys`, snippets per site and environment | 1 (snippet), 3 (keys) | API key management, CLI docs, playground link |
@@ -758,7 +759,7 @@ Typed maps were chosen over the ClickHouse `JSON` type because many tenants with
 | Event property breakdowns | Events page, reports | Raw (filtered by name) |
 | Sessions, bounce rate, duration | Phase 2 dashboard | `sessions` table (built days), raw (other days) |
 | Entry and exit pages, time on page | Reports → Engagement | Raw, with the sessions SQL (`SessionsSql.pageviews`); a pages rollup when ranges get too slow (issues.md) |
-| Goals, conversions, funnels | Phase 2 | Raw (`windowFunnel`) and `sessions` |
+| Goals, conversions, funnels | Phase 2 | Raw, with the sessions SQL (funnels through `SessionsSql.funnel`, an ordered walk over each visit's events, not `windowFunnel`, which fails for repeated or overlapping steps) |
 | Event Explorer (latest events, filters) | Phase 3 | Raw, ordered by time |
 | Usage metering | Daily | Raw, by `received_at` |
 | Deletion and retention | Rare | Raw and derived tables |
@@ -1064,7 +1065,7 @@ In addition to its own criteria, a phase is done when **all** of the following a
 | --- | --- |
 | **Objective** | Deliver the full standard analytics experience on a defined session model. |
 | **Features** | T3; A4 (live page), A5–A15, A8 (region and city), A16 (complete). |
-| **Backend** | Session model (section 6.3) including the midnight carry-over; `sessions` job; dimension rollups; filters and segments in the query builder; comparisons; goals and conversions; funnels (`windowFunnel`); revenue reporting with reference rates and refunds; annotations; saved segments. |
+| **Backend** | Session model (section 6.3) including the midnight carry-over; `sessions` job; dimension rollups; filters and segments in the query builder; comparisons; goals and conversions; funnels (an ordered walk over each visit's events); revenue reporting with reference rates and refunds; annotations; saved segments. |
 | **Frontend** | Session metrics on the Dashboard; Reports (Overview, Acquisition, Engagement, Conversions); Goals; filter bar with click-to-filter; comparison toggle; funnel builder; annotations; live page; complete glossary. |
 | **Database / infrastructure** | PostgreSQL: `goals`, `funnels`, `funnel_steps`, `annotations`, `saved_segments`, `reporting_currency`. ClickHouse: `sessions`, dimension rollups, FX rates dictionary. Prometheus + Grafana in a light form. |
 | **Security / privacy** | Allow-listed filters and operators only, parameterized; query cost limits; region/city precision documented. |

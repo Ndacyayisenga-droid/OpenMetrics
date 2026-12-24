@@ -40,7 +40,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         // Spring keeps the context of every test class with its own settings, each with its own pool, and they all
-        // share this container: small pools keep them below PostgreSQL's limit of 100 connections.
+        // share this container: small pools, and at most 12 cached contexts (src/test/resources/spring.properties),
+        // keep them below PostgreSQL's limit of 100 connections.
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "4");
         registry.add("openmetrics.clickhouse.url", CLICKHOUSE::getJdbcUrl);
         registry.add("openmetrics.clickhouse.username", CLICKHOUSE::getUsername);

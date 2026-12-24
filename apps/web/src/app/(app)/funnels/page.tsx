@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageShell } from "@/components/common/PageHeader";
+import { PageSkeleton } from "@/components/common/PageSkeleton";
+import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
+import { FilterBar } from "@/components/filters/FilterBar";
+import { FunnelsView } from "@/components/funnels/FunnelsView";
+import { getFunnelsForRange } from "@/lib/data/funnels";
+import { getSegments } from "@/lib/data/segments";
+import { getCurrentSite } from "@/lib/data/sites";
+import { toFilterQuery } from "@/lib/filters";
+import { t } from "@/lib/messages";
+import {
+  loadFilterParams,
+  loadFunnelParam,
+  loadRangeParams,
+  loadSiteParam,
+  toRangeQuery,
+  type RangeQuery,
+} from "@/lib/search-params";
+
+export const metadata: Metadata = { title: t("funnelsPage.title") };
+
+export default async function FunnelsPage({ searchParams }: PageProps<"/funnels">) {
+  const [{ site }, range, { filter }, { funnel }] = await Promise.all([
+    loadSiteParam(searchParams),
+    loadRangeParams(searchParams),
+    loadFilterParams(searchParams),
+    loadFunnelParam(searchParams),
+  ]);
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Funnels selected={site} query={query} funnel={funnel} />
+    </Suspense>
+  );
+}
+
+async function Funnels({ selected, query, funnel }: { selected: string | null; query: RangeQuery; funnel: string | null }) {
+  const site = await getCurrentSite(selected);
+  const [data, segments] = await Promise.all([getFunnelsForRange(site, query, funnel), getSegments(site?.id)]);
+  if (!data) return <InvalidRange path="/funnels" selected={selected} />;
+
+  return (
+    <PageShell>
+      <FunnelsView
+        siteId={site?.id ?? null}
+        data={data}
+        subtitle={data.range ? rangeCaption(data.range) : t("funnelsPage.subtitle")}
+        filters={<FilterBar siteId={site?.id} segments={segments} />}
+      />
+    </PageShell>
+  );
+}

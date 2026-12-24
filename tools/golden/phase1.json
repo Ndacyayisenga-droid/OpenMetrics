@@ -54,6 +54,10 @@
     { "name": "Signup", "type": "event", "event_name": "signup", "count_by": "visitors" },
     { "name": "Click", "type": "event", "event_name": "click", "count_by": "visits" }
   ],
+  "funnels": [
+    { "name": "Signup", "steps": [{ "type": "pageview", "path": "/" }, { "type": "pageview", "path": "/pri*" }, { "type": "event", "event_name": "signup" }] },
+    { "name": "Pages to pricing", "steps": [{ "type": "pageview", "path": "/*" }, { "type": "pageview", "path": "/pricing" }] }
+  ],
   "expected": {
     "berlin": {
       "aggregate": { "visitors": 9, "average_daily_visitors": "2.3", "pageviews": 11, "custom_events": 5 },
@@ -106,6 +110,10 @@
             { "goal": "Click", "conversions": 1, "total": 4, "conversion_rate": "0.25" }
           ]
         }
+      ],
+      "funnels": [
+        { "filters": [], "funnels": [{ "funnel": "Signup", "visits": [7, 2, 1] }, { "funnel": "Pages to pricing", "visits": [9, 2] }] },
+        { "filters": ["country:is:GB"], "funnels": [{ "funnel": "Signup", "visits": [3, 1, 1] }, { "funnel": "Pages to pricing", "visits": [4, 1] }] }
       ],
       "comparisons": [
         {
@@ -257,6 +265,10 @@
             { "goal": "Click", "conversions": 1, "total": 4, "conversion_rate": "0.25" }
           ]
         }
+      ],
+      "funnels": [
+        { "filters": [], "funnels": [{ "funnel": "Signup", "visits": [7, 2, 1] }, { "funnel": "Pages to pricing", "visits": [9, 2] }] },
+        { "filters": ["country:is:GB"], "funnels": [{ "funnel": "Signup", "visits": [3, 1, 1] }, { "funnel": "Pages to pricing", "visits": [4, 1] }] }
       ],
       "comparisons": [
         {

@@ -42,10 +42,10 @@ class Goals {
     static final int MAX_PATH_LENGTH = 500;
 
     /** A path starts with {@code /} and has no white space (contracts/openapi.yaml, {@code GoalPath}). */
-    private static final Pattern PATH = Pattern.compile("/\\S*");
+    static final Pattern PATH = Pattern.compile("/\\S*");
 
     /** An event name as the tracking protocol allows it (contracts/openapi.yaml, {@code GoalEventName}). */
-    private static final Pattern EVENT_NAME = Pattern.compile("[A-Za-z0-9_.:-]{1,120}");
+    static final Pattern EVENT_NAME = Pattern.compile("[A-Za-z0-9_.:-]{1,120}");
 
     private static final String NOT_FOUND = "No goal with this ID.";
 

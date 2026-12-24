@@ -13,6 +13,8 @@ const pathParams: Record<string, string> = {
   hostname: "open-metrics.com",
   environment: "production",
   deletion_request_id: "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
+  // The example funnel, which the funnel stats seed knows.
+  funnel_id: "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
 };
 const operations = Object.entries(operationExamples);
 const call = (method: string, path: string) =>

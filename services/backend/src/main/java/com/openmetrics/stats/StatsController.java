@@ -15,6 +15,8 @@ import com.openmetrics.api.model.BreakdownRow;
 import com.openmetrics.api.model.CountResult;
 import com.openmetrics.api.model.Dimension;
 import com.openmetrics.api.model.EventRow;
+import com.openmetrics.api.model.FunnelStepResult;
+import com.openmetrics.api.model.FunnelStepType;
 import com.openmetrics.api.model.GoalConversions;
 import com.openmetrics.api.model.GoalCountBy;
 import com.openmetrics.api.model.GoalType;
@@ -27,6 +29,7 @@ import com.openmetrics.api.model.StatsAggregateComparison;
 import com.openmetrics.api.model.StatsBreakdown;
 import com.openmetrics.api.model.StatsConversions;
 import com.openmetrics.api.model.StatsEvents;
+import com.openmetrics.api.model.StatsFunnel;
 import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
 import com.openmetrics.api.model.StatsTimeseries;
@@ -60,8 +63,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The Stats API (contracts/openapi.yaml, docs/metrics.md): {@code stats/aggregate} and {@code stats/timeseries} for
  * the dashboard cards and the traffic chart, {@code stats/breakdown} for the breakdown cards, {@code stats/events}
- * for the Events page, {@code stats/pages} for Reports → Engagement, {@code stats/conversions} for the goals and
- * {@code stats/realtime} for visitors now.
+ * for the Events page, {@code stats/pages} for Reports → Engagement, {@code stats/conversions} for the goals,
+ * {@code stats/funnels/{funnel_id}} for a funnel and {@code stats/realtime} for visitors now.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
  * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
@@ -101,6 +104,10 @@ class StatsController implements StatsApi {
     private record RealtimeKey(UUID siteId, String environment) {
     }
 
+    private record FunnelKey(UUID siteId, String environment, StatsRange range, List<FunnelRepository.Step> steps,
+            Filters filters) {
+    }
+
     private record Realtime(long visitors, Instant asOf) {
     }
 
@@ -111,6 +118,8 @@ class StatsController implements StatsApi {
     private final StatsRepository stats;
 
     private final GoalRepository goals;
+
+    private final FunnelRepository funnels;
 
     private final Clock clock;
 
@@ -126,18 +135,21 @@ class StatsController implements StatsApi {
 
     private final Cache<RealtimeKey, Realtime> realtime = cache();
 
+    private final Cache<FunnelKey, List<Long>> funnelVisits = cache();
+
     @Autowired
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
-            final GoalRepository goals) {
-        this(userProfiles, siteAccess, stats, goals, Clock.systemUTC());
+            final GoalRepository goals, final FunnelRepository funnels) {
+        this(userProfiles, siteAccess, stats, goals, funnels, Clock.systemUTC());
     }
 
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
-            final GoalRepository goals, final Clock clock) {
+            final GoalRepository goals, final FunnelRepository funnels, final Clock clock) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
         this.stats = Objects.requireNonNull(stats, "stats must not be null");
         this.goals = Objects.requireNonNull(goals, "goals must not be null");
+        this.funnels = Objects.requireNonNull(funnels, "funnels must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -182,6 +194,33 @@ class StatsController implements StatsApi {
                     conversionRate(converted, total));
         }).toList();
         return ResponseEntity.ok(new StatsConversions(site.siteId(), name, resolved(resolved), conversions));
+    }
+
+    @Override
+    public ResponseEntity<StatsFunnel> getStatsFunnel(final UUID siteId, final UUID funnelId,
+            final @Nullable String environment, final RangePreset range, final @Nullable LocalDate from,
+            final @Nullable LocalDate to, final @Nullable List<String> filter) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final FunnelRepository.StoredFunnel funnel = funnels.find(site.siteId(), funnelId)
+                .orElseThrow(() -> new FunnelNotFoundException("No funnel with this ID."));
+        final String name = environment(environment);
+        final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
+        final List<FunnelRepository.Step> steps = funnel.definition().steps();
+        final List<Long> visits = funnelVisits.get(new FunnelKey(site.siteId(), name, resolved, steps, filters),
+                key -> stats.funnel(site, name, resolved, steps.stream().map(FunnelRepository.Step::condition)
+                        .toList(), filters));
+        final List<FunnelStepResult> results = new ArrayList<>();
+        for (int i = 0; i < steps.size(); i++) {
+            final FunnelRepository.Step step = steps.get(i);
+            final long reached = visits.get(i);
+            final long before = i == 0 ? reached : visits.get(i - 1);
+            results.add(new FunnelStepResult(FunnelStepType.fromValue(step.type().apiName()), step.path(),
+                    step.eventName(), reached, conversionRate(reached, visits.getFirst()), before - reached,
+                    i == 0 ? null : conversionRate(before - reached, before)));
+        }
+        return ResponseEntity.ok(new StatsFunnel(site.siteId(), name, resolved(resolved), funnel.id(),
+                funnel.definition().name(), results));
     }
 
     /** Conversions ÷ total, rounded to three decimal places; {@code null} when the total is 0. */

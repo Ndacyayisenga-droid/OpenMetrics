@@ -27,6 +27,7 @@ const pages: { name: string; path: string; heading: string | RegExp; status?: nu
   { name: "Events", path: "/events", heading: t("eventsPage.title") },
   { name: "Explorer", path: "/explorer", heading: t("explorerPage.title") },
   { name: "Goals", path: "/goals", heading: t("goalsPage.title") },
+  { name: "Funnels", path: "/funnels", heading: t("funnelsPage.title") },
   { name: "Reports", path: "/reports", heading: t("reportsPage.title") },
   { name: "Developers", path: "/developers", heading: t("devPage.title") },
   { name: "Billing", path: "/billing", heading: t("billingPage.title") },

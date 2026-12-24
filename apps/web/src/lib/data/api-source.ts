@@ -166,6 +166,40 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    getFunnelStats: (siteId, funnelId, query) =>
+      callBackend(
+        client.GET("/api/v1/sites/{site_id}/stats/funnels/{funnel_id}", {
+          params: { path: { site_id: siteId, funnel_id: funnelId }, query },
+        }),
+      ),
+
+    listFunnels: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/funnels", { params: { path: { site_id: siteId } } }))).data,
+
+    createFunnel: (siteId, funnel, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/funnels", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: funnel,
+        }),
+      ),
+
+    updateFunnel: (siteId, funnelId, funnel, idempotencyKey) =>
+      callBackend(
+        client.PUT("/api/v1/sites/{site_id}/funnels/{funnel_id}", {
+          params: { path: { site_id: siteId, funnel_id: funnelId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: funnel,
+        }),
+      ),
+
+    deleteFunnel: async (siteId, funnelId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/funnels/{funnel_id}", {
+          params: { path: { site_id: siteId, funnel_id: funnelId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
     getUsage: (organizationId, query) =>
       callBackend(
         client.GET("/api/v1/organizations/{organization_id}/usage", {

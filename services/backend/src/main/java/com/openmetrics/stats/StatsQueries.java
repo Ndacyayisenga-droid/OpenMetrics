@@ -347,6 +347,17 @@ final class StatsQueries {
     }
 
     /**
+     * The funnel of the visits that started in the range, from the raw events ({@link SessionsSql#funnel}): one row
+     * per {@code level} reached, with its {@code visits}.
+     */
+    Query funnel(final ReadableSite site, final String environment, final StatsRange range,
+            final List<Filters.Condition> steps, final Filters filters) {
+        final Query source = SessionsSql.funnel(new SessionsSql.SiteEnvironment(site.siteId(), environment),
+                range.from(), range.to(), steps, filters);
+        return new Query(source.sql() + " " + settings, source.parameters());
+    }
+
+    /**
      * Visitors now: the distinct visitors with an event after {@code from} up to {@code to}, in one column
      * {@code visitors}. The local dates of the two instants narrow the parts read.
      */

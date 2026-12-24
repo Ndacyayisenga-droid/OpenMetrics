@@ -283,3 +283,39 @@ export interface GoalsData {
   range: DashboardRange | null;
   goals: GoalRow[];
 }
+
+/** What completes a funnel step (contracts/openapi.yaml, Funnels tag). */
+export type FunnelStepType = "pageview" | "event";
+
+/** A step of a funnel: a page (`path`, `*` for any characters) or a custom event name. */
+export interface FunnelStepDef {
+  type: FunnelStepType;
+  path: string | null;
+  eventName: string | null;
+}
+
+export interface FunnelDef {
+  id: string;
+  name: string;
+  steps: FunnelStepDef[];
+}
+
+/** A step of a funnel with its visits in the range. */
+export interface FunnelStepResult extends FunnelStepDef {
+  visits: number;
+  /** Share of the first step's visits, in percent with one decimal; null when the first step has none. */
+  conversionRate: number | null;
+  /** Visits of the step before that did not reach this one; 0 for the first step. */
+  dropOff: number;
+  /** Drop-off as a share of the step before, in percent; null for the first step and when the step before has none. */
+  dropOffRate: number | null;
+}
+
+/** The Funnels page for one site and range: the funnels, and the steps of the selected one. */
+export interface FunnelsData {
+  /** The resolved range; null without data (no site, no funnels, or no funnels API). */
+  range: DashboardRange | null;
+  funnels: FunnelDef[];
+  /** The funnel the URL selects, or the first; null without funnels. */
+  selected: { funnel: FunnelDef; steps: FunnelStepResult[] } | null;
+}
