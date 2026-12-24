@@ -52,6 +52,7 @@ for version in a b; do
   docker tag "$backend_image" "$registry/openmetrics-backend:deploy-test-$version"
 done
 # Its health check asks port 8080, where Caddy does not listen: never healthy.
+docker image inspect "$caddy_image" >/dev/null 2>&1 || docker pull -q "$caddy_image" >/dev/null
 docker tag "$web_image" "$registry/openmetrics-web:deploy-test-broken"
 docker tag "$caddy_image" "$registry/openmetrics-backend:deploy-test-broken"
 
