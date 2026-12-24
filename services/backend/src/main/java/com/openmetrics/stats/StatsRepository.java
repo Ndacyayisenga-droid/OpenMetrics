@@ -382,6 +382,17 @@ class StatsRepository {
         return List.copyOf(visits);
     }
 
+    /** The revenue of the range per local date, original currency and refund or not, with the rates to convert it. */
+    List<RevenueReport.Row> revenue(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters) {
+        final StatsQueries.Query query = queries.revenue(site, environment, range, filters);
+        return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new RevenueReport.Row(
+                row.getObject("local_date", LocalDate.class), row.getString("currency"), row.getInt("refund") == 1,
+                row.getBigDecimal("amount"), row.getLong("events"), row.getBigDecimal("from_rate"),
+                row.getObject("from_date", LocalDate.class), row.getBigDecimal("to_rate"),
+                row.getObject("to_date", LocalDate.class)), query.parameters().toArray())));
+    }
+
     /** The distinct visitors with an event after {@code from} up to {@code to}. */
     long realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
         final StatsQueries.Query query = queries.realtime(site, environment, from, to);

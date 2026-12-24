@@ -36,7 +36,7 @@ final class StatsDataset {
      * @return the site
      */
     static ReadableSite insert(final DataSource clickHouse, final LocalDate first, final LocalDate second) {
-        return insert(clickHouse, new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId()), first,
+        return insert(clickHouse, new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId(), "EUR"), first,
                 second);
     }
 

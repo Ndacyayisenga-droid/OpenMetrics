@@ -377,6 +377,7 @@ describe("toWebsite", () => {
     organization_id: "o",
     name: "Shop",
     timezone: "UTC",
+    reporting_currency: "EUR",
     hostnames: ["shop.example.com"],
     created_at: "2026-12-10T09:00:00Z",
     updated_at: "2026-12-10T09:00:00Z",

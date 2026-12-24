@@ -1,0 +1,100 @@
+{
+  "description": "Revenue in several currencies with refunds, converted at the ECB reference rates (tools/golden/README.md). Day 1 is a Monday; days 3 and 4 have no rates (holidays) and day 6 is a Saturday.",
+  "timezone": "Europe/Berlin",
+  "rates": [
+    { "day": 1, "currency": "USD", "rate": "1.25" }, { "day": 1, "currency": "GBP", "rate": "0.8" }, { "day": 1, "currency": "JPY", "rate": "200" },
+    { "day": 2, "currency": "USD", "rate": "1.2" }, { "day": 2, "currency": "GBP", "rate": "0.8" }, { "day": 2, "currency": "JPY", "rate": "180" },
+    { "day": 5, "currency": "USD", "rate": "1.25" }, { "day": 5, "currency": "GBP", "rate": "0.8" }, { "day": 5, "currency": "JPY", "rate": "200" }
+  ],
+  "events": [
+    { "id": "e1", "day": 1, "time": "10:00", "name": "purchase", "amount": "100.00", "currency": "EUR", "country": "DE" },
+    { "id": "e2", "day": 1, "time": "11:00", "name": "purchase", "amount": "50.00", "currency": "USD", "country": "US" },
+    { "id": "e11", "day": 1, "time": "11:30", "name": "pageview", "country": "US" },
+    { "id": "e3", "day": 2, "time": "09:00", "name": "purchase", "amount": "24.00", "currency": "GBP", "country": "GB" },
+    { "id": "e4", "day": 2, "time": "12:00", "name": "refund", "amount": "20.00", "currency": "EUR", "country": "DE" },
+    { "id": "e12", "day": 2, "time": "15:00", "name": "purchase", "amount": "10.00", "currency": "USD", "country": "US" },
+    { "id": "e5", "day": 3, "time": "10:00", "name": "purchase", "amount": "60.00", "currency": "USD", "country": "US" },
+    { "id": "e13", "day": 3, "time": "12:00", "name": "purchase", "amount": "-6.00", "currency": "EUR", "country": "DE", "note": "a negative amount: a refund" },
+    { "id": "e6", "day": 4, "time": "10:00", "name": "purchase", "amount": "10.00", "currency": "ARS", "country": "AR" },
+    { "id": "e8", "day": 5, "time": "09:00", "name": "refund", "amount": "5.00", "currency": "USD", "country": "US" },
+    { "id": "e9", "day": 5, "time": "10:00", "name": "purchase", "amount": "30.00", "currency": "EUR", "country": "DE" },
+    { "id": "e9", "day": 5, "time": "10:00", "name": "purchase", "amount": "30.00", "currency": "EUR", "country": "DE", "note": "a retry of e9" },
+    { "id": "e10", "day": 5, "time": "11:00", "name": "purchase", "amount": "999.00", "currency": "EUR", "country": "DE", "bot": true },
+    { "id": "e7", "day": 6, "time": "10:00", "name": "purchase", "amount": "12.50", "currency": "USD", "country": "US" }
+  ],
+  "expected": [
+    {
+      "reporting_currency": "EUR", "filters": [],
+      "gross": "268.33", "refunds": "30.00", "net": "238.33", "revenue_events": 8, "refund_events": 3,
+      "rates": { "first_day": 1, "last_day": 5 },
+      "currencies": [
+        { "currency": "ARS", "gross": "10.00", "refunds": "0.00", "net": "10.00", "revenue_events": 1, "refund_events": 0, "unconverted_events": 1 },
+        { "currency": "EUR", "gross": "130.00", "refunds": "26.00", "net": "104.00", "revenue_events": 2, "refund_events": 2, "unconverted_events": 0 },
+        { "currency": "GBP", "gross": "24.00", "refunds": "0.00", "net": "24.00", "revenue_events": 1, "refund_events": 0, "unconverted_events": 0 },
+        { "currency": "USD", "gross": "132.50", "refunds": "5.00", "net": "127.50", "revenue_events": 4, "refund_events": 1, "unconverted_events": 0 }
+      ],
+      "days": [
+        { "day": 1, "gross": "140.00", "refunds": "0.00", "net": "140.00" },
+        { "day": 2, "gross": "38.33", "refunds": "20.00", "net": "18.33" },
+        { "day": 3, "gross": "50.00", "refunds": "6.00", "net": "44.00" },
+        { "day": 4, "gross": "0.00", "refunds": "0.00", "net": "0.00" },
+        { "day": 5, "gross": "30.00", "refunds": "4.00", "net": "26.00" },
+        { "day": 6, "gross": "10.00", "refunds": "0.00", "net": "10.00" }
+      ]
+    },
+    {
+      "reporting_currency": "EUR", "filters": ["country:is:US"],
+      "gross": "108.33", "refunds": "4.00", "net": "104.33", "revenue_events": 4, "refund_events": 1,
+      "rates": { "first_day": 1, "last_day": 5 },
+      "currencies": [
+        { "currency": "USD", "gross": "132.50", "refunds": "5.00", "net": "127.50", "revenue_events": 4, "refund_events": 1, "unconverted_events": 0 }
+      ],
+      "days": [
+        { "day": 1, "gross": "40.00", "refunds": "0.00", "net": "40.00" },
+        { "day": 2, "gross": "8.33", "refunds": "0.00", "net": "8.33" },
+        { "day": 3, "gross": "50.00", "refunds": "0.00", "net": "50.00" },
+        { "day": 4, "gross": "0.00", "refunds": "0.00", "net": "0.00" },
+        { "day": 5, "gross": "0.00", "refunds": "4.00", "net": "-4.00" },
+        { "day": 6, "gross": "10.00", "refunds": "0.00", "net": "10.00" }
+      ]
+    },
+    {
+      "reporting_currency": "USD", "filters": [],
+      "gross": "331.00", "refunds": "36.20", "net": "294.80", "revenue_events": 8, "refund_events": 3,
+      "rates": { "first_day": 1, "last_day": 5 },
+      "currencies": [
+        { "currency": "ARS", "gross": "10.00", "refunds": "0.00", "net": "10.00", "revenue_events": 1, "refund_events": 0, "unconverted_events": 1 },
+        { "currency": "EUR", "gross": "130.00", "refunds": "26.00", "net": "104.00", "revenue_events": 2, "refund_events": 2, "unconverted_events": 0 },
+        { "currency": "GBP", "gross": "24.00", "refunds": "0.00", "net": "24.00", "revenue_events": 1, "refund_events": 0, "unconverted_events": 0 },
+        { "currency": "USD", "gross": "132.50", "refunds": "5.00", "net": "127.50", "revenue_events": 4, "refund_events": 1, "unconverted_events": 0 }
+      ],
+      "days": [
+        { "day": 1, "gross": "175.00", "refunds": "0.00", "net": "175.00" },
+        { "day": 2, "gross": "46.00", "refunds": "24.00", "net": "22.00" },
+        { "day": 3, "gross": "60.00", "refunds": "7.20", "net": "52.80" },
+        { "day": 4, "gross": "0.00", "refunds": "0.00", "net": "0.00" },
+        { "day": 5, "gross": "37.50", "refunds": "5.00", "net": "32.50" },
+        { "day": 6, "gross": "12.50", "refunds": "0.00", "net": "12.50" }
+      ]
+    },
+    {
+      "reporting_currency": "JPY", "filters": [],
+      "gross": "51900", "refunds": "5480", "net": "46420", "revenue_events": 8, "refund_events": 3,
+      "rates": { "first_day": 1, "last_day": 5 },
+      "currencies": [
+        { "currency": "ARS", "gross": "10.00", "refunds": "0.00", "net": "10.00", "revenue_events": 1, "refund_events": 0, "unconverted_events": 1 },
+        { "currency": "EUR", "gross": "130.00", "refunds": "26.00", "net": "104.00", "revenue_events": 2, "refund_events": 2, "unconverted_events": 0 },
+        { "currency": "GBP", "gross": "24.00", "refunds": "0.00", "net": "24.00", "revenue_events": 1, "refund_events": 0, "unconverted_events": 0 },
+        { "currency": "USD", "gross": "132.50", "refunds": "5.00", "net": "127.50", "revenue_events": 4, "refund_events": 1, "unconverted_events": 0 }
+      ],
+      "days": [
+        { "day": 1, "gross": "28000", "refunds": "0", "net": "28000" },
+        { "day": 2, "gross": "6900", "refunds": "3600", "net": "3300" },
+        { "day": 3, "gross": "9000", "refunds": "1080", "net": "7920" },
+        { "day": 4, "gross": "0", "refunds": "0", "net": "0" },
+        { "day": 5, "gross": "6000", "refunds": "800", "net": "5200" },
+        { "day": 6, "gross": "2000", "refunds": "0", "net": "2000" }
+      ]
+    }
+  ]
+}

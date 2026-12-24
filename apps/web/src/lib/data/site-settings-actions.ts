@@ -3,6 +3,7 @@
 import { ApiError } from "@openmetrics/api-client";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import type { ReportingCurrency } from "@/components/websites/fields";
 import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
@@ -11,7 +12,7 @@ import type { MessageKey } from "@/lib/messages";
 // they run on the server with the user's session, and src/proxy.ts refuses cross-site writes before they run.
 // Every write sends the caller's Idempotency-Key, so a double click or a retry applies the change once.
 
-export type SettingsField = "name" | "timezone" | "hostname";
+export type SettingsField = "name" | "timezone" | "reportingCurrency" | "hostname";
 
 export type SettingsResult =
   | { ok: true }
@@ -26,9 +27,10 @@ export type SettingsResult =
 export interface WebsiteUpdate {
   name?: string;
   timezone?: string;
+  reporting_currency?: ReportingCurrency;
 }
 
-/** Changes the website's name, timezone or both. */
+/** Changes the website's name, timezone, reporting currency or several of them. */
 export async function updateWebsite(siteId: string, update: WebsiteUpdate, idempotencyKey: string): Promise<SettingsResult> {
   return run("siteSettings.saveFailed", async (source) => {
     await source.updateSite(siteId, update, idempotencyKey);
@@ -75,11 +77,17 @@ async function run(
   }
 }
 
-const POINTER_FIELDS: Record<string, SettingsField> = { "/name": "name", "/timezone": "timezone", "/hostname": "hostname" };
+const POINTER_FIELDS: Record<string, SettingsField> = {
+  "/name": "name",
+  "/timezone": "timezone",
+  "/reporting_currency": "reportingCurrency",
+  "/hostname": "hostname",
+};
 
 const FIELD_MESSAGES: Record<SettingsField, MessageKey> = {
   name: "websitesPage.nameInvalid",
   timezone: "websitesPage.timezoneInvalid",
+  reportingCurrency: "siteSettings.reportingCurrencyInvalid",
   hostname: "websitesPage.domainInvalid",
 };
 

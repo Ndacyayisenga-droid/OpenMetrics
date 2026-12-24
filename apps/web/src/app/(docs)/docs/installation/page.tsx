@@ -30,6 +30,12 @@ const REVENUE = `window.openmetrics.track(
   { revenue: { amount: "49.99", currency: "EUR" } },
 );`;
 
+const REFUND = `window.openmetrics.track(
+  "refund",
+  { order: "1042" },
+  { revenue: { amount: "49.99", currency: "EUR" } },
+);`;
+
 const OPT_INS = `<script defer src="…" data-key="om_pk_…"
   data-outbound data-downloads="pdf,zip,csv" data-404 data-scroll></script>`;
 
@@ -113,13 +119,19 @@ export default function InstallationPage() {
       <p>Attach an amount and its currency to an event, for example a purchase:</p>
       <CodeBlock label="Event with revenue">{REVENUE}</CodeBlock>
       <ul>
-        <li>
-          The amount has at most 4 decimal places. Send it as a string to keep the exact value. A negative amount records a
-          refund.
-        </li>
+        <li>The amount has at most 4 decimal places. Send it as a string to keep the exact value.</li>
         <li>The currency is an upper-case ISO 4217 code such as <code>EUR</code> or <code>USD</code>.</li>
-        <li>Revenue is stored from now on; reports show it in a later release.</li>
+        <li>
+          Reports → Conversions shows revenue in the website&apos;s reporting currency (its settings page), converted at the
+          European Central Bank&apos;s reference rate of each day, and the totals in each original currency.
+        </li>
       </ul>
+      <p>
+        Send a refund as an event named <code>refund</code> with the refunded amount, on the day of the refund; a negative
+        amount on another event counts as a refund too. Net revenue is gross revenue minus refunds. Revenue figures are
+        analytics, not accounting records.
+      </p>
+      <CodeBlock label="Refund">{REFUND}</CodeBlock>
 
       <h2 id="automatic-events">Automatic events (opt-in)</h2>
       <p>

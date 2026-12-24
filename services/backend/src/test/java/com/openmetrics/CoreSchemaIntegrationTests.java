@@ -180,6 +180,17 @@ class CoreSchemaIntegrationTests extends AbstractIntegrationTest {
     class SitesAndKeys {
 
         @Test
+        void shouldRejectAnInvalidReportingCurrency() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization("Acme"), "Shop", "Europe/Berlin");
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> jdbc.update("UPDATE sites SET reporting_currency = 'eu' WHERE id = ?", site))
+                    .as("a reporting currency that is not three capital letters")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
         void shouldStoreASiteWithHostnamesEnvironmentAndKey() {
             // GIVEN
             final UUID organization = insertOrganization("Acme");
@@ -192,11 +203,13 @@ class CoreSchemaIntegrationTests extends AbstractIntegrationTest {
             insertKey(environment, "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd", null);
 
             // THEN
-            assertThat(jdbc.queryForMap("SELECT name, timezone, status FROM sites WHERE id = ?", site))
+            assertThat(jdbc.queryForMap("SELECT name, timezone, status, reporting_currency FROM sites WHERE id = ?",
+                    site))
                     .as("stored site")
                     .containsEntry("name", "Shop")
                     .containsEntry("timezone", "Europe/Berlin")
-                    .containsEntry("status", "active");
+                    .containsEntry("status", "active")
+                    .containsEntry("reporting_currency", "EUR");
             assertThat(jdbc.queryForList(
                     "SELECT hostname FROM site_hostnames WHERE site_id = ? ORDER BY hostname", String.class, site))
                     .as("hostnames").containsExactly("shop.example.com", "www.shop.example.com");

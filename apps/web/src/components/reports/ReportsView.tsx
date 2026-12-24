@@ -12,13 +12,14 @@ import { goalTarget, RateCell } from "@/components/goals/GoalsView";
 import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
 import { EngagementTab } from "@/components/reports/EngagementTab";
 import { LocationsTab } from "@/components/reports/LocationsTab";
+import { RevenuePanel } from "@/components/reports/RevenuePanel";
 import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 // TODO(P2-19 #104): Reports tabs from the stats API (Phase 2).
 import { reportStats, trafficSources } from "@/lib/app-data";
-import type { AcquisitionData, EngagementData, GoalsData, LocationData } from "@/lib/data/types";
+import type { AcquisitionData, EngagementData, GoalsData, LocationData, RevenueData } from "@/lib/data/types";
 import { traffic } from "@/lib/dashboard-data";
 import { formatCompact, formatDuration, formatNumber, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
@@ -106,11 +107,13 @@ export function ReportsView({
   engagement,
   locations,
   conversions,
+  revenue,
 }: {
   acquisition: AcquisitionData;
   engagement: EngagementData;
   locations: LocationData;
   conversions: GoalsData;
+  revenue: RevenueData;
 }) {
   return (
     <Tabs defaultValue="overview" className="gap-6">
@@ -160,6 +163,7 @@ export function ReportsView({
 
       <TabsContent value="conversions" className="flex flex-col gap-5">
         <ConversionsTab data={conversions} />
+        <RevenuePanel data={revenue} />
       </TabsContent>
 
       <TabsContent value="custom">

@@ -1,5 +1,24 @@
+import type { Schemas } from "@openmetrics/api-client";
 import { useSyncExternalStore } from "react";
 import { t, type MessageKey } from "@/lib/messages";
+
+export type ReportingCurrency = Schemas["ReportingCurrency"];
+
+/** The currencies revenue can be reported in, the euro first (contracts/openapi.yaml, `ReportingCurrency`). */
+export const REPORTING_CURRENCIES = [
+  "EUR", "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "GBP", "HKD", "HUF", "IDR", "ILS", "INR", "ISK",
+  "JPY", "KRW", "MXN", "MYR", "NOK", "NZD", "PHP", "PLN", "RON", "SEK", "SGD", "THB", "TRY", "USD", "ZAR",
+] as const satisfies readonly ReportingCurrency[];
+
+// Fails to compile when the contract adds a currency that the list above does not have.
+const allCurrencies: [Exclude<ReportingCurrency, (typeof REPORTING_CURRENCIES)[number]>] extends [never] ? true : never = true;
+void allCurrencies;
+
+/** "EUR – Euro": the code and the currency's name in the interface's language. */
+export function currencyLabel(code: string): string {
+  const name = new Intl.DisplayNames(["en"], { type: "currency" }).of(code);
+  return name && name !== code ? `${code} – ${name}` : code;
+}
 
 // Form parts shared by the Add Website dialog and a website's settings page.
 

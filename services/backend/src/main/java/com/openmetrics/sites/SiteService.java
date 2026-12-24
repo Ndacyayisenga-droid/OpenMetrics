@@ -68,7 +68,7 @@ class SiteService {
 
     @Transactional
     StoredSite create(final UUID userId, final UUID organizationId, final String name, final String timezone,
-            final List<String> hostnames) {
+            final String reportingCurrency, final List<String> hostnames) {
         final Membership membership = authorization.authorize(userId, organizationId, OrganizationRole::canManageSite);
         final String validName = validName(name);
         validTimezone(timezone);
@@ -76,7 +76,8 @@ class SiteService {
         requireUnused(membership.organizationId(), validHostnames);
         final UUID siteId;
         try {
-            siteId = sites.create(membership.organizationId(), validName, timezone, validHostnames, TrackingKeys.newKey());
+            siteId = sites.create(membership.organizationId(), validName, timezone, reportingCurrency, validHostnames,
+                    TrackingKeys.newKey());
         } catch (final DuplicateKeyException exception) {
             throw inUse(validHostnames);
         }
@@ -96,14 +97,16 @@ class SiteService {
     }
 
     /**
-     * Changes the name and timezone sent. A changed timezone applies from now on (section 6.3) and is recorded in
-     * the audit log with the time it took effect.
+     * Changes the name, timezone and reporting currency sent. A changed timezone applies from now on (section 6.3)
+     * and is recorded in the audit log with the time it took effect; so is a changed reporting currency, which applies
+     * to every report.
      */
     @Transactional
     StoredSite update(final UUID userId, final UUID siteId, final @Nullable String name,
-            final @Nullable String timezone) {
-        if (name == null && timezone == null) {
-            throw new ValidationFailedException(new FieldError("", "required", "Send at least one of name and timezone."));
+            final @Nullable String timezone, final @Nullable String reportingCurrency) {
+        if (name == null && timezone == null && reportingCurrency == null) {
+            throw new ValidationFailedException(new FieldError("", "required",
+                    "Send at least one of name, timezone and reporting_currency."));
         }
         final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
         final String newName = name == null ? null : validName(name);
@@ -112,11 +115,18 @@ class SiteService {
         }
         final StoredSite current = locked(membership, siteId);
         final String newTimezone = timezone == null ? current.timezone() : timezone;
-        final Instant effectiveAt = sites.update(siteId, newName == null ? current.name() : newName, newTimezone);
+        final String newCurrency = reportingCurrency == null ? current.reportingCurrency() : reportingCurrency;
+        final Instant effectiveAt = sites.update(siteId, newName == null ? current.name() : newName, newTimezone,
+                newCurrency);
         if (!newTimezone.equals(current.timezone())) {
             auditLog.record(Actor.user(userId), "site.timezone_changed",
                     Target.of(membership.organizationId(), "site", siteId),
                     Map.of("from", current.timezone(), "to", newTimezone, "effective_at", effectiveAt.toString()));
+        }
+        if (!newCurrency.equals(current.reportingCurrency())) {
+            auditLog.record(Actor.user(userId), "site.reporting_currency_changed",
+                    Target.of(membership.organizationId(), "site", siteId),
+                    Map.of("from", current.reportingCurrency(), "to", newCurrency));
         }
         return sites.find(membership.organizationId(), siteId).orElseThrow();
     }

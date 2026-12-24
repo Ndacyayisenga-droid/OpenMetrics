@@ -279,6 +279,10 @@ export const messages = {
   "glossary.funnel-steps.definition":
     "Visits that started in the range and completed a funnel’s steps in order up to a step. A step is completed by a pageview of a page that matches its path, where * matches any characters, or by a custom event of its name; each step needs a later event of the visit than the step before, and other events may come in between. Each step also shows its share of the first step’s visits and its drop-off: the visits of the step before that did not reach it. A visit counts on the date it started. With filters, every event that completes a step must also match them.",
   "glossary.funnel-steps.shownOn": "Funnels page",
+  "glossary.revenue.term": "Revenue",
+  "glossary.revenue.definition":
+    "The amounts sent with events, in their original currency, duplicates removed and bots left out. Refunds adds up the events named refund and the negative amounts of other events, as positive amounts and on the refund’s date; Gross revenue adds up the other amounts; Net revenue is gross revenue minus refunds. Amounts are converted into the website’s reporting currency at the European Central Bank’s euro reference rate of each event’s date, or of the last earlier date with rates, up to 7 days back, and rounded to the currency’s minor unit. Amounts without such a rate are left out and counted in the totals per original currency, which are exact. With filters, an event with revenue counts only if it matches them. Revenue figures are analytics, not accounting records.",
+  "glossary.revenue.shownOn": "Reports → Conversions",
   "glossary.why.title": "Why “Visitors” and not “Unique visitors”",
   "glossary.why.text":
     "A visitor can only be recognised within a single day, because the salt changes every day. Counting “unique visitors” over a whole month would need a stable identifier, which is exactly what Open Metrics avoids. So Visitors adds up each day’s unique visitors. This is an honest number, and it is higher than a cookie-based “monthly unique visitors” figure for the same traffic.",
@@ -370,6 +374,9 @@ export const messages = {
   "siteSettings.save": "Save changes",
   "siteSettings.saving": "Saving…",
   "siteSettings.saved": "Changes saved.",
+  "siteSettings.reportingCurrency": "Reporting currency",
+  "siteSettings.reportingCurrencyHint": "Revenue reports convert every amount into this currency at the European Central Bank’s reference rate of its day. A change applies to past reports too.",
+  "siteSettings.reportingCurrencyInvalid": "Choose a currency from the list.",
   "siteSettings.timezoneWarning": "The new timezone applies to events from now on. Past days keep their numbers, and the day of the change can be shorter or longer than 24 hours.",
   "siteSettings.saveFailed": "The changes could not be saved. Try again in a moment.",
   "siteSettings.forbidden": "Your role does not allow this change. Ask an owner or admin of your organization.",
@@ -547,6 +554,21 @@ export const messages = {
   "goals.pathInvalid": "Enter a path that starts with / and has no spaces, for example /pricing.",
   "goals.eventNameInvalid": "Enter an event name of 1 to 120 letters, digits and _ . : -, other than pageview.",
   "goals.reportText": "Conversions of each goal in this period, with the filters above.",
+  "revenue.title": "Revenue",
+  "revenue.gross": "Gross revenue",
+  "revenue.refunds": "Refunds",
+  "revenue.net": "Net revenue",
+  "revenue.events": "{revenue} events with revenue, {refunds} refunds",
+  "revenue.chart": "Net revenue per day",
+  "revenue.byCurrency": "By original currency",
+  "revenue.currency": "Currency",
+  "revenue.eventCount": "Events",
+  "revenue.rates": "Converted to {currency} at the European Central Bank’s euro reference rates of each day ({from} to {to}).",
+  "revenue.noConversion": "All amounts are in {currency}, so nothing was converted.",
+  "revenue.unconverted": "{count} events in {currency} are not in the totals: there is no reference rate for their date.",
+  "revenue.notAccounting": "Revenue figures are analytics, not accounting records.",
+  "empty.noRevenue.title": "No revenue in this period",
+  "empty.noRevenue.text": "Send an amount and currency with an event to see revenue here, and refunds as events named refund (Installation guide, Revenue).",
   "funnelsPage.title": "Funnels",
   "funnelsPage.subtitle": "See where visits drop off on the way to a goal.",
   "funnels.new": "New funnel",
@@ -743,6 +765,10 @@ export const formatPercent = (value: number): string =>
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(value / 100);
+
+/** An amount of money from its decimal string, for example "€1,234.50"; yen and other currencies without cents have none. */
+export const formatMoney = (amount: string, currency: string): string =>
+  new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(Number(amount));
 
 export const formatShortDate = (iso: string): string =>
   new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone: "UTC" }).format(

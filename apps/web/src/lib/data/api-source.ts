@@ -139,6 +139,9 @@ export function createApiSource(client: ApiClient): DataSource {
     getConversions: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/conversions", { params: { path: { site_id: siteId }, query } })),
 
+    getRevenue: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/revenue", { params: { path: { site_id: siteId }, query } })),
+
     listGoals: async (siteId) =>
       (await callBackend(client.GET("/api/v1/sites/{site_id}/goals", { params: { path: { site_id: siteId } } }))).data,
 

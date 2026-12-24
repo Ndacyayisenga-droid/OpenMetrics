@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.ValueInstantiationException;
 
 /**
  * Maps request errors of the Management and Stats API to problem details with a reason code from
@@ -87,8 +90,31 @@ class ApiExceptionHandler {
                 "required", exception.getParameterName() + " is required.")));
     }
 
+    /**
+     * A body that is not JSON is {@code 400 bad_request}; a member with a value outside its enumeration (for example
+     * an unknown currency) is {@code 422 validation_failed} with the member's pointer, as the contract says of invalid
+     * members.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ProblemDetail> badRequest(final HttpMessageNotReadableException exception) {
+        final boolean enumeration = switch (exception.getCause()) {
+            // An enumeration Jackson reads itself, or one with a @JsonCreator that refuses the value (generated models).
+            case final InvalidFormatException invalid -> invalid.getTargetType() != null
+                    && invalid.getTargetType().isEnum();
+            case final ValueInstantiationException invalid -> invalid.getType() != null
+                    && invalid.getType().isEnumType();
+            case null, default -> false;
+        };
+        if (enumeration && !((JacksonException) exception.getCause()).getPath().isEmpty()) {
+            final StringBuilder pointer = new StringBuilder();
+            for (final JacksonException.Reference reference : ((JacksonException) exception.getCause()).getPath()) {
+                pointer.append('/').append(reference.getPropertyName() != null
+                        ? reference.getPropertyName().replace("~", "~0").replace("/", "~1")
+                        : String.valueOf(reference.getIndex()));
+            }
+            return fieldsInvalid(new ValidationFailedException(new FieldError(pointer.toString(),
+                    FieldError.INVALID_FORMAT, "Has a value that is not allowed.")));
+        }
         return problem(HttpStatus.BAD_REQUEST, "bad_request", "Request is malformed",
                 "The request body could not be parsed.");
     }

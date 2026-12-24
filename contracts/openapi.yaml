@@ -554,11 +554,13 @@ paths:
     patch:
       operationId: updateSite
       tags: [Sites]
-      summary: Update a site's name or timezone
+      summary: Update a site's name, timezone or reporting currency
       description: |
         Changes only the members sent. A new timezone applies to events received from now on.
         Events already stored keep their local date, so past daily numbers do not change, and
-        the day of the change can be shorter or longer than 24 hours (section 6.3).
+        the day of the change can be shorter or longer than 24 hours (section 6.3). A new
+        reporting currency applies to every revenue report, past days included: amounts are
+        stored in their original currency and converted when a report is made.
       x-required-role: admin
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
@@ -1387,6 +1389,65 @@ paths:
               examples:
                 conversions:
                   $ref: "#/components/examples/StatsConversions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidStatsQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/stats/revenue:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getStatsRevenue
+      tags: [Stats]
+      summary: Get the revenue in the site's reporting currency
+      description: |
+        Revenue of the events in the range that carry `revenue` (section 8.5), duplicates removed
+        and bots left out:
+
+        - `refunds`: the amounts of the events named `refund` and the negative amounts of other
+          events, as positive amounts, on the refund's date;
+        - `gross`: the other amounts;
+        - `net`: gross − refunds.
+
+        Amounts are stored in their original currency and converted to the site's
+        `reporting_currency` when the report is made, at the European Central Bank's euro reference
+        rate of each event's local date (or of the last earlier date with rates, up to 7 days
+        before). `rates` says which rates were used. An amount without such a rate is not in the
+        converted amounts; `currencies` lists the totals in every original currency and how many
+        events were left out. Revenue figures are analytics, not accounting records.
+
+        Filters narrow the events: an event with revenue counts only if it matches them.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
+      responses:
+        "200":
+          description: The revenue of the range.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsRevenue"
+              examples:
+                revenue:
+                  $ref: "#/components/examples/StatsRevenue"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2523,6 +2584,137 @@ components:
           items:
             $ref: "#/components/schemas/GoalConversions"
 
+    Amount:
+      description: |
+        An amount of money as a decimal string, for example `"1234.50"`; negative for a net
+        revenue below zero. Converted amounts are rounded to the reporting currency's minor unit
+        (two decimal places for most currencies, none for `JPY`, `KRW`, `ISK` and `IDR`...).
+        Amounts in an original currency are exact.
+      type: string
+      pattern: "^-?[0-9]{1,20}(\\.[0-9]{1,4})?$"
+      examples: ["1234.50"]
+
+    StatsRevenue:
+      type: object
+      required: [site_id, environment, range, reporting_currency, gross, refunds, net, revenue_events,
+        refund_events, rates, currencies, days]
+      properties:
+        site_id:
+          $ref: "#/components/schemas/Id"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        range:
+          $ref: "#/components/schemas/ResolvedRange"
+        reporting_currency:
+          $ref: "#/components/schemas/ReportingCurrency"
+        gross:
+          $ref: "#/components/schemas/Amount"
+          description: Revenue of the events that are not refunds, in the reporting currency.
+        refunds:
+          $ref: "#/components/schemas/Amount"
+          description: |
+            Refunds in the reporting currency: the amounts of the events named `refund` and the
+            negative amounts of other events, as positive amounts.
+        net:
+          $ref: "#/components/schemas/Amount"
+          description: Gross revenue − refunds.
+        revenue_events:
+          description: Events with revenue that are not refunds, in any currency.
+          type: integer
+          format: int64
+          minimum: 0
+        refund_events:
+          description: Refunds (events named `refund`, and negative amounts), in any currency.
+          type: integer
+          format: int64
+          minimum: 0
+        rates:
+          description: |
+            The reference rates the amounts were converted with; null when no amount needed a
+            conversion (all of them were in the reporting currency, or there were none).
+          oneOf:
+            - $ref: "#/components/schemas/RevenueRates"
+            - type: "null"
+        currencies:
+          description: The totals in each original currency, sorted by currency code.
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/RevenueCurrencyTotal"
+        days:
+          description: Each local date of the range, oldest first, in the reporting currency.
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/RevenueDay"
+
+    RevenueRates:
+      description: |
+        The euro reference rates of the European Central Bank used for a revenue report: each
+        amount is converted at the rate of its event's local date, or of the last earlier date
+        with rates (weekends and holidays have none).
+      type: object
+      required: [source, first_date, last_date]
+      properties:
+        source:
+          type: string
+          enum: [ecb]
+        first_date:
+          description: The earliest date of a rate used.
+          type: string
+          format: date
+        last_date:
+          description: The latest date of a rate used.
+          type: string
+          format: date
+
+    RevenueCurrencyTotal:
+      description: The revenue of one original currency in the range.
+      type: object
+      required: [currency, gross, refunds, net, revenue_events, refund_events, unconverted_events]
+      properties:
+        currency:
+          description: The ISO 4217 code the events were sent with.
+          type: string
+          pattern: "^[A-Z]{3}$"
+        gross:
+          $ref: "#/components/schemas/Amount"
+        refunds:
+          $ref: "#/components/schemas/Amount"
+        net:
+          $ref: "#/components/schemas/Amount"
+        revenue_events:
+          type: integer
+          format: int64
+          minimum: 0
+        refund_events:
+          type: integer
+          format: int64
+          minimum: 0
+        unconverted_events:
+          description: |
+            Events of this currency left out of the converted amounts: no reference rate of the
+            currency within 7 days before the event's date (a currency the European Central Bank
+            does not publish, or a date before the first rate loaded).
+          type: integer
+          format: int64
+          minimum: 0
+
+    RevenueDay:
+      description: The revenue of one local date, in the reporting currency.
+      type: object
+      required: [date, gross, refunds, net]
+      properties:
+        date:
+          type: string
+          format: date
+        gross:
+          $ref: "#/components/schemas/Amount"
+        refunds:
+          $ref: "#/components/schemas/Amount"
+        net:
+          $ref: "#/components/schemas/Amount"
+
     GoalConversions:
       description: The conversions of one goal in the range.
       type: object
@@ -2753,7 +2945,7 @@ components:
     Site:
       description: A website or app that sends events.
       type: object
-      required: [id, organization_id, name, timezone, hostnames, created_at, updated_at]
+      required: [id, organization_id, name, timezone, reporting_currency, hostnames, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -2763,6 +2955,8 @@ components:
           $ref: "#/components/schemas/SiteName"
         timezone:
           $ref: "#/components/schemas/Timezone"
+        reporting_currency:
+          $ref: "#/components/schemas/ReportingCurrency"
         hostnames:
           description: The allowed hostnames, sorted. Change them with the Hostnames endpoints.
           type: array
@@ -2796,6 +2990,9 @@ components:
           $ref: "#/components/schemas/SiteName"
         timezone:
           $ref: "#/components/schemas/Timezone"
+        reporting_currency:
+          $ref: "#/components/schemas/ReportingCurrency"
+          description: The currency revenue is reported in; `EUR` when left out.
         hostnames:
           description: Between 1 and 20 hostnames, none of them used by another site of the organization.
           type: array
@@ -2815,6 +3012,18 @@ components:
           $ref: "#/components/schemas/SiteName"
         timezone:
           $ref: "#/components/schemas/Timezone"
+        reporting_currency:
+          $ref: "#/components/schemas/ReportingCurrency"
+
+    ReportingCurrency:
+      description: |
+        The currency a site's revenue is reported in (ISO 4217): the euro or one of the
+        currencies of the European Central Bank's euro reference rates, which revenue is
+        converted with.
+      type: string
+      enum: [EUR, AUD, BRL, CAD, CHF, CNY, CZK, DKK, GBP, HKD, HUF, IDR, ILS, INR, ISK, JPY, KRW,
+        MXN, MYR, NOK, NZD, PHP, PLN, RON, SEK, SGD, THB, TRY, USD, ZAR]
+      examples: [EUR]
 
     EnvironmentName:
       description: Name of an environment of a site. Phase 1 sites have one, `production`.
@@ -3653,6 +3862,7 @@ components:
         organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
         name: Shop
         timezone: Europe/Berlin
+        reporting_currency: EUR
         hostnames: [shop.example.com]
         created_at: "2026-12-13T09:30:00Z"
         updated_at: "2026-12-13T09:30:00Z"
@@ -3663,6 +3873,7 @@ components:
         organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
         name: Shop
         timezone: Europe/Lisbon
+        reporting_currency: EUR
         hostnames: [shop.example.com, www.shop.example.com]
         created_at: "2026-12-13T09:30:00Z"
         updated_at: "2026-12-13T10:05:00Z"
@@ -3674,6 +3885,7 @@ components:
             organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
             name: Blog
             timezone: UTC
+            reporting_currency: USD
             hostnames: [blog.example.com]
             created_at: "2026-12-13T09:35:00Z"
             updated_at: "2026-12-13T09:35:00Z"
@@ -3681,6 +3893,7 @@ components:
             organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
             name: Shop
             timezone: Europe/Berlin
+            reporting_currency: EUR
             hostnames: [shop.example.com, www.shop.example.com]
             created_at: "2026-12-13T09:30:00Z"
             updated_at: "2026-12-13T09:40:00Z"
@@ -3755,6 +3968,71 @@ components:
             conversions: 1290
             total: 61200
             conversion_rate: 0.021
+    StatsRevenue:
+      summary: Revenue in euros and US dollars over the last 7 days
+      value:
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        environment: production
+        range:
+          preset: 7d
+          from: "2026-12-07"
+          to: "2026-12-13"
+          timezone: Europe/Berlin
+          days: 7
+        reporting_currency: EUR
+        gross: "3692.85"
+        refunds: "120.00"
+        net: "3572.85"
+        revenue_events: 119
+        refund_events: 3
+        rates:
+          source: ecb
+          first_date: "2026-12-07"
+          last_date: "2026-12-11"
+        currencies:
+          - currency: EUR
+            gross: "2980.50"
+            refunds: "120.00"
+            net: "2860.50"
+            revenue_events: 98
+            refund_events: 3
+            unconverted_events: 0
+          - currency: USD
+            gross: "750.00"
+            refunds: "0.00"
+            net: "750.00"
+            revenue_events: 21
+            refund_events: 0
+            unconverted_events: 0
+        days:
+          - date: "2026-12-07"
+            gross: "512.40"
+            refunds: "0.00"
+            net: "512.40"
+          - date: "2026-12-08"
+            gross: "498.10"
+            refunds: "40.00"
+            net: "458.10"
+          - date: "2026-12-09"
+            gross: "530.25"
+            refunds: "0.00"
+            net: "530.25"
+          - date: "2026-12-10"
+            gross: "601.30"
+            refunds: "0.00"
+            net: "601.30"
+          - date: "2026-12-11"
+            gross: "455.80"
+            refunds: "80.00"
+            net: "375.80"
+          - date: "2026-12-12"
+            gross: "570.00"
+            refunds: "0.00"
+            net: "570.00"
+          - date: "2026-12-13"
+            gross: "525.00"
+            refunds: "0.00"
+            net: "525.00"
     Funnel:
       summary: A funnel
       value:

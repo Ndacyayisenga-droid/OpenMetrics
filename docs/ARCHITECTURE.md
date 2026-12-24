@@ -760,6 +760,7 @@ Typed maps were chosen over the ClickHouse `JSON` type because many tenants with
 | Sessions, bounce rate, duration | Phase 2 dashboard | `sessions` table (built days), raw (other days) |
 | Entry and exit pages, time on page | Reports → Engagement | Raw, with the sessions SQL (`SessionsSql.pageviews`); a pages rollup when ranges get too slow (issues.md) |
 | Goals, conversions, funnels | Phase 2 | Raw, with the sessions SQL (funnels through `SessionsSql.funnel`, an ordered walk over each visit's events, not `windowFunnel`, which fails for repeated or overlapping steps) |
+| Revenue | Reports → Conversions | Raw (events with revenue), joined with `fx_rates` (ASOF JOIN) and converted in the backend |
 | Event Explorer (latest events, filters) | Phase 3 | Raw, ordered by time |
 | Usage metering | Daily | Raw, by `received_at` |
 | Deletion and retention | Rare | Raw and derived tables |
@@ -796,9 +797,9 @@ Building rollups with a job (instead of insert-time materialized views) costs so
 ### 8.5 Revenue model (reporting from Phase 2)
 
 - **Storage:** amounts are stored in the **original currency** with the event (`revenue_amount`, `revenue_currency`). Amounts are never converted at ingestion.
-- **Reporting currency:** each site has a reporting currency. Reports convert at the **reference rate of the event's local date** (for example the ECB euro reference rates, loaded daily into a ClickHouse dictionary). Reports say which rates were used. Totals by original currency are also available.
+- **Reporting currency:** each site has a reporting currency (`sites.reporting_currency`, default EUR; the euro or a currency of the ECB reference rates). Reports convert at the **reference rate of the event's local date**: the ECB euro reference rates, loaded by the job `fx-rates` into the ClickHouse table `fx_rates` and joined with an ASOF JOIN, so a day without rates (weekend, holiday, today before about 16:00 CET) uses the last earlier rate, up to 7 days back. Not a ClickHouse dictionary, as first planned: a dictionary over a ClickHouse table needs a database user's credentials in its definition. An amount without such a rate is left out of the converted totals and counted per original currency. Reports say which rates were used (`stats/revenue`, `rates`). Totals by original currency are also available, exact.
 - **Timing:** revenue belongs to the event's time (the transaction time), not to the time a report is run.
-- **Refunds and cancellations:** sent as a `refund` event with a positive amount and an `order_id` property. **Net revenue = gross revenue − refunds**, with refunds attributed to the refund's date. Attribution of refunds back to the original order's date is a possible later option.
+- **Refunds and cancellations:** sent as a `refund` event with a positive amount and an `order_id` property; a negative amount on another event also counts as a refund of its absolute amount, as the tracking protocol allows. **Net revenue = gross revenue − refunds**, with refunds attributed to the refund's date. Attribution of refunds back to the original order's date is a possible later option.
 - **Validation:** Phase 3 schemas can mark events as revenue events, require `revenue` and restrict currencies.
 - **Not a financial system:** revenue figures are analytics, not accounting records. The documentation says so.
 

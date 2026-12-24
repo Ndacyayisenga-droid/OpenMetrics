@@ -119,7 +119,7 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             final UUID id = UUID.fromString(
                     json(client.send(request, HttpResponse.BodyHandlers.ofString())).get("id").asString());
             sites.add(id);
-            return new ReadableSite(UUID.fromString(organization), id, "Europe/Berlin");
+            return new ReadableSite(UUID.fromString(organization), id, "Europe/Berlin", "EUR");
         }
     }
 

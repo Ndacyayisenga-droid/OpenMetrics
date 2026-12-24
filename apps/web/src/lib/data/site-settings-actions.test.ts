@@ -51,13 +51,16 @@ describe("updateWebsite", () => {
   it("maps the API's field errors to the form's fields", async () => {
     server.use(
       http.patch("*/api/v1/sites/:site_id", () =>
-        problem(422, "validation_failed", [{ pointer: "/timezone", code: "invalid_format", detail: "x" }]),
+        problem(422, "validation_failed", [
+          { pointer: "/timezone", code: "invalid_format", detail: "x" },
+          { pointer: "/reporting_currency", code: "invalid_format", detail: "x" },
+        ]),
       ),
     );
 
-    expect(await updateWebsite("site-1", { timezone: "Mars/Base" }, "key-1")).toEqual({
+    expect(await updateWebsite("site-1", { timezone: "Mars/Base", reporting_currency: "USD" }, "key-1")).toEqual({
       ok: false,
-      fieldErrors: { timezone: "websitesPage.timezoneInvalid" },
+      fieldErrors: { timezone: "websitesPage.timezoneInvalid", reportingCurrency: "siteSettings.reportingCurrencyInvalid" },
       keepKey: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();

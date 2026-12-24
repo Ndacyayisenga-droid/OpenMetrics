@@ -14,7 +14,7 @@ The backend packages both folders (`classpath:db/postgres`, `classpath:db/clickh
 | `users` | Application profile per identity-provider account: unique `idp_issuer` + `idp_subject`, cached `email` and `display_name`, `locale`. No passwords (ADR 010). `disabled_at`: blocked because the account's deletion was requested (V16) | V2 |
 | `organizations` | Customer accounts | V2 |
 | `memberships` | User's role in an organization: `owner`, `admin` or `viewer` | V2 |
-| `sites` | Name, IANA timezone, `status` (`active`, or `deleting` once a deletion request exists) | V3 |
+| `sites` | Name, IANA timezone, `status` (`active`, or `deleting` once a deletion request exists), `reporting_currency` for revenue reports (V20, default `EUR`) | V3 |
 | `site_hostnames` | Allowed hostnames, lowercase, unique per organization | V3 |
 | `environments` | One `production` row per site in Phase 1 | V3 |
 | `tracking_keys` | Public keys (`om_pk_...`). Current key: `expires_at` null; previous key during rotation: `expires_at` in the future; at most one current key per environment | V3 |
@@ -40,6 +40,7 @@ Conventions: UUIDv7 primary keys generated with `uuidv7()` (PostgreSQL 18), `tim
 | --- | --- | --- |
 | `events` | One row per accepted event, with the columns of ARCHITECTURE.md section 8.2: typed property maps, revenue in the original currency, `validation_status`, `is_bot`, `ingest_version`. `PARTITION BY toYYYYMM(local_date)`, `ORDER BY (site_id, environment, local_date, name, timestamp)` (confirmed by the benchmark, ADR 019). Retention: `TTL local_date + INTERVAL 24 MONTH` with `ttl_only_drop_parts`, so whole monthly partitions are dropped; the query layer hides older rows at once | V2 |
 | `events_daily`, `events_daily_staging` | The daily rollup: per local date, site, environment and event name, distinct events (`events`) and the `uniqExact` state of distinct visitors (`visitors`), bots left out. Built by the job `events-daily-rollup` into the staging table and swapped in per day (`PARTITION BY local_date`, `REPLACE PARTITION`). Same 24-month TTL as `events` | V3 |
+| `fx_rates` | The ECB's euro reference rates: units of each currency per euro, per date. Loaded by the job `fx-rates` (the last 90 days on every run, the whole history when empty); a reloaded rate replaces the earlier one (`ReplacingMergeTree(loaded_at)`). Public data without a TTL, not part of site deletions | V6 |
 
 `site_id` is the UUID from PostgreSQL. `EventsTableIntegrationTests` checks the keys and the TTL, stores and reads an event with every property type, and shows that an expired partition is dropped.
 

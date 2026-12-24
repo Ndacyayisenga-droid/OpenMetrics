@@ -94,6 +94,11 @@ test("shows the conversions and conversion rate of each goal on the Conversions 
   await expect(page.getByRole("button", { name: t("glossary.about", { metric: t("reportsPage.tabConversions") }) }))
     .toBeVisible();
 
+  // The contract's example revenue (StatsRevenue): euros and US dollars.
+  await expect(page.getByRole("term").filter({ hasText: t("revenue.net") }).locator("+ dd")).toHaveText("€3,572.85");
+  await expect(page.getByRole("table", { name: t("revenue.byCurrency") }).getByRole("row")).toHaveCount(3);
+  await expect(page.getByText(t("revenue.notAccounting"))).toBeVisible();
+
   const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 

@@ -6,6 +6,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 | --- | --- | --- |
 | [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, region, city, device, browser, OS) and custom events by name; also filters, comparisons, the conversions of goals and the visits at each step of funnels |
 | [sessions.json](sessions.json) | `services/backend/.../stats/SessionGoldenDatasetIntegrationTests` | The session metrics: visits, bounce rate, visit duration, views per visit, and the entry and exit page of every visit; around midnight, on the 23- and 25-hour days of daylight-saving time, across a timezone change, and for single-event visits |
+| [revenue.json](revenue.json) | `services/backend/.../stats/RevenueGoldenDatasetIntegrationTests` | Revenue: gross, refunds and net in euros, US dollars and yen, with a filter; totals per original currency; the reference rates of days without rates and of a weekend; a currency without rates; a retry, a bot and a negative amount |
 
 ## How the Phase 1 test uses the dataset
 
@@ -180,3 +181,29 @@ The comparison's points are the days of the tables above, in order.
 
 - **Expected values:** count them by hand and update the tables above. Never copy them from a test run.
 - **Metric definitions:** if you change one, change the dataset, docs/metrics.md and ARCHITECTURE.md section 6.4 in the same pull request.
+
+## The revenue dataset
+
+`revenue.json` has one site (Europe/Berlin), the rates of days 1, 2 and 5 (day 1 is a Monday, so day 6 is a Saturday; days 3 and 4 have no rates, like holidays) and 13 events. The test sets the site's reporting currency through the Sites API, inserts the rates into `fx_rates` and reads `stats/revenue` for days 1 to 6. Rates are units per euro, so an amount converts as `amount × rate(reporting) ÷ rate(original)`.
+
+| Event | Day | Revenue | In EUR | Why |
+| --- | --- | --- | --- | --- |
+| e1 | 1 | purchase 100.00 EUR | 100.00 | |
+| e2 | 1 | purchase 50.00 USD | 40.00 | 50 ÷ 1.25 |
+| e11 | 1 | pageview | | no revenue |
+| e3 | 2 | purchase 24.00 GBP | 30.00 | 24 ÷ 0.8 |
+| e4 | 2 | refund 20.00 EUR | refund 20.00 | a refund event |
+| e12 | 2 | purchase 10.00 USD | 8.333… | 10 ÷ 1.2 |
+| e5 | 3 | purchase 60.00 USD | 50.00 | day 2's rate: 60 ÷ 1.2 |
+| e13 | 3 | purchase −6.00 EUR | refund 6.00 | a negative amount |
+| e6 | 4 | purchase 10.00 ARS | left out | the ECB has no ARS rate |
+| e8 | 5 | refund 5.00 USD | refund 4.00 | 5 ÷ 1.25 |
+| e9 | 5 | purchase 30.00 EUR, sent twice | 30.00 | counted once |
+| e10 | 5 | purchase 999.00 EUR | | a bot |
+| e7 | 6 | purchase 12.50 USD | 10.00 | Friday's rate: 12.5 ÷ 1.25 |
+
+- **EUR:** gross 100 + 40 + 30 + 8.333… + 50 + 30 + 10 = 268.33; refunds 20 + 6 + 4 = 30.00; net 238.33. Day 2 is 38.33 gross (30 + 8.333…, rounded per day). 8 revenue events (with the ARS one) and 3 refunds; rates from day 1 to day 5.
+- **EUR with `country:is:US`:** e2, e12, e5, e8 and e7: gross 108.33, refunds 4.00, net 104.33; day 5 has only the refund, so its net is −4.00.
+- **USD:** EUR amounts × the day's USD rate, GBP × 1.2 ÷ 0.8, USD unchanged: gross 125 + 50 + 36 + 10 + 60 + 37.50 + 12.50 = 331.00; refunds 24 + 7.20 + 5 = 36.20; net 294.80.
+- **JPY:** no minor unit: gross 20,000 + 8,000 + 5,400 + 1,500 + 9,000 + 6,000 + 2,000 = 51,900; refunds 3,600 + 1,080 + 800 = 5,480; net 46,420.
+- The totals per original currency are exact and the same in every report: ARS 10.00 (1 left out), EUR 130.00 − 26.00, GBP 24.00, USD 132.50 − 5.00.

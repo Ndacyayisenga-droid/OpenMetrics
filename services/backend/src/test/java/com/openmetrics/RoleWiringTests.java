@@ -6,6 +6,7 @@ import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
 import com.openmetrics.operations.OperationsProperties;
 import com.openmetrics.privacy.PrivacyProperties;
+import com.openmetrics.stats.FxRatesProperties;
 import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -54,7 +55,7 @@ class RoleWiringTests {
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
     @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, OperationsProperties.class,
-            PrivacyProperties.class, StatsProperties.class})
+            PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class})
     static class Infrastructure {
 
         @Bean
@@ -204,11 +205,12 @@ class RoleWiringTests {
     @CsvSource({"all, true", "app, false", "worker, true"})
     void shouldBuildTheDailyRollupOnlyInTheWorkerRoles(final String role, final boolean expected) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
-            // THEN: the rollup job (@OnlyInRoles(WORKER)) runs where the jobs run
+            // THEN: the rollup and reference-rate jobs (@OnlyInRoles(WORKER)) run where the jobs run
             if (expected) {
-                assertThat(context).as("dailyRollup in role %s", role).hasBean("dailyRollup");
+                assertThat(context).as("dailyRollup in role %s", role).hasBean("dailyRollup").hasBean("fxRates");
             } else {
-                assertThat(context).as("dailyRollup in role %s", role).doesNotHaveBean("dailyRollup");
+                assertThat(context).as("dailyRollup in role %s", role).doesNotHaveBean("dailyRollup")
+                        .doesNotHaveBean("fxRates");
             }
         });
     }

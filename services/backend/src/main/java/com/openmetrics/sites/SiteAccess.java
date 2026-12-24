@@ -34,7 +34,7 @@ public class SiteAccess {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(siteId, "siteId must not be null");
         final StoredSite site = sites.get(userId, siteId);
-        return new ReadableSite(site.organizationId(), site.id(), site.timezone());
+        return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency());
     }
 
     /**
@@ -58,14 +58,16 @@ public class SiteAccess {
      * @param organizationId the site's organization
      * @param siteId the site
      * @param timezone the site's IANA timezone
+     * @param reportingCurrency the ISO 4217 code the site's revenue is reported in
      */
-    public record ReadableSite(UUID organizationId, UUID siteId, String timezone) {
+    public record ReadableSite(UUID organizationId, UUID siteId, String timezone, String reportingCurrency) {
 
         /** Checks that no value is null. */
         public ReadableSite {
             Objects.requireNonNull(organizationId, "organizationId must not be null");
             Objects.requireNonNull(siteId, "siteId must not be null");
             Objects.requireNonNull(timezone, "timezone must not be null");
+            Objects.requireNonNull(reportingCurrency, "reportingCurrency must not be null");
         }
     }
 }

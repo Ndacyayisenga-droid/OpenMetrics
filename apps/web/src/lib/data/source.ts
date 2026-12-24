@@ -11,6 +11,7 @@ export type BreakdownQuery = Query<"getStatsBreakdown">;
 export type EventsQuery = Query<"getStatsEvents">;
 export type PagesQuery = Query<"getStatsPages">;
 export type ConversionsQuery = Query<"getStatsConversions">;
+export type RevenueQuery = Query<"getStatsRevenue">;
 export type FunnelQuery = Query<"getStatsFunnel">;
 export type UsageQuery = Query<"getUsage">;
 
@@ -59,6 +60,8 @@ export interface DataSource {
   deleteSegment(siteId: string, segmentId: string, idempotencyKey: string): Promise<void>;
   /** The conversions of each goal of the site in the range, in the order of the goal list. */
   getConversions(siteId: string, query: ConversionsQuery): Promise<Schemas["StatsConversions"]>;
+  /** The revenue of the range in the site's reporting currency, with totals per original currency. */
+  getRevenue(siteId: string, query: RevenueQuery): Promise<Schemas["StatsRevenue"]>;
   /** The site's goals, sorted by name. */
   listGoals(siteId: string): Promise<Schemas["Goal"][]>;
   /** Creates a goal; the same `idempotencyKey` with the same input creates it once. Owners and admins only. */

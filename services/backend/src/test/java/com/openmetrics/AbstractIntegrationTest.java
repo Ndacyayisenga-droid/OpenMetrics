@@ -52,5 +52,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("openmetrics.stats.rollup-interval", () -> "365d");
         // And the usage metering job: UsageMeteringIntegrationTests runs it.
         registry.add("openmetrics.usage.metering-interval", () -> "365d");
+        // And the reference rates job, which would download them: FxRatesIntegrationTests runs it with a local server.
+        registry.add("openmetrics.stats.fx-rates.interval", () -> "365d");
+        registry.add("openmetrics.stats.fx-rates.initial-delay", () -> "365d");
     }
 }

@@ -87,7 +87,7 @@ export default function PrivacyPage() {
             </tr>
             <tr>
               <th scope="row">Event name, properties, revenue</th>
-              <td>Custom events and, later, revenue reports.</td>
+              <td>Custom events and revenue reports.</td>
               <td>As your website sends them: 24 months.</td>
             </tr>
           </tbody>

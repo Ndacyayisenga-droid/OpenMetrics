@@ -20,7 +20,7 @@ beforeEach(() => {
 describe("GeneralCard", () => {
   it("sends only the changed timezone, after warning about the day of the change", async () => {
     // GIVEN
-    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" reportingCurrency="EUR" />);
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
 
     // WHEN
@@ -35,9 +35,35 @@ describe("GeneralCard", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Changes saved.");
   });
 
+  it("sends only the changed reporting currency, and shows the API's refusal of it at the select", async () => {
+    // GIVEN
+    actions.updateWebsite.mockResolvedValueOnce({
+      ok: false,
+      fieldErrors: { reportingCurrency: "siteSettings.reportingCurrencyInvalid" },
+      keepKey: false,
+    });
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" reportingCurrency="EUR" />);
+    expect(screen.getByLabelText("Reporting currency")).toHaveDisplayValue("EUR – Euro");
+
+    // WHEN
+    await userEvent.selectOptions(screen.getByLabelText("Reporting currency"), "USD");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    // THEN
+    expect(actions.updateWebsite).toHaveBeenCalledWith("site-1", { reporting_currency: "USD" }, expect.stringMatching(/^[0-9a-f-]{36}$/));
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText("Reporting currency")).toHaveAccessibleDescription(
+        expect.stringContaining("Choose a currency from the list."),
+      ),
+    );
+    expect(screen.getByLabelText("Reporting currency")).toHaveAccessibleDescription(
+      expect.stringContaining("A change applies to past reports too."),
+    );
+  });
+
   it("refuses an empty name without calling the API", async () => {
     // GIVEN
-    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" reportingCurrency="EUR" />);
 
     // WHEN
     await userEvent.clear(screen.getByLabelText("Name"));
@@ -51,7 +77,7 @@ describe("GeneralCard", () => {
   it("retries with the same key after a failure the API did not store", async () => {
     // GIVEN
     actions.updateWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "siteSettings.saveFailed", keepKey: true });
-    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" reportingCurrency="EUR" />);
     await userEvent.type(screen.getByLabelText("Name"), " EU");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The changes could not be saved.");
@@ -68,7 +94,7 @@ describe("GeneralCard", () => {
   it("shows the API's refusal and sends the next attempt with a new key", async () => {
     // GIVEN: the API stores a 4xx answer with the key and would replay it
     actions.updateWebsite.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: "siteSettings.forbidden", keepKey: false });
-    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" />);
+    render(<GeneralCard siteId="site-1" name="Shop" timezone="Europe/Berlin" reportingCurrency="EUR" />);
     await userEvent.type(screen.getByLabelText("Name"), " EU");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Your role does not allow this change.");

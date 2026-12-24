@@ -307,7 +307,7 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
 
     /** The site as the stats API reads it: with its timezone at the end of the case. */
     private ReadableSite site(final GoldenCase golden) {
-        return new ReadableSite(golden.organizationId(), golden.siteId(), finalZone(golden).getId());
+        return new ReadableSite(golden.organizationId(), golden.siteId(), finalZone(golden).getId(), "EUR");
     }
 
     private static ZoneId finalZone(final GoldenCase golden) {

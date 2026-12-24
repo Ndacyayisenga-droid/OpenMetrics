@@ -59,7 +59,7 @@ class SiteRepository {
      */
     Optional<StoredSite> find(final UUID organizationId, final UUID siteId) {
         return withHostnames(jdbc.query("""
-                SELECT id, organization_id, name, timezone, created_at, updated_at
+                SELECT id, organization_id, name, timezone, reporting_currency, created_at, updated_at
                 FROM sites WHERE id = ? AND organization_id = ? AND status = 'active'
                 """, SiteRepository::site, siteId, organizationId)).stream().findFirst();
     }
@@ -76,14 +76,14 @@ class SiteRepository {
     List<StoredSite> list(final UUID organizationId, final @Nullable UUID afterId, final int limit) {
         if (afterId == null) {
             return withHostnames(jdbc.query("""
-                    SELECT id, organization_id, name, timezone, created_at, updated_at
+                    SELECT id, organization_id, name, timezone, reporting_currency, created_at, updated_at
                     FROM sites WHERE organization_id = ? AND status = 'active'
                     ORDER BY lower(name), id
                     LIMIT ?
                     """, SiteRepository::site, organizationId, limit));
         }
         return withHostnames(jdbc.query("""
-                SELECT id, organization_id, name, timezone, created_at, updated_at
+                SELECT id, organization_id, name, timezone, reporting_currency, created_at, updated_at
                 FROM sites
                 WHERE organization_id = ? AND status = 'active'
                   AND (lower(name), id) > (SELECT lower(a.name), a.id FROM sites a
@@ -114,15 +114,16 @@ class SiteRepository {
      * @param organizationId the organization
      * @param name the name
      * @param timezone the IANA timezone
+     * @param reportingCurrency the ISO 4217 code revenue is reported in
      * @param hostnames lowercase hostnames, none in use in the organization
      * @param trackingKey the new tracking key
      * @return the new site's ID
      */
-    UUID create(final UUID organizationId, final String name, final String timezone, final List<String> hostnames,
-            final String trackingKey) {
+    UUID create(final UUID organizationId, final String name, final String timezone, final String reportingCurrency,
+            final List<String> hostnames, final String trackingKey) {
         final UUID siteId = Objects.requireNonNull(jdbc.queryForObject(
-                "INSERT INTO sites (organization_id, name, timezone) VALUES (?, ?, ?) RETURNING id", UUID.class,
-                organizationId, name, timezone));
+                "INSERT INTO sites (organization_id, name, timezone, reporting_currency) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organizationId, name, timezone, reportingCurrency));
         for (final String hostname : hostnames) {
             jdbc.update("INSERT INTO site_hostnames (site_id, organization_id, hostname) VALUES (?, ?, ?)",
                     siteId, organizationId, hostname);
@@ -147,17 +148,19 @@ class SiteRepository {
     }
 
     /**
-     * Changes a site's name and timezone. A locked site is expected ({@link #lock}).
+     * Changes a site's name, timezone and reporting currency. A locked site is expected ({@link #lock}).
      *
      * @param siteId the site
      * @param name the new name
      * @param timezone the new timezone
+     * @param reportingCurrency the new reporting currency
      * @return when the change took effect (the site's new {@code updated_at})
      */
-    Instant update(final UUID siteId, final String name, final String timezone) {
+    Instant update(final UUID siteId, final String name, final String timezone, final String reportingCurrency) {
         return Objects.requireNonNull(jdbc.queryForObject(
-                "UPDATE sites SET name = ?, timezone = ? WHERE id = ? RETURNING updated_at",
-                (row, rowNumber) -> row.getTimestamp("updated_at").toInstant(), name, timezone, siteId));
+                "UPDATE sites SET name = ?, timezone = ?, reporting_currency = ? WHERE id = ? RETURNING updated_at",
+                (row, rowNumber) -> row.getTimestamp("updated_at").toInstant(), name, timezone, reportingCurrency,
+                siteId));
     }
 
     /**
@@ -269,6 +272,7 @@ class SiteRepository {
                 row.getObject("organization_id", UUID.class),
                 row.getString("name"),
                 row.getString("timezone"),
+                row.getString("reporting_currency"),
                 List.of(),
                 row.getTimestamp("created_at").toInstant(),
                 row.getTimestamp("updated_at").toInstant());
@@ -281,19 +285,21 @@ class SiteRepository {
      * @param organizationId the organization
      * @param name the name
      * @param timezone the IANA timezone
+     * @param reportingCurrency the ISO 4217 code revenue is reported in
      * @param hostnames the allowed hostnames, sorted
      * @param createdAt when the site was created
      * @param updatedAt when the site or its hostnames last changed
      */
-    record StoredSite(UUID id, UUID organizationId, String name, String timezone, List<String> hostnames,
-            Instant createdAt, Instant updatedAt) {
+    record StoredSite(UUID id, UUID organizationId, String name, String timezone, String reportingCurrency,
+            List<String> hostnames, Instant createdAt, Instant updatedAt) {
 
         StoredSite {
             hostnames = List.copyOf(hostnames);
         }
 
         StoredSite withHostnames(final List<String> newHostnames) {
-            return new StoredSite(id, organizationId, name, timezone, newHostnames, createdAt, updatedAt);
+            return new StoredSite(id, organizationId, name, timezone, reportingCurrency, newHostnames, createdAt,
+                    updatedAt);
         }
     }
 

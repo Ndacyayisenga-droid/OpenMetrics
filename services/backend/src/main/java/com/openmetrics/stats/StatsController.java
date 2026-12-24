@@ -23,7 +23,11 @@ import com.openmetrics.api.model.GoalType;
 import com.openmetrics.api.model.PageRow;
 import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
+import com.openmetrics.api.model.ReportingCurrency;
 import com.openmetrics.api.model.ResolvedRange;
+import com.openmetrics.api.model.RevenueCurrencyTotal;
+import com.openmetrics.api.model.RevenueDay;
+import com.openmetrics.api.model.RevenueRates;
 import com.openmetrics.api.model.StatsAggregate;
 import com.openmetrics.api.model.StatsAggregateComparison;
 import com.openmetrics.api.model.StatsBreakdown;
@@ -32,6 +36,7 @@ import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsFunnel;
 import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
+import com.openmetrics.api.model.StatsRevenue;
 import com.openmetrics.api.model.StatsTimeseries;
 import com.openmetrics.api.model.StatsTimeseriesComparison;
 import com.openmetrics.api.model.TimeseriesMetric;
@@ -64,7 +69,8 @@ import org.springframework.web.bind.annotation.RestController;
  * The Stats API (contracts/openapi.yaml, docs/metrics.md): {@code stats/aggregate} and {@code stats/timeseries} for
  * the dashboard cards and the traffic chart, {@code stats/breakdown} for the breakdown cards, {@code stats/events}
  * for the Events page, {@code stats/pages} for Reports → Engagement, {@code stats/conversions} for the goals,
- * {@code stats/funnels/{funnel_id}} for a funnel and {@code stats/realtime} for visitors now.
+ * {@code stats/funnels/{funnel_id}} for a funnel, {@code stats/revenue} for revenue in the reporting currency and
+ * {@code stats/realtime} for visitors now.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
  * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
@@ -108,6 +114,10 @@ class StatsController implements StatsApi {
             Filters filters) {
     }
 
+    private record RevenueKey(UUID siteId, String environment, String reportingCurrency, StatsRange range,
+            Filters filters) {
+    }
+
     private record Realtime(long visitors, Instant asOf) {
     }
 
@@ -136,6 +146,8 @@ class StatsController implements StatsApi {
     private final Cache<RealtimeKey, Realtime> realtime = cache();
 
     private final Cache<FunnelKey, List<Long>> funnelVisits = cache();
+
+    private final Cache<RevenueKey, RevenueReport.Report> revenue = cache();
 
     @Autowired
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
@@ -221,6 +233,37 @@ class StatsController implements StatsApi {
         }
         return ResponseEntity.ok(new StatsFunnel(site.siteId(), name, resolved(resolved), funnel.id(),
                 funnel.definition().name(), results));
+    }
+
+    @Override
+    public ResponseEntity<StatsRevenue> getStatsRevenue(final UUID siteId, final @Nullable String environment,
+            final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
+            final @Nullable List<String> filter) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
+        final RevenueReport.Report report = revenue.get(
+                new RevenueKey(site.siteId(), name, site.reportingCurrency(), resolved, filters),
+                key -> RevenueReport.of(stats.revenue(site, name, resolved, filters), site.reportingCurrency(),
+                        resolved.from(), resolved.to()));
+        final RevenueReport.@Nullable RatesUsed rates = report.rates();
+        return ResponseEntity.ok(new StatsRevenue(site.siteId(), name, resolved(resolved),
+                ReportingCurrency.fromValue(site.reportingCurrency()), amount(report.total().gross()),
+                amount(report.total().refunds()), amount(report.total().net()), report.revenueEvents(),
+                report.refundEvents(),
+                rates == null ? null : new RevenueRates(RevenueRates.SourceEnum.ECB, rates.first(), rates.last()),
+                report.currencies().stream().map(total -> new RevenueCurrencyTotal(total.currency(),
+                        amount(total.amounts().gross()), amount(total.amounts().refunds()),
+                        amount(total.amounts().net()), total.revenueEvents(), total.refundEvents(),
+                        total.unconvertedEvents())).toList(),
+                report.days().entrySet().stream().map(day -> new RevenueDay(day.getKey(),
+                        amount(day.getValue().gross()), amount(day.getValue().refunds()),
+                        amount(day.getValue().net()))).toList()));
+    }
+
+    private static String amount(final BigDecimal amount) {
+        return amount.toPlainString();
     }
 
     /** Conversions ÷ total, rounded to three decimal places; {@code null} when the total is 0. */

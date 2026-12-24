@@ -149,6 +149,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getStatsPages", Case.tenant()),
             Map.entry("getStatsRealtime", Case.tenant()),
             Map.entry("getStatsConversions", Case.tenant()),
+            Map.entry("getStatsRevenue", Case.tenant()),
             Map.entry("listGoals", Case.tenant()),
             Map.entry("createGoal", Case.tenant(fixture -> json(Map.of("name", "Another goal", "type", "event",
                     "event_name", "another")))),
