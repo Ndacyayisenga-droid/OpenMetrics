@@ -32,6 +32,7 @@ docker compose ls --all --format json | grep -q '"openmetrics-prod' \
 mkdir "$work/caddy"
 cp "$here/docker-compose.prod.yml" "$here/docker-compose.prod-app.yml" "$here/deploy.sh" "$work/"
 cp "$here/caddy/Caddyfile" "$work/caddy/"
+cp -R "$here/backup" "$here/clickhouse" "$work/"
 cat > "$work/prod.env" <<EOF
 DOMAIN=localhost
 ACME_EMAIL=ops@example.org
