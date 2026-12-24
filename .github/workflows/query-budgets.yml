@@ -1,0 +1,76 @@
+# The performance budgets of the main stats queries (issue #105; tools/benchmark/README.md): loads a month of synthetic
+# events (10 million for the large site at the budgets' scale) into ClickHouse in Testcontainers, builds the rollups,
+# runs the queries of the Dashboard, Reports and the Live page, and fails when a p95 duration is over its budget in
+# tools/benchmark/budgets.json. The report is in the job summary and the `query-budgets` artifact.
+#
+# Runs weekly, by hand (Actions → "Query budgets" → "Run workflow"; another scale or number of runs only reports), and
+# on pull requests that change the stats queries, the ClickHouse schema or the benchmark.
+name: Query budgets
+
+on:
+  schedule:
+    - cron: '30 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Data scale (empty for the budgets' scale; others are only reported)
+        default: ""
+      runs:
+        description: Measured runs per query (empty for the budgets' runs)
+        default: ""
+  pull_request:
+    paths:
+      - 'services/backend/src/main/java/com/openmetrics/stats/**'
+      - 'services/backend/src/test/java/com/openmetrics/stats/QueryBudgets*'
+      - 'services/backend/src/test/java/com/openmetrics/AbstractIntegrationTest.java'
+      - 'db/clickhouse/**'
+      - 'tools/benchmark/**'
+      - '.github/workflows/query-budgets.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  budgets:
+    name: Query budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/backend/pom.xml
+
+      - name: Test the generator
+        run: node --test tools/benchmark/ordering-key.test.mjs tools/benchmark/generate-events.test.mjs
+
+      - name: Measure the main queries
+        working-directory: services/backend
+        env:
+          SCALE: ${{ inputs.scale }}
+          RUNS: ${{ inputs.runs }}
+        run: >-
+          ./mvnw -B verify -DskipUnitTests -Dit.test=QueryBudgetsBenchmark -Dsurefire.failIfNoSpecifiedTests=false
+          ${SCALE:+-Dbenchmark.scale=$SCALE} ${RUNS:+-Dbenchmark.runs=$RUNS}
+
+      - name: Report
+        if: always()
+        run: |
+          if [ -f services/backend/target/benchmark/query-budgets.md ]; then
+            cat services/backend/target/benchmark/query-budgets.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: query-budgets
+          path: services/backend/target/benchmark
+          if-no-files-found: ignore
