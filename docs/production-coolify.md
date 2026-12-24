@@ -25,7 +25,7 @@ Running since 24 December 2026. At rest it uses about 1.3 GB of memory next to s
 | Deploys | Coolify restarts the containers: for a short time tracking requests fail, and the tracker retries them | Blue/green, no failed requests (`deploy/deploy.sh`) |
 | Images | Built on the server from the commit Coolify checks out | The images CI pushed to GHCR |
 | Backups | None yet | Nightly, encrypted, to a bucket (docs/backups.md) |
-| Email | Caught by Mailpit | A mail provider |
+| Email | Brevo (SMTP) | A mail provider |
 | Actuator | `health` only, because the backend's domain is public | `health`, `metrics`, `errortracking` on the Docker network |
 
 The same rules as staging apply to the proxy: no container publishes a port, and the backend trusts `X-Forwarded-For` from private addresses only, where Traefik connects from. Coolify's Traefik writes no access log by default; keep it that way, so client addresses are not logged.
@@ -59,11 +59,16 @@ The first deployment takes several minutes, because Zitadel initialises its inst
 
 ## Email
 
-Zitadel sends verification codes and password resets to Mailpit, so **new users cannot finish signing up on their own yet**. Until a mail provider is set up, the owner can read the codes at https://mail.open-metrics.com. Once a provider (with an EU region) is chosen:
-1. In the Zitadel console (https://auth.open-metrics.com/ui/console, signed in as the admin): *Default settings* → *SMTP provider*. Add the provider's host, user and password, and activate it.
-2. Remove Mailpit's domain in Coolify.
+Zitadel sends verification codes and password resets through **Brevo** (EU, free plan: 300 emails a day), as `Open Metrics <noreply@open-metrics.com>`.
 
-The SMTP settings in the Compose file only apply when the instance is first created.
+- **Domain:** `open-metrics.com` is authenticated in Brevo with four DNS records in Cloudflare (*DNS only*): the TXT `brevo-code:…` on the root, the CNAMEs `brevo1._domainkey` and `brevo2._domainkey` (DKIM), and the TXT `_dmarc` (`p=none`, reports to Brevo).
+- **Settings in Coolify:** `SMTP_HOST` (`smtp-relay.brevo.com:587`), `SMTP_USER` (the login on Brevo's *SMTP & API* page) and `SMTP_PASSWORD` (an SMTP key generated on the same page). On each deployment `zitadel-setup` adds the provider, sets its password and activates it ([`deploy/zitadel/setup.mjs`](../deploy/zitadel/setup.mjs)). Without `SMTP_PASSWORD` the emails stay in Mailpit.
+- **Rotating the key:** generate a new SMTP key in Brevo, replace `SMTP_PASSWORD` in Coolify, redeploy, then delete the old key in Brevo.
+- **Changing host, user or sender:** Zitadel keeps those on an existing provider. Delete the provider *Open Metrics (setup.mjs)* in the Zitadel console (*Default settings* → *Email providers*), change the settings in Coolify and redeploy.
+- **Activation can take a minute:** Zitadel applies the change to the provider in the background, so the first emails after a deployment may still go to Mailpit.
+- **Tracking:** Brevo must not add open or click tracking to these emails. Keep tracking off in Brevo's transactional settings.
+
+Mailpit (https://mail.open-metrics.com) still holds the emails sent before Brevo was active; remove its domain in Coolify once Brevo is confirmed working.
 
 ## Checking it
 

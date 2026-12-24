@@ -20,6 +20,11 @@
 //   ZITADEL_SETUP_TOKEN   a token with instance-owner rights; default: read from the local container
 //   ROTATE_SECRET=1       issue a new client secret even if the env file already has one
 //   ENV_FILE              where to write the values; default apps/web/.env.local
+//   SMTP_HOST, SMTP_USER, SMTP_PASSWORD
+//                         a mail provider for Zitadel's emails (host:port); set up and activated only when
+//                         SMTP_HOST and SMTP_PASSWORD are set. Otherwise the instance's provider stays (Mailpit).
+//   SMTP_TLS              default true; SMTP_SENDER_ADDRESS default noreply@open-metrics.com;
+//   SMTP_SENDER_NAME      default Open Metrics
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -83,6 +88,17 @@ const LOGIN_POLICY = {
 };
 const SECOND_FACTORS = ["SECOND_FACTOR_TYPE_OTP", "SECOND_FACTOR_TYPE_U2F"];
 const MULTI_FACTORS = ["MULTI_FACTOR_TYPE_U2F_WITH_VERIFICATION"];
+
+// Zitadel's mail provider (docs/production-coolify.md, "Email"), recognised by its description.
+const SMTP_DESCRIPTION = "Open Metrics (setup.mjs)";
+const smtp = {
+  host: process.env.SMTP_HOST?.trim() ?? "",
+  user: process.env.SMTP_USER?.trim() ?? "",
+  password: process.env.SMTP_PASSWORD ?? "",
+  tls: (process.env.SMTP_TLS ?? "true").trim().toLowerCase() !== "false",
+  senderAddress: process.env.SMTP_SENDER_ADDRESS?.trim() || "noreply@open-metrics.com",
+  senderName: process.env.SMTP_SENDER_NAME?.trim() || "Open Metrics",
+};
 
 function setupToken() {
   if (process.env.ZITADEL_SETUP_TOKEN) return process.env.ZITADEL_SETUP_TOKEN.trim();
@@ -230,6 +246,39 @@ async function ensureBranding() {
   }
 }
 
+// Adds the mail provider, or sets the password of the one added before, and activates it, which deactivates the
+// instance's first one (Mailpit). The password cannot be read back, so it is set on every run. Zitadel v4 keeps the
+// host, user and sender of an existing provider in this update: to change those, delete the provider in the console
+// and run the setup again (docs/production-coolify.md, "Email").
+async function ensureSmtp() {
+  if (!smtp.host) return "unchanged (SMTP_HOST is not set)";
+  if (!smtp.password) return "unchanged (SMTP_PASSWORD is not set)";
+  const config = {
+    senderAddress: smtp.senderAddress,
+    senderName: smtp.senderName,
+    tls: smtp.tls,
+    host: smtp.host,
+    user: smtp.user,
+    replyToAddress: "",
+    description: SMTP_DESCRIPTION,
+  };
+  const { result = [] } = await api("POST", "/admin/v1/email/_search", {});
+  let provider = result.find((candidate) => candidate.description === SMTP_DESCRIPTION);
+  if (provider) {
+    // The separate password endpoint only finds the active provider; the update takes the password too.
+    await unlessUnchanged(api("PUT", `/admin/v1/email/smtp/${provider.id}`, { ...config, password: smtp.password }));
+  } else {
+    provider = await api("POST", "/admin/v1/email/smtp", { ...config, password: smtp.password });
+  }
+  // Always activated: the search results lag behind the changes, so their state cannot be trusted right after one.
+  try {
+    await api("POST", `/admin/v1/email/${provider.id}/_activate`, {});
+  } catch (error) {
+    if (error.status !== 400 || !/AlreadyActive/.test(error.message)) throw error;
+  }
+  return `${smtp.host} as ${smtp.senderAddress}, active`;
+}
+
 function writeEnvFile(env, values) {
   const lines = existsSync(envFile) ? readFileSync(envFile, "utf8").split("\n") : [];
   for (const [key, value] of Object.entries(values)) {
@@ -255,6 +304,7 @@ writeEnvFile(env, {
 });
 await ensureLoginPolicy();
 await ensureBranding();
+const mail = await ensureSmtp();
 
 console.log(`✔ Zitadel at ${zitadelUrl} is configured for Open Metrics.
 
@@ -264,6 +314,7 @@ console.log(`✔ Zitadel at ${zitadelUrl} is configured for Open Metrics.
   Redirect URIs          ${webUrls.map((url) => `${url}/api/auth/callback/zitadel`).join(", ")}
   Login policy           self-registration with email verification, password reset, passkeys, TOTP, security keys
   Branding               Open Metrics colours on the hosted login pages
+  Mail provider          ${mail}
 
   Wrote the client ID and secret to ${envFile} (keep it out of Git).
   Emails (verification codes, password reset) arrive in Mailpit: http://localhost:8025`);

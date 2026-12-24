@@ -118,9 +118,8 @@ services:
       ZITADEL_OIDC_DEFAULTLOGOUTURLV2: https://${AUTH_DOMAIN:-auth.open-metrics.com}/ui/v2/login/logout?post_logout_redirect=
       ZITADEL_SAML_DEFAULTLOGINURLV2: https://${AUTH_DOMAIN:-auth.open-metrics.com}/ui/v2/login/login?samlRequest=
 
-      # Until a mail provider is set up, emails (verification codes, password reset) are caught by Mailpit and do
-      # not reach users. These settings apply only when the instance is first created; change the provider later in
-      # the Zitadel console (docs/production-coolify.md, "Email").
+      # The instance's first mail provider: Mailpit, which catches the emails. zitadel-setup adds the real provider
+      # and activates it once SMTP_* are set (docs/production-coolify.md, "Email").
       ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_HOST: mailpit:1025
       ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_USER: ""
       ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_PASSWORD: ""
@@ -200,6 +199,13 @@ services:
       WEB_URL: https://${WEB_DOMAIN:-open-metrics.com}
       EXTRA_WEB_URLS: ""
       ENV_FILE: /zitadel/bootstrap/web.env
+      # The mail provider for verification codes and password resets (docs/production-coolify.md, "Email"): set up
+      # and activated once SMTP_HOST and SMTP_PASSWORD are set in Coolify; until then emails go to Mailpit.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SENDER_ADDRESS: ${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}
+      SMTP_SENDER_NAME: Open Metrics
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
     depends_on:

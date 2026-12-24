@@ -133,6 +133,11 @@ export default function PrivacyPage() {
         websites&apos; data, as described in the <Link href="/docs/guarantees#deletion">deletion guarantees</Link>. Your sign-in at
         the sign-in provider is not deleted with it yet; ask support to remove it.
       </p>
+      <p>
+        The emails of the sign-in provider, such as verification codes and password resets, are sent through Brevo
+        (Sendinblue SAS, France), which receives your email address for that purpose. Open and click tracking is off for
+        these emails.
+      </p>
     </Prose>
   );
 }
