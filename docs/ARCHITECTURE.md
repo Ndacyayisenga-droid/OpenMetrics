@@ -1209,7 +1209,7 @@ Measured with Open Metrics itself where possible (our own site and dashboard). P
 - **Data integrity:** `event_id`, deduplicated counting, transactions for multi-step changes, forward-compatible migrations, backups with tested restore, the usage ledger.
 - **Privacy:** no cookies; no stored IPs; salts deleted; default retention; the deletion lifecycle; data minimization (query strings removed except UTM parameters; country-level location only in Phase 1).
 - **Secrets:** never in Git; environment-specific secret storage; rotation; push protection.
-- **Web security:** CSP, HSTS, secure cookies, CSRF protection, dependency and container scanning.
+- **Web security:** CSP ([ADR 020](adr/020-content-security-policy.md)), HSTS, secure cookies, CSRF protection, dependency and container scanning, and an OWASP ZAP baseline scan of the web image and of staging.
 
 ### 15.2 IP addresses, proxy headers and logs
 
@@ -1421,6 +1421,7 @@ Path filters keep frontend-only changes from building the backend, and the rever
 | [017](adr/017-api-surfaces-and-credentials.md) | API surfaces and credential types per section 10 | Accepted |
 | [018](adr/018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please, per-phase definition of done | Accepted |
 | [019](adr/019-clickhouse-ordering-key.md) | ClickHouse ordering key: the hypothesis of section 8.3, confirmed by the Phase 1 benchmark | Accepted |
+| [020](adr/020-content-security-policy.md) | Content Security Policy without nonces while pages are partially prerendered | Accepted |
 
 ---
 

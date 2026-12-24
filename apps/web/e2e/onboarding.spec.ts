@@ -19,6 +19,8 @@ test("adds a website, shows its snippet and its first event, and links to its da
   await expect(page.getByLabel(`${t("devPage.snippetLabel")}: HTML`)).toContainText('data-key="om_pk_');
   const status = page.getByRole("status");
   await expect(status).toContainText(/First event received on/);
+  // Next.js streams the document title after the navigation; axe's document-title rule must not run before it.
+  await expect(page).toHaveTitle(new RegExp(t("onboarding.title")));
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 

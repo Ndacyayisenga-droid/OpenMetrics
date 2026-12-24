@@ -185,7 +185,7 @@ apps/web/src/
     (auth)/login/      Sign-in page
     api/auth/          Auth.js endpoints (OIDC callback, sign-out, session)
   auth.ts              Auth.js configuration
-  proxy.ts             Route protection and token refresh
+  proxy.ts             Route protection, token refresh and the Content Security Policy
   components/
     common/            Shared building blocks (panels, charts, providers)
     layout/            Sidebar and top bar
@@ -199,5 +199,7 @@ apps/web/src/
     dashboard-data.ts  Prototype sample data, still used by pages without an API (labelled "Sample data")
     app-data.ts        Prototype sample data for the other pages (same)
 ```
+
+**Security headers** ([`lib/security-headers.ts`](apps/web/src/lib/security-headers.ts)): every page has a Content Security Policy that allows scripts, styles and requests from the site itself only, and forms to the identity provider ([ADR 020](docs/adr/020-content-security-policy.md) explains why inline scripts are allowed). Every response has HSTS, `nosniff`, `X-Frame-Options: DENY`, a referrer and a permissions policy; the session cookie is HTTP-only, `SameSite=Lax` and, over HTTPS, `Secure`. CI scans the web image with the OWASP ZAP baseline and fails on any high finding; staging is scanned every week (`.github/workflows/zap-staging.yml`).
 
 User-facing text lives in `apps/web/src/lib/messages.ts`, ready for translation. Theme colours and font weights are defined in `apps/web/src/app/globals.css`.

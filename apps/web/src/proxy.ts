@@ -7,10 +7,11 @@
  *   (src/lib/auth/tokens.ts explains why it must be one place).
  *
  * - Requests that can change something must come from this site (src/lib/csrf.ts).
+ * - Every page gets the Content Security Policy (src/lib/security-headers.ts).
  *
- * Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files, the tracking script
- * (`/om.js`, loaded by the tracked websites) and the sign-in page are not matched; the sign-in form is a
- * server action, which Next.js checks itself.
+ * The sign-in page is matched for its policy only; it needs no session, and its form is a server action, which
+ * Next.js checks itself. Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files and
+ * the tracking script (`/om.js`, loaded by the tracked websites) are not matched.
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { encode } from "next-auth/jwt";
@@ -19,14 +20,27 @@ import { authMode, FIXTURES_SIGNED_OUT_COOKIE } from "@/lib/auth/mode";
 import { oidcClient } from "@/lib/auth/oidc";
 import { needsRefresh, refreshTokens, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/tokens";
 import { isSameOriginRequest } from "@/lib/csrf";
+import { contentSecurityPolicy } from "@/lib/security-headers";
 
 export async function proxy(request: NextRequest) {
   if (!isSameOriginRequest(request.method, request.headers)) {
     return new NextResponse("Cross-site request refused.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
+  const policy = contentSecurityPolicy({
+    development: process.env.NODE_ENV === "development",
+    issuer: process.env.AUTH_ZITADEL_ISSUER,
+  });
+  const response = await guard(request);
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
+/** Sends a request without a usable session to the sign-in page, and refreshes the access token when it is due. */
+async function guard(request: NextRequest): Promise<NextResponse> {
+  if (isLoginPage(request.nextUrl.pathname)) return pass(request);
 
   if (authMode() === "fixtures") {
-    return request.cookies.has(FIXTURES_SIGNED_OUT_COOKIE) ? toLogin(request) : NextResponse.next();
+    return request.cookies.has(FIXTURES_SIGNED_OUT_COOKIE) ? toLogin(request) : pass(request);
   }
 
   const secret = process.env.AUTH_SECRET;
@@ -34,7 +48,7 @@ export async function proxy(request: NextRequest) {
   if (!session || session.token.error || !session.token.accessToken) {
     return toLogin(request, session?.token.error ? "SessionExpired" : undefined, session?.cookieName);
   }
-  if (!needsRefresh(session.token)) return NextResponse.next();
+  if (!needsRefresh(session.token)) return pass(request);
 
   const refreshed = await refreshTokens(session.token, await oidcClient());
   if (refreshed.error) return toLogin(request, "SessionExpired", session.cookieName);
@@ -62,6 +76,15 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+/** Renders the page, with the request's headers (a refreshed session cookie, if any). */
+function pass(request: NextRequest) {
+  return NextResponse.next({ request: { headers: request.headers } });
+}
+
+function isLoginPage(pathname: string) {
+  return pathname === "/login" || pathname.startsWith("/login/");
+}
+
 function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: string) {
   const login = new URL("/login", request.nextUrl);
   const target = `${request.nextUrl.pathname}${request.nextUrl.search}`;
@@ -77,5 +100,5 @@ function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: s
 }
 
 export const config = {
-  matcher: ["/((?!api/auth/|login(?:$|/)|_next/static|_next/image|favicon\\.ico|om\\.js$|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
+  matcher: ["/((?!api/auth/|_next/static|_next/image|favicon\\.ico|om\\.js$|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
 };

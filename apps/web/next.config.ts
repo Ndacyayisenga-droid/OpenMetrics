@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
+import { STATIC_SECURITY_HEADERS } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // No X-Powered-By banner.
+  poweredByHeader: false,
   // Workspace packages export TypeScript source.
   transpilePackages: ["@openmetrics/api-client"],
   cacheComponents: true,
@@ -12,6 +15,10 @@ const nextConfig: NextConfig = {
     // change the user makes clears it (revalidatePath in the server actions). Stats change by the minute at most, and
     // Visitors now refreshes itself.
     staleTimes: { dynamic: 60 },
+  },
+  // Security headers on every response; the Content Security Policy is set per request in src/proxy.ts.
+  async headers() {
+    return [{ source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] }];
   },
   turbopack: {
     rules: {

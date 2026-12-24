@@ -162,3 +162,32 @@ describe("proxy with the identity provider", () => {
     expect(response.headers.get("location")).toBe("http://localhost:3000/login?error=SessionExpired");
   });
 });
+
+describe("proxy Content Security Policy", () => {
+  beforeEach(() => {
+    vi.stubEnv("API_MOCKING", "");
+    vi.stubEnv("AUTH_SECRET", SECRET);
+    vi.stubEnv("AUTH_ZITADEL_ISSUER", "https://auth.example.com/");
+    vi.stubEnv("AUTH_ZITADEL_ID", "client");
+    vi.stubEnv("AUTH_ZITADEL_SECRET", "s3cret");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("sets the policy on a redirect to the sign-in page, naming the identity provider as form target", async () => {
+    const policy = (await proxy(request("/websites"))).headers.get("content-security-policy");
+    expect(policy).toContain("form-action 'self' https://auth.example.com;");
+    expect(policy).toContain("frame-ancestors 'none'");
+  });
+
+  it("sets the policy on the sign-in page without asking for a session", async () => {
+    const response = await proxy(request("/login?callbackUrl=%2Fwebsites"));
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("content-security-policy")).toContain("script-src 'self' 'unsafe-inline'");
+  });
+
+  it("sets the policy on a page the user may see", async () => {
+    const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() + 3600 })));
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
+  });
+});
