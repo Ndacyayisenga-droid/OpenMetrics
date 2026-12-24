@@ -352,13 +352,6 @@ export const messages = {
   "settingsPage.deleteAccountConflict":
     "You are the only owner of an organization with other members. Make another member an owner first.",
   "settingsPage.deleteAccountFailed": "Your account could not be deleted. Try again in a moment.",
-  "settingsPage.privacy": "Privacy & Data",
-  "settingsPage.anonymizeIp": "Anonymize IP addresses",
-  "settingsPage.respectDnt": "Respect “Do Not Track”",
-  "settingsPage.cookieless": "Cookieless tracking",
-  "settingsPage.retention": "Data retention period",
-  "settingsPage.retentionMonths": "{count} months",
-  "settingsPage.privacyLink": "Learn more about our privacy policy",
   "settingsPage.team": "Team Members",
   "settingsPage.invite": "Invite Member",
   "settingsPage.integrations": "Integrations",

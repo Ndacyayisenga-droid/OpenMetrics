@@ -18,8 +18,6 @@ const pageview: TrackedEvent = {
   time: "2026-12-12T10:00:00Z",
   properties: { path: "/" },
   referrer: "",
-  userAgent: "test",
-  ip: "",
 };
 
 describe("Events page without data", () => {

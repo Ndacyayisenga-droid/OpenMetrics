@@ -1,23 +1,21 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { ArrowRight, Blocks, ExternalLink, CodeXml, MessageSquare, Search, ShieldCheck, UserPlus, Webhook, type LucideIcon } from "lucide-react";
+import { Blocks, ExternalLink, CodeXml, MessageSquare, Search, UserPlus, Webhook, type LucideIcon } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { SampleDataBadge } from "@/components/common/SampleData";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PrivacyCard } from "@/components/websites/settings/PrivacyCard";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 
 // Only the account and delete-account cards are backed by the API so far; see the TODOs in src/lib/data/mock-only.ts.
-const { retentionOptions, teamMembers, integrations, notificationSettings } = settingsMocks;
+const { teamMembers, integrations, notificationSettings } = settingsMocks;
 
 const tabs: { value: string; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
@@ -71,47 +69,6 @@ function AccountCard({ account }: { account: AccountProfile }) {
           <span className="sr-only">{t("common.opensInNewTab")}</span>
         </a>
         <p className="text-[13px] text-muted-foreground">{t("settingsPage.securityText")}</p>
-      </div>
-    </Panel>
-  );
-}
-
-function PrivacyCard({ extended = false }: { extended?: boolean }) {
-  const [retention, setRetention] = useState<string>("14");
-  return (
-    <Panel title={t("settingsPage.privacy")} action={<SampleDataBadge />}>
-      <div className="flex gap-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600">
-          <ShieldCheck className="size-[18px]" strokeWidth={1.75} aria-hidden />
-        </span>
-        <div className="flex flex-1 flex-col gap-3">
-          <ToggleRow id="anonymize-ip" label={t("settingsPage.anonymizeIp")} defaultChecked />
-          {extended && (
-            <>
-              <ToggleRow id="respect-dnt" label={t("settingsPage.respectDnt")} defaultChecked />
-              <ToggleRow id="cookieless" label={t("settingsPage.cookieless")} defaultChecked />
-            </>
-          )}
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-sm" id="retention-label">{t("settingsPage.retention")}</span>
-            <Select value={retention} onValueChange={(v) => setRetention(v ?? "14")}>
-              <SelectTrigger className="h-8 w-32" aria-labelledby="retention-label">
-                <SelectValue>{(v: string) => t("settingsPage.retentionMonths", { count: v })}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {retentionOptions.map((m) => (
-                  <SelectItem key={m} value={String(m)}>
-                    {t("settingsPage.retentionMonths", { count: m })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Link href="/docs" className="mt-2 flex items-center gap-1 text-[13px] text-link hover:underline">
-            {t("settingsPage.privacyLink")}
-            <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
-        </div>
       </div>
     </Panel>
   );
@@ -211,7 +168,7 @@ export function SettingsView({ account }: { account: AccountProfile }) {
         </div>
       </TabsContent>
       <TabsContent value="privacy" className="grid gap-5 xl:grid-cols-2">
-        <PrivacyCard extended />
+        <PrivacyCard />
       </TabsContent>
       <TabsContent value="team">
         <TeamCard />

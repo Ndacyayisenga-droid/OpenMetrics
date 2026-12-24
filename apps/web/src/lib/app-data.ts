@@ -11,29 +11,23 @@ export interface TrackedEvent {
   website: string;
   properties: Record<string, string>;
   referrer: string;
-  userAgent: string;
-  ip: string;
 }
 
-const UA_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 Safari/605.1.15";
-const UA_WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36";
-const UA_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148 Safari/604.1";
 
 export const trackedEvents: TrackedEvent[] = [
-  { id: "t1", time: "2026-12-30T14:32:12Z", name: "page_view", website: "open-metrics.com", properties: { url: "/pricing" }, referrer: "https://google.com", userAgent: UA_MAC, ip: "203.0.113.0" },
-  { id: "t2", time: "2026-12-30T14:31:47Z", name: "button_click", website: "open-metrics.com", properties: { text: "Get Started" }, referrer: "https://open-metrics.com/pricing", userAgent: UA_WIN, ip: "198.51.100.0" },
-  { id: "t3", time: "2026-12-30T14:31:20Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "starter" }, referrer: "https://open-metrics.com/pricing", userAgent: UA_WIN, ip: "198.51.100.0" },
-  { id: "t4", time: "2026-12-30T14:30:55Z", name: "page_view", website: "docs.open-metrics.com", properties: { url: "/docs" }, referrer: "https://github.com", userAgent: UA_IOS, ip: "192.0.2.0" },
-  { id: "t5", time: "2026-12-30T14:30:33Z", name: "download", website: "docs.open-metrics.com", properties: { file: "guide.pdf" }, referrer: "https://docs.open-metrics.com/docs", userAgent: UA_IOS, ip: "192.0.2.0" },
-  { id: "t6", time: "2026-12-30T14:29:58Z", name: "purchase", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://open-metrics.com/pricing", userAgent: UA_MAC, ip: "203.0.113.0" },
-  { id: "t7", time: "2026-12-30T13:29:14Z", name: "page_view", website: "blog.open-metrics.com", properties: { url: "/blog" }, referrer: "https://mastodon.social", userAgent: UA_MAC, ip: "203.0.113.0" },
-  { id: "t8", time: "2026-12-30T09:28:41Z", name: "button_click", website: "open-metrics.com", properties: { text: "Book a demo" }, referrer: "https://open-metrics.com/", userAgent: UA_WIN, ip: "198.51.100.0" },
-  { id: "t9", time: "2026-12-29T18:27:09Z", name: "page_view", website: "open-metrics.com", properties: { url: "/" }, referrer: "", userAgent: UA_IOS, ip: "192.0.2.0" },
-  { id: "t10", time: "2026-12-27T11:02:44Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://google.com", userAgent: UA_MAC, ip: "203.0.113.0" },
+  { id: "t1", time: "2026-12-30T14:32:12Z", name: "page_view", website: "open-metrics.com", properties: { url: "/pricing" }, referrer: "https://google.com" },
+  { id: "t2", time: "2026-12-30T14:31:47Z", name: "button_click", website: "open-metrics.com", properties: { text: "Get Started" }, referrer: "https://open-metrics.com/pricing" },
+  { id: "t3", time: "2026-12-30T14:31:20Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "starter" }, referrer: "https://open-metrics.com/pricing" },
+  { id: "t4", time: "2026-12-30T14:30:55Z", name: "page_view", website: "docs.open-metrics.com", properties: { url: "/docs" }, referrer: "https://github.com" },
+  { id: "t5", time: "2026-12-30T14:30:33Z", name: "download", website: "docs.open-metrics.com", properties: { file: "guide.pdf" }, referrer: "https://docs.open-metrics.com/docs" },
+  { id: "t6", time: "2026-12-30T14:29:58Z", name: "purchase", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://open-metrics.com/pricing" },
+  { id: "t7", time: "2026-12-30T13:29:14Z", name: "page_view", website: "blog.open-metrics.com", properties: { url: "/blog" }, referrer: "https://mastodon.social" },
+  { id: "t8", time: "2026-12-30T09:28:41Z", name: "button_click", website: "open-metrics.com", properties: { text: "Book a demo" }, referrer: "https://open-metrics.com/" },
+  { id: "t9", time: "2026-12-29T18:27:09Z", name: "page_view", website: "open-metrics.com", properties: { url: "/" }, referrer: "" },
+  { id: "t10", time: "2026-12-27T11:02:44Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://google.com" },
 ];
 
 // ── Settings ──────────────────────────────────────────────────────────────
-export const retentionOptions = [6, 14, 26, 38] as const;
 
 export const teamMembers = [
   { name: "Noah Tayebwa", email: "noah@example.com", role: "Owner" },
