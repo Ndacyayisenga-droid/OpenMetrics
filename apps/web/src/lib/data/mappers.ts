@@ -92,6 +92,27 @@ export function toStatMetrics(
 }
 
 /**
+ * The dashboard's Conversions card, which takes the Custom events card's place once the site has goals: the
+ * conversions of all its goals together, without a change or a sparkline (the conversions API has neither a
+ * comparison nor a timeseries). Null without goals, so the Custom events card stays.
+ */
+export function toConversionsMetric(conversions: Schemas["StatsConversions"] | null): StatMetric | null {
+  if (!conversions || conversions.goals.length === 0) return null;
+  return {
+    id: "conversions",
+    labelKey: "stats.conversions",
+    glossary: "conversions",
+    value: conversions.goals.reduce((sum, goal) => sum + goal.conversions, 0),
+    format: "number",
+    lowerIsBetter: false,
+    change: null,
+    comparedWith: null,
+    tone: "orange",
+    trend: [],
+  };
+}
+
+/**
  * What a comparison is, for labels: "the previous period", "the same dates a year earlier", or the dates of a custom
  * comparison as the API resolved them; null without a comparison.
  */

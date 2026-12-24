@@ -1,4 +1,4 @@
-import type { Schemas } from "@openmetrics/api-client";
+import { operationExamples, type Schemas } from "@openmetrics/api-client";
 import type { SeedResolvers } from "@/mocks/handlers";
 
 /**
@@ -434,6 +434,12 @@ export const seeds: SeedResolvers = {
     const range = resolveRange(query);
     const sort = (query.get("sort") ?? "entries") as Schemas["PageSort"];
     return params.site_id === siteId && range ? scaleCounts(pages(range, sort), filterShare(query)) : undefined;
+  },
+  // The contract's example goals (GoalList) with their example conversions, for the requested range.
+  getStatsConversions: ({ params, query }) => {
+    const range = resolveRange(query);
+    const example = Object.values(operationExamples.getStatsConversions.examples)[0] as Schemas["StatsConversions"];
+    return params.site_id === siteId && range ? { ...example, range } : undefined;
   },
   getStatsRealtime: ({ params }) =>
     params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,

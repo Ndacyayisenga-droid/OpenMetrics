@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, LogOut, MousePointerClick, Route, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, LogOut, MousePointerClick, Route, Target, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Card } from "@/components/ui/card";
@@ -15,6 +15,7 @@ const icons: Record<string, LucideIcon> = {
   avgDailyVisitors: CalendarDays,
   pageviews: FileText,
   customEvents: MousePointerClick,
+  conversions: Target,
 };
 
 export function StatCard({ metric }: { metric: StatMetric }) {

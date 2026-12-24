@@ -10,7 +10,7 @@ import type { MessageKey } from "@/lib/messages";
 export type StatTone = "violet" | "blue" | "green" | "orange" | "cyan" | "pink";
 
 export interface StatMetric {
-  id: "visitors" | "visits" | "pageviews" | "bounceRate" | "avgDailyVisitors" | "customEvents";
+  id: "visitors" | "visits" | "pageviews" | "bounceRate" | "avgDailyVisitors" | "customEvents" | "conversions";
   labelKey: MessageKey;
   /** The card's glossary entry, shown in its info popover (docs/metrics.md). */
   glossary: GlossaryId;
@@ -251,4 +251,35 @@ export interface SavedSegment {
   filters: string[];
   /** Whether the signed-in user may delete it. */
   deletable: boolean;
+}
+
+/** What completes a goal (contracts/openapi.yaml, Goals tag). */
+export type GoalType = "pageview" | "event" | "revenue";
+
+/** Whether a goal's conversions are visits or visitors. */
+export type GoalCountBy = "visits" | "visitors";
+
+/** A goal with its conversions in the range. */
+export interface GoalRow {
+  id: string;
+  name: string;
+  type: GoalType;
+  /** The page of a pageview goal, `*` for any characters; null for the other types. */
+  path: string | null;
+  /** The custom event of an event or revenue goal; null for a pageview goal. */
+  eventName: string | null;
+  countBy: GoalCountBy;
+  /** Visits (or visitors) that completed the goal. */
+  conversions: number;
+  /** All visits (or visitors) in the range. */
+  total: number;
+  /** Conversion rate in percent with one decimal; null without visits. */
+  rate: number | null;
+}
+
+/** The Goals page and Reports → Conversions for one site and range. */
+export interface GoalsData {
+  /** The resolved range; null without data (no site, or no goals API). */
+  range: DashboardRange | null;
+  goals: GoalRow[];
 }
