@@ -60,9 +60,10 @@ case "$active" in
 esac
 
 log "Starting Caddy and the databases if they are not running"
+# The backup job is built here from ./backup; it holds no traffic, so it is recreated whenever its image changed.
+infra build -q backup
 infra up -d --wait --no-recreate
-# The backup job holds no traffic: rebuilt from ./backup, and recreated only when its image changed.
-infra up -d --build --no-deps backup
+infra up -d --no-deps backup
 
 log "Starting $next with $tag${active:+ next to $active}"
 if ! app "$next" up -d --wait --wait-timeout "$wait_seconds"; then
