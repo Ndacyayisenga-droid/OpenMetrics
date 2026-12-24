@@ -91,7 +91,7 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
         jdbc.update("DELETE FROM organizations WHERE id = ?", organization);
     }
 
-    /** A site with data in every store: PostgreSQL rows of each kind, events and rollups in ClickHouse. */
+    /** A site with data in every store: PostgreSQL rows of each kind, events, rollups and sessions in ClickHouse. */
     private UUID siteWithData(final String hostname) {
         final UUID site = jdbc.queryForObject("INSERT INTO sites (organization_id, name, timezone) VALUES (?, 'Shop', 'UTC') "
                 + "RETURNING id", UUID.class, organization);
@@ -124,6 +124,11 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
         for (final String table : List.of("events_daily", "events_daily_staging")) {
             clickHouse.update("INSERT INTO " + table
                     + " SELECT today(), toUUID(?), 'production', 'pageview', 1, uniqExactState(toUInt64(1))", site.toString());
+        }
+        for (final String table : List.of("sessions", "sessions_staging")) {
+            clickHouse.update("INSERT INTO " + table + " (local_date, site_id, environment, visitor_id, started_at, ended_at,"
+                    + " events, pageviews) VALUES (today(), toUUID(?), 'production', 1, now64(3), now64(3), 1, 1)",
+                    site.toString());
         }
         return site;
     }
@@ -176,6 +181,16 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                     Long.class, site.toString()));
         }
         return rows;
+    }
+
+    @Test
+    void shouldDeleteFromEveryClickHouseTableWithSiteData() {
+        // GIVEN: the tables the migrations created with a site_id column
+        final List<String> tables = clickHouse.queryForList(
+                "SELECT table FROM system.columns WHERE database = currentDatabase() AND name = 'site_id'", String.class);
+
+        // WHEN / THEN: a new table must be added to the deletion (ADR 015), or its site rows would stay
+        assertThat(ClickHouseSiteData.TABLES).containsExactlyInAnyOrderElementsOf(tables);
     }
 
     @Test

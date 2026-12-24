@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -141,6 +142,36 @@ class StatsRepository {
         final StatsQueries.Query query = queries.events(site, environment, range, limit, offset, rollup.current());
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new EventRow(row.getString("name"),
                 row.getLong("custom_events"), row.getLong("visitors")), query.parameters().toArray())), limit);
+    }
+
+    /**
+     * A session (docs/ARCHITECTURE.md section 6.3), shown as a visit.
+     *
+     * @param startDate the site-local date on which it started
+     * @param visitorId the visitor's daily hash, unsigned
+     * @param startedAt the time of its first event
+     * @param endedAt the time of its last event
+     * @param events its distinct events
+     * @param pageviews its pageviews
+     * @param entryPage the pathname of its first pageview, empty without one
+     * @param exitPage the pathname of its last pageview, empty without one
+     * @param referrerHost the referrer host of its first event
+     * @param channel the channel of its first event
+     */
+    record Session(LocalDate startDate, long visitorId, Instant startedAt, Instant endedAt, long events,
+            long pageviews, String entryPage, String exitPage, String referrerHost, String channel) {
+    }
+
+    /** Every session that started in a range, by start time, from the table or computed from raw events. */
+    List<Session> sessions(final ReadableSite site, final String environment, final StatsRange range) {
+        final StatsQueries.Query query = queries.sessions(site, environment, range,
+                rollup.current(RollupWindow.SESSIONS));
+        return run(() -> clickHouse.query(query.sql(), (row, number) -> new Session(
+                row.getObject("start_date", LocalDate.class), Long.parseUnsignedLong(row.getString("visitor_id")),
+                Instant.ofEpochMilli(row.getLong("started_ms")), Instant.ofEpochMilli(row.getLong("ended_ms")),
+                row.getLong("events"),
+                row.getLong("pageviews"), row.getString("entry_page"), row.getString("exit_page"),
+                row.getString("referrer_host"), row.getString("channel")), query.parameters().toArray()));
     }
 
     /** The distinct visitors with an event after {@code from} up to {@code to}. */

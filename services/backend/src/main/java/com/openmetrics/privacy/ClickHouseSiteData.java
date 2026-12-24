@@ -11,9 +11,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * A site's rows in ClickHouse: the raw events, the daily rollup and its staging table. One {@code DELETE} mutation
- * per table covers every site of a run, because a mutation rewrites the table's data parts (section 9.2: batched once
- * a day). Mutations run in the background; the store is {@link #busy()} until ClickHouse has finished them
+ * A site's rows in ClickHouse: the raw events, the daily rollup, the sessions and their staging tables. One
+ * {@code DELETE} mutation per table covers every site of a run, because a mutation rewrites the table's data parts
+ * (section 9.2: batched once a day). Mutations run in the background; the store is {@link #busy()} until ClickHouse has finished them
  * ({@code system.mutations}), and only then are the remaining rows counted.
  */
 @Component
@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
 class ClickHouseSiteData implements SiteDataStore {
 
     /** Every ClickHouse table with site data. A new table is added here in the migration's change (ADR 015). */
-    static final List<String> TABLES = List.of("events", "events_daily", "events_daily_staging");
+    static final List<String> TABLES = List.of("events", "events_daily", "events_daily_staging", "sessions",
+            "sessions_staging");
 
     private final JdbcTemplate clickHouse;
 
@@ -51,9 +52,10 @@ class ClickHouseSiteData implements SiteDataStore {
     public boolean busy() {
         return Boolean.TRUE.equals(clickHouse.queryForObject("""
                 SELECT count() > 0 FROM system.mutations
-                WHERE database = currentDatabase() AND table IN ('events', 'events_daily', 'events_daily_staging')
+                WHERE database = currentDatabase() AND table IN (%s)
                   AND NOT is_done AND latest_fail_reason = ''
-                """, Boolean.class));
+                """.formatted(TABLES.stream().map(table -> "'" + table + "'").collect(Collectors.joining(", "))),
+                Boolean.class));
     }
 
     @Override
