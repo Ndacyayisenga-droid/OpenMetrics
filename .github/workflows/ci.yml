@@ -524,7 +524,7 @@ jobs:
         run: deploy/test-deploy.sh openmetrics-web openmetrics-backend
 
   # Backups and restores (issue #77; docs/backups.md): builds deploy/backup and runs deploy/test-backup.sh, which backs
-  # up the production Compose file's databases to MinIO, removes them, restores a full and an incremental backup with
+  # up the production Compose file's databases to S3Mock, removes them, restores a full and an incremental backup with
   # the deletion journal, and prints the restore times.
   backup:
     name: Backups (backup, restore, journal)

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Tests the backups of the production Compose file on this machine (issue #77), with MinIO standing in for the
+# Tests the backups of the production Compose file on this machine (issue #77), with S3Mock standing in for the
 # object storage:
 # 1. applies the migrations and loads two sites with 1,000,000 events;
 # 2. backs up (a full ClickHouse backup), adds 100,000 events and backs up again (an incremental one);
@@ -16,7 +16,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 work="$(mktemp -d)"
 project=openmetrics-backup-test
-minio_image="minio/minio:RELEASE.2025-09-07T16-13-09Z"
+s3_image="adobe/s3mock:5.2.3"
 
 log() { echo "[test $(date -u +%H:%M:%S)] $*"; }
 fail() { echo "[test $(date -u +%H:%M:%S)] ✖ $*" >&2; exit 1; }
@@ -30,14 +30,10 @@ docker compose ls --all --format json | grep -q "\"$project\"" && fail "a Compos
 mkdir "$work/caddy"
 cp "$here/docker-compose.prod.yml" "$work/"
 cp -R "$here/backup" "$here/clickhouse" "$work/"
-cat > "$work/minio.yml" <<EOF
+cat > "$work/s3.yml" <<EOF
 services:
-  minio:
-    image: $minio_image
-    command: server /data
-    environment:
-      MINIO_ROOT_USER: backup-test
-      MINIO_ROOT_PASSWORD: backup-test-secret
+  s3:
+    image: $s3_image
     networks: [backup]
 EOF
 cat > "$work/prod.env" <<EOF
@@ -45,13 +41,13 @@ DOMAIN=localhost
 ACME_EMAIL=ops@example.org
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
 CLICKHOUSE_PASSWORD=$(openssl rand -hex 16)
-BACKUP_S3_ENDPOINT=http://minio:9000
+BACKUP_S3_ENDPOINT=http://s3:9090
 BACKUP_S3_BUCKET=openmetrics-backups
 BACKUP_S3_ACCESS_KEY_ID=backup-test
 BACKUP_S3_SECRET_ACCESS_KEY=backup-test-secret
 EOF
 
-compose() { docker compose -p "$project" -f "$work/docker-compose.prod.yml" -f "$work/minio.yml" --env-file "$work/prod.env" "$@"; }
+compose() { docker compose -p "$project" -f "$work/docker-compose.prod.yml" -f "$work/s3.yml" --env-file "$work/prod.env" "$@"; }
 cleanup() {
   status=$?
   [ "$status" -eq 0 ] || compose logs --no-color --tail 50 clickhouse postgres >&2 || true
@@ -66,17 +62,17 @@ psql() { compose exec -T postgres psql -U openmetrics -d openmetrics -v ON_ERROR
 ch() { compose exec -T clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d openmetrics --multiquery' ; }
 chq() { echo "$1" | ch; }
 backup() { compose run --rm -T "$@" backup backup.sh | tee "$work/backup.log" >&2; sed -n 's/.*Run \([0-9TZ-]*\)$/\1/p' "$work/backup.log"; }
-s3() { compose run --rm -T --no-deps backup aws --endpoint-url http://minio:9000 s3 "$@"; }
+s3() { compose run --rm -T --no-deps backup aws --endpoint-url http://s3:9090 s3 "$@"; }
 # Waits until ClickHouse's entrypoint has created the database, after which the server keeps running.
 clickhouse_ready() {
   for _ in $(seq 1 60); do [ "$(chq 'EXISTS DATABASE openmetrics' 2>/dev/null)" = 1 ] && return 0; sleep 1; done
   fail "ClickHouse did not create its database"
 }
 
-log "Building the backup image and starting PostgreSQL, ClickHouse and MinIO"
+log "Building the backup image and starting PostgreSQL, ClickHouse and S3Mock"
 compose build -q backup
 compose up -d --wait postgres clickhouse
-compose up -d minio
+compose up -d s3
 clickhouse_ready
 
 key="$(compose run --rm -T --no-deps --entrypoint age-keygen backup 2>/dev/null)"
@@ -84,7 +80,7 @@ printf '%s\n' "$key" > "$work/age.key"
 recipient="$(printf '%s\n' "$key" | sed -n 's/^# public key: //p')"
 echo "BACKUP_AGE_RECIPIENT=$recipient" >> "$work/prod.env"
 for _ in $(seq 1 30); do s3 mb s3://openmetrics-backups >/dev/null 2>&1 && break; sleep 1; done
-s3 ls s3://openmetrics-backups >/dev/null || fail "MinIO did not start"
+s3 ls s3://openmetrics-backups >/dev/null || fail "S3Mock did not start"
 
 log "Applying the migrations and loading the data"
 # shellcheck disable=SC2012 # migration names have no spaces; sort -V orders V2 before V10
@@ -130,7 +126,7 @@ old="$(date -u -d "@$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ 2>/dev/nul
 echo stale > "$work/stale"
 compose run --rm -T --no-deps -v "$work/stale:/stale:ro" --entrypoint sh backup -c "
   for key in postgres/$old.dump.age journal/$old.csv.age clickhouse/full-$old/full-$old.tar.age; do
-    aws --endpoint-url http://minio:9000 s3 cp --only-show-errors /stale s3://openmetrics-backups/\$key
+    aws --endpoint-url http://s3:9090 s3 cp --only-show-errors /stale s3://openmetrics-backups/\$key
   done"
 log "Backup 3 (incremental, with site B's deletion in the journal)"
 backup -e BACKUP_FULL_WEEKDAY=0 >/dev/null
