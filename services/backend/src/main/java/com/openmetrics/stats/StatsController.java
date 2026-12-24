@@ -15,6 +15,9 @@ import com.openmetrics.api.model.BreakdownRow;
 import com.openmetrics.api.model.CountResult;
 import com.openmetrics.api.model.Dimension;
 import com.openmetrics.api.model.EventRow;
+import com.openmetrics.api.model.GoalConversions;
+import com.openmetrics.api.model.GoalCountBy;
+import com.openmetrics.api.model.GoalType;
 import com.openmetrics.api.model.PageRow;
 import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
@@ -22,6 +25,7 @@ import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.StatsAggregate;
 import com.openmetrics.api.model.StatsAggregateComparison;
 import com.openmetrics.api.model.StatsBreakdown;
+import com.openmetrics.api.model.StatsConversions;
 import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
@@ -33,6 +37,7 @@ import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.sites.SiteAccess;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,8 +60,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The Stats API (contracts/openapi.yaml, docs/metrics.md): {@code stats/aggregate} and {@code stats/timeseries} for
  * the dashboard cards and the traffic chart, {@code stats/breakdown} for the breakdown cards, {@code stats/events}
- * for the Events page, {@code stats/pages} for Reports → Engagement and {@code stats/realtime} for visitors
- * now.
+ * for the Events page, {@code stats/pages} for Reports → Engagement, {@code stats/conversions} for the goals and
+ * {@code stats/realtime} for visitors now.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
  * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
@@ -105,6 +110,8 @@ class StatsController implements StatsApi {
 
     private final StatsRepository stats;
 
+    private final GoalRepository goals;
+
     private final Clock clock;
 
     private final Cache<AggregateKey, Map<Metric, @Nullable Number>> totals = cache();
@@ -120,15 +127,17 @@ class StatsController implements StatsApi {
     private final Cache<RealtimeKey, Realtime> realtime = cache();
 
     @Autowired
-    StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats) {
-        this(userProfiles, siteAccess, stats, Clock.systemUTC());
+    StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
+            final GoalRepository goals) {
+        this(userProfiles, siteAccess, stats, goals, Clock.systemUTC());
     }
 
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
-            final Clock clock) {
+            final GoalRepository goals, final Clock clock) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
         this.stats = Objects.requireNonNull(stats, "stats must not be null");
+        this.goals = Objects.requireNonNull(goals, "goals must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -151,6 +160,38 @@ class StatsController implements StatsApi {
                 results(totals(site, name, resolved, asked, filters), asked),
                 comparison == null ? null : new StatsAggregateComparison(resolved(comparison),
                         results(totals(site, name, comparison, asked, filters), asked))));
+    }
+
+    @Override
+    public ResponseEntity<StatsConversions> getStatsConversions(final UUID siteId, final @Nullable String environment,
+            final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
+            final @Nullable List<String> filter) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final StatsRange resolved = range(site, range, from, to);
+        final Filters filters = Filters.parse(filter);
+        final List<GoalConversions> conversions = goals.list(site.siteId()).stream().map(goal -> {
+            final Metric metric = goal.definition().countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
+                    : Metric.VISITORS;
+            final long converted = number(totals(site, name, resolved, Set.of(metric),
+                    filters.withGoal(goal.definition().condition())).get(metric));
+            final long total = number(totals(site, name, resolved, Set.of(metric), filters).get(metric));
+            return new GoalConversions(goal.id(), goal.definition().name(),
+                    GoalType.fromValue(goal.definition().type().apiName()),
+                    GoalCountBy.fromValue(goal.definition().countBy().apiName()), converted, total,
+                    conversionRate(converted, total));
+        }).toList();
+        return ResponseEntity.ok(new StatsConversions(site.siteId(), name, resolved(resolved), conversions));
+    }
+
+    /** Conversions ÷ total, rounded to three decimal places; {@code null} when the total is 0. */
+    static @Nullable BigDecimal conversionRate(final long conversions, final long total) {
+        return total == 0 ? null
+                : BigDecimal.valueOf(conversions).divide(BigDecimal.valueOf(total), 3, RoundingMode.HALF_UP);
+    }
+
+    private static long number(final @Nullable Number value) {
+        return value == null ? 0 : value.longValue();
     }
 
     private Map<Metric, @Nullable Number> totals(final ReadableSite site, final String name, final StatsRange range,

@@ -49,6 +49,11 @@
     { "day": 4, "time": "17:57:00", "visitor": "B", "events": [{ "id": "e16", "name": "pageview", "path": "/" }] }
   ],
   "now": { "day": 4, "time": "18:00:00" },
+  "goals": [
+    { "name": "Pricing", "type": "pageview", "path": "/pri*", "count_by": "visits" },
+    { "name": "Signup", "type": "event", "event_name": "signup", "count_by": "visitors" },
+    { "name": "Click", "type": "event", "event_name": "click", "count_by": "visits" }
+  ],
   "expected": {
     "berlin": {
       "aggregate": { "visitors": 9, "average_daily_visitors": "2.3", "pageviews": 11, "custom_events": 5 },
@@ -82,6 +87,24 @@
           "aggregate": { "visitors": 1, "pageviews": 1, "custom_events": 0 },
           "page": [{ "value": "/", "visitors": 1, "pageviews": 1 }],
           "events": []
+        }
+      ],
+      "conversions": [
+        {
+          "filters": [],
+          "goals": [
+            { "goal": "Pricing", "conversions": 4, "total": 10, "conversion_rate": "0.4" },
+            { "goal": "Signup", "conversions": 2, "total": 9, "conversion_rate": "0.222" },
+            { "goal": "Click", "conversions": 3, "total": 10, "conversion_rate": "0.3" }
+          ]
+        },
+        {
+          "filters": ["country:is:GB"],
+          "goals": [
+            { "goal": "Pricing", "conversions": 2, "total": 4, "conversion_rate": "0.5" },
+            { "goal": "Signup", "conversions": 1, "total": 3, "conversion_rate": "0.333" },
+            { "goal": "Click", "conversions": 1, "total": 4, "conversion_rate": "0.25" }
+          ]
         }
       ],
       "comparisons": [
@@ -215,6 +238,24 @@
           "aggregate": { "visitors": 1, "pageviews": 1, "custom_events": 0 },
           "page": [{ "value": "/", "visitors": 1, "pageviews": 1 }],
           "events": []
+        }
+      ],
+      "conversions": [
+        {
+          "filters": [],
+          "goals": [
+            { "goal": "Pricing", "conversions": 4, "total": 10, "conversion_rate": "0.4" },
+            { "goal": "Signup", "conversions": 2, "total": 8, "conversion_rate": "0.25" },
+            { "goal": "Click", "conversions": 3, "total": 10, "conversion_rate": "0.3" }
+          ]
+        },
+        {
+          "filters": ["country:is:GB"],
+          "goals": [
+            { "goal": "Pricing", "conversions": 2, "total": 4, "conversion_rate": "0.5" },
+            { "goal": "Signup", "conversions": 1, "total": 2, "conversion_rate": "0.5" },
+            { "goal": "Click", "conversions": 1, "total": 4, "conversion_rate": "0.25" }
+          ]
         }
       ],
       "comparisons": [

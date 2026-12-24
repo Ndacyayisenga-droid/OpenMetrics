@@ -20,9 +20,13 @@ import org.jspecify.annotations.Nullable;
  * on a breakdown row equal that row. Visit metrics and pages count the visits with at least one matching event,
  * whole. Filtered queries read the raw events, never a rollup.
  *
+ * <p>A goal's conversions add the goal's own condition ({@link #withGoal}), which the API cannot send: an event must
+ * then match the filters and the goal.
+ *
  * @param filters the filters, at most {@value #MAX}
+ * @param goal the condition of a goal, or {@code null}
  */
-record Filters(List<Filter> filters) {
+record Filters(List<Filter> filters, @Nullable Condition goal) {
 
     /** No filter. */
     static final Filters NONE = new Filters(List.of());
@@ -84,6 +88,22 @@ record Filters(List<Filter> filters) {
         }
     }
 
+    /**
+     * A condition on events made by the backend, not from a request: its SQL is a constant of the backend's code,
+     * and its values are {@code ?} parameters.
+     *
+     * @param sql the condition, with one {@code ?} for each parameter
+     * @param parameters the values of its {@code ?}s, in order
+     */
+    record Condition(String sql, List<Object> parameters) {
+
+        /** Checks the values and copies the parameters. */
+        Condition {
+            Objects.requireNonNull(sql, "sql must not be null");
+            parameters = List.copyOf(parameters);
+        }
+    }
+
     Filters {
         filters = List.copyOf(filters);
         if (filters.size() > MAX) {
@@ -91,25 +111,49 @@ record Filters(List<Filter> filters) {
         }
     }
 
-    /** Whether there is no filter. */
+    /**
+     * Filters without a goal.
+     *
+     * @param filters the filters, at most {@value #MAX}
+     */
+    Filters(final List<Filter> filters) {
+        this(filters, null);
+    }
+
+    /** These filters and the condition of a goal, which an event must also match. */
+    Filters withGoal(final Condition condition) {
+        return new Filters(filters, Objects.requireNonNull(condition, "condition must not be null"));
+    }
+
+    /** Whether there is no filter and no goal. */
     boolean isEmpty() {
-        return filters.isEmpty();
+        return filters.isEmpty() && goal == null;
     }
 
-    /** The conditions joined with {@code AND}, or {@code 1} without filters. */
+    /** The conditions joined with {@code AND}, the goal's last, or {@code 1} without any. */
     String condition() {
-        return filters.isEmpty() ? "1"
-                : filters.stream().map(Filter::condition).collect(Collectors.joining(" AND "));
+        if (isEmpty()) {
+            return "1";
+        }
+        final List<String> conditions = new ArrayList<>(filters.stream().map(Filter::condition).toList());
+        if (goal != null) {
+            conditions.add("(" + goal.sql() + ")");
+        }
+        return String.join(" AND ", conditions);
     }
 
-    /** {@code " AND "} and the conditions, to append to a {@code WHERE}; empty without filters. */
+    /** {@code " AND "} and the conditions, to append to a {@code WHERE}; empty without any. */
     String and() {
-        return filters.isEmpty() ? "" : " AND " + condition();
+        return isEmpty() ? "" : " AND " + condition();
     }
 
     /** The values of the conditions' {@code ?}s, in order. */
     List<Object> parameters() {
-        return filters.stream().<Object>map(Filter::value).toList();
+        final List<Object> values = new ArrayList<>(filters.stream().<Object>map(Filter::value).toList());
+        if (goal != null) {
+            values.addAll(goal.parameters());
+        }
+        return List.copyOf(values);
     }
 
     /**

@@ -148,6 +148,13 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getStatsEvents", Case.tenant()),
             Map.entry("getStatsPages", Case.tenant()),
             Map.entry("getStatsRealtime", Case.tenant()),
+            Map.entry("getStatsConversions", Case.tenant()),
+            Map.entry("listGoals", Case.tenant()),
+            Map.entry("createGoal", Case.tenant(fixture -> json(Map.of("name", "Another goal", "type", "event",
+                    "event_name", "another")))),
+            Map.entry("updateGoal", Case.tenant(fixture -> json(Map.of("name", "Renamed goal", "type", "pageview",
+                    "path", "/renamed")))),
+            Map.entry("deleteGoal", Case.tenant()),
             Map.entry("listSegments", Case.tenant()),
             Map.entry("createSegment", Case.tenant(fixture -> json(Map.of("name", "Another segment",
                     "filters", List.of("country:is:AT"))))),
@@ -306,7 +313,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 "/api/v1/organizations/" + fixture.organization + "/sites",
                 "/api/v1/sites/" + fixture.site + "/hostnames",
                 "/api/v1/sites/" + fixture.site + "/tracking-keys",
-                "/api/v1/sites/" + fixture.site + "/segments")) {
+                "/api/v1/sites/" + fixture.site + "/segments",
+                "/api/v1/sites/" + fixture.site + "/goals")) {
             final HttpResponse<String> response = send("GET", path, fixture.owner, null);
             state.append(path).append(' ').append(response.statusCode()).append(' ').append(response.body()).append('\n');
         }
@@ -314,11 +322,12 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
     }
 
     /**
-     * Organization A with its owner, a site with two hostnames, its tracking key and a saved segment, the deletion
-     * request of a second site, and an unrelated user.
+     * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment and a goal, the
+     * deletion request of a second site, and an unrelated user.
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
-            String hostname, String trackingKey, String segment, String deletionRequest, String other, String suffix) {
+            String hostname, String trackingKey, String segment, String goal, String deletionRequest, String other,
+            String suffix) {
     }
 
     private Fixture fixture() throws IOException, InterruptedException {
@@ -338,6 +347,9 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final HttpResponse<String> segment = send("POST", "/api/v1/sites/" + site + "/segments", owner,
                 json(Map.of("name", "Germany", "filters", List.of("country:is:DE"))));
         assertThat(segment.statusCode()).as("status code of saving A's segment (%s)", segment.body()).isEqualTo(201);
+        final HttpResponse<String> goal = send("POST", "/api/v1/sites/" + site + "/goals", owner,
+                json(Map.of("name", "Signup", "type", "event", "event_name", "signup")));
+        assertThat(goal.statusCode()).as("status code of creating A's goal (%s)", goal.body()).isEqualTo(201);
         final String deleted = json(send("POST", "/api/v1/organizations/" + organization + "/sites", owner,
                 json(Map.of("name", "Old shop", "timezone", "UTC", "hostnames", List.of("old-" + hostname)))))
                 .get("id").asString();
@@ -346,7 +358,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
-                hostname, trackingKey, json(segment).get("id").asString(), deletionRequest, other, suffix);
+                hostname, trackingKey, json(segment).get("id").asString(), json(goal).get("id").asString(), deletionRequest,
+                other, suffix);
     }
 
     private static String path(final String template, final Fixture fixture) {
@@ -357,6 +370,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             // The second hostname, so A's owner may remove it.
             case "hostname" -> "www." + fixture.hostname;
             case "segment_id" -> fixture.segment;
+            case "goal_id" -> fixture.goal;
             case "deletion_request_id" -> fixture.deletionRequest;
             default -> UUID.randomUUID().toString();
         });

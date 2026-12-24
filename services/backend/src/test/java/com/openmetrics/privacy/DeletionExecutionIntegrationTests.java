@@ -107,6 +107,7 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                 environment);
         jdbc.update("INSERT INTO saved_segments (site_id, name, filters) VALUES (?, 'Germany', ARRAY['country:is:DE'])",
                 site);
+        jdbc.update("INSERT INTO goals (site_id, name, type, event_name) VALUES (?, 'Signup', 'event', 'signup')", site);
         jdbc.update("""
                 INSERT INTO ingest_daily_counts (site_id, environment, day, organization_id, stored_events)
                 VALUES (?, 'production', current_date, ?, 1)
@@ -179,9 +180,10 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                        (SELECT count(*) FROM observed_properties p JOIN environments e ON e.id = p.environment_id
                         WHERE e.site_id = ?) AS observed_properties,
                        (SELECT count(*) FROM saved_segments WHERE site_id = ?) AS saved_segments,
+                       (SELECT count(*) FROM goals WHERE site_id = ?) AS goals,
                        (SELECT count(*) FROM ingest_daily_counts WHERE site_id = ?) AS ingest_daily_counts,
                        (SELECT count(*) FROM usage_daily WHERE site_id = ?) AS usage_daily
-                """, site, site, site, site, site, site, site, site, site, site).entrySet().stream()
+                """, site, site, site, site, site, site, site, site, site, site, site).entrySet().stream()
                 .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> ((Number) e.getValue()).longValue())));
         for (final String table : ClickHouseSiteData.TABLES) {
             rows.put(table, clickHouse.queryForObject("SELECT count() FROM " + table + " WHERE site_id = toUUID(?)",

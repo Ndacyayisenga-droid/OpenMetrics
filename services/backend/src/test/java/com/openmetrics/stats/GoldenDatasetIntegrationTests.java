@@ -487,6 +487,52 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    void shouldCountTheConversionsOfEachGoal() {
+        for (final GoldenSite site : sites) {
+            for (final JsonNode expected : expected(site).get("conversions")) {
+                // GIVEN
+                final List<String> filter = new ArrayList<>();
+                expected.get("filters").forEach(value -> filter.add(value.asString()));
+                final Filters filters = Filters.parse(filter);
+                final List<String> rows = new ArrayList<>();
+                expected.get("goals").forEach(row -> rows.add(row.get("goal").asString() + " "
+                        + row.get("conversions").asLong() + "/" + row.get("total").asLong() + " "
+                        + row.get("conversion_rate").asString()));
+
+                sources.forEach((name, source) -> {
+                    // WHEN
+                    final List<String> actual = new ArrayList<>();
+                    for (final JsonNode goal : dataset.get("goals")) {
+                        final GoalRepository.Definition definition = definition(goal);
+                        final Metric metric = definition.countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
+                                : Metric.VISITORS;
+                        final long conversions = source.aggregate(site.site(), ENVIRONMENT, range(site),
+                                Set.of(metric), filters.withGoal(definition.condition())).get(metric).longValue();
+                        final long total = source.aggregate(site.site(), ENVIRONMENT, range(site), Set.of(metric),
+                                filters).get(metric).longValue();
+                        actual.add(definition.name() + " " + conversions + "/" + total + " "
+                                + StatsController.conversionRate(conversions, total).stripTrailingZeros()
+                                        .toPlainString());
+                    }
+
+                    // THEN
+                    assertThat(actual).as("%s conversions with %s, from %s", site.name(), filter, name)
+                            .isEqualTo(rows);
+                });
+            }
+        }
+    }
+
+    private static GoalRepository.Definition definition(final JsonNode goal) {
+        final GoalRepository.Type type = GoalRepository.Type.valueOf(goal.get("type").asString()
+                .toUpperCase(Locale.ROOT));
+        return new GoalRepository.Definition(goal.get("name").asString(), type,
+                goal.has("path") ? goal.get("path").asString() : null,
+                goal.has("event_name") ? goal.get("event_name").asString() : null,
+                GoalRepository.CountBy.valueOf(goal.get("count_by").asString().toUpperCase(Locale.ROOT)));
+    }
+
     /** Visitors, average daily visitors, pageviews and custom events of a range, as text for comparison. */
     private static Map<String, String> totals(final StatsRepository source, final GoldenSite site,
             final StatsRange range) {

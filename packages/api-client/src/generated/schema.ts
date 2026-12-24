@@ -541,6 +541,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/stats/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the conversions of each goal
+         * @description For each goal of the site (see the Goals tag), in the order of the goal list:
+         *
+         *     - `conversions`: the visits (or visitors, as the goal's `count_by` says) in the range
+         *       with at least one event that completes the goal. A visit counts on the date it started.
+         *     - `total`: all visits (or visitors) in the range, the denominator;
+         *     - `conversion_rate`: conversions ÷ total, from 0 to 1, rounded to three decimal places;
+         *       null when `total` is 0.
+         *
+         *     Filters narrow both numbers: the event that completes the goal must then also match the
+         *     filters, and the total counts only the visits (or visitors) with an event that matches
+         *     them. Conversions read the raw events, never rollups. A site without goals gets an empty
+         *     list.
+         */
+        get: operations["getStatsConversions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's goals
+         * @description Sorted by name, regardless of case. A site has at most 20, so the list is not paged.
+         */
+        get: operations["listGoals"];
+        put?: never;
+        /**
+         * Create a goal
+         * @description A `pageview` goal needs `path` and no `event_name`; an `event` or `revenue` goal needs
+         *     `event_name` and no `path`. Returns `409 conflict` if the site already has a goal with
+         *     this name, regardless of case, or already has 20.
+         */
+        post: operations["createGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The goal's ID.
+                 * @example 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                goal_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a goal
+         * @description Replaces the goal's definition with the one sent, under the same rules as creating it;
+         *     a `count_by` left out becomes `visits`. Conversions are always computed from the events,
+         *     so past numbers follow the new definition. Returns `409 conflict` if another goal of the
+         *     site has this name, regardless of case.
+         */
+        put: operations["updateGoal"];
+        post?: never;
+        /**
+         * Delete a goal
+         * @description Deletes the goal; its conversions are no longer reported. The events stay.
+         */
+        delete: operations["deleteGoal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/segments": {
         parameters: {
             query?: never;
@@ -763,6 +870,80 @@ export interface components {
         };
         HostnameList: {
             data: components["schemas"]["Hostname"][];
+        };
+        /**
+         * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
+         * @example Signup
+         */
+        GoalName: string;
+        /**
+         * @description What completes the goal (see the Goals tag).
+         * @enum {string}
+         */
+        GoalType: "pageview" | "event" | "revenue";
+        /**
+         * @description Whether a conversion is a visit or a visitor.
+         * @enum {string}
+         */
+        GoalCountBy: "visits" | "visitors";
+        /**
+         * @description The page of a `pageview` goal: a pathname starting with `/`, compared exactly and with
+         *     case; `*` matches any characters, `/` included.
+         * @example /pricing
+         * @example /blog/*
+         */
+        GoalPath: string;
+        /**
+         * @description The custom event of an `event` or `revenue` goal, as the tracking protocol names it; not `pageview`.
+         * @example signup
+         */
+        GoalEventName: string;
+        GoalInput: {
+            name: components["schemas"]["GoalName"];
+            type: components["schemas"]["GoalType"];
+            path?: components["schemas"]["GoalPath"];
+            event_name?: components["schemas"]["GoalEventName"];
+            count_by?: components["schemas"]["GoalCountBy"];
+        };
+        /** @description A goal of a site. */
+        Goal: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["GoalName"];
+            type: components["schemas"]["GoalType"];
+            /** @description The page of a `pageview` goal; null for the other types. */
+            path: components["schemas"]["GoalPath"] | null;
+            /** @description The custom event of an `event` or `revenue` goal; null for a `pageview` goal. */
+            event_name: components["schemas"]["GoalEventName"] | null;
+            count_by: components["schemas"]["GoalCountBy"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        GoalList: {
+            data: components["schemas"]["Goal"][];
+        };
+        StatsConversions: {
+            site_id: components["schemas"]["Id"];
+            environment: components["schemas"]["EnvironmentName"];
+            range: components["schemas"]["ResolvedRange"];
+            goals: components["schemas"]["GoalConversions"][];
+        };
+        /** @description The conversions of one goal in the range. */
+        GoalConversions: {
+            goal_id: components["schemas"]["Id"];
+            name: components["schemas"]["GoalName"];
+            type: components["schemas"]["GoalType"];
+            count_by: components["schemas"]["GoalCountBy"];
+            /**
+             * Format: int64
+             * @description Visits (or visitors) that completed the goal.
+             */
+            conversions: number;
+            /**
+             * Format: int64
+             * @description All visits (or visitors) in the range.
+             */
+            total: number;
+            /** @description Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0. */
+            conversion_rate: number | null;
         };
         /**
          * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -2417,6 +2598,242 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsConversions: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
+                range?: components["parameters"]["Range"];
+                /**
+                 * @description First local date of a `custom` range. Not allowed with other ranges.
+                 * @example 2026-11-14
+                 */
+                from?: components["parameters"]["From"];
+                /**
+                 * @description Last local date of a `custom` range, included. Not allowed with other ranges.
+                 * @example 2026-12-13
+                 */
+                to?: components["parameters"]["To"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversions of each goal. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsConversions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatsQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's goals. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createGoal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalInput"];
+            };
+        };
+        responses: {
+            /** @description The goal was created. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateGoal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The goal's ID.
+                 * @example 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                goal_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalInput"];
+            };
+        };
+        responses: {
+            /** @description The changed goal. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteGoal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The goal's ID.
+                 * @example 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                goal_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The goal was deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

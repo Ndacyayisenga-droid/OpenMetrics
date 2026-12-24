@@ -4,7 +4,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 
 | File | Test | Covers |
 | --- | --- | --- |
-| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, region, city, device, browser, OS) and custom events by name |
+| [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, channel, UTM medium, campaign, term and content, country, region, city, device, browser, OS) and custom events by name; also filters, comparisons and the conversions of goals |
 | [sessions.json](sessions.json) | `services/backend/.../stats/SessionGoldenDatasetIntegrationTests` | The session metrics: visits, bounce rate, visit duration, views per visit, and the entry and exit page of every visit; around midnight, on the 23- and 25-hour days of daylight-saving time, across a timezone change, and for single-event visits |
 
 ## How the Phase 1 test uses the dataset
@@ -71,6 +71,19 @@ A row of a table below is one local date. Visitors are counted once per date (do
 
 - Days 3 and 4 compared with the previous period, days 1 and 2. Berlin: 4 visitors (average 2.0), 5 pageviews, 3 custom events, against 5 visitors (2.5), 6 pageviews, 2 custom events. New York: the same range against 4 visitors (2.0), 6 pageviews, 2 custom events.
 - Day 4 compared with the custom range of days 1 to 3. Berlin: 6 visitors (6 ÷ 3 = 2.0), 8 pageviews, 3 custom events. New York: 5 visitors (5 ÷ 3 = 1.67, shown as 1.7), 8 pageviews, 3 custom events.
+
+**Conversions** (`conversions`) count the visits (30 minutes without an event end a visit; a visit belongs to the date it started) or the visitors of each of `goals` over days 1 to 4. Each site has 10 visits:
+
+| Visitor | Berlin | New York |
+| --- | --- | --- |
+| A | day 1 (e1, e2, e3); day 2 (e7); day 4 (e13, e14); day 4 (e17) | day 1 (e1, e2, e3); day 1 (e7, at 21:00 or 22:00); day 4 (e13, e14); day 4 (e17) |
+| B | day 1 (e4); day 2 (e8, e9); day 4 (e16) | the same |
+| C | day 2 (e6); day 3 (e10, e11, e12); day 4 (e15) | day 1 (e6); day 3 (e10, e11, e12); day 4 (e15) |
+
+- Pricing (`/pri*`, per visit): the visits with a /pricing pageview, e2, e8, e12 and e17: 4 of 10 (0.4) on both sites.
+- Signup (per visitor): A on day 1 and C on day 3: 2 of 9 visitors in Berlin (0.222), 2 of 8 in New York (0.25).
+- Click (per visit): the visits with e9, e14 and e15: 3 of 10 (0.3).
+- With `country:is:GB`, only A's events match (A's IP address is in GB), and the event that completes the goal must match too: Pricing 2 of A's 4 visits (0.5); Signup 1 of A's visitors (3 in Berlin, 0.333; 2 in New York, 0.5); Click 1 of 4 (0.25).
 
 The comparison's points are the days of the tables above, in order.
 
