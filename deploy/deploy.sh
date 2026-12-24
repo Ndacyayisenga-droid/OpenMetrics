@@ -42,6 +42,15 @@ app() {
   shift
   COLOR="$_color" IMAGE_TAG="$tag" docker compose -f docker-compose.prod-app.yml --env-file "$env_file" "$@"
 }
+# Every container of the color reports healthy. Checked separately because `up --wait` has been seen to succeed when
+# its timeout ran out while a container was still starting, which would switch Caddy to a version that is not ready.
+all_healthy() {
+  _ids="$(app "$1" ps -q)"
+  [ -n "$_ids" ] || return 1
+  # shellcheck disable=SC2086
+  _states="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $_ids)" || return 1
+  ! printf '%s\n' "$_states" | grep -qvx healthy
+}
 route_to() {
   printf 'import routes %s\n' "$1" > caddy/active.caddy.new
   mv caddy/active.caddy.new caddy/active.caddy
@@ -66,7 +75,7 @@ infra up -d --wait --no-recreate
 infra up -d --no-deps backup
 
 log "Starting $next with $tag${active:+ next to $active}"
-if ! app "$next" up -d --wait --wait-timeout "$wait_seconds"; then
+if ! app "$next" up -d --wait --wait-timeout "$wait_seconds" || ! all_healthy "$next"; then
   app "$next" ps -a >&2 || true
   app "$next" logs --tail 50 >&2 || true
   app "$next" down >&2 || true
