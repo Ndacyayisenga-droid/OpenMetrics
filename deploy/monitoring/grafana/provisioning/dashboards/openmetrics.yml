@@ -1,0 +1,10 @@
+# The dashboards in deploy/monitoring/grafana/dashboards, read-only in Grafana: change them in the repository.
+apiVersion: 1
+providers:
+  - name: openmetrics
+    folder: Open Metrics
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

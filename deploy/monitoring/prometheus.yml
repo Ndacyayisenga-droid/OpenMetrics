@@ -1,0 +1,32 @@
+# Prometheus for production (docs/operations.md, "Monitoring"): scrapes the backend's /actuator/prometheus on its
+# management port, which only the Docker network reaches, and evaluates the alert rules in alerts.yml. Alerts go to
+# Alertmanager (alertmanager.sh). Data is kept 15 days (the --storage.tsdb.retention.time of the compose service).
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:9090"]
+    metric_relabel_configs:
+      # The job timer's own tag `job` (openmetrics.job.duration) collides with Prometheus' label `job` and arrives as
+      # exported_job: call it `task`.
+      - source_labels: [exported_job]
+        regex: (.+)
+        target_label: task
+      - regex: exported_job
+        action: labeldrop
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

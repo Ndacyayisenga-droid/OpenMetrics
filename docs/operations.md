@@ -1,6 +1,6 @@
 # Operations (Phase 1)
 
-How production tells us something is wrong: error tracking, uptime checks, structured logs, metrics and alerts ([#78](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/78); [ARCHITECTURE.md](ARCHITECTURE.md) section 17). None of it records a visitor's IP address, request headers or anything else about the people on tracked sites.
+How production tells us something is wrong: error tracking, uptime checks, structured logs, metrics, dashboards and alerts ([#78](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/78); [ARCHITECTURE.md](ARCHITECTURE.md) section 17). None of it records a visitor's IP address, request headers or anything else about the people on tracked sites.
 
 ## Error tracking
 
@@ -8,7 +8,7 @@ The backend and the web app send their server errors to one Sentry-compatible pr
 
 - **Backend:** every log line at level ERROR, with its exception, goes to the project (`com.openmetrics.operations.ErrorTrackingAppender`). The events are tagged `service=backend`.
 - **Web app:** errors while rendering, in route handlers, server actions and the proxy go to the project (`onRequestError` in `apps/web/src/instrumentation.ts`, `src/lib/error-tracking.ts`). The events are tagged `service=web`.
-- **Alerts:** the operational alerts below go to the same project, as warnings.
+- **Alerts:** these are Prometheus rules emailed by Alertmanager (see "Alerts" below); they no longer go to error tracking.
 
 **What an event holds:** the message, the exception and its causes with stack frames, the environment, the release (the commit SHA of the image), the backend's request ID, and for the web app the route pattern (for example `/app/(app)/websites/[siteId]/settings`, never the path a person opened), the route type and the method. Email and IP addresses in messages become `[email]` and `[ip]`. An event never holds a user, request headers, cookies, a query string, the client address or the server's host name.
 
@@ -69,36 +69,49 @@ docker logs openmetrics-prod-blue-backend-1 2>&1 | jq -c 'select(.request_id == 
 
 ## Metrics
 
-The backend exposes Spring Boot's metrics at `/actuator/metrics` (Docker network only), for example:
+The backend exposes Spring Boot's metrics through the actuator, which only the Docker network reaches: on Coolify on its own port, 9090 (`MANAGEMENT_SERVER_PORT`), because the backend's domain is public there; on the target VM on port 8080, which Caddy does not route. `/actuator/prometheus` is what Prometheus scrapes. To read one by hand on Coolify, open a terminal in the `prometheus` container (Coolify → *openmetrics-production* → *Terminal*) and run:
 
 ```sh
-cd /opt/openmetrics
-docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env exec caddy \
-  wget -qO- 'http://backend-<color>:8080/actuator/metrics/openmetrics.ingest.events?tag=outcome:rejected'
+wget -qO- http://backend:9090/actuator/prometheus | grep openmetrics_ingest_events_total
 ```
 
-| Metric | What it counts |
+| Metric (Prometheus name) | What it counts |
 | --- | --- |
-| `http.server.requests` | Requests by `uri`, `method` and `status`, with durations |
-| `openmetrics.ingest.events` | Received events by `outcome`: `stored`, `bot`, `retried` (duplicates of stored events) and `rejected` |
-| `openmetrics.usage.reconciliation.deviations` | Days where the usage ledger and ClickHouse disagree |
-| `jvm.*`, `process.*`, `disk.*`, `hikaricp.*` | The JVM, the process, the disk and the database pool |
+| `http_server_requests_seconds` | Requests by `uri`, `method` and `status`, with durations in latency buckets (25 ms to 10 s) |
+| `openmetrics_ingest_events_total` | Received events by `outcome`: `stored`, `bot`, `retried` (duplicates of stored events) and `rejected` |
+| `openmetrics_usage_reconciliation_deviations_total` | Days where the usage ledger and ClickHouse disagree |
+| `openmetrics_job_duration_seconds` | Job runs by `task` (the job's name; Spring's tag `job`, renamed by Prometheus) and `outcome`, with durations |
+| `jvm_*`, `process_*`, `disk_*`, `hikaricp_*` | The JVM, the process, the disk and the database pool |
 
-The counters start at zero when the backend starts. There is no Prometheus endpoint and no dashboard yet.
+The counters start at zero when the backend starts; Prometheus' `rate()` and `increase()` handle the restarts.
+
+## Monitoring
+
+Production runs Prometheus, Alertmanager and Grafana next to the application ([`deploy/monitoring`](../deploy/monitoring), services in [`docker-compose.coolify-production.yml`](../deploy/docker-compose.coolify-production.yml)). Their images carry the configuration, so a deploy is all a change needs.
+
+- **Prometheus** scrapes the backend every 30 seconds, keeps 15 days (at most 2 GB) and evaluates the alert rules ([`alerts.yml`](../deploy/monitoring/alerts.yml)). It has no domain.
+- **Grafana** at https://grafana.open-metrics.com: user `admin`, password `SERVICE_PASSWORD_GRAFANA` in Coolify's environment variables. Sign-up and anonymous access are off. The folder *Open Metrics* holds three dashboards, read-only in Grafana because they come from the repository:
+  - *Ingest*: events per minute by outcome, tracking requests by status, the rejected, retried and 503 shares with their alert thresholds, tracking latency, and the alerts that fire now;
+  - *Queries*: the stats API's p95 duration, requests and errors by endpoint (each endpoint runs the ClickHouse queries), all API requests, the database pool, the JVM heap and the disk;
+  - *Jobs*: runs per hour by job and outcome, average and longest durations, and failed runs in the last 24 hours.
+- **Changing a dashboard:** edit [`grafana/dashboards.py`](../deploy/monitoring/grafana/dashboards.py), run `python3 deploy/monitoring/grafana/dashboards.py deploy/monitoring/grafana/dashboards` and commit both. The *Monitoring* workflow checks that they match, tests the alert rules (`promtool test rules`) and checks the configurations.
+- **Alertmanager** sends the alerts by email (below). It has no domain.
 
 ## Alerts
 
-Every five minutes the backend compares its metrics with five minutes earlier (`com.openmetrics.operations.OperationalAlerts`). Each alert is logged as a WARN and sent to error tracking as a warning, grouped by its name, and repeats every five minutes while the condition holds.
+Prometheus evaluates the rules in [`deploy/monitoring/alerts.yml`](../deploy/monitoring/alerts.yml) every 30 seconds (tests: [`alerts.test.yml`](../deploy/monitoring/alerts.test.yml)), and Alertmanager emails firing alerts to `ALERTS_EMAIL_TO` through Brevo, with the SMTP settings Zitadel uses (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`), and again when they are resolved. An alert that keeps firing is repeated every 4 hours. Without `ALERTS_EMAIL_TO` the alerts only show in Grafana (*Ingest* → *Firing alerts*) and in Prometheus. To turn on email: set `ALERTS_EMAIL_TO` to the address that should receive them in Coolify's environment variables and redeploy.
 
-| Alert | Fires when | Setting (`OPENMETRICS_OPERATIONS_…`) |
-| --- | --- | --- |
-| `tracking_unavailable` | More than 1 % of tracking requests were answered 503 (the databases or the queue could not take them) | `UNAVAILABLE_RATE` |
-| `events_rejected` | More than 10 % of received events were rejected | `REJECTION_RATE` |
-| `events_duplicated` | More than 5 % of received events were retries of stored events | `DUPLICATE_RATE` |
-| `ledger_deviation` | The usage reconciliation found a day where the ledger and ClickHouse disagree | — |
-| `disk_usage` | The server's disk is more than 85 % full (checked at every run) | `DISK_USAGE` |
+| Alert | Fires when |
+| --- | --- |
+| `tracking_unavailable` | More than 1 % of tracking requests in the last 5 minutes were answered 503 (the databases or the queue could not take them) |
+| `events_rejected` | More than 10 % of received events in the last 5 minutes were rejected |
+| `events_duplicated` | More than 5 % of received events in the last 5 minutes were retries of stored events |
+| `ledger_deviation` | The usage reconciliation found a day where the ledger and ClickHouse disagree (fires for an hour) |
+| `disk_usage` | The disk the backend writes to is more than 85 % full, for 10 minutes |
+| `backend_down` | Prometheus has not reached the backend for 5 minutes |
+| `job_failed` | A job run failed in the last hour |
 
-The rate alerts need at least 100 tracking requests or events in the five minutes (`MIN_TRACKING_REQUESTS`), so a handful of bad requests on a quiet night do not page anyone. The interval is `ALERT_INTERVAL` (default `5m`). The first run after a start only takes the baseline.
+The rate alerts need at least 100 tracking requests or events in the 5 minutes, so a handful of bad requests on a quiet night do not page anyone. To change a threshold, change the rule and its test in the same pull request.
 
 **What to do:**
 - `tracking_unavailable`: check the health of PostgreSQL and ClickHouse and the backend's log for the cause of the 503s.
@@ -106,3 +119,5 @@ The rate alerts need at least 100 tracking requests or events in the five minute
 - `events_duplicated`: trackers are retrying stored events, which usually means responses are not reaching them (timeouts at the proxy or the network).
 - `ledger_deviation`: see the usage module's log for the site and day, and [ARCHITECTURE.md](ARCHITECTURE.md) section 10.
 - `disk_usage`: remove old images (`docker image prune -a --filter until=168h`), check the size of the ClickHouse backups volume, or grow the disk.
+- `backend_down`: see "When the alert fires" under Uptime: the same checks apply.
+- `job_failed`: the backend log has the error on the line `Job <name> run <id> failed`. Jobs are idempotent and the next run tries again; a job that keeps failing (the rollups, usage metering) leaves its data behind until it is fixed.

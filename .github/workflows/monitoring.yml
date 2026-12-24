@@ -1,0 +1,45 @@
+# Checks the production monitoring (deploy/monitoring, docs/operations.md "Monitoring") on pull requests that change
+# it: the Prometheus configuration and alert rules with their unit tests, both Alertmanager configurations, that the
+# Grafana dashboards match their generator, and that the three images build.
+name: Monitoring
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/monitoring/**'
+      - '.github/workflows/monitoring.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Monitoring (rules, configuration, dashboards)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the images
+        run: |
+          for target in prometheus alertmanager grafana; do
+            docker build -f deploy/monitoring/Dockerfile --target "$target" -t "monitoring-$target" .
+          done
+
+      - name: Check the Prometheus configuration and test the alert rules
+        run: |
+          docker run --rm --entrypoint promtool monitoring-prometheus check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool monitoring-prometheus \
+            test rules /m/alerts.test.yml
+
+      - name: Check both Alertmanager configurations
+        run: |
+          check='sed "s|^exec /bin/alertmanager.*|amtool check-config /tmp/alertmanager.yml|" /usr/local/bin/alertmanager.sh | sh'
+          docker run --rm --entrypoint sh monitoring-alertmanager -c "$check"
+          docker run --rm -e ALERTS_EMAIL_TO=ops@example.org -e SMTP_HOST=smtp.example.org:587 -e SMTP_USER=user \
+            -e SMTP_PASSWORD=not-a-secret --entrypoint sh monitoring-alertmanager -c "$check"
+
+      - name: Check that the dashboards match their generator
+        run: |
+          python3 deploy/monitoring/grafana/dashboards.py deploy/monitoring/grafana/dashboards
+          git diff --exit-code deploy/monitoring/grafana/dashboards

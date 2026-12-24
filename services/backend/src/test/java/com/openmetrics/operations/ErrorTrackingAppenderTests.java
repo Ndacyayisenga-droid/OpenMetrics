@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +22,7 @@ class ErrorTrackingAppenderTests {
         final List<Reported> reported = new ArrayList<>();
 
         RecordingReporter() {
-            super(new OperationsProperties("", "test", "", Duration.ofMinutes(5), 100, 0.01, 0.1, 0.05, 0.85));
+            super(new OperationsProperties("", "test", ""));
         }
 
         @Override

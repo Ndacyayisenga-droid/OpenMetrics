@@ -62,6 +62,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- /actuator/prometheus for Prometheus (deploy/monitoring, docs/operations.md). -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- PostgreSQL (primary DataSource) and ClickHouse, both migrated by Flyway from db/. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
