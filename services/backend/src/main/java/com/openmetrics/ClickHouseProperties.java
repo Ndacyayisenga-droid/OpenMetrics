@@ -15,11 +15,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param password the password
  * @param timeout how long to wait for a connection and for an answer; an unreachable or stalled ClickHouse then
  *     fails requests (ingest answers {@code 503}) instead of holding them
+ * @param maxPoolSize the most connections the backend opens. Each tracking request holds one while it waits for its
+ *     asynchronous insert (ClickHouseEventWriter), so the pool must have room for every request the ingestion
+ *     bulkhead lets in ({@code openmetrics.ingest.max-concurrent-requests}, 64) plus the stats queries and jobs; with
+ *     Hikari's default of 10 the load test measured a cap of about 53 events per second (docs/capacity.md)
  * @param migrations the Flyway migrations of the ClickHouse schema
  */
 @ConfigurationProperties("openmetrics.clickhouse")
 public record ClickHouseProperties(String url, String username, String password,
-        @DefaultValue("10s") Duration timeout, @DefaultValue Migrations migrations) {
+        @DefaultValue("10s") Duration timeout, @DefaultValue("80") int maxPoolSize, @DefaultValue Migrations migrations) {
 
     /**
      * Creates the settings.
@@ -28,6 +32,7 @@ public record ClickHouseProperties(String url, String username, String password,
      * @param username the user
      * @param password the password
      * @param timeout the connection and read timeout; positive
+     * @param maxPoolSize the most connections; positive
      * @param migrations the Flyway migrations
      */
     public ClickHouseProperties {
@@ -37,6 +42,9 @@ public record ClickHouseProperties(String url, String username, String password,
         Objects.requireNonNull(timeout, "timeout must not be null");
         if (timeout.isNegative() || timeout.isZero()) {
             throw new IllegalArgumentException("timeout must be positive");
+        }
+        if (maxPoolSize < 1) {
+            throw new IllegalArgumentException("maxPoolSize must be positive");
         }
         Objects.requireNonNull(migrations, "migrations must not be null");
     }
@@ -64,6 +72,6 @@ public record ClickHouseProperties(String url, String username, String password,
     @Override
     public String toString() {
         return "ClickHouseProperties[url=" + url + ", username=" + username + ", timeout=" + timeout
-                + ", migrations=" + migrations + "]";
+                + ", maxPoolSize=" + maxPoolSize + ", migrations=" + migrations + "]";
     }
 }

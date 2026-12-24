@@ -43,6 +43,24 @@ class ClickHousePropertiesTests {
     }
 
     @Test
+    void shouldHaveRoomForTheIngestionBulkheadByDefault() {
+        // The bulkhead lets 64 tracking requests in at once (openmetrics.ingest.max-concurrent-requests).
+        assertThat(bind(Map.of()).maxPoolSize()).isEqualTo(80).isGreaterThan(64);
+    }
+
+    @Test
+    void shouldBindTheMaxPoolSize() {
+        assertThat(bind(Map.of("openmetrics.clickhouse.max-pool-size", "120")).maxPoolSize()).isEqualTo(120);
+    }
+
+    @Test
+    void shouldRejectAPoolWithoutConnections() {
+        assertThatThrownBy(() -> bind(Map.of("openmetrics.clickhouse.max-pool-size", "0")))
+                .isInstanceOf(BindException.class)
+                .rootCause().hasMessage("maxPoolSize must be positive");
+    }
+
+    @Test
     void shouldLeaveThePasswordOutOfToString() {
         assertThat(bind(Map.of()).toString()).contains("timeout=PT10S").doesNotContain("secret");
     }
