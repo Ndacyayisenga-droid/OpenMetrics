@@ -573,9 +573,9 @@ All definitions are for one site and environment over the selected range, using 
 | **Top pages / referrers / countries / devices / browsers / OS** | Pageviews and visitors (as defined above) grouped by the dimension | 1 |
 | **Custom events by name** | Custom events and visitors (as defined above) grouped by event name, without `pageview` | 1 |
 | **Visits** | Number of sessions started in the range | 2 |
-| **Bounce rate** | Share of visits with exactly one pageview and no engagement event | 2 |
-| **Visit duration** | Average of (last event time − first event time) over visits with more than one event; single-event visits are excluded from the average and the rule is stated | 2 |
-| **Views per visit** | Pageviews in visits ÷ visits | 2 |
+| **Bounce rate** | Share of visits with exactly one pageview and no engagement event. An engagement event is any event other than a pageview (custom events, and the tracker opt-ins such as outbound clicks, downloads and scroll depth), so a visit bounces when its only event is one pageview. A visit without a pageview is not a bounce. Rounded to three decimal places, for example 0.429 (42.9 %) | 2 |
+| **Visit duration** | Average of (last event time − first event time) over visits with more than one event, rounded to the second; single-event visits are excluded from the average and the rule is stated | 2 |
+| **Views per visit** | Pageviews in visits ÷ visits, to two decimal places | 2 |
 | **Entry / exit page** | First / last pageview of a visit | 2 |
 | **Conversions** | Visits (or visitors, chosen per goal) that completed the goal | 2 |
 | **Conversion rate** | Conversions ÷ visits (or visitors) | 2 |

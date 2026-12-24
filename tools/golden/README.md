@@ -5,6 +5,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 | File | Test | Covers |
 | --- | --- | --- |
 | [phase1.json](phase1.json) | `services/backend/.../stats/GoldenDatasetIntegrationTests` | Every Phase 1 metric: pageviews, visitors, average daily visitors, custom events, daily unique visitors, visitors now, the breakdowns (page, referrer, source, country, device, browser, OS) and custom events by name |
+| [sessions.json](sessions.json) | `services/backend/.../stats/SessionGoldenDatasetIntegrationTests` | The session metrics: visits, bounce rate, visit duration, views per visit, and the entry and exit page of every visit; around midnight, on the 23- and 25-hour days of daylight-saving time, across a timezone change, and for single-event visits |
 
 ## How the Phase 1 test uses the dataset
 
@@ -13,7 +14,7 @@ Small datasets with expected results counted by hand. Every metric shown to cust
 3. It sets the clock to `now` and builds the daily rollup. Days 1 to 3 are closed, so they are built; day 4 is not.
 4. It reads every metric for days 1 to 4 twice: from the raw events only, and from the rollup for days 1 to 3 and the raw events for day 4. Both must equal `expected`.
 
-The days are numbered 1 to 4, and the test puts day 4 ten days back. Fixed dates would fall out of the 24-month retention one day. The times avoid 21:00–24:00 and 04:00–06:00 UTC, so every event has the same local date in winter and in summer time. Daylight-saving and midnight cases come in Phase 2.
+The days are numbered 1 to 4, and the test puts day 4 ten days back. Fixed dates would fall out of the 24-month retention one day. The times avoid 21:00–24:00 and 04:00–06:00 UTC, so every event has the same local date in winter and in summer time. The daylight-saving and midnight cases are in `sessions.json`.
 
 ## What the dataset contains
 
@@ -75,6 +76,53 @@ A row of a table below is one local date. Visitors are counted once per date (do
 
 - `click` (e9 by B, e14 by A, e15 by C) has 3 events and 3 visitors.
 - `signup` (e3 by A, e11 by C) has 2 events and 2 visitors.
+
+## The session dataset
+
+`sessions.json` has four cases. The test creates a site for each, sends its requests through `POST /t/v1/events` with the application's clock set to each request's time, and builds the sessions rollup for the case's days. It then reads every expected range twice: from the raw events only, and from the table `sessions`. Both must equal `expected`.
+
+**Days.** Day 0 of a case is chosen when the test runs, so it stays within the 24-month retention:
+
+- `regular`: the latest day at least ten days back where that day, the day before and the two days after are 24 hours long in every timezone the case uses.
+- `23h` and `25h`: the latest day at least ten days back with that many hours in the site's timezone. In Europe/Berlin these are the last Sundays of March and October.
+
+**Times.** A time without an offset is the local time in the site's timezone at that moment; the test refuses one that does not exist or exists twice that day. A time with an offset (`+02:00`, `Z`) is that exact moment on the day, which the 25-hour day needs for its repeated hour.
+
+**Definitions** (ARCHITECTURE.md sections 6.3 and 6.4). A visit belongs to the local date of its first event. A bounce is a visit whose only event is one pageview. The visit duration is averaged over visits with more than one event. A retried event counts once, at the time it was first received.
+
+**Midnight** (Europe/Berlin, `regular`):
+
+| Visit | Events | Pageviews | Duration | Entry → exit | Bounce |
+| --- | --- | --- | --- | --- | --- |
+| A, day 0, 10:00–10:20 | m1, m2, m3, m4 = 4 (m4's retry at 10:40 counts once and does not extend the visit) | 3 | 20 min | / → /docs | no |
+| B, day 0, 11:00 | m5 = 1 | 1 | – | /blog → /blog | yes |
+| C, day 0, 12:00:00–12:00:30 | m6, m7 = 2 | 1 | 30 s | / → / | no: m7 is an engagement event |
+| D, day 0, 13:00 | m8 = 1 | 0 | – | none | no: no pageview |
+| B, day 0, 15:00 | m9 = 1 | 1 | – | /pricing → /pricing | yes |
+| E, day 0, 23:40 | m10 = 1 | 1 | – | / → / | yes |
+| F, day 0, 23:50 – day 1, 00:35 | m11, m12, m14 = 3: carried over at 00:10, and the visit goes on at 00:35, after the carry-over window | 3 | 45 min | / → /docs | no |
+| E, day 1, 00:20 | m13 = 1: 40 minutes after E's last event, so not carried over | 1 | – | /about → /about | yes |
+| A, day 1, 09:00–09:10 | m15, m16 = 2 | 2 | 10 min | / → /pricing | no |
+
+- Day 0: 7 visits, 3 bounces (0.429), 10 pageviews (1.43 per visit), duration (20 min + 30 s + 45 min) ÷ 3 = 21 min 50 s.
+- Day 1: 2 visits, 1 bounce (0.500), 3 pageviews (1.50), duration 10 min.
+- Days 0 and 1: 9 visits, 4 bounces (0.444), 13 pageviews (1.44), duration 75 min 30 s ÷ 4 = 1,132.5 s, rounded to 1,133 s.
+
+**Spring forward** (Europe/Berlin, `23h`; 02:00 becomes 03:00): B at 01:50 and 03:10 is one visit of 20 minutes, although the wall clock moved 80 minutes. A at 00:30 and at 23:30 (in the day's last hour) gives two single-pageview visits. So: 3 visits, 2 bounces (0.667), 4 pageviews (1.33), duration 20 min.
+
+**Fall back** (Europe/Berlin, `25h`; 03:00 becomes 02:00 again):
+
+- A at 02:50+02:00 and 02:10+01:00 is one visit of 20 minutes, although the wall clock went back.
+- B at 02:15+02:00 and 02:15+01:00 shows the same wall-clock time an hour apart, so these are two visits.
+- C at 23:30 is in the day's 25th hour.
+- So: 4 visits, 3 bounces (0.750), 5 pageviews (1.25), duration 20 min.
+
+**Timezone change** (Europe/Berlin, then America/New_York from day 0 at 10:10 UTC, `regular`):
+
+- A at 10:00 UTC (11:00 in Berlin) and 10:20 UTC (06:20 in New York) has the same local date before and after the change, so it has the same daily salt, visitor and visit: 20 minutes.
+- B at 23:30 UTC is 18:30 on day 0 in New York; in Berlin it would have been day 1.
+- Day 0: 2 visits, 1 bounce (0.500), 3 pageviews (1.50), duration 20 min.
+- Day 1: no visits, so the rates and the duration have no value.
 
 ## Changing the dataset
 
