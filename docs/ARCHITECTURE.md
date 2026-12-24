@@ -780,7 +780,7 @@ The results are recorded in [ADR 019](adr/019-clickhouse-ordering-key.md): the h
 | --- | --- | --- | --- |
 | `events_daily` (per site, environment, local date, event name: event counts, visitor uniques) | 1 | Scheduled job for closed days; recomputes the last 7 days to include late server-side events | Deduplicated by `event_id` while building |
 | `sessions` | 2 | Scheduled job for each start date once the day after it has closed too (so sessions across midnight are complete); query-time computation, with the same SQL, for the other days | Same; reads the day before and after each start date for sessions across midnight |
-| Dimension rollups (pages, sources, geography, devices, campaigns) | 2 | Scheduled job | Same |
+| `breakdowns_daily`: dimension rollups (per site, environment, local date, dimension and value: visitors and pageviews; every breakdown dimension, such as pages, sources, geography, devices and campaigns) | 2 | Scheduled job for closed days, like `events_daily`; progress per dimension, so a dimension added later is read raw until its days are built. Breakdowns add built days and raw days | Same |
 | `ingest_diagnostics` (rejections, warnings) | 3 | Written by ingest; TTL 14 days | n/a |
 | Import staging tables | 4 | Import jobs | Validated before merge |
 

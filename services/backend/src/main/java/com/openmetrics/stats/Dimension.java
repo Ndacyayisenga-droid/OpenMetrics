@@ -45,6 +45,16 @@ enum Dimension {
         return expression;
     }
 
+    /** The API name, also the dimension's name in {@code breakdowns_daily}. */
+    String apiName() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The name of this dimension's rollup in {@link RollupWindow}: its days built into {@code breakdowns_daily}. */
+    String rollup() {
+        return RollupWindow.BREAKDOWNS_DAILY + ":" + apiName();
+    }
+
     /**
      * Reads the {@code dimension} query parameter.
      *

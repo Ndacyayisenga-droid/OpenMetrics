@@ -242,18 +242,38 @@ final class StatsQueries {
     /**
      * One page of a dimension's values over pageviews: {@code value} ({@code NULL} for none or unknown),
      * {@code visitors} and {@code pageviews}, by visitors, then pageviews, both descending, then by value. Reads one
-     * row more than {@code limit}, which tells whether there is a next page.
+     * row more than {@code limit}, which tells whether there is a next page. Built days come from
+     * {@code breakdowns_daily} and the others from {@code events}; a value's visitors and pageviews are added up over
+     * the days, as the distinct (local date, visitor) pairs and the distinct pageviews are.
+     *
+     * @param rollup the days of the dimension built into {@code breakdowns_daily}, or {@code null} for none
      */
     Query breakdown(final ReadableSite site, final String environment, final StatsRange range,
-            final Dimension dimension, final int limit, final long offset) {
+            final Dimension dimension, final int limit, final long offset, final RollupWindow.@Nullable Days rollup) {
         page(limit, offset);
-        final List<Object> parameters = filter(site, environment, range);
+        final String raw = "SELECT toNullable(" + dimension.expression() + ") AS value, "
+                + Metric.VISITORS.expression() + " AS visitors, uniqExact(event_id) AS pageviews FROM events WHERE "
+                + FILTER + " AND name = 'pageview'";
+        final String order = " ORDER BY visitors DESC, pageviews DESC, value ASC LIMIT ? OFFSET ? " + settings;
+        final RollupWindow.@Nullable Days days = overlap(range, rollup);
+        final List<Object> parameters = new ArrayList<>();
+        final String sql;
+        if (days == null) {
+            parameters.addAll(filter(site, environment, range));
+            sql = raw + " GROUP BY value" + order;
+        } else {
+            parameters.addAll(List.of(site.siteId().toString(), environment, days.from().toString(),
+                    days.through().toString(), dimension.apiName()));
+            parameters.addAll(filter(site, environment, range));
+            parameters.addAll(List.of(days.from().toString(), days.through().toString()));
+            sql = "SELECT value, sum(visitors) AS visitors, sum(pageviews) AS pageviews FROM (SELECT value, visitors,"
+                    + " pageviews FROM breakdowns_daily WHERE site_id = ? AND environment = ? AND local_date BETWEEN ?"
+                    + " AND ? AND dimension = ? UNION ALL " + raw + " AND (local_date < ? OR local_date > ?)"
+                    + " GROUP BY value) GROUP BY value" + order;
+        }
         parameters.add(limit + 1);
         parameters.add(offset);
-        return new Query("SELECT " + dimension.expression() + " AS value, " + Metric.VISITORS.expression()
-                + " AS visitors, uniqExact(event_id) AS pageviews FROM events WHERE " + FILTER
-                + " AND name = 'pageview' GROUP BY value ORDER BY visitors DESC, pageviews DESC, value ASC"
-                + " LIMIT ? OFFSET ? " + settings, parameters);
+        return new Query(sql, parameters);
     }
 
     /**

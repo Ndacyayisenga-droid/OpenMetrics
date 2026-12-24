@@ -97,28 +97,27 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
      */
     private static final class BuiltDays extends RollupWindow {
 
-        private @Nullable LocalDate from;
-
-        private @Nullable LocalDate through;
+        private final Map<String, RollupWindow.Days> days = new HashMap<>();
 
         BuiltDays() {
             super(new JdbcTemplate());
         }
 
         @Override
-        RollupWindow.@Nullable Days read() {
+        RollupWindow.@Nullable Days read(final String rollup) {
             return null;
         }
 
         @Override
-        RollupWindow.@Nullable Days current() {
-            return from == null || through == null ? null : new RollupWindow.Days(from, through);
+        RollupWindow.@Nullable Days current(final String rollup) {
+            return days.get(rollup);
         }
 
         @Override
-        void built(final LocalDate day) {
-            from = from == null || day.isBefore(from) ? day : from;
-            through = through == null || day.isAfter(through) ? day : through;
+        void built(final String rollup, final LocalDate day) {
+            days.merge(rollup, new RollupWindow.Days(day, day), (built, added) -> new RollupWindow.Days(
+                    added.from().isBefore(built.from()) ? added.from() : built.from(),
+                    added.through().isAfter(built.through()) ? added.through() : built.through()));
         }
     }
 
@@ -181,6 +180,7 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         clock.set(now);
         sources.put("raw", StatsDataset.raw(clickHouse, limits));
         new DailyRollup(clickHouse, built, jobs, clock).build();
+        new BreakdownRollup(clickHouse, built, jobs, clock).build();
         sources.put("rollup", new StatsRepository(clickHouse, limits, built));
     }
 
@@ -190,6 +190,7 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         for (final GoldenSite site : sites) {
             events.update("DELETE FROM events WHERE site_id = ?", site.site().siteId().toString());
             events.update("DELETE FROM events_daily WHERE site_id = ?", site.site().siteId().toString());
+            events.update("DELETE FROM breakdowns_daily WHERE site_id = ?", site.site().siteId().toString());
             jdbc.update("DELETE FROM organizations WHERE id = ?", site.site().organizationId());
         }
     }
@@ -281,9 +282,13 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                     site.name()).isEqualTo(2);
             assertThat(stored(site, "e5", "is_bot")).as("%s: bot", site.name()).isEqualTo(1);
         }
-        // Days 1 to 3 are read from the rollup, day 4 (not closed yet at the dataset's now) from the raw events.
-        assertThat(built.current()).as("built days").isEqualTo(new RollupWindow.Days(
-                LAST_DAY.minusDays(DailyRollup.RECOMPUTED_DAYS), LAST_DAY.minusDays(1)));
+        // Days 1 to 3 are read from the rollups, day 4 (not closed yet at the dataset's now) from the raw events.
+        final RollupWindow.Days closed = new RollupWindow.Days(LAST_DAY.minusDays(DailyRollup.RECOMPUTED_DAYS),
+                LAST_DAY.minusDays(1));
+        assertThat(built.current()).as("built days").isEqualTo(closed);
+        for (final Dimension dimension : Dimension.values()) {
+            assertThat(built.current(dimension.rollup())).as("built days of %s", dimension).isEqualTo(closed);
+        }
     }
 
     @Test
