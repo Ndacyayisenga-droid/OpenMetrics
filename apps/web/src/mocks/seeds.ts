@@ -86,6 +86,31 @@ function resolveRange(query: URLSearchParams): Schemas["ResolvedRange"] | undefi
   return { preset, from, to, timezone, days: daysBetween(from, to) };
 }
 
+/** A date one year earlier; 29 February becomes 28 February, as the API does. */
+const yearEarlier = (date: string) => {
+  const shifted = `${+date.slice(0, 4) - 1}${date.slice(4)}`;
+  return isIso(shifted) ? shifted : `${shifted.slice(0, 8)}28`;
+};
+const isIso = (date: string) => isoDate(new Date(`${date}T00:00:00Z`)) === date;
+
+/**
+ * The comparison range of a stats request, resolved as the API does (StatsRange.comparison in the backend, without its
+ * retention check): null without `compare`, undefined if invalid.
+ */
+function resolveComparison(range: Schemas["ResolvedRange"], query: URLSearchParams): Schemas["ResolvedRange"] | null | undefined {
+  const compare = query.get("compare");
+  if (!compare) return null;
+  const custom = [query.get("compare_from") ?? "", query.get("compare_to") ?? ""] as const;
+  const dates: Record<string, readonly [string, string]> = {
+    previous_period: [addDays(range.from, -range.days), addDays(range.from, -1)],
+    previous_year: [yearEarlier(range.from), yearEarlier(range.to)],
+    custom,
+  };
+  const [from, to] = dates[compare] ?? ["", ""];
+  if (!from || !to || from > to || to > today) return undefined;
+  return { preset: "custom", from, to, timezone, days: daysBetween(from, to) };
+}
+
 /**
  * Daily unique visitors and pageviews on a date: December from the series, each month before it 15% lower than the
  * next, so the dashboard's change values are positive. Visits are a quarter more than visitors, and 41% of them bounce.
@@ -370,12 +395,24 @@ export const seeds: SeedResolvers = {
   // An invalid range answers 404 here, where the API answers 422; the mock does not tell them apart.
   getStatsAggregate: ({ query }) => {
     const range = resolveRange(query);
-    return range && scaleCounts(aggregate(range), filterShare(query));
+    const comparison = range && resolveComparison(range, query);
+    if (!range || comparison === undefined) return undefined;
+    const factor = filterShare(query);
+    const result = scaleCounts(aggregate(range), factor);
+    return comparison
+      ? { ...result, comparison: { range: comparison, results: scaleCounts(aggregate(comparison), factor).results } }
+      : result;
   },
   getStatsTimeseries: ({ query }) => {
     const range = resolveRange(query);
+    const comparison = range && resolveComparison(range, query);
+    if (!range || comparison === undefined) return undefined;
     const interval = (query.get("interval") ?? "day") as Schemas["StatsTimeseries"]["interval"];
-    return range && scaleCounts(timeseries(range, interval), filterShare(query));
+    const factor = filterShare(query);
+    const result = scaleCounts(timeseries(range, interval), factor);
+    return comparison
+      ? { ...result, comparison: { range: comparison, points: scaleCounts(timeseries(comparison, interval), factor).points } }
+      : result;
   },
   getStatsBreakdown: ({ query }) => {
     const range = resolveRange(query);

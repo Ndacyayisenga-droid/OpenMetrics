@@ -115,6 +115,21 @@ tags:
       Queries that would read too much data return `422 query_too_expensive`; if ClickHouse is
       unavailable they return `503 service_unavailable`.
 
+      **Comparisons.** `stats/aggregate` and `stats/timeseries` also return a comparison range's
+      numbers when `compare` is given, with the same metrics and filters:
+
+      | `compare` | Comparison range |
+      | --- | --- |
+      | `previous_period` | The same number of dates just before the range |
+      | `previous_year` | The same dates one year earlier (29 February becomes 28 February) |
+      | `custom` | `compare_from` to `compare_to`, both included; both are required |
+
+      The comparison covers whole dates, so `today` compares with the whole of yesterday. Like
+      the range, it never starts before the retention period: a comparison that starts earlier
+      is cut to it, and one that ends earlier is refused with `422 validation_failed` on
+      `compare`. A timeseries comparison has its own points, oldest first, so the n-th point of
+      the comparison sits next to the n-th point of the range.
+
       **Filters** narrow every report except visitors now. Each `filter` parameter is a triple
       `dimension:operator:value`, for example `country:is:DE` or `page:contains:/docs`; repeat
       the parameter for more filters, all of which must match (at most 5). The dimension is one
@@ -937,6 +952,9 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/Compare"
+        - $ref: "#/components/parameters/CompareFrom"
+        - $ref: "#/components/parameters/CompareTo"
         - name: metrics
           in: query
           required: false
@@ -963,6 +981,8 @@ paths:
               examples:
                 last30:
                   $ref: "#/components/examples/StatsAggregate"
+                compared:
+                  $ref: "#/components/examples/StatsAggregateCompared"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -991,7 +1011,8 @@ paths:
 
         - `day`: Visitors of a point is the daily unique visitors of that date.
         - `hour`: Visitors of a point is the distinct visitors in that hour, so the hours of a
-          day do not add up to the day. Allowed for ranges of at most 7 local dates.
+          day do not add up to the day. Allowed for ranges (and comparisons) of at most 7 local
+          dates.
 
         Visits and Bounce rate of a point are for the visits that started in that interval.
 
@@ -1004,6 +1025,9 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/Compare"
+        - $ref: "#/components/parameters/CompareFrom"
+        - $ref: "#/components/parameters/CompareTo"
         - name: interval
           in: query
           required: false
@@ -1615,6 +1639,34 @@ components:
         type: string
         format: date
       example: "2026-12-13"
+    Compare:
+      name: compare
+      in: query
+      required: false
+      description: |
+        Also return the numbers of a comparison range; see the Stats tag. With `custom`,
+        `compare_from` and `compare_to` are required.
+      schema:
+        type: string
+        enum: [previous_period, previous_year, custom]
+    CompareFrom:
+      name: compare_from
+      in: query
+      required: false
+      description: First local date of a `custom` comparison. Not allowed with other comparisons.
+      schema:
+        type: string
+        format: date
+      example: "2025-11-14"
+    CompareTo:
+      name: compare_to
+      in: query
+      required: false
+      description: Last local date of a `custom` comparison, included. Not allowed with other comparisons.
+      schema:
+        type: string
+        format: date
+      example: "2025-12-13"
     Filter:
       name: filter
       in: query
@@ -2115,56 +2167,68 @@ components:
         range:
           $ref: "#/components/schemas/ResolvedRange"
         results:
-          description: One entry per requested metric. Phase 2 adds the previous period's value next to `value`.
+          $ref: "#/components/schemas/AggregateResults"
+        comparison:
+          description: The comparison range's numbers; present only with `compare`.
           type: object
-          additionalProperties: false
-          minProperties: 1
+          required: [range, results]
           properties:
-            pageviews:
-              $ref: "#/components/schemas/CountResult"
-            visitors:
-              $ref: "#/components/schemas/CountResult"
-            average_daily_visitors:
-              description: Visitors divided by the number of local dates, rounded to one decimal place.
-              type: object
-              required: [value]
-              properties:
-                value:
-                  type: number
-                  minimum: 0
-            custom_events:
-              $ref: "#/components/schemas/CountResult"
-            visits:
-              $ref: "#/components/schemas/CountResult"
-            bounce_rate:
-              description: |
-                The share of visits whose only event is one pageview, from 0 to 1, rounded to three
-                decimal places. Null without visits.
-              type: object
-              required: [value]
-              properties:
-                value:
-                  type: [number, "null"]
-                  minimum: 0
-                  maximum: 1
-            visit_duration:
-              description: |
-                The average duration of the visits with more than one event, in seconds, rounded to
-                the second. Single-event visits are left out. Null without such visits.
-              type: object
-              required: [value]
-              properties:
-                value:
-                  type: [integer, "null"]
-                  minimum: 0
-            views_per_visit:
-              description: Pageviews in visits divided by visits, rounded to two decimal places. Null without visits.
-              type: object
-              required: [value]
-              properties:
-                value:
-                  type: [number, "null"]
-                  minimum: 0
+            range:
+              $ref: "#/components/schemas/ResolvedRange"
+            results:
+              $ref: "#/components/schemas/AggregateResults"
+
+    AggregateResults:
+      description: One entry per requested metric.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        pageviews:
+          $ref: "#/components/schemas/CountResult"
+        visitors:
+          $ref: "#/components/schemas/CountResult"
+        average_daily_visitors:
+          description: Visitors divided by the number of local dates, rounded to one decimal place.
+          type: object
+          required: [value]
+          properties:
+            value:
+              type: number
+              minimum: 0
+        custom_events:
+          $ref: "#/components/schemas/CountResult"
+        visits:
+          $ref: "#/components/schemas/CountResult"
+        bounce_rate:
+          description: |
+            The share of visits whose only event is one pageview, from 0 to 1, rounded to three
+            decimal places. Null without visits.
+          type: object
+          required: [value]
+          properties:
+            value:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 1
+        visit_duration:
+          description: |
+            The average duration of the visits with more than one event, in seconds, rounded to
+            the second. Single-event visits are left out. Null without such visits.
+          type: object
+          required: [value]
+          properties:
+            value:
+              type: [integer, "null"]
+              minimum: 0
+        views_per_visit:
+          description: Pageviews in visits divided by visits, rounded to two decimal places. Null without visits.
+          type: object
+          required: [value]
+          properties:
+            value:
+              type: [number, "null"]
+              minimum: 0
 
     CountResult:
       type: object
@@ -2192,6 +2256,18 @@ components:
           maxItems: 2200
           items:
             $ref: "#/components/schemas/TimeseriesPoint"
+        comparison:
+          description: The comparison range's points, oldest first; present only with `compare`.
+          type: object
+          required: [range, points]
+          properties:
+            range:
+              $ref: "#/components/schemas/ResolvedRange"
+            points:
+              type: array
+              maxItems: 2200
+              items:
+                $ref: "#/components/schemas/TimeseriesPoint"
 
     TimeseriesPoint:
       description: One day or hour. Only the requested metrics are present.
@@ -2616,8 +2692,8 @@ components:
     InvalidStatsQuery:
       description: |
         `validation_failed`: a query parameter is invalid, for example `from` without
-        `range=custom`, a date outside retention, or `interval=hour` on a range longer than 7
-        days. Or `query_too_expensive`: the query would read too much data.
+        `range=custom`, a date outside retention, a comparison before the retention period, or
+        `interval=hour` on a range longer than 7 days. Or `query_too_expensive`: the query would read too much data.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"
@@ -2892,6 +2968,34 @@ components:
             value: 154
           views_per_visit:
             value: 2.1
+    StatsAggregateCompared:
+      summary: The last 7 days with the previous period
+      value:
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        environment: production
+        range:
+          preset: 7d
+          from: "2026-12-07"
+          to: "2026-12-13"
+          timezone: Europe/Berlin
+          days: 7
+        results:
+          visitors:
+            value: 11840
+          pageviews:
+            value: 30210
+        comparison:
+          range:
+            preset: custom
+            from: "2026-11-30"
+            to: "2026-12-06"
+            timezone: Europe/Berlin
+            days: 7
+          results:
+            visitors:
+              value: 10975
+            pageviews:
+              value: 28890
     StatsTimeseries:
       summary: Three days
       value:

@@ -1,6 +1,7 @@
 import type { Schemas } from "@openmetrics/api-client";
 import { describe, expect, it } from "vitest";
 import {
+  comparedWith,
   toBreakdownShares,
   percentChange,
   placeName,
@@ -100,20 +101,34 @@ describe("toAccountProfile", () => {
 });
 
 describe("percentChange", () => {
-  it("rounds to one decimal and is 0 without a previous value", () => {
+  it("rounds to one decimal, and is null without a previous value or from 0", () => {
     expect(percentChange(48_750, 43_333)).toBe(12.5);
     expect(percentChange(90, 100)).toBe(-10);
-    expect(percentChange(5, 0)).toBe(0);
-    expect(percentChange(5, undefined)).toBe(0);
+    expect(percentChange(0, 0)).toBe(0);
+    expect(percentChange(5, 0)).toBeNull();
+    expect(percentChange(5, undefined)).toBeNull();
   });
+});
+
+/** An aggregate with the comparison's results of `previous`. */
+const compared = (current: Schemas["StatsAggregate"], previous: Schemas["StatsAggregate"]): Schemas["StatsAggregate"] => ({
+  ...current,
+  comparison: { range: { ...range, preset: "custom", from: "2026-11-30", to: "2026-12-06" }, results: previous.results },
 });
 
 describe("toStatMetrics", () => {
   it("builds the six cards in order with change and daily trend", () => {
-    const cards = toStatMetrics(aggregate(210, 400, 0.42), aggregate(200, 500, 0.4), series);
+    const cards = toStatMetrics(compared(aggregate(210, 400, 0.42), aggregate(200, 500, 0.4)), series, "the previous period");
 
     expect(cards.map((c) => c.id)).toEqual(["visitors", "visits", "pageviews", "bounceRate", "avgDailyVisitors", "customEvents"]);
-    expect(cards[0]).toMatchObject({ value: 210, change: 5, labelKey: "stats.visitors", trend: [10, 20], format: "number" });
+    expect(cards[0]).toMatchObject({
+      value: 210,
+      change: 5,
+      comparedWith: "the previous period",
+      labelKey: "stats.visitors",
+      trend: [10, 20],
+      format: "number",
+    });
     expect(cards[1]).toMatchObject({ value: 420, change: 5, trend: [12, 0] });
     expect(cards[2]).toMatchObject({ value: 400, change: -20, trend: [30, 50] });
     // Bounce rate as a percentage; a rise is bad news; a day without visits is 0 in the sparkline.
@@ -123,11 +138,24 @@ describe("toStatMetrics", () => {
   });
 
   it("shows no bounce rate without visits", () => {
-    expect(toStatMetrics(aggregate(0, 0, null), aggregate(1, 1), series)[3]).toMatchObject({ value: null, change: 0 });
+    expect(toStatMetrics(compared(aggregate(0, 0, null), aggregate(1, 1)), series)[3]).toMatchObject({ value: null, change: 0 });
   });
 
-  it("shows no change without a previous period", () => {
-    expect(toStatMetrics(aggregate(1, 1), null, series).every((c) => c.change === 0)).toBe(true);
+  it("shows no change without a comparison", () => {
+    expect(toStatMetrics(aggregate(1, 1), series, "the previous period").every((c) => c.change === null && c.comparedWith === null)).toBe(
+      true,
+    );
+  });
+});
+
+describe("comparedWith", () => {
+  it("names the comparison, with the dates of a custom one", () => {
+    const resolved = { from: "2026-11-01", to: "2026-11-30" };
+    expect(comparedWith("previous_period", resolved)).toBe("the previous period");
+    expect(comparedWith("previous_year", resolved)).toBe("the same dates a year earlier");
+    expect(comparedWith("custom", resolved)).toBe("Nov 1 – Nov 30");
+    expect(comparedWith(undefined, resolved)).toBeNull();
+    expect(comparedWith("previous_period", undefined)).toBeNull();
   });
 });
 
@@ -135,6 +163,21 @@ describe("toTrafficPoints", () => {
   it("uses the local date of each point", () => {
     expect(toTrafficPoints(series)).toEqual([
       { date: "2026-12-12", visitors: 10, pageviews: 30 },
+      { date: "2026-12-13", visitors: 20, pageviews: 50 },
+    ]);
+  });
+
+  it("adds the comparison's point at the same position, while it has one", () => {
+    const withComparison: Schemas["StatsTimeseries"] = {
+      ...series,
+      comparison: {
+        range: { ...range, preset: "custom", from: "2025-12-12", to: "2025-12-12", days: 1 },
+        points: [{ start: "2025-12-12T00:00:00Z", visitors: 7, pageviews: 9 }],
+      },
+    };
+
+    expect(toTrafficPoints(withComparison)).toEqual([
+      { date: "2026-12-12", visitors: 10, pageviews: 30, previous: { date: "2025-12-12", visitors: 7, pageviews: 9 } },
       { date: "2026-12-13", visitors: 20, pageviews: 50 },
     ]);
   });

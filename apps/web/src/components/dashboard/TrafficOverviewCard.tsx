@@ -1,7 +1,7 @@
 "use client";
 
 import { ChartLine } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import { ChartDataTable } from "@/components/common/ChartDataTable";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { MetricInfo } from "@/components/common/MetricInfo";
@@ -20,14 +20,17 @@ const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
 /** At most this many labels on the time axis. */
 const MAX_TICKS = 6;
 
-/** A point with its position on the time axis: the date, or the date and hour for hourly points. */
-type ChartPoint = TrafficPoint & { x: string };
+/**
+ * A point with its position on the time axis (the date, or the date and hour for hourly points) and the visitors of
+ * the comparison's point at the same position, if any.
+ */
+type ChartPoint = TrafficPoint & { x: string; previousVisitors?: number };
 
 const pointKey = (point: TrafficPoint) => (point.time ? `${point.date}T${point.time}` : point.date);
 
 /** "Dec 17" for a day, "14:00" for an hour on the axis; the tooltip adds the date to the hour. */
 const axisLabel = (x: string) => (x.length > 10 ? x.slice(11) : formatShortDate(x));
-const pointLabel = (point: TrafficPoint) =>
+const pointLabel = (point: { date: string; time?: string }) =>
   point.time ? `${formatShortDate(point.date)}, ${point.time}` : formatShortDate(point.date);
 
 /** Evenly spaced axis labels, the first point always among them. */
@@ -55,32 +58,61 @@ function TrafficTooltip({ active, payload }: TooltipProps) {
         <span className="size-1.5 rounded-full bg-chart-2" aria-hidden />
         {t("traffic.pageviews")}: <span className="font-medium tabular-nums">{formatNumber(point.pageviews)}</span>
       </p>
+      {point.previous && (
+        <>
+          <p className="mt-2 mb-1 text-muted-foreground">{t("traffic.previousAt", { date: pointLabel(point.previous) })}</p>
+          <p className="flex items-center gap-2">
+            <span className="w-2 border-t-2 border-dashed border-chart-1" aria-hidden />
+            {t("traffic.visitors")}:{" "}
+            <span className="font-medium tabular-nums">{formatNumber(point.previous.visitors)}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <span className="w-2" aria-hidden />
+            {t("traffic.pageviews")}:{" "}
+            <span className="font-medium tabular-nums">{formatNumber(point.previous.pageviews)}</span>
+          </p>
+        </>
+      )}
     </div>
   );
 }
 
-function Legend() {
+function Legend({ compared }: { compared: boolean }) {
   return (
-    <ul className="flex items-center gap-4 text-[13px] text-muted-foreground">
+    <ul className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
       {(Object.keys(chartConfig) as (keyof typeof chartConfig)[]).map((key) => (
         <li key={key} className="flex items-center gap-1.5">
           <span className="size-2 rounded-full" style={{ backgroundColor: chartConfig[key].color }} aria-hidden />
           {chartConfig[key].label}
         </li>
       ))}
+      {compared && (
+        <li className="flex items-center gap-1.5">
+          <span className="w-3 border-t-2 border-dashed border-chart-1" aria-hidden />
+          {t("traffic.previous", { metric: t("traffic.visitors") })}
+        </li>
+      )}
     </ul>
   );
 }
 
-/** Visitors and pageviews per day, or per hour for a range of one day, in the site's timezone. */
+/**
+ * Visitors and pageviews per day, or per hour for a range of one day, in the site's timezone. With a comparison, a
+ * dashed line shows its visitors at the same positions; the tooltip and the data table add its pageviews.
+ */
 export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] }) {
-  const points: ChartPoint[] = data.map((point) => ({ ...point, x: pointKey(point) }));
+  const points: ChartPoint[] = data.map((point) => ({
+    ...point,
+    x: pointKey(point),
+    previousVisitors: point.previous?.visitors,
+  }));
+  const compared = data.some((point) => point.previous);
 
   return (
     <Panel
       title={t("traffic.title")}
       info={<MetricInfo ids={["visitors", "pageviews"]} label={t("traffic.title")} />}
-      action={data.length > 0 ? <Legend /> : undefined}
+      action={data.length > 0 ? <Legend compared={compared} /> : undefined}
       className="fit:min-h-0"
       contentClassName="px-3 fit:relative fit:min-h-0 fit:flex-1"
     >
@@ -98,7 +130,7 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
             config={chartConfig}
             className="aspect-auto h-64 w-full fit:absolute fit:inset-x-3 fit:inset-y-0 fit:h-auto fit:w-auto"
           >
-            <AreaChart
+            <ComposedChart
               data={points}
               margin={{ top: 10, right: 12, bottom: 0, left: 0 }}
               title={t("traffic.title")}
@@ -142,6 +174,19 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
                 isAnimationActive={false}
                 activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
               />
+              {compared && (
+                <Line
+                  type="monotone"
+                  dataKey="previousVisitors"
+                  stroke="var(--color-visitors)"
+                  strokeOpacity={0.6}
+                  strokeWidth={1.5}
+                  strokeDasharray="4 4"
+                  dot={false}
+                  activeDot={false}
+                  isAnimationActive={false}
+                />
+              )}
               <Area
                 type="monotone"
                 dataKey="visitors"
@@ -151,12 +196,32 @@ export function TrafficOverviewCard({ data }: { data: readonly TrafficPoint[] })
                 isAnimationActive={false}
                 activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }}
               />
-            </AreaChart>
+            </ComposedChart>
           </ChartContainer>
           <ChartDataTable
             caption={t("traffic.title")}
-            columns={[t("chart.date"), t("traffic.visitors"), t("traffic.pageviews")]}
-            rows={data.map((point) => [pointLabel(point), formatNumber(point.visitors), formatNumber(point.pageviews)])}
+            columns={[
+              t("chart.date"),
+              t("traffic.visitors"),
+              t("traffic.pageviews"),
+              ...(compared
+                ? [
+                    t("traffic.previousDate"),
+                    t("traffic.previous", { metric: t("traffic.visitors") }),
+                    t("traffic.previous", { metric: t("traffic.pageviews") }),
+                  ]
+                : []),
+            ]}
+            rows={data.map((point) => [
+              pointLabel(point),
+              formatNumber(point.visitors),
+              formatNumber(point.pageviews),
+              ...(compared
+                ? point.previous
+                  ? [pointLabel(point.previous), formatNumber(point.previous.visitors), formatNumber(point.previous.pageviews)]
+                  : ["–", "–", "–"]
+                : []),
+            ])}
           />
         </>
       )}

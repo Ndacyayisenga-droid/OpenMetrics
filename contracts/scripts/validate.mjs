@@ -310,9 +310,18 @@ for (const metric of Object.keys(apiSchemas.StatsRealtime?.properties ?? {}).fil
   if (!glossaryMetrics.has(metric)) fail(`openapi.yaml StatsRealtime: ${metric} is not a metric in docs/metrics.md`);
 }
 checks++;
-const aggregateMembers = Object.keys(apiSchemas.StatsAggregate?.properties?.results?.properties ?? {}).sort();
+const aggregateMembers = Object.keys(apiSchemas.AggregateResults?.properties ?? {}).sort();
 if (JSON.stringify(aggregateMembers) !== JSON.stringify([...(apiSchemas.AggregateMetric?.enum ?? [])].sort())) {
-  fail("openapi.yaml: StatsAggregate results must have one member per AggregateMetric");
+  fail("openapi.yaml: AggregateResults must have one member per AggregateMetric");
+}
+checks++;
+for (const [schema, member] of [["StatsAggregate", "results"], ["StatsAggregate", "comparison"]]) {
+  const target = member === "results"
+    ? apiSchemas[schema]?.properties?.[member]?.$ref
+    : apiSchemas[schema]?.properties?.[member]?.properties?.results?.$ref;
+  if (target !== "#/components/schemas/AggregateResults") {
+    fail(`openapi.yaml: ${schema} ${member} must use AggregateResults`);
+  }
 }
 checks++;
 const pointMetrics = Object.keys(apiSchemas.TimeseriesPoint?.properties ?? {}).filter((k) => k !== "start").sort();

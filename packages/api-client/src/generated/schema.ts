@@ -379,7 +379,8 @@ export interface paths {
          *
          *     - `day`: Visitors of a point is the daily unique visitors of that date.
          *     - `hour`: Visitors of a point is the distinct visitors in that hour, so the hours of a
-         *       day do not add up to the day. Allowed for ranges of at most 7 local dates.
+         *       day do not add up to the day. Allowed for ranges (and comparisons) of at most 7 local
+         *       dates.
          *
          *     Visits and Bounce rate of a point are for the visits that started in that interval.
          *
@@ -936,34 +937,40 @@ export interface components {
             site_id: components["schemas"]["Id"];
             environment: components["schemas"]["EnvironmentName"];
             range: components["schemas"]["ResolvedRange"];
-            /** @description One entry per requested metric. Phase 2 adds the previous period's value next to `value`. */
-            results: {
-                pageviews?: components["schemas"]["CountResult"];
-                visitors?: components["schemas"]["CountResult"];
-                /** @description Visitors divided by the number of local dates, rounded to one decimal place. */
-                average_daily_visitors?: {
-                    value: number;
-                };
-                custom_events?: components["schemas"]["CountResult"];
-                visits?: components["schemas"]["CountResult"];
-                /**
-                 * @description The share of visits whose only event is one pageview, from 0 to 1, rounded to three
-                 *     decimal places. Null without visits.
-                 */
-                bounce_rate?: {
-                    value: number | null;
-                };
-                /**
-                 * @description The average duration of the visits with more than one event, in seconds, rounded to
-                 *     the second. Single-event visits are left out. Null without such visits.
-                 */
-                visit_duration?: {
-                    value: number | null;
-                };
-                /** @description Pageviews in visits divided by visits, rounded to two decimal places. Null without visits. */
-                views_per_visit?: {
-                    value: number | null;
-                };
+            results: components["schemas"]["AggregateResults"];
+            /** @description The comparison range's numbers; present only with `compare`. */
+            comparison?: {
+                range: components["schemas"]["ResolvedRange"];
+                results: components["schemas"]["AggregateResults"];
+            };
+        };
+        /** @description One entry per requested metric. */
+        AggregateResults: {
+            pageviews?: components["schemas"]["CountResult"];
+            visitors?: components["schemas"]["CountResult"];
+            /** @description Visitors divided by the number of local dates, rounded to one decimal place. */
+            average_daily_visitors?: {
+                value: number;
+            };
+            custom_events?: components["schemas"]["CountResult"];
+            visits?: components["schemas"]["CountResult"];
+            /**
+             * @description The share of visits whose only event is one pageview, from 0 to 1, rounded to three
+             *     decimal places. Null without visits.
+             */
+            bounce_rate?: {
+                value: number | null;
+            };
+            /**
+             * @description The average duration of the visits with more than one event, in seconds, rounded to
+             *     the second. Single-event visits are left out. Null without such visits.
+             */
+            visit_duration?: {
+                value: number | null;
+            };
+            /** @description Pageviews in visits divided by visits, rounded to two decimal places. Null without visits. */
+            views_per_visit?: {
+                value: number | null;
             };
         };
         CountResult: {
@@ -976,6 +983,11 @@ export interface components {
             /** @enum {string} */
             interval: "day" | "hour";
             points: components["schemas"]["TimeseriesPoint"][];
+            /** @description The comparison range's points, oldest first; present only with `compare`. */
+            comparison?: {
+                range: components["schemas"]["ResolvedRange"];
+                points: components["schemas"]["TimeseriesPoint"][];
+            };
         };
         /** @description One day or hour. Only the requested metrics are present. */
         TimeseriesPoint: {
@@ -1245,8 +1257,8 @@ export interface components {
         };
         /**
          * @description `validation_failed`: a query parameter is invalid, for example `from` without
-         *     `range=custom`, a date outside retention, or `interval=hour` on a range longer than 7
-         *     days. Or `query_too_expensive`: the query would read too much data.
+         *     `range=custom`, a date outside retention, a comparison before the retention period, or
+         *     `interval=hour` on a range longer than 7 days. Or `query_too_expensive`: the query would read too much data.
          */
         InvalidStatsQuery: {
             headers: {
@@ -1332,6 +1344,21 @@ export interface components {
          * @example 2026-12-13
          */
         To: string;
+        /**
+         * @description Also return the numbers of a comparison range; see the Stats tag. With `custom`,
+         *     `compare_from` and `compare_to` are required.
+         */
+        Compare: "previous_period" | "previous_year" | "custom";
+        /**
+         * @description First local date of a `custom` comparison. Not allowed with other comparisons.
+         * @example 2025-11-14
+         */
+        CompareFrom: string;
+        /**
+         * @description Last local date of a `custom` comparison, included. Not allowed with other comparisons.
+         * @example 2025-12-13
+         */
+        CompareTo: string;
         /**
          * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
          *     Stats tag for the dimensions, operators and what a filter counts.
@@ -2028,6 +2055,21 @@ export interface operations {
                  */
                 filter?: components["parameters"]["Filter"];
                 /**
+                 * @description Also return the numbers of a comparison range; see the Stats tag. With `custom`,
+                 *     `compare_from` and `compare_to` are required.
+                 */
+                compare?: components["parameters"]["Compare"];
+                /**
+                 * @description First local date of a `custom` comparison. Not allowed with other comparisons.
+                 * @example 2025-11-14
+                 */
+                compare_from?: components["parameters"]["CompareFrom"];
+                /**
+                 * @description Last local date of a `custom` comparison, included. Not allowed with other comparisons.
+                 * @example 2025-12-13
+                 */
+                compare_to?: components["parameters"]["CompareTo"];
+                /**
                  * @description Comma-separated metrics to return. Default all.
                  * @example [
                  *       "visitors",
@@ -2093,6 +2135,21 @@ export interface operations {
                  *     ]
                  */
                 filter?: components["parameters"]["Filter"];
+                /**
+                 * @description Also return the numbers of a comparison range; see the Stats tag. With `custom`,
+                 *     `compare_from` and `compare_to` are required.
+                 */
+                compare?: components["parameters"]["Compare"];
+                /**
+                 * @description First local date of a `custom` comparison. Not allowed with other comparisons.
+                 * @example 2025-11-14
+                 */
+                compare_from?: components["parameters"]["CompareFrom"];
+                /**
+                 * @description Last local date of a `custom` comparison, included. Not allowed with other comparisons.
+                 * @example 2025-12-13
+                 */
+                compare_to?: components["parameters"]["CompareTo"];
                 /** @description Length of each point. `hour` is allowed for ranges of at most 7 local dates. */
                 interval?: "day" | "hour";
                 /**

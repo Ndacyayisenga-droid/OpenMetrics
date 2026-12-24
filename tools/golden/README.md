@@ -67,6 +67,13 @@ A row of a table below is one local date. Visitors are counted once per date (do
 | 4 | e13, e17 (A), e16 (B) = 3 | e14, e15 = 2 | A, C, B = 3 |
 | Total | 11 | 5 | 8; average 8 ÷ 4 = 2.0 |
 
+**Comparisons** (`comparisons`) are read from the tables above. Because visitors are counted once per date, the visitors of several dates are the sum of their daily visitors:
+
+- Days 3 and 4 compared with the previous period, days 1 and 2. Berlin: 4 visitors (average 2.0), 5 pageviews, 3 custom events, against 5 visitors (2.5), 6 pageviews, 2 custom events. New York: the same range against 4 visitors (2.0), 6 pageviews, 2 custom events.
+- Day 4 compared with the custom range of days 1 to 3. Berlin: 6 visitors (6 ÷ 3 = 2.0), 8 pageviews, 3 custom events. New York: 5 visitors (5 ÷ 3 = 1.67, shown as 1.7), 8 pageviews, 3 custom events.
+
+The comparison's points are the days of the tables above, in order.
+
 **Breakdowns.** These count pageviews only; visitors are (date, visitor) pairs among those pageviews.
 
 - **Page `/`:**

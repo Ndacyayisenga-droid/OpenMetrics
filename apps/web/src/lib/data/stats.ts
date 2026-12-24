@@ -1,6 +1,6 @@
 import { ApiError, type Schemas } from "@openmetrics/api-client";
-import { dateIn, daysIncluded, shiftDate } from "@/lib/data/dates";
 import {
+  comparedWith,
   percentChange,
   toBreakdownShares,
   toCountryShares,
@@ -29,30 +29,26 @@ import {
   type LocationData,
   type PeriodValue,
 } from "@/lib/data/types";
-import { DEFAULT_RANGE, isSingleDay, type RangeQuery } from "@/lib/search-params";
+import { DEFAULT_COMPARE, DEFAULT_RANGE, isSingleDay, type CompareQuery, type RangeQuery } from "@/lib/search-params";
 
 /** Number of rows fetched for the breakdown cards; shares are computed over these rows. */
 const BREAKDOWN_ROWS = 100;
 
 /**
  * Everything the dashboard shows for one site and range. The trend is by the hour for a range of one day, by day
- * otherwise.
- *
- * The cards' change values compare the range with the period of the same length just before it.
- * TODO(P2, comparisons): use the comparison support of the stats API once it exists.
+ * otherwise. The cards' change values and the traffic chart's second line come from the comparison, if any.
  */
 export async function getDashboardData(
   siteId: string,
   range: RangeQuery = { range: DEFAULT_RANGE },
-  timezone?: string,
+  compare: CompareQuery = { compare: DEFAULT_COMPARE },
 ): Promise<DashboardData> {
   const source = await getDataSource();
-  const previous = previousAggregateEarly(siteId, range, timezone);
   let results;
   try {
     results = await Promise.all([
-      source.getAggregate(siteId, range),
-      source.getTimeseries(siteId, { ...range, interval: isSingleDay(range) ? "hour" : "day" }),
+      source.getAggregate(siteId, { ...range, ...compare }),
+      source.getTimeseries(siteId, { ...range, ...compare, interval: isSingleDay(range) ? "hour" : "day" }),
       source.getBreakdown(siteId, { ...range, dimension: "country", limit: BREAKDOWN_ROWS }),
       source.getBreakdown(siteId, { ...range, dimension: "page", limit: BREAKDOWN_ROWS }),
       source.getBreakdown(siteId, { ...range, dimension: "device", limit: BREAKDOWN_ROWS }),
@@ -68,7 +64,10 @@ export async function getDashboardData(
 
   return {
     range: { from, to, timezone: current.range.timezone },
-    stats: toStatMetrics(current, await previous(current.range), series),
+    comparison: current.comparison
+      ? { from: current.comparison.range.from, to: current.comparison.range.to, timezone: current.comparison.range.timezone }
+      : null,
+    stats: toStatMetrics(current, series, comparedWith(compare.compare, current.comparison?.range)),
     traffic: toTrafficPoints(series),
     countries: toCountryShares(countries),
     topPages: toPageShares(pages),
@@ -78,74 +77,10 @@ export async function getDashboardData(
   };
 }
 
-/**
- * The aggregate of the period of the same length just before `range`, or null when it cannot be read: it can lie
- * before the retention limit, and then there is no change value.
- */
-async function previousAggregate(siteId: string, { from, days }: Period, filter: string[] | undefined) {
-  const source = await getDataSource();
-  return source
-    .getAggregate(siteId, { range: "custom", from: shiftDate(from, -days), to: shiftDate(from, -1), ...(filter && { filter }) })
-    .catch(() => null);
-}
-
-type Period = { from: string; days: number };
-
-/**
- * The previous period's aggregate, requested at once for the dates the stats API is expected to resolve `range` to,
- * so it loads alongside the range's own stats instead of after them. Call the result with the range the API
- * resolved: when it is not the expected one (a site without a known timezone, or midnight passed in between), the
- * previous period is requested again for the resolved dates.
- */
-function previousAggregateEarly(siteId: string, range: RangeQuery, timezone: string | undefined) {
-  const expected = timezone === undefined ? undefined : expectedPeriod(range, timezone);
-  const early = expected && previousAggregate(siteId, expected, range.filter);
-  // Not awaited when the range's own stats fail first; the caller sees that failure instead.
-  early?.catch(() => {});
-  return (resolved: Period) =>
-    early && expected.from === resolved.from && expected.days === resolved.days
-      ? early
-      : previousAggregate(siteId, resolved, range.filter);
-}
-
-/**
- * The dates the stats API resolves `range` to on today's date in the site's timezone (StatsRange.resolve in the
- * backend), or undefined for a timezone this runtime does not know.
- */
-export function expectedPeriod(range: RangeQuery, timezone: string, now = new Date()): Period | undefined {
-  let today;
-  try {
-    today = dateIn(timezone, now);
-  } catch {
-    return undefined;
-  }
-  const period = (from: string, to: string) => ({ from, days: daysIncluded(from, to) });
-  const firstOfMonth = `${today.slice(0, 7)}-01`;
-  switch (range.range) {
-    case "today":
-      return period(today, today);
-    case "yesterday":
-      return period(shiftDate(today, -1), shiftDate(today, -1));
-    case "7d":
-      return period(shiftDate(today, -6), today);
-    case "30d":
-      return period(shiftDate(today, -29), today);
-    case "90d":
-      return period(shiftDate(today, -89), today);
-    case "month":
-      return period(firstOfMonth, today);
-    case "last_month": {
-      const last = shiftDate(firstOfMonth, -1);
-      return period(`${last.slice(0, 7)}-01`, last);
-    }
-    case "custom":
-      return period(range.from, range.to);
-  }
-}
-
 /** The dashboard with no data: for an organization without sites, and while the backend has no stats API. */
 export const emptyDashboard: DashboardData = {
   range: null,
+  comparison: null,
   stats: [],
   traffic: [],
   countries: [],
@@ -160,11 +95,12 @@ export const emptyDashboard: DashboardData = {
  * (`validation_failed`). The URL can hold any dates; only the API knows the site's today and the retention limit.
  */
 export async function getDashboardForRange(
-  site: { id: string; timezone: string } | undefined,
+  site: { id: string } | undefined,
   range: RangeQuery,
+  compare?: CompareQuery,
 ): Promise<DashboardData | null> {
   if (!site) return emptyDashboard;
-  return refusedAsNull(() => getDashboardData(site.id, range, site.timezone));
+  return refusedAsNull(() => getDashboardData(site.id, range, compare));
 }
 
 /** The result of `load`, or null when the stats API refuses the range (`validation_failed`). */
@@ -178,7 +114,15 @@ async function refusedAsNull<T>(load: () => Promise<T>): Promise<T | null> {
 }
 
 /** The Events page with no data: for an organization without sites, and while the backend has no stats API. */
-export const emptyEvents: EventsData = { range: null, total: 0, change: 0, names: [], moreNames: false, trend: [] };
+export const emptyEvents: EventsData = {
+  range: null,
+  total: 0,
+  change: null,
+  comparedWith: null,
+  names: [],
+  moreNames: false,
+  trend: [],
+};
 
 /**
  * The Events page's counts for one site and range: custom events in total and per day (by the hour for one day), and
@@ -187,14 +131,13 @@ export const emptyEvents: EventsData = { range: null, total: 0, change: 0, names
 export async function getEventsData(
   siteId: string,
   range: RangeQuery = { range: DEFAULT_RANGE },
-  timezone?: string,
+  compare: CompareQuery = { compare: DEFAULT_COMPARE },
 ): Promise<EventsData> {
   const source = await getDataSource();
-  const previous = previousAggregateEarly(siteId, range, timezone);
   let results;
   try {
     results = await Promise.all([
-      source.getAggregate(siteId, { ...range, metrics: ["custom_events"] }),
+      source.getAggregate(siteId, { ...range, ...compare, metrics: ["custom_events"] }),
       source.getTimeseries(siteId, { ...range, interval: isSingleDay(range) ? "hour" : "day", metrics: ["custom_events"] }),
       source.getEvents(siteId, { ...range, limit: BREAKDOWN_ROWS }),
     ]);
@@ -208,7 +151,8 @@ export async function getEventsData(
   return {
     range: { from, to, timezone: current.range.timezone },
     total,
-    change: percentChange(total, (await previous(current.range))?.results.custom_events?.value),
+    change: current.comparison ? percentChange(total, current.comparison.results.custom_events?.value) : null,
+    comparedWith: comparedWith(compare.compare, current.comparison?.range),
     names: toEventCounts(events),
     moreNames: events.next_cursor !== null,
     trend: toEventPoints(series),
@@ -217,11 +161,12 @@ export async function getEventsData(
 
 /** The Events page for the site and the URL's range: empty without a site, null for a range the API refuses. */
 export async function getEventsForRange(
-  site: { id: string; timezone: string } | undefined,
+  site: { id: string } | undefined,
   range: RangeQuery,
+  compare?: CompareQuery,
 ): Promise<EventsData | null> {
   if (!site) return emptyEvents;
-  return refusedAsNull(() => getEventsData(site.id, range, site.timezone));
+  return refusedAsNull(() => getEventsData(site.id, range, compare));
 }
 
 /** Reports → Acquisition with no data: for an organization without sites, and while the backend has no stats API. */
@@ -308,19 +253,18 @@ const ENGAGEMENT_PAGES = 10;
 
 /**
  * Reports → Engagement for one site and range: visit duration, bounce rate and views per visit with their change
- * against the period of the same length before, and the top pages by entries, by exits and by pageviews.
+ * against the comparison, if any, and the top pages by entries, by exits and by pageviews.
  */
 export async function getEngagementData(
   siteId: string,
   range: RangeQuery = { range: DEFAULT_RANGE },
-  timezone?: string,
+  compare: CompareQuery = { compare: DEFAULT_COMPARE },
 ): Promise<EngagementData> {
   const source = await getDataSource();
-  const previous = previousAggregateEarly(siteId, range, timezone);
   let results;
   try {
     results = await Promise.all([
-      source.getAggregate(siteId, { ...range, metrics: ["visit_duration", "bounce_rate", "views_per_visit"] }),
+      source.getAggregate(siteId, { ...range, ...compare, metrics: ["visit_duration", "bounce_rate", "views_per_visit"] }),
       ...PAGE_SORTS.map((sort) => source.getPages(siteId, { ...range, sort, limit: ENGAGEMENT_PAGES })),
     ] as const);
   } catch (error) {
@@ -328,7 +272,7 @@ export async function getEngagementData(
     throw error;
   }
   const [current, ...pages] = results;
-  const before = (await previous(current.range))?.results;
+  const before = current.comparison?.results;
   const value = (now: number | null | undefined, then: number | null | undefined, scale = 1): PeriodValue => ({
     value: now == null ? null : Math.round(now * scale * 100) / 100,
     change: now == null || then == null ? null : percentChange(now, then),
@@ -345,11 +289,12 @@ export async function getEngagementData(
 
 /** Reports → Engagement for the site and the URL's range: empty without a site, null for a range the API refuses. */
 export async function getEngagementForRange(
-  site: { id: string; timezone: string } | undefined,
+  site: { id: string } | undefined,
   range: RangeQuery,
+  compare?: CompareQuery,
 ): Promise<EngagementData | null> {
   if (!site) return emptyEngagement;
-  return refusedAsNull(() => getEngagementData(site.id, range, site.timezone));
+  return refusedAsNull(() => getEngagementData(site.id, range, compare));
 }
 
 /**

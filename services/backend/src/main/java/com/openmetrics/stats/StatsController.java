@@ -6,6 +6,11 @@ import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.api.StatsApi;
 import com.openmetrics.api.model.AggregateMetric;
+import com.openmetrics.api.model.AggregateResults;
+import com.openmetrics.api.model.AggregateResultsAverageDailyVisitors;
+import com.openmetrics.api.model.AggregateResultsBounceRate;
+import com.openmetrics.api.model.AggregateResultsViewsPerVisit;
+import com.openmetrics.api.model.AggregateResultsVisitDuration;
 import com.openmetrics.api.model.BreakdownRow;
 import com.openmetrics.api.model.CountResult;
 import com.openmetrics.api.model.Dimension;
@@ -15,16 +20,13 @@ import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
 import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.StatsAggregate;
-import com.openmetrics.api.model.StatsAggregateResults;
-import com.openmetrics.api.model.StatsAggregateResultsAverageDailyVisitors;
-import com.openmetrics.api.model.StatsAggregateResultsBounceRate;
-import com.openmetrics.api.model.StatsAggregateResultsViewsPerVisit;
-import com.openmetrics.api.model.StatsAggregateResultsVisitDuration;
+import com.openmetrics.api.model.StatsAggregateComparison;
 import com.openmetrics.api.model.StatsBreakdown;
 import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
 import com.openmetrics.api.model.StatsTimeseries;
+import com.openmetrics.api.model.StatsTimeseriesComparison;
 import com.openmetrics.api.model.TimeseriesMetric;
 import com.openmetrics.api.model.TimeseriesPoint;
 import com.openmetrics.identity.UserProfiles;
@@ -137,55 +139,76 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsAggregate> getStatsAggregate(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final @Nullable List<String> filter, final @Nullable Set<AggregateMetric> metrics) {
+            final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
+            final @Nullable LocalDate compareTo, final @Nullable Set<AggregateMetric> metrics) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
         final Set<Metric> asked = metrics(metrics, AggregateMetric::getValue, Metric.AGGREGATE);
-        final Map<Metric, @Nullable Number> values = totals.get(
-                new AggregateKey(site.siteId(), name, resolved, asked, filters),
-                key -> stats.aggregate(site, name, resolved, asked, filters));
         return ResponseEntity.ok(new StatsAggregate(site.siteId(), name, resolved(resolved),
-                new StatsAggregateResults(count(values.get(Metric.PAGEVIEWS)), count(values.get(Metric.VISITORS)),
-                        values.get(Metric.AVERAGE_DAILY_VISITORS) instanceof final BigDecimal average
-                                ? new StatsAggregateResultsAverageDailyVisitors(average) : null,
-                        count(values.get(Metric.CUSTOM_EVENTS)), count(values.get(Metric.VISITS)),
-                        // Asked for but without a value (no visits) is {"value": null}; not asked for is absent.
-                        asked.contains(Metric.BOUNCE_RATE)
-                                ? new StatsAggregateResultsBounceRate((BigDecimal) values.get(Metric.BOUNCE_RATE))
-                                : null,
-                        asked.contains(Metric.VISIT_DURATION)
-                                ? new StatsAggregateResultsVisitDuration(integer(values.get(Metric.VISIT_DURATION)))
-                                : null,
-                        asked.contains(Metric.VIEWS_PER_VISIT)
-                                ? new StatsAggregateResultsViewsPerVisit((BigDecimal) values.get(Metric.VIEWS_PER_VISIT))
-                                : null)));
+                results(totals(site, name, resolved, asked, filters), asked),
+                comparison == null ? null : new StatsAggregateComparison(resolved(comparison),
+                        results(totals(site, name, comparison, asked, filters), asked))));
+    }
+
+    private Map<Metric, @Nullable Number> totals(final ReadableSite site, final String name, final StatsRange range,
+            final Set<Metric> asked, final Filters filters) {
+        return totals.get(new AggregateKey(site.siteId(), name, range, asked, filters),
+                key -> stats.aggregate(site, name, range, asked, filters));
+    }
+
+    private static AggregateResults results(final Map<Metric, @Nullable Number> values, final Set<Metric> asked) {
+        return new AggregateResults(count(values.get(Metric.PAGEVIEWS)), count(values.get(Metric.VISITORS)),
+                values.get(Metric.AVERAGE_DAILY_VISITORS) instanceof final BigDecimal average
+                        ? new AggregateResultsAverageDailyVisitors(average) : null,
+                count(values.get(Metric.CUSTOM_EVENTS)), count(values.get(Metric.VISITS)),
+                // Asked for but without a value (no visits) is {"value": null}; not asked for is absent.
+                asked.contains(Metric.BOUNCE_RATE)
+                        ? new AggregateResultsBounceRate((BigDecimal) values.get(Metric.BOUNCE_RATE))
+                        : null,
+                asked.contains(Metric.VISIT_DURATION)
+                        ? new AggregateResultsVisitDuration(integer(values.get(Metric.VISIT_DURATION)))
+                        : null,
+                asked.contains(Metric.VIEWS_PER_VISIT)
+                        ? new AggregateResultsViewsPerVisit((BigDecimal) values.get(Metric.VIEWS_PER_VISIT))
+                        : null);
     }
 
     @Override
     public ResponseEntity<StatsTimeseries> getStatsTimeseries(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final @Nullable List<String> filter, final String interval, final @Nullable Set<TimeseriesMetric> metrics) {
+            final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
+            final @Nullable LocalDate compareTo, final String interval, final @Nullable Set<TimeseriesMetric> metrics) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
+        final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
         final Interval length = Interval.parse(interval);
         final Set<Metric> asked = metrics(metrics, TimeseriesMetric::getValue, Metric.TIMESERIES);
-        final List<StatsRepository.Point> stored = series.get(
-                new TimeseriesKey(site.siteId(), name, resolved, length, asked, filters),
-                key -> stats.timeseries(site, name, resolved, length, asked, filters));
+        final Instant now = clock.instant();
         return ResponseEntity.ok(new StatsTimeseries(site.siteId(), name, resolved(resolved),
                 StatsTimeseries.IntervalEnum.valueOf(length.name()),
-                points(resolved, length, asked, stored, clock.instant()).stream()
-                        .map(point -> new TimeseriesPoint(point.start().atZone(resolved.timezone()).toOffsetDateTime(),
-                                integer(point.values().get(Metric.PAGEVIEWS)),
-                                integer(point.values().get(Metric.VISITORS)),
-                                integer(point.values().get(Metric.CUSTOM_EVENTS)),
-                                integer(point.values().get(Metric.VISITS)),
-                                (BigDecimal) point.values().get(Metric.BOUNCE_RATE)))
-                        .toList()));
+                timeseriesPoints(site, name, resolved, length, asked, filters, now),
+                comparison == null ? null : new StatsTimeseriesComparison(resolved(comparison),
+                        timeseriesPoints(site, name, comparison, length, asked, filters, now))));
+    }
+
+    private List<TimeseriesPoint> timeseriesPoints(final ReadableSite site, final String name, final StatsRange range,
+            final Interval length, final Set<Metric> asked, final Filters filters, final Instant now) {
+        final List<StatsRepository.Point> stored = series.get(
+                new TimeseriesKey(site.siteId(), name, range, length, asked, filters),
+                key -> stats.timeseries(site, name, range, length, asked, filters));
+        return points(range, length, asked, stored, now).stream()
+                .map(point -> new TimeseriesPoint(point.start().atZone(range.timezone()).toOffsetDateTime(),
+                        integer(point.values().get(Metric.PAGEVIEWS)),
+                        integer(point.values().get(Metric.VISITORS)),
+                        integer(point.values().get(Metric.CUSTOM_EVENTS)),
+                        integer(point.values().get(Metric.VISITS)),
+                        (BigDecimal) point.values().get(Metric.BOUNCE_RATE)))
+                .toList();
     }
 
     /**
@@ -301,6 +324,12 @@ class StatsController implements StatsApi {
             final @Nullable LocalDate to) {
         return StatsRange.resolve(range.getValue(), from == null ? null : from.toString(),
                 to == null ? null : to.toString(), ZoneId.of(site.timezone()), clock);
+    }
+
+    private @Nullable StatsRange comparison(final StatsRange range, final @Nullable String compare,
+            final @Nullable LocalDate compareFrom, final @Nullable LocalDate compareTo) {
+        return range.comparison(compare, compareFrom == null ? null : compareFrom.toString(),
+                compareTo == null ? null : compareTo.toString(), clock);
     }
 
     private static <T> Set<Metric> metrics(final @Nullable Set<T> metrics, final Function<T, String> name,

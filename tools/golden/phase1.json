@@ -84,6 +84,31 @@
           "events": []
         }
       ],
+      "comparisons": [
+        {
+          "range": { "from_day": 3, "to_day": 4 },
+          "compare": "previous_period",
+          "comparison": { "from_day": 1, "to_day": 2 },
+          "aggregate": { "visitors": 4, "average_daily_visitors": "2.0", "pageviews": 5, "custom_events": 3 },
+          "comparison_aggregate": { "visitors": 5, "average_daily_visitors": "2.5", "pageviews": 6, "custom_events": 2 },
+          "comparison_timeseries": [
+            { "day": 1, "visitors": 2, "pageviews": 3, "custom_events": 1 },
+            { "day": 2, "visitors": 3, "pageviews": 3, "custom_events": 1 }
+          ]
+        },
+        {
+          "range": { "from_day": 4, "to_day": 4 },
+          "compare": "custom",
+          "comparison": { "from_day": 1, "to_day": 3 },
+          "aggregate": { "visitors": 3, "average_daily_visitors": "3.0", "pageviews": 3, "custom_events": 2 },
+          "comparison_aggregate": { "visitors": 6, "average_daily_visitors": "2.0", "pageviews": 8, "custom_events": 3 },
+          "comparison_timeseries": [
+            { "day": 1, "visitors": 2, "pageviews": 3, "custom_events": 1 },
+            { "day": 2, "visitors": 3, "pageviews": 3, "custom_events": 1 },
+            { "day": 3, "visitors": 1, "pageviews": 2, "custom_events": 1 }
+          ]
+        }
+      ],
       "breakdowns": {
         "page": [
           { "value": "/", "visitors": 7, "pageviews": 7 },
@@ -190,6 +215,31 @@
           "aggregate": { "visitors": 1, "pageviews": 1, "custom_events": 0 },
           "page": [{ "value": "/", "visitors": 1, "pageviews": 1 }],
           "events": []
+        }
+      ],
+      "comparisons": [
+        {
+          "range": { "from_day": 3, "to_day": 4 },
+          "compare": "previous_period",
+          "comparison": { "from_day": 1, "to_day": 2 },
+          "aggregate": { "visitors": 4, "average_daily_visitors": "2.0", "pageviews": 5, "custom_events": 3 },
+          "comparison_aggregate": { "visitors": 4, "average_daily_visitors": "2.0", "pageviews": 6, "custom_events": 2 },
+          "comparison_timeseries": [
+            { "day": 1, "visitors": 3, "pageviews": 5, "custom_events": 1 },
+            { "day": 2, "visitors": 1, "pageviews": 1, "custom_events": 1 }
+          ]
+        },
+        {
+          "range": { "from_day": 4, "to_day": 4 },
+          "compare": "custom",
+          "comparison": { "from_day": 1, "to_day": 3 },
+          "aggregate": { "visitors": 3, "average_daily_visitors": "3.0", "pageviews": 3, "custom_events": 2 },
+          "comparison_aggregate": { "visitors": 5, "average_daily_visitors": "1.7", "pageviews": 8, "custom_events": 3 },
+          "comparison_timeseries": [
+            { "day": 1, "visitors": 3, "pageviews": 5, "custom_events": 1 },
+            { "day": 2, "visitors": 1, "pageviews": 1, "custom_events": 1 },
+            { "day": 3, "visitors": 1, "pageviews": 2, "custom_events": 1 }
+          ]
         }
       ],
       "breakdowns": {

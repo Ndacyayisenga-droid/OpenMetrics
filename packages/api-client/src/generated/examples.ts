@@ -312,6 +312,42 @@ export const operationExamples = {
           }
         }
       } satisfies JsonBody<"getStatsAggregate", 200>,
+      "compared": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "7d",
+          "from": "2026-12-07",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 7
+        },
+        "results": {
+          "visitors": {
+            "value": 11840
+          },
+          "pageviews": {
+            "value": 30210
+          }
+        },
+        "comparison": {
+          "range": {
+            "preset": "custom",
+            "from": "2026-11-30",
+            "to": "2026-12-06",
+            "timezone": "Europe/Berlin",
+            "days": 7
+          },
+          "results": {
+            "visitors": {
+              "value": 10975
+            },
+            "pageviews": {
+              "value": 28890
+            }
+          }
+        }
+      } satisfies JsonBody<"getStatsAggregate", 200>,
     },
   },
   getStatsTimeseries: {

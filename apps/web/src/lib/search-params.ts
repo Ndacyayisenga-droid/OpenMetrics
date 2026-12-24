@@ -84,3 +84,45 @@ export function toRangeQuery(params: { range: RangePreset; from: string | null; 
 export function isSingleDay(query: RangeQuery): boolean {
   return query.range === "today" || query.range === "yesterday" || (query.range === "custom" && query.from === query.to);
 }
+
+/** The comparisons of the stats API (`compare` in contracts/openapi.yaml), and none, in the picker's order. */
+export const COMPARE_MODES = ["previous_period", "previous_year", "custom", "none"] as const;
+
+export type CompareMode = (typeof COMPARE_MODES)[number];
+
+/** The comparison without `?compare=`, and for a custom one whose dates are missing or out of order. */
+export const DEFAULT_COMPARE = "previous_period" satisfies CompareMode;
+
+/**
+ * `?compare=<mode>`, with `?compare_from=` and `?compare_to=` for `custom`. Changing them reloads the page's server
+ * data. The default comparison is left out of the URL.
+ */
+export const compareParsers = {
+  compare: parseAsStringLiteral(COMPARE_MODES).withDefault(DEFAULT_COMPARE).withOptions({ shallow: false }),
+  compare_from: parseAsIsoDate.withOptions({ shallow: false }),
+  compare_to: parseAsIsoDate.withOptions({ shallow: false }),
+};
+
+/** Reads `?compare=`, `?compare_from=` and `?compare_to=` from a page's `searchParams`. */
+export const loadCompareParams = createLoader(compareParsers);
+
+/** The comparison parameters of a stats request: none, a comparison, or a custom one with both dates. */
+export type CompareQuery =
+  | Record<string, never>
+  | { compare: "previous_period" | "previous_year" }
+  | { compare: "custom"; compare_from: string; compare_to: string };
+
+/**
+ * The comparison of a stats request for the URL's comparison. A custom one without both dates, or with
+ * `compare_from` after `compare_to`, falls back to the default; the API checks the rest.
+ */
+export function toCompareQuery(params: {
+  compare: CompareMode;
+  compare_from: string | null;
+  compare_to: string | null;
+}): CompareQuery {
+  if (params.compare === "none") return {};
+  if (params.compare !== "custom") return { compare: params.compare };
+  const { compare_from: from, compare_to: to } = params;
+  return from && to && from <= to ? { compare: "custom", compare_from: from, compare_to: to } : { compare: DEFAULT_COMPARE };
+}

@@ -13,29 +13,47 @@ import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange } f
 import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
-import { loadFilterParams, loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
+import {
+  loadCompareParams,
+  loadFilterParams,
+  loadRangeParams,
+  loadSiteParam,
+  toCompareQuery,
+  toRangeQuery,
+  type CompareQuery,
+  type RangeQuery,
+} from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("reportsPage.title") };
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  const [{ site }, range, { filter }] = await Promise.all([
+  const [{ site }, range, { filter }, compare] = await Promise.all([
     loadSiteParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
+    loadCompareParams(searchParams),
   ]);
   const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
   return (
     <Suspense fallback={<PageSkeleton stats={4} />}>
-      <Reports selected={site} query={query} />
+      <Reports selected={site} query={query} compare={toCompareQuery(compare)} />
     </Suspense>
   );
 }
 
-async function Reports({ selected, query }: { selected: string | null; query: RangeQuery }) {
+async function Reports({
+  selected,
+  query,
+  compare,
+}: {
+  selected: string | null;
+  query: RangeQuery;
+  compare: CompareQuery;
+}) {
   const site = await getCurrentSite(selected);
   const [acquisition, engagement, locations, segments] = await Promise.all([
     getAcquisitionForRange(site, query),
-    getEngagementForRange(site, query),
+    getEngagementForRange(site, query, compare),
     getLocationsForRange(site, query),
     getSegments(site?.id),
   ]);
@@ -46,7 +64,7 @@ async function Reports({ selected, query }: { selected: string | null; query: Ra
       <PageHeader
         title={t("reportsPage.title")}
         subtitle={acquisition.range ? rangeCaption(acquisition.range) : t("reportsPage.subtitle")}
-        actions={<ExportMenu rows={traffic.map((p) => ({ ...p }))} filename="open-metrics-traffic" />}
+        actions={<ExportMenu rows={traffic.map(({ date, visitors, pageviews }) => ({ date, visitors, pageviews }))} filename="open-metrics-traffic" />}
       />
       <FilterBar siteId={site?.id} segments={segments} />
       <ReportsView acquisition={acquisition} engagement={engagement} locations={locations} />

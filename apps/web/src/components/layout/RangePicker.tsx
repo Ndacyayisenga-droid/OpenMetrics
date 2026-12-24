@@ -72,6 +72,9 @@ export function RangePicker({ className }: { className?: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <CustomRangeDialog
+        id="range"
+        title={t("topbar.custom.title")}
+        text={t("topbar.custom.text")}
         open={open}
         onOpenChange={setOpen}
         initial={query.range === "custom" ? query : undefined}
@@ -84,12 +87,22 @@ export function RangePicker({ className }: { className?: string }) {
   );
 }
 
-function CustomRangeDialog({
+/**
+ * Asks for the first and the last date of a period, neither after today. `id` prefixes the element ids, so the
+ * dialogs of the range and of the comparison stay apart.
+ */
+export function CustomRangeDialog({
+  id,
+  title,
+  text,
   open,
   onOpenChange,
   initial,
   onApply,
 }: {
+  id: string;
+  title: string;
+  text: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initial?: { from: string; to: string };
@@ -120,37 +133,37 @@ function CustomRangeDialog({
     >
       <DialogContent className="gap-5 p-6 sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="text-base font-medium">{t("topbar.custom.title")}</DialogTitle>
-          <DialogDescription>{t("topbar.custom.text")}</DialogDescription>
+          <DialogTitle className="text-base font-medium">{title}</DialogTitle>
+          <DialogDescription>{text}</DialogDescription>
         </DialogHeader>
-        <form id="custom-range" onSubmit={onSubmit} className="grid grid-cols-2 gap-4">
+        <form id={`custom-${id}`} onSubmit={onSubmit} className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="range-from" className="font-normal">{t("topbar.custom.from")}</Label>
+            <Label htmlFor={`${id}-from`} className="font-normal">{t("topbar.custom.from")}</Label>
             <Input
-              id="range-from"
+              id={`${id}-from`}
               name="from"
               type="date"
               required
               max={today}
               defaultValue={initial?.from}
               aria-invalid={error === "topbar.custom.errorOrder" ? true : undefined}
-              aria-describedby={error ? "range-error" : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="range-to" className="font-normal">{t("topbar.custom.to")}</Label>
+            <Label htmlFor={`${id}-to`} className="font-normal">{t("topbar.custom.to")}</Label>
             <Input
-              id="range-to"
+              id={`${id}-to`}
               name="to"
               type="date"
               required
               max={today}
               defaultValue={initial?.to ?? today}
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "range-error" : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
             />
           </div>
-          <p id="range-error" role="alert" className="col-span-2 text-[13px] text-destructive empty:hidden">
+          <p id={`${id}-error`} role="alert" className="col-span-2 text-[13px] text-destructive empty:hidden">
             {error ? t(error) : ""}
           </p>
         </form>
@@ -160,7 +173,7 @@ function CustomRangeDialog({
           </DialogClose>
           <Button
             type="submit"
-            form="custom-range"
+            form={`custom-${id}`}
             className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700"
           >
             {t("topbar.custom.apply")}

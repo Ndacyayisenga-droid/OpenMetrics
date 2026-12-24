@@ -20,8 +20,10 @@ export interface StatMetric {
   format: "number" | "percent";
   /** Whether a fall is good news, as for bounce rate: the change is then coloured the other way round. */
   lowerIsBetter: boolean;
-  /** Change against the previous period of the same length, in percent. */
-  change: number;
+  /** Change against the comparison, in percent; null without a comparison. */
+  change: number | null;
+  /** What the change compares with, for example "the previous period"; null without a comparison. */
+  comparedWith: string | null;
   tone: StatTone;
   /** The metric per day over the range, for the sparkline. */
   trend: number[];
@@ -34,6 +36,8 @@ export interface TrafficPoint {
   time?: string;
   visitors: number;
   pageviews: number;
+  /** The comparison's point at the same position, if there is a comparison and it has one. */
+  previous?: { date: string; time?: string; visitors: number; pageviews: number };
 }
 
 export interface CountryShare {
@@ -212,6 +216,8 @@ export interface DashboardRange {
 export interface DashboardData {
   /** The resolved range; null without data (no site, or no stats API). */
   range: DashboardRange | null;
+  /** The resolved comparison; null without one. */
+  comparison: DashboardRange | null;
   stats: StatMetric[];
   traffic: TrafficPoint[];
   countries: CountryShare[];
@@ -226,8 +232,10 @@ export interface EventsData {
   range: DashboardRange | null;
   /** Custom events over the range. */
   total: number;
-  /** Change of `total` against the period of the same length just before the range, in percent. */
-  change: number;
+  /** Change of `total` against the comparison, in percent; null without a comparison. */
+  change: number | null;
+  /** What the change compares with; null without a comparison. */
+  comparedWith: string | null;
   /** Event names by custom events, the most first. */
   names: EventCount[];
   /** Whether the API has more names than `names` holds. */
