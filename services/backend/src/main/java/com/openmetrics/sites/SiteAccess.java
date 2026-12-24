@@ -38,6 +38,21 @@ public class SiteAccess {
     }
 
     /**
+     * Returns whether the user may manage a site they can read: change its settings, or delete what other members
+     * saved for it.
+     *
+     * @param userId the user
+     * @param siteId the site
+     * @return {@code true} for owners and admins of the site's organization
+     * @throws RuntimeException mapped to {@code 404 not_found} if the user may not read the site
+     */
+    public boolean manageable(final UUID userId, final UUID siteId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        return sites.canManage(userId, siteId);
+    }
+
+    /**
      * A site the user may read.
      *
      * @param organizationId the site's organization

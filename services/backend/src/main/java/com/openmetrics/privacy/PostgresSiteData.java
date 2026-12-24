@@ -11,11 +11,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * A site's or an account's rows in PostgreSQL. Deleting the site (marked {@code deleting} when it was requested)
- * removes its environments, tracking keys, hostnames, salts and observed event names and properties with it
- * ({@code ON DELETE CASCADE}); the ingest counters have no foreign key and are deleted on their own. Deleting an
- * account removes the organizations the user is the only member of, once their sites are deleted, and then the
- * user with their memberships and idempotency keys. The usage ledger ({@code usage_daily}) is kept (ADR 016), and
- * so are the deletion requests and the audit records.
+ * removes its environments, tracking keys, hostnames, salts, saved segments and observed event names and properties
+ * with it ({@code ON DELETE CASCADE}); the ingest counters have no foreign key and are deleted on their own.
+ * Deleting an account removes the organizations the user is the only member of, once their sites are deleted, and
+ * then the user with their memberships and idempotency keys. The usage ledger ({@code usage_daily}) is kept
+ * (ADR 016), and so are the deletion requests and the audit records.
  */
 @Component
 @OnlyInRoles(Role.WORKER)

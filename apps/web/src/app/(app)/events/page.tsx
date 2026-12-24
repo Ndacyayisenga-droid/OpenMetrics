@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { EventBreakdown } from "@/components/events/EventBreakdown";
 import { EventsTrendCard } from "@/components/events/EventsTrendCard";
+import { getSegments } from "@/lib/data/segments";
 import { getCurrentSite } from "@/lib/data/sites";
 import { getEventsForRange } from "@/lib/data/stats";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
@@ -35,7 +36,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
 
 async function Events({ selected, query }: { selected: string | null; query: RangeQuery }) {
   const site = await getCurrentSite(selected);
-  const data = await getEventsForRange(site, query);
+  const [data, segments] = await Promise.all([getEventsForRange(site, query), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/events" selected={selected} />;
   const top = data.names[0];
 
@@ -45,7 +46,7 @@ async function Events({ selected, query }: { selected: string | null; query: Ran
         title={t("eventsPage.title")}
         subtitle={data.range ? rangeCaption(data.range) : t("eventsPage.subtitle")}
       />
-      <FilterBar />
+      <FilterBar siteId={site?.id} segments={segments} />
 
       <section className="grid gap-5 md:grid-cols-3">
         <MetricCard

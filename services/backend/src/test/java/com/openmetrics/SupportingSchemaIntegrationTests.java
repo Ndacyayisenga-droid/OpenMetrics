@@ -20,9 +20,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Inserts and reads every table of the Phase 1 supporting schema ({@code db/postgres/V4} to
- * {@code V8}: salts, usage ledger, deletion lifecycle, audit log, observed properties) and checks
- * the constraints the application relies on.
+ * Inserts and reads every table of the supporting schema ({@code db/postgres/V4} to {@code V8}:
+ * salts, usage ledger, deletion lifecycle, audit log, observed properties; {@code V17}: saved
+ * segments) and checks the constraints the application relies on.
  *
  * <p>Every test runs in a transaction that is rolled back. PostgreSQL aborts a transaction after a
  * failed statement, so a statement expected to fail is always the last one of its test.
@@ -479,6 +479,112 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
         }
     }
 
+    @Nested
+    class SavedSegments {
+
+        @Test
+        void shouldStoreASegmentWithItsFilters() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN
+            final UUID segment = insertSegment(site, "Germany", "country:is:DE", "page:contains:/docs");
+
+            // THEN
+            final Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT name, array_to_string(filters, '|') AS filters, created_at FROM saved_segments WHERE id = ?",
+                    segment);
+            assertThat(row).as("segment").containsEntry("name", "Germany")
+                    .containsEntry("filters", "country:is:DE|page:contains:/docs");
+            assertThat(row.get("created_at")).as("created at").isNotNull();
+        }
+
+        @Test
+        void shouldRejectTheSameNameInAnotherCase() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertSegment(site, "Germany", "country:is:DE");
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertSegment(site, "GERMANY", "country:is:AT")).as("same name, other case")
+                    .isInstanceOf(DuplicateKeyException.class);
+        }
+
+        @Test
+        void shouldAllowTheSameNameOnAnotherSite() {
+            // GIVEN
+            final UUID organization = insertOrganization();
+            insertSegment(insertSite(organization), "Germany", "country:is:DE");
+
+            // WHEN
+            insertSegment(insertSite(organization), "Germany", "country:is:DE");
+
+            // THEN
+            assertThat(count("saved_segments")).as("segments").isEqualTo(2);
+        }
+
+        @Test
+        void shouldRejectANameWithSurroundingSpaces() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertSegment(site, " Germany", "country:is:DE")).as("leading space")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldRejectMoreThanFiveFilters() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertSegment(site, "Many", "country:is:DE", "country:is:AT", "country:is:CH",
+                    "country:is:FR", "country:is:IT", "country:is:ES")).as("six filters")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldRejectASegmentWithoutFilters() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertSegment(site, "None")).as("no filters")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldDeleteTheSegmentsWithTheSite() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertSegment(site, "Germany", "country:is:DE");
+
+            // WHEN
+            jdbc.update("DELETE FROM sites WHERE id = ?", site);
+
+            // THEN
+            assertThat(count("saved_segments")).as("segments after deleting the site").isZero();
+        }
+
+        @Test
+        void shouldKeepTheSegmentWithoutACreatorWhenTheUserIsDeleted() {
+            // GIVEN
+            final UUID user = jdbc.queryForObject(
+                    "INSERT INTO users (idp_issuer, idp_subject, email) VALUES ('https://idp.test', ?, 'a@example.com') "
+                            + "RETURNING id", UUID.class, UUID.randomUUID().toString());
+            final UUID segment = insertSegment(insertSite(insertOrganization()), "Germany", "country:is:DE");
+            jdbc.update("UPDATE saved_segments SET created_by = ? WHERE id = ?", user, segment);
+
+            // WHEN
+            jdbc.update("DELETE FROM users WHERE id = ?", user);
+
+            // THEN
+            assertThat(jdbc.queryForObject("SELECT created_by FROM saved_segments WHERE id = ?", UUID.class, segment))
+                    .as("creator after deleting the user").isNull();
+        }
+    }
+
     private UUID insertOrganization() {
         return jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Acme') RETURNING id", UUID.class);
     }
@@ -520,6 +626,11 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
                 ON CONFLICT (environment_id, event_name, path, type)
                 DO UPDATE SET last_seen_at = greatest(observed_properties.last_seen_at, excluded.last_seen_at)
                 """, environment, event, path, type, Timestamp.from(seenAt), Timestamp.from(seenAt));
+    }
+
+    private UUID insertSegment(final UUID site, final String name, final String... filters) {
+        return jdbc.queryForObject("INSERT INTO saved_segments (site_id, name, filters) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, site, name, filters);
     }
 
     private static byte[] salt(final byte fill) {

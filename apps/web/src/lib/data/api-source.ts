@@ -117,6 +117,25 @@ export function createApiSource(client: ApiClient): DataSource {
     getRealtime: (siteId) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/realtime", { params: { path: { site_id: siteId } } })),
 
+    listSegments: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/segments", { params: { path: { site_id: siteId } } }))).data,
+
+    createSegment: (siteId, segment, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/segments", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: segment,
+        }),
+      ),
+
+    deleteSegment: async (siteId, segmentId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/segments/{segment_id}", {
+          params: { path: { site_id: siteId, segment_id: segmentId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
     getUsage: (organizationId, query) =>
       callBackend(
         client.GET("/api/v1/organizations/{organization_id}/usage", {

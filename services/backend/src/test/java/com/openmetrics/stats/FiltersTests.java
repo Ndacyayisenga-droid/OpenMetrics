@@ -61,6 +61,17 @@ class FiltersTests {
         assertThat(Filters.parse(Collections.nCopies(Filters.MAX, "country:is:DE")).filters()).hasSize(Filters.MAX);
     }
 
+    @Test
+    void shouldReportInvalidFiltersOfABodyUnderItsPointer() {
+        assertThatThrownBy(() -> Filters.parse(List.of("page:is:/", "postcode:is:1"), "/filters"))
+                .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                        .extracting(FieldError::pointer, FieldError::code)
+                        .containsExactly(tuple("/filters/1", "invalid_format")));
+        assertThatThrownBy(() -> Filters.parse(Collections.nCopies(Filters.MAX + 1, "country:is:DE"), "/filters"))
+                .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                        .extracting(FieldError::pointer).containsExactly("/filters"));
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
         is               | ifNull((nullIf(country_code, '')) = ?, 0)

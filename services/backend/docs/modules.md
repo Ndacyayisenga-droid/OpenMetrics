@@ -50,6 +50,7 @@ flowchart LR
     sites --> organizations
     sites --> privacy
     stats --> api
+    stats --> audit
     stats --> identity
     stats --> sites
     usage --> api

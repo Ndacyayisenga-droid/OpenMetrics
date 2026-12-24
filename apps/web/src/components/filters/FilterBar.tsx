@@ -3,11 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { Filter as FilterIcon, Plus, X } from "lucide-react";
 import { MetricInfo } from "@/components/common/MetricInfo";
+import { SegmentsMenu } from "@/components/filters/SegmentsMenu";
 import { useFilters } from "@/components/filters/use-filters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { SavedSegment } from "@/lib/data/types";
 import {
   FILTER_DIMENSIONS,
   FILTER_OPERATORS,
@@ -24,8 +26,11 @@ import { t } from "@/lib/messages";
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** The filters of the page's stats, each removable, with a form to add one and a button that clears them all. */
-export function FilterBar() {
+/**
+ * The filters of the page's stats, each removable, with a form to add one, a button that clears them all and, for a
+ * site, its saved segments.
+ */
+export function FilterBar({ siteId, segments = [] }: { siteId?: string; segments?: readonly SavedSegment[] }) {
   const { texts, filters, full, add, remove, clear } = useFilters();
 
   return (
@@ -55,6 +60,7 @@ export function FilterBar() {
       ) : (
         <AddFilter onAdd={add} />
       )}
+      {siteId && <SegmentsMenu siteId={siteId} segments={segments} />}
       {filters.length > 0 && (
         <Button variant="ghost" size="sm" onClick={clear}>
           {t("filters.clear")}

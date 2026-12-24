@@ -120,16 +120,28 @@ record Filters(List<Filter> filters) {
      * @throws ValidationFailedException if there are more than {@value #MAX}, or one is not a valid triple
      */
     static Filters parse(final @Nullable List<String> filter) {
+        return parse(filter, "#/query/filter");
+    }
+
+    /**
+     * Reads filters, for example those of a saved segment, reporting invalid ones under a pointer.
+     *
+     * @param filter the filters, each {@code dimension:operator:value}, or {@code null} for none
+     * @param pointer the pointer of the list, for example {@code /filters}; an entry's is {@code pointer/index}
+     * @return the filters
+     * @throws ValidationFailedException if there are more than {@value #MAX}, or one is not a valid triple
+     */
+    static Filters parse(final @Nullable List<String> filter, final String pointer) {
         if (filter == null || filter.isEmpty()) {
             return NONE;
         }
         if (filter.size() > MAX) {
-            throw new ValidationFailedException(new FieldError("#/query/filter", "out_of_range",
+            throw new ValidationFailedException(new FieldError(pointer, "out_of_range",
                     "At most " + MAX + " filters are allowed."));
         }
         final List<Filter> parsed = new ArrayList<>();
         for (int index = 0; index < filter.size(); index++) {
-            parsed.add(parse(filter.get(index), "#/query/filter/" + index));
+            parsed.add(parse(filter.get(index), pointer + "/" + index));
         }
         return new Filters(parsed);
     }

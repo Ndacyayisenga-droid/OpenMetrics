@@ -90,6 +90,11 @@ class SiteService {
         return sites.find(membership.organizationId(), siteId).orElseThrow(() -> new SiteNotFoundException(SITE_NOT_FOUND));
     }
 
+    /** Whether the user may manage the site; a site the user may not read is {@code 404}. */
+    boolean canManage(final UUID userId, final UUID siteId) {
+        return authorize(userId, siteId, OrganizationRole::canReadSite).role().canManageSite();
+    }
+
     /**
      * Changes the name and timezone sent. A changed timezone applies from now on (section 6.3) and is recorded in
      * the audit log with the time it took effect.
