@@ -79,8 +79,8 @@ generator's month of events (the sites above, at scale 0.1: 10 million events fo
 Testcontainers, builds `events_daily`, `sessions` and `breakdowns_daily` with the real jobs for every closed day, and
 runs the queries of the Dashboard, the Reports tabs and the Live page through `StatsRepository`, as the API sends
 them. Each query runs once as a warm-up and then `runs` times for the large, the medium and the small site; the
-benchmark records the p50 and p95 durations and fails if a p95 is over its budget in [budgets.json](budgets.json), or
-if a measured query has no budget.
+benchmark records the p50 and p95 durations and fails if a p95 is over its budget in [budgets.json](budgets.json), if a
+query fails (for example over the query limits of `StatsProperties`), or if a measured query has no budget.
 
 ```sh
 pnpm benchmark:budgets                     # the budgets' scale and runs; fails on a regression
@@ -92,7 +92,13 @@ It needs Docker and Node.js. The report is written to `services/backend/target/b
 The workflow [query-budgets.yml](../../.github/workflows/query-budgets.yml) runs it weekly, by hand, and on pull
 requests that change the stats queries, the ClickHouse schema or the benchmark; the report is in the job summary.
 
-The budgets are set from runs on GitHub's standard runners, with room for their variance (see the comment in
-budgets.json). A query that gets slower than its budget fails the job; change a budget only with the reason in the pull
+The budgets come from a run on GitHub's standard runners: twice each query's p95 there, at least 25 ms, rounded up to
+5 ms (the runs varied little: no p95 was more than 1.3 times its median). A query that read the raw events instead of
+the rollups would take several times longer and fail: the large site's top pages took about 1.3 s from the raw events on a laptop, against
+a budget of 315 ms.
+`known` lists queries known to be over budget or to fail, each with the issues.md entry that tracks it: they are
+reported but do not fail the job. Remove the entry with the fix, and give the query a budget.
+
+A query that gets slower than its budget fails the job; change a budget only with the reason in the pull
 request, for example a new query that reads more on purpose. Durations on another machine are not comparable with the
 budgets: compare runs on the same machine.

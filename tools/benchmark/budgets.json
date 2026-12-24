@@ -1,5 +1,64 @@
 {
   "scale": 0.1,
   "runs": 20,
-  "p95Ms": {}
+  "p95Ms": {
+    "large": {
+      "aggregate_today": 1750,
+      "aggregate_7d": 2775,
+      "aggregate_30d": 3130,
+      "timeseries_hourly_today": 1730,
+      "timeseries_daily_30d": 3005,
+      "breakdown_page_30d": 315,
+      "breakdown_source_30d": 165,
+      "breakdown_channel_30d": 150,
+      "breakdown_country_30d": 170,
+      "breakdown_device_30d": 135,
+      "custom_events_30d": 135,
+      "visitors_now": 25,
+      "live_minutes": 25,
+      "live_pages": 25,
+      "live_sources": 25
+    },
+    "medium": {
+      "aggregate_today": 75,
+      "aggregate_7d": 100,
+      "aggregate_30d": 165,
+      "timeseries_hourly_today": 65,
+      "timeseries_daily_30d": 170,
+      "breakdown_page_30d": 50,
+      "breakdown_source_30d": 50,
+      "breakdown_channel_30d": 50,
+      "breakdown_country_30d": 45,
+      "breakdown_device_30d": 45,
+      "pages_30d": 290,
+      "custom_events_30d": 90,
+      "visitors_now": 25,
+      "live_minutes": 25,
+      "live_pages": 25,
+      "live_sources": 25
+    },
+    "small": {
+      "aggregate_today": 55,
+      "aggregate_7d": 80,
+      "aggregate_30d": 150,
+      "timeseries_hourly_today": 55,
+      "timeseries_daily_30d": 145,
+      "breakdown_page_30d": 55,
+      "breakdown_source_30d": 55,
+      "breakdown_channel_30d": 45,
+      "breakdown_country_30d": 40,
+      "breakdown_device_30d": 40,
+      "pages_30d": 55,
+      "custom_events_30d": 90,
+      "visitors_now": 25,
+      "live_minutes": 25,
+      "live_pages": 25,
+      "live_sources": 25
+    }
+  },
+  "known": {
+    "large": {
+      "pages_30d": "issues.md entry 66: times out (5 s limit) at 10 million events a month"
+    }
+  }
 }
