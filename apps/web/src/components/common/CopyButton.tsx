@@ -18,14 +18,20 @@ export function CopyButton({ text, className }: { text: string; className?: stri
     }
   }
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={copy}
-      className={cn("h-7 gap-1 bg-card font-normal text-muted-foreground", className)}
-    >
-      {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      {copied ? t("common.copied") : t("common.copy")}
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={copy}
+        className={cn("h-7 gap-1 bg-card font-normal text-muted-foreground", className)}
+      >
+        {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+        {copied ? t("common.copied") : t("common.copy")}
+      </Button>
+      {/* Screen readers do not reliably read out the new label of the focused button. */}
+      <span role="status" className="sr-only">
+        {copied ? t("common.copied") : ""}
+      </span>
+    </>
   );
 }

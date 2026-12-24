@@ -21,9 +21,11 @@ export function DonutChart({ slices }: { slices: DonutSlice[] }) {
   const config = Object.fromEntries(slices.map((s) => [s.key, { label: s.label, color: s.color }])) as ChartConfig;
   return (
     <div className="flex items-center gap-8 sm:gap-10">
-      <ChartContainer config={config} className="aspect-square h-36 shrink-0">
-        <PieChart>
+      <ChartContainer aria-hidden config={config} className="aspect-square h-36 shrink-0">
+        <PieChart accessibilityLayer={false}>
           <Pie
+            // Out of the tab order: the list beside the chart has the values, and the chart is hidden from screen readers.
+            rootTabIndex={-1}
             data={slices}
             dataKey="share"
             nameKey="key"

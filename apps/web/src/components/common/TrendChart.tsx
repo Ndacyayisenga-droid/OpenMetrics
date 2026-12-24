@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { ChartLine } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
+import { ChartDataTable } from "@/components/common/ChartDataTable";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatShortDate, t } from "@/lib/messages";
@@ -18,6 +19,8 @@ export interface TrendSeries {
 }
 
 interface TrendChartProps<T extends { date: string }> {
+  /** The chart's name for screen readers, usually the title of its card; also the caption of its table. */
+  label: string;
   data: readonly T[];
   series: TrendSeries[];
   yTicks: number[];
@@ -68,6 +71,7 @@ export function TrendChart<T extends { date: string }>({
   rightFormat,
   defaultIndex,
   className,
+  label,
 }: TrendChartProps<T>) {
   const uid = useId().replace(/:/g, "");
   if (data.length === 0) {
@@ -86,101 +90,118 @@ export function TrendChart<T extends { date: string }>({
   const ticks = data.filter((_, i) => i % 7 === 1).map((d) => d.date);
   const hasRight = series.some((s) => s.axis === "right");
 
+  const format = (s: TrendSeries) => s.format ?? ((v: number) => v.toLocaleString("en-US"));
+
   return (
-    <ChartContainer config={config} className={cn("aspect-auto h-60 w-full", className)}>
-      <ComposedChart data={data as T[]} margin={{ top: 10, right: hasRight ? 0 : 12, bottom: 0, left: 0 }}>
-        <defs>
-          {series.map((s) => (
-            <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity={0.1} />
-              <stop offset="100%" stopColor={s.color} stopOpacity={0} />
-            </linearGradient>
-          ))}
-        </defs>
-        <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} />
-        <XAxis
-          dataKey="date"
-          ticks={ticks.length ? ticks : [first, last].filter(Boolean) as string[]}
-          tickFormatter={axisLabel}
-          tickLine={false}
-          axisLine={false}
-          tickMargin={12}
-          tick={axisTick}
-        />
-        <YAxis
-          yAxisId="left"
-          domain={[yTicks[0], yTicks[yTicks.length - 1]]}
-          ticks={yTicks}
-          tickFormatter={yFormat}
-          tickLine={false}
-          axisLine={false}
-          width={44}
-          tick={axisTick}
-        />
-        {hasRight && rightTicks && (
-          <YAxis
-            yAxisId="right"
-            orientation="right"
-            domain={[rightTicks[0], rightTicks[rightTicks.length - 1]]}
-            ticks={rightTicks}
-            tickFormatter={rightFormat}
+    <>
+      <ChartContainer config={config} className={cn("aspect-auto h-60 w-full", className)}>
+        <ComposedChart
+          data={data as T[]}
+          margin={{ top: 10, right: hasRight ? 0 : 12, bottom: 0, left: 0 }}
+          title={label}
+          desc={t("chart.keyboardHint")}
+        >
+          <defs>
+            {series.map((s) => (
+              <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={s.color} stopOpacity={0.1} />
+                <stop offset="100%" stopColor={s.color} stopOpacity={0} />
+              </linearGradient>
+            ))}
+          </defs>
+          <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} />
+          <XAxis
+            dataKey="date"
+            ticks={ticks.length ? ticks : [first, last].filter(Boolean) as string[]}
+            tickFormatter={axisLabel}
             tickLine={false}
             axisLine={false}
-            width={40}
+            tickMargin={12}
             tick={axisTick}
           />
-        )}
-        <ChartTooltip
-          cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
-          defaultIndex={defaultIndex}
-          content={({ active, payload }) => {
-            const point = payload?.[0]?.payload as Record<string, number | string> | undefined;
-            if (!active || !point) return null;
-            return (
-              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
-                <p className="mb-1 text-muted-foreground">{tooltipLabel(String(point.date))}</p>
-                {series.map((s) => (
-                  <p key={s.key} className="flex items-center gap-2">
-                    <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
-                    {s.label}:{" "}
-                    <span className="font-medium tabular-nums">
-                      {(s.format ?? ((v: number) => v.toLocaleString("en-US")))(Number(point[s.key]))}
-                    </span>
-                  </p>
-                ))}
-              </div>
-            );
-          }}
-        />
-        {series.map((s) =>
-          s.type === "line" ? (
-            <Line
-              key={s.key}
-              yAxisId={s.axis ?? "left"}
-              type="monotone"
-              dataKey={s.key}
-              stroke={s.color}
-              strokeWidth={1.5}
-              strokeDasharray="4 3"
-              dot={false}
-              isAnimationActive={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+          <YAxis
+            yAxisId="left"
+            domain={[yTicks[0], yTicks[yTicks.length - 1]]}
+            ticks={yTicks}
+            tickFormatter={yFormat}
+            tickLine={false}
+            axisLine={false}
+            width={44}
+            tick={axisTick}
+          />
+          {hasRight && rightTicks && (
+            <YAxis
+              yAxisId="right"
+              orientation="right"
+              domain={[rightTicks[0], rightTicks[rightTicks.length - 1]]}
+              ticks={rightTicks}
+              tickFormatter={rightFormat}
+              tickLine={false}
+              axisLine={false}
+              width={40}
+              tick={axisTick}
             />
-          ) : (
-            <Area
-              key={s.key}
-              yAxisId={s.axis ?? "left"}
-              type="monotone"
-              dataKey={s.key}
-              stroke={s.color}
-              strokeWidth={1.75}
-              fill={`url(#${uid}-${s.key})`}
-              isAnimationActive={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
-            />
-          ),
-        )}
-      </ComposedChart>
-    </ChartContainer>
+          )}
+          <ChartTooltip
+            cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
+            defaultIndex={defaultIndex}
+            content={({ active, payload }) => {
+              const point = payload?.[0]?.payload as Record<string, number | string> | undefined;
+              if (!active || !point) return null;
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
+                  <p className="mb-1 text-muted-foreground">{tooltipLabel(String(point.date))}</p>
+                  {series.map((s) => (
+                    <p key={s.key} className="flex items-center gap-2">
+                      <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+                      {s.label}:{" "}
+                      <span className="font-medium tabular-nums">
+                        {format(s)(Number(point[s.key]))}
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              );
+            }}
+          />
+          {series.map((s) =>
+            s.type === "line" ? (
+              <Line
+                key={s.key}
+                yAxisId={s.axis ?? "left"}
+                type="monotone"
+                dataKey={s.key}
+                stroke={s.color}
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                dot={false}
+                isAnimationActive={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+              />
+            ) : (
+              <Area
+                key={s.key}
+                yAxisId={s.axis ?? "left"}
+                type="monotone"
+                dataKey={s.key}
+                stroke={s.color}
+                strokeWidth={1.75}
+                fill={`url(#${uid}-${s.key})`}
+                isAnimationActive={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+              />
+            ),
+          )}
+        </ComposedChart>
+      </ChartContainer>
+      <ChartDataTable
+        caption={label}
+        columns={[t("chart.date"), ...series.map((s) => s.label)]}
+        rows={data.map((point) => [
+          tooltipLabel(point.date),
+          ...series.map((s) => format(s)(Number((point as Record<string, unknown>)[s.key]))),
+        ])}
+      />
+    </>
   );
 }

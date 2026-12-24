@@ -43,8 +43,9 @@ test("signs up, adds a website, receives its first event and shows it on the das
   await visitor.close();
 
   // The installation check repeats every few seconds until the event is stored.
-  const status = page.getByRole("status");
-  await expect(status).toContainText(/First event received on/, { timeout: 60_000 });
+  // The installation check's status; the snippet's copy button has its own.
+  const status = page.getByRole("status").filter({ hasText: /First event received on/ });
+  await expect(status).toBeVisible({ timeout: 60_000 });
   await status.getByRole("link", { name: t("onboarding.toDashboard") }).click();
   await expect(page).toHaveURL(new RegExp(`/\\?site=${site}$`));
 

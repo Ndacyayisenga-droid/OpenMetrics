@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BillingPage from "@/app/(app)/billing/page";
 import { createHandlers } from "@/mocks/handlers";
@@ -27,7 +27,12 @@ describe("Billing & Usage page", () => {
     expect(billable()).toHaveTextContent("640,000");
     expect(screen.getByText(/^Counted through Dec 12, 2026 \(UTC\)\./)).toBeInTheDocument();
     expect(screen.getByText("Websites: 1")).toBeInTheDocument();
-    expect(screen.getByText("Usage History")).toBeInTheDocument();
+    // The chart's values as a table for screen readers: one row per month, this month last.
+    const history = screen.getByRole("table", { name: "Usage History" });
+    const rows = within(history).getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThan(1);
+    expect(within(rows.at(-1)!).getByRole("rowheader")).toHaveTextContent(/^Dec/);
+    expect(within(rows.at(-1)!).getByRole("cell")).toHaveTextContent("640,000");
   });
 
   it("says when no day of the month is counted yet", async () => {

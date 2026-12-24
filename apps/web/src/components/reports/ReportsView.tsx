@@ -87,6 +87,7 @@ export function ReportsView() {
         <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
           <Panel title={t("reportsPage.trend")} action={<TrendLegend series={trendSeries} />} contentClassName="px-3">
             <TrendChart
+              label={t("reportsPage.trend")}
               data={traffic}
               series={trendSeries}
               yTicks={[0, 10000, 20000, 30000, 40000]}

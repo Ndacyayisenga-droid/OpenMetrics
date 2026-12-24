@@ -25,9 +25,11 @@ export function DevicesCard({ items }: { items: readonly DeviceShare[] }) {
         <EmptyState icon={MonitorSmartphone} title={t("empty.noData.title")} description={t("empty.noData.text")} />
       ) : (
         <div className="flex items-center gap-8 sm:gap-12 fit:h-full">
-          <ChartContainer config={chartConfig} className="aspect-square h-36 shrink-0 fit:h-full fit:max-h-52 fit:min-h-28">
-            <PieChart>
+          <ChartContainer aria-hidden config={chartConfig} className="aspect-square h-36 shrink-0 fit:h-full fit:max-h-52 fit:min-h-28">
+            <PieChart accessibilityLayer={false}>
               <Pie
+                // Out of the tab order: the list beside the chart has the values, and the chart is hidden from screen readers.
+                rootTabIndex={-1}
                 data={items as DeviceShare[]}
                 dataKey="share"
                 nameKey="key"

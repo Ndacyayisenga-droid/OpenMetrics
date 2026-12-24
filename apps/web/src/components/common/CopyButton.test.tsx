@@ -35,11 +35,14 @@ describe("CopyButton", () => {
 
     await user.click(screen.getByRole("button", { name: "Copy" }));
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    // Announced by screen readers, which may not read out the focused button's new label.
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
 
     act(() => {
       vi.advanceTimersByTime(1500);
     });
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("");
   });
 
   it("keeps the original label and logs the error when copying fails", async () => {

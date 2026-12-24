@@ -190,6 +190,7 @@ export function GoalsView({ initial = initialGoals }: { initial?: Goal[] }) {
       <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel title={t("goalsPage.overview")} action={<TrendLegend series={series} />} contentClassName="px-3">
           <TrendChart
+            label={t("goalsPage.overview")}
             data={goalTrend}
             series={series}
             yTicks={[0, 1000, 2000, 3000, 4000]}

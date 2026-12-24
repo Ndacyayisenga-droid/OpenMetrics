@@ -16,6 +16,7 @@ export function EventsTrendCard({ data }: { data: readonly EventPoint[] }) {
       info={<MetricInfo ids={["custom-events"]} label={t("eventsPage.trend")} />}
       contentClassName="px-3">
       <TrendChart
+        label={t("eventsPage.trend")}
         data={data}
         series={series}
         yTicks={niceTicks(Math.max(0, ...data.map((p) => p.customEvents)))}

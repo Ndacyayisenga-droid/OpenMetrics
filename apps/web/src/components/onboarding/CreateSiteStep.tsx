@@ -9,7 +9,8 @@ export function CreateSiteStep({ existing }: { existing: readonly string[] }) {
   const form = useAddWebsite(existing);
   return (
     <div className="flex max-w-md flex-col gap-4">
-      <AddWebsiteFields id="onboarding-site" form={form} autoFocus />
+      {/* No autofocus: it would skip the page's heading and steps, which screen readers then never read out. */}
+      <AddWebsiteFields id="onboarding-site" form={form} />
       <Button
         type="submit"
         form="onboarding-site"

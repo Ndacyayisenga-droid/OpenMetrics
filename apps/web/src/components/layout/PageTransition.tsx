@@ -28,9 +28,12 @@ export function PageMain({ className, children }: { className?: string; children
   const pending = useContext(PageTransitionContext)?.pending ?? false;
   return (
     <main
+      // The target of the skip link (app/(app)/layout.tsx); focusable from it, not by Tab.
+      id="main"
+      tabIndex={-1}
       aria-busy={pending}
       data-pending={pending || undefined}
-      className={cn("transition-opacity duration-200 data-pending:opacity-60 data-pending:delay-150", className)}
+      className={cn("outline-none transition-opacity duration-200 data-pending:opacity-60 data-pending:delay-150", className)}
     >
       {children}
     </main>
