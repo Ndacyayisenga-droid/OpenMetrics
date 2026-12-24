@@ -30,6 +30,9 @@ const phase1Files = [
   "lib/data/site-actions.ts",
   "components/billing/UsageHistoryChart.tsx",
   "components/settings/SettingsView.tsx",
+  "app/(app)/reports/page.tsx",
+  "components/reports/ReportsView.tsx",
+  "components/reports/AcquisitionTab.tsx",
 ];
 
 describe("Phase 1 pages", () => {

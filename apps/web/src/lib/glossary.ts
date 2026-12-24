@@ -18,6 +18,7 @@ export const GLOSSARY_IDS = [
   "visit-duration",
   "views-per-visit",
   "visitors-now",
+  "live-activity",
   "custom-events-by-name",
   "breakdowns",
   "channel",

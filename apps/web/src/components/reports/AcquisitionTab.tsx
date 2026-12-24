@@ -19,7 +19,8 @@ const channels: Record<string, { labelKey: MessageKey; color: string }> = {
   paid: { labelKey: "acquisition.channel.paid", color: "#06b6d4" },
 };
 
-function channelSlices(rows: readonly BreakdownShare[]): DonutSlice[] {
+/** The channel rows as donut slices, with the glossary's names and colors. */
+export function channelSlices(rows: readonly BreakdownShare[]): DonutSlice[] {
   return rows.map((row) => {
     const value = row.value ?? "unknown";
     const channel = channels[value];

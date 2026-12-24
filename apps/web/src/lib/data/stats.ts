@@ -28,6 +28,7 @@ import {
   type EngagementData,
   type EventsData,
   type LocationData,
+  type OverviewData,
   type PeriodValue,
 } from "@/lib/data/types";
 import { DEFAULT_COMPARE, DEFAULT_RANGE, isSingleDay, type CompareQuery, type RangeQuery } from "@/lib/search-params";
@@ -83,6 +84,50 @@ export async function getDashboardData(
     browsers: toValueShares(browsers),
     operatingSystems: toValueShares(operatingSystems),
   };
+}
+
+/** The cards of Reports → Overview, in this order. */
+const OVERVIEW_STATS = ["visitors", "visits", "pageviews", "bounceRate"];
+
+/**
+ * Reports → Overview for one site and range: the main numbers with their changes against the comparison, and the
+ * traffic by day (by the hour for a range of one day), as the dashboard shows them.
+ */
+export async function getOverviewData(
+  siteId: string,
+  range: RangeQuery = { range: DEFAULT_RANGE },
+  compare: CompareQuery = { compare: DEFAULT_COMPARE },
+): Promise<OverviewData> {
+  const source = await getDataSource();
+  let current, series;
+  try {
+    [current, series] = await Promise.all([
+      source.getAggregate(siteId, { ...range, ...compare }),
+      source.getTimeseries(siteId, { ...range, ...compare, interval: isSingleDay(range) ? "hour" : "day" }),
+    ]);
+  } catch (error) {
+    if (isMissingEndpoint(error)) return emptyOverview;
+    throw error;
+  }
+  const stats = toStatMetrics(current, series, comparedWith(compare.compare, current.comparison?.range));
+  return {
+    range: { from: current.range.from, to: current.range.to, timezone: current.range.timezone },
+    stats: OVERVIEW_STATS.flatMap((id) => stats.filter((stat) => stat.id === id)),
+    traffic: toTrafficPoints(series),
+  };
+}
+
+/** Reports → Overview with no data: for an organization without sites, and while the backend has no stats API. */
+export const emptyOverview: OverviewData = { range: null, stats: [], traffic: [] };
+
+/** Reports → Overview for the site and the URL's range: empty without a site, null for a range the API refuses. */
+export async function getOverviewForRange(
+  site: { id: string } | undefined,
+  range: RangeQuery,
+  compare?: CompareQuery,
+): Promise<OverviewData | null> {
+  if (!site) return emptyOverview;
+  return refusedAsNull(() => getOverviewData(site.id, range, compare));
 }
 
 /** The dashboard with no data: for an organization without sites, and while the backend has no stats API. */

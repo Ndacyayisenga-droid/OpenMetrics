@@ -9,6 +9,7 @@ import {
   emptyEngagement,
   emptyEvents,
   emptyLocations,
+  emptyOverview,
   getAcquisitionData,
   getAcquisitionForRange,
   getDashboardData,
@@ -19,6 +20,8 @@ import {
   getEventsForRange,
   getLocationData,
   getLocationsForRange,
+  getOverviewData,
+  getOverviewForRange,
   getVisitorsNow,
 } from "@/lib/data/stats";
 import { getUsageSummary } from "@/lib/data/usage";
@@ -66,6 +69,7 @@ describe("the dashboard for the URL's range", () => {
   });
 
   it("is empty without a site", async () => {
+    expect(await getOverviewForRange(undefined, { range: "30d" })).toEqual(emptyOverview);
     expect(await getDashboardForRange(undefined, { range: "30d" })).toEqual(emptyDashboard);
     expect(await getEventsForRange(undefined, { range: "30d" })).toEqual(emptyEvents);
     expect(await getAcquisitionForRange(undefined, { range: "30d" })).toEqual(emptyAcquisition);
@@ -89,6 +93,7 @@ describe("the dashboard for the URL's range", () => {
       ),
     );
 
+    expect(await getOverviewForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
     expect(await getDashboardForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
     expect(await getEventsForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
     expect(await getAcquisitionForRange(site, { range: "custom", from: "2026-12-01", to: "2027-01-01" })).toBeNull();
@@ -106,6 +111,7 @@ describe("the dashboard for the URL's range", () => {
       ),
     );
 
+    await expect(getOverviewForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
     await expect(getDashboardForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
     await expect(getEventsForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
     await expect(getAcquisitionForRange(site, { range: "30d" })).rejects.toMatchObject({ code: "not_found" });
@@ -181,13 +187,38 @@ describe("the comparison of the dashboard, the Events page and Reports → Engag
     await getDashboardForRange(site, { range: "7d" }, { compare: "previous_year" });
     await getEventsForRange(site, { range: "7d" }, { compare: "previous_year" });
     await getEngagementForRange(site, { range: "7d" }, { compare: "previous_year" });
+    await getOverviewForRange(site, { range: "7d" }, { compare: "previous_year" });
 
-    expect(asked.filter((entry) => entry.startsWith("aggregate"))).toEqual(Array(3).fill("aggregate previous_year null null"));
+    expect(asked.filter((entry) => entry.startsWith("aggregate"))).toEqual(Array(4).fill("aggregate previous_year null null"));
+    expect(asked.filter((entry) => entry.startsWith("timeseries"))).toContain("timeseries previous_year null null");
   });
 });
 
 // The data functions against the mock API (src/mocks). The mock's stats add up its daily series
 // (src/mocks/seeds.ts) for the requested range, so the cards, the trend and every range agree.
+describe("Reports → Overview", () => {
+  it("shows visitors, visits, pageviews and bounce rate with the dashboard's numbers and trend", async () => {
+    const [overview, dashboard] = await Promise.all([
+      getOverviewData(siteId, { range: "custom", from: "2026-12-01", to: "2026-12-07" }),
+      getDashboardData(siteId, { range: "custom", from: "2026-12-01", to: "2026-12-07" }),
+    ]);
+
+    expect(overview.range).toEqual({ from: "2026-12-01", to: "2026-12-07", timezone: "Europe/Berlin" });
+    expect(overview.stats.map((stat) => stat.id)).toEqual(["visitors", "visits", "pageviews", "bounceRate"]);
+    expect(overview.stats).toEqual(overview.stats.map((stat) => dashboard.stats.find((other) => other.id === stat.id)));
+    expect(overview.stats[0]).toMatchObject({ value: 49_100, change: -70.8 });
+    expect(overview.traffic).toEqual(dashboard.traffic);
+  });
+
+  it("shows a single day by the hour", async () => {
+    const overview = await getOverviewData(siteId, { range: "today" });
+
+    expect(overview.traffic.map((point) => point.time)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`),
+    );
+  });
+});
+
 describe("data functions on the mock source", () => {
   it("load the dashboard of the current site", async () => {
     const site = await getCurrentSite();
@@ -477,6 +508,7 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
     server.use(http.get("*/api/v1/sites/:site_id/stats/*", missingRoute));
 
     expect(await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyDashboard);
+    expect(await getOverviewData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyOverview);
     expect(await getEventsData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEvents);
     expect(await getAcquisitionData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyAcquisition);
     expect(await getEngagementData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).toEqual(emptyEngagement);
@@ -493,5 +525,6 @@ describe("data functions while the backend lacks the stats and usage APIs", () =
     server.use(http.get("*/api/v1/sites/:site_id/stats/*", siteNotFound));
 
     await expect(getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).rejects.toMatchObject({ code: "not_found" });
+    await expect(getOverviewData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01")).rejects.toMatchObject({ code: "not_found" });
   });
 });

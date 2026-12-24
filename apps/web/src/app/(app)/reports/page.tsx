@@ -5,13 +5,12 @@ import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { ReportsView } from "@/components/reports/ReportsView";
-// TODO(P2-19, #104): export the stats of the selected tab.
-import { traffic } from "@/lib/dashboard-data";
+import { getAnnotations } from "@/lib/data/annotations";
 import { getGoalsForRange } from "@/lib/data/goals";
 import { getRevenueForRange } from "@/lib/data/revenue";
 import { getSegments } from "@/lib/data/segments";
 import { getCurrentSite } from "@/lib/data/sites";
-import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange } from "@/lib/data/stats";
+import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange, getOverviewForRange } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
@@ -53,25 +52,30 @@ async function Reports({
   compare: CompareQuery;
 }) {
   const site = await getCurrentSite(selected);
-  const [acquisition, engagement, locations, conversions, revenue, segments] = await Promise.all([
+  const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations] = await Promise.all([
+    getOverviewForRange(site, query, compare),
     getAcquisitionForRange(site, query),
     getEngagementForRange(site, query, compare),
     getLocationsForRange(site, query),
     getGoalsForRange(site, query),
     getRevenueForRange(site, query),
     getSegments(site?.id),
+    getAnnotations(site?.id),
   ]);
-  if (!acquisition || !engagement || !locations || !conversions || !revenue) return <InvalidRange path="/reports" selected={selected} />;
+  if (!overview || !acquisition || !engagement || !locations || !conversions || !revenue) return <InvalidRange path="/reports" selected={selected} />;
 
   return (
     <PageShell>
       <PageHeader
         title={t("reportsPage.title")}
         subtitle={acquisition.range ? rangeCaption(acquisition.range) : t("reportsPage.subtitle")}
-        actions={<ExportMenu rows={traffic.map(({ date, visitors, pageviews }) => ({ date, visitors, pageviews }))} filename="open-metrics-traffic" />}
+        actions={<ExportMenu rows={overview.traffic.map(({ date, visitors, pageviews }) => ({ date, visitors, pageviews }))} filename="open-metrics-traffic" />}
       />
       <FilterBar siteId={site?.id} segments={segments} />
       <ReportsView
+        siteId={site?.id}
+        overview={overview}
+        annotations={annotations}
         acquisition={acquisition}
         engagement={engagement}
         locations={locations}

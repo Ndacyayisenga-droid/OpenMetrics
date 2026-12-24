@@ -1,27 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { Eye, LayoutTemplate, Target, Timer, Users, type LucideIcon } from "lucide-react";
+import { LayoutTemplate, Target } from "lucide-react";
 import { DonutChart } from "@/components/common/DonutChart";
 import { EmptyState } from "@/components/common/EmptyState";
-import { MetricCard } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
-import { SampleDataNotice } from "@/components/common/SampleData";
+import { StatCard } from "@/components/dashboard/StatCard";
+import { TrafficOverviewCard } from "@/components/dashboard/TrafficOverviewCard";
 import { goalTarget, RateCell } from "@/components/goals/GoalsView";
-import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
+import { AcquisitionTab, channelSlices } from "@/components/reports/AcquisitionTab";
 import { EngagementTab } from "@/components/reports/EngagementTab";
 import { LocationsTab } from "@/components/reports/LocationsTab";
 import { RevenuePanel } from "@/components/reports/RevenuePanel";
-import { TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-// TODO(P2-19 #104): Reports tabs from the stats API (Phase 2).
-import { reportStats, trafficSources } from "@/lib/app-data";
-import type { AcquisitionData, EngagementData, GoalsData, LocationData, RevenueData } from "@/lib/data/types";
-import { traffic } from "@/lib/dashboard-data";
-import { formatCompact, formatDuration, formatNumber, t, type MessageKey } from "@/lib/messages";
+import type {
+  AcquisitionData,
+  ChartAnnotation,
+  EngagementData,
+  GoalsData,
+  LocationData,
+  OverviewData,
+  RevenueData,
+} from "@/lib/data/types";
+import { formatNumber, t, type MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const tabs: { value: string; labelKey: MessageKey }[] = [
@@ -32,26 +36,6 @@ const tabs: { value: string; labelKey: MessageKey }[] = [
   { value: "conversions", labelKey: "reportsPage.tabConversions" },
   { value: "custom", labelKey: "reportsPage.tabCustom" },
 ];
-
-const trendSeries: TrendSeries[] = [
-  { key: "visitors", label: t("traffic.visitors"), color: "var(--chart-1)" },
-  { key: "pageviews", label: t("traffic.pageviews"), color: "var(--chart-2)" },
-];
-
-function Change({ value, invert = false }: { value: number; invert?: boolean }) {
-  const good = invert ? value < 0 : value > 0;
-  return (
-    <span className={cn("tabular-nums", good ? "text-success" : "text-destructive")}>
-      {value > 0 ? "↑" : "↓"} {Math.abs(value).toFixed(1)}%
-    </span>
-  );
-}
-
-function Stat({ icon, tone, label, value, change, invert }: {
-  icon: LucideIcon; tone: string; label: string; value: string; change: number; invert?: boolean;
-}) {
-  return <MetricCard icon={icon} iconClassName={tone} label={label} value={value} footer={<Change value={change} invert={invert} />} />;
-}
 
 /** Reports → Conversions: each goal's conversions and conversion rate in the range, with the filters. */
 function ConversionsTab({ data }: { data: GoalsData }) {
@@ -99,16 +83,23 @@ function ConversionsTab({ data }: { data: GoalsData }) {
 const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600 after:bg-violet-600!";
 
 /**
- * The Reports tabs. Acquisition, Engagement, Locations and Conversions show the site's data; the Overview tab still
- * shows sample data and says so.
+ * The Reports tabs, all with the site's data for the range and filters: Overview, Acquisition, Engagement, Locations
+ * and Conversions. Custom reports come later.
  */
 export function ReportsView({
+  siteId,
+  overview,
+  annotations,
   acquisition,
   engagement,
   locations,
   conversions,
   revenue,
 }: {
+  /** The site, to show and change annotations on the Overview's traffic chart; none without a site. */
+  siteId?: string;
+  overview: OverviewData;
+  annotations: readonly ChartAnnotation[];
   acquisition: AcquisitionData;
   engagement: EngagementData;
   locations: LocationData;
@@ -126,25 +117,21 @@ export function ReportsView({
       </TabsList>
 
       <TabsContent value="overview" className="flex flex-col gap-5">
-        <SampleDataNotice />
-        <section className="grid gap-5 sm:grid-cols-3">
-          <Stat icon={Users} tone="bg-violet-100 text-violet-600" label={t("stats.visitors")} value={formatNumber(reportStats.visitors.value)} change={reportStats.visitors.change} />
-          <Stat icon={Eye} tone="bg-blue-100 text-blue-600" label={t("stats.pageviews")} value={formatNumber(reportStats.pageviews.value)} change={reportStats.pageviews.change} />
-          <Stat icon={Timer} tone="bg-fuchsia-100 text-fuchsia-600" label={t("reportsPage.avgDuration")} value={formatDuration(reportStats.avgDurationSeconds.value)} change={reportStats.avgDurationSeconds.change} />
-        </section>
+        {overview.stats.length > 0 && (
+          <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {overview.stats.map((metric) => (
+              <StatCard key={metric.id} metric={metric} />
+            ))}
+          </section>
+        )}
         <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-          <Panel title={t("reportsPage.trend")} action={<TrendLegend series={trendSeries} />} contentClassName="px-3">
-            <TrendChart
-              label={t("reportsPage.trend")}
-              data={traffic}
-              series={trendSeries}
-              yTicks={[0, 10000, 20000, 30000, 40000]}
-              yFormat={(v) => (v === 0 ? "0" : formatCompact(v).toLowerCase())}
-              defaultIndex={22}
-            />
-          </Panel>
-          <Panel title={t("reportsPage.sources")} contentClassName="flex flex-1 items-center">
-            <DonutChart slices={trafficSources} />
+          <TrafficOverviewCard data={overview.traffic} siteId={siteId} annotations={annotations} />
+          <Panel
+            title={t("reportsPage.sources")}
+            info={<MetricInfo ids={["channel"]} label={t("reportsPage.sources")} />}
+            contentClassName="flex flex-1 items-center"
+          >
+            <DonutChart slices={channelSlices(acquisition.breakdowns.channel)} />
           </Panel>
         </section>
       </TabsContent>
