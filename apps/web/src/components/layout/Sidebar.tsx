@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
 import {
+  Activity,
   BookOpen,
   BookText,
   ChartColumnBig,
@@ -34,6 +35,7 @@ interface NavItem {
 
 const primaryNav: NavItem[] = [
   { href: "/", labelKey: "nav.dashboard", icon: House },
+  { href: "/live", labelKey: "nav.live", icon: Activity },
   { href: "/websites", labelKey: "nav.websites", icon: Globe },
   { href: "/events", labelKey: "nav.events", icon: ChartColumnBig },
   { href: "/explorer", labelKey: "nav.explorer", icon: ScanSearch },

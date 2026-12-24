@@ -543,6 +543,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/stats/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the live activity
+         * @description What is happening on the site now: visitors now (distinct visitors with an event in the
+         *     last 5 minutes, as in `stats/realtime`), and for the last 30 minutes the pageviews and
+         *     visitors of each minute, the top 10 pages and the top 10 sources by visitors. Bots and
+         *     repeated events are left out, as in every report. Filters do not apply. The result is
+         *     cached for up to 5 seconds; poll at most every 5 seconds.
+         */
+        get: operations["getStatsLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/stats/conversions": {
         parameters: {
             query?: never;
@@ -1676,6 +1706,52 @@ export interface components {
             window_minutes: 5;
             /** @description End of the window. */
             as_of: components["schemas"]["Timestamp"];
+        };
+        StatsLive: {
+            /** @description Distinct visitors with at least one event in the last `window_minutes`. */
+            visitors_now: number;
+            /**
+             * @description Length of the window of `visitors_now`.
+             * @constant
+             */
+            window_minutes: 5;
+            /**
+             * @description Length of the window of `minutes`, `pages` and `sources`.
+             * @constant
+             */
+            recent_minutes: 30;
+            /** @description End of both windows. */
+            as_of: components["schemas"]["Timestamp"];
+            /**
+             * @description Every minute of the last `recent_minutes`, oldest first; the last one is the minute of
+             *     `as_of`, so it is still running.
+             */
+            minutes: components["schemas"]["LiveMinute"][];
+            /** @description The pages with the most visitors in the last `recent_minutes`, at most 10. */
+            pages: components["schemas"]["LivePage"][];
+            /**
+             * @description The sources with the most visitors in the last `recent_minutes`, at most 10, as the
+             *     `source` dimension of `stats/breakdown`; `null` is direct traffic.
+             */
+            sources: components["schemas"]["LiveSource"][];
+        };
+        LiveMinute: {
+            /** @description Start of the minute. */
+            minute: components["schemas"]["Timestamp"];
+            pageviews: number;
+            /** @description Distinct visitors with an event in the minute. */
+            visitors: number;
+        };
+        LivePage: {
+            /** @description The pathname. */
+            page: string;
+            visitors: number;
+            pageviews: number;
+        };
+        LiveSource: {
+            /** @description The UTM source or referring domain; `null` for direct traffic. */
+            source: string | null;
+            visitors: number;
         };
         UsageCounts: {
             /** @description Events accepted and stored, excluding bots and duplicates. */
@@ -3020,6 +3096,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsRealtime"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getStatsLive: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                environment?: components["parameters"]["Environment"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live activity. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsLive"];
                 };
             };
             400: components["responses"]["BadRequest"];

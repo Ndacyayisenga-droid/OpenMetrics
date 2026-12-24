@@ -53,6 +53,8 @@ export interface DataSource {
   /** One page of the entry pages, exit pages and time on page of the visits in the range. */
   getPages(siteId: string, query: PagesQuery): Promise<Schemas["StatsPages"]>;
   getRealtime(siteId: string): Promise<Schemas["StatsRealtime"]>;
+  /** Visitors now, and the pageviews per minute, top pages and top sources of the last 30 minutes. */
+  getLive(siteId: string): Promise<Schemas["StatsLive"]>;
   /** The site's saved segments, sorted by name. */
   listSegments(siteId: string): Promise<Schemas["Segment"][]>;
   /** Saves a filter combination; the same `idempotencyKey` with the same input saves it once. */

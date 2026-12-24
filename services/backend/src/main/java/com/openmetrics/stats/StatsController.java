@@ -20,6 +20,9 @@ import com.openmetrics.api.model.FunnelStepType;
 import com.openmetrics.api.model.GoalConversions;
 import com.openmetrics.api.model.GoalCountBy;
 import com.openmetrics.api.model.GoalType;
+import com.openmetrics.api.model.LiveMinute;
+import com.openmetrics.api.model.LivePage;
+import com.openmetrics.api.model.LiveSource;
 import com.openmetrics.api.model.PageRow;
 import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
@@ -34,6 +37,7 @@ import com.openmetrics.api.model.StatsBreakdown;
 import com.openmetrics.api.model.StatsConversions;
 import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsFunnel;
+import com.openmetrics.api.model.StatsLive;
 import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
 import com.openmetrics.api.model.StatsRevenue;
@@ -52,7 +56,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -70,7 +76,7 @@ import org.springframework.web.bind.annotation.RestController;
  * the dashboard cards and the traffic chart, {@code stats/breakdown} for the breakdown cards, {@code stats/events}
  * for the Events page, {@code stats/pages} for Reports → Engagement, {@code stats/conversions} for the goals,
  * {@code stats/funnels/{funnel_id}} for a funnel, {@code stats/revenue} for revenue in the reporting currency and
- * {@code stats/realtime} for visitors now.
+ * {@code stats/realtime} for visitors now, {@code stats/live} for the live page.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
  * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
@@ -86,6 +92,12 @@ class StatsController implements StatsApi {
 
     /** The window of visitors now. */
     static final Duration REALTIME_WINDOW = Duration.ofMinutes(5);
+
+    /** The minutes of the live activity's minutes, pages and sources, the running minute included. */
+    static final int RECENT_MINUTES = 30;
+
+    /** The live activity is cached this long, so that it follows new events within seconds. */
+    static final int LIVE_CACHE_SECONDS = 5;
 
     private record AggregateKey(UUID siteId, String environment, StatsRange range, Set<Metric> metrics,
             Filters filters) {
@@ -121,6 +133,10 @@ class StatsController implements StatsApi {
     private record Realtime(long visitors, Instant asOf) {
     }
 
+    private record Live(long visitors, Instant asOf, List<StatsRepository.LiveMinute> minutes,
+            List<StatsRepository.Row> pages, List<StatsRepository.Row> sources) {
+    }
+
     private final UserProfiles userProfiles;
 
     private final SiteAccess siteAccess;
@@ -144,6 +160,9 @@ class StatsController implements StatsApi {
     private final Cache<PagesKey, StatsRepository.Page<StatsRepository.PageRow>> pages = cache();
 
     private final Cache<RealtimeKey, Realtime> realtime = cache();
+
+    private final Cache<RealtimeKey, Live> live = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofSeconds(LIVE_CACHE_SECONDS)).maximumSize(10_000).build();
 
     private final Cache<FunnelKey, List<Long>> funnelVisits = cache();
 
@@ -434,6 +453,53 @@ class StatsController implements StatsApi {
         });
         return ResponseEntity.ok(new StatsRealtime(integer(now.visitors()), StatsRealtime.WindowMinutesEnum.NUMBER_5,
                 now.asOf().atOffset(ZoneOffset.UTC)));
+    }
+
+    @Override
+    public ResponseEntity<StatsLive> getStatsLive(final UUID siteId, final @Nullable String environment) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment(environment);
+        final Live now = live.get(new RealtimeKey(site.siteId(), name), key -> {
+            final Instant asOf = clock.instant();
+            final Instant first = firstRecentMinute(asOf);
+            final Instant from = recentWindowStart(asOf);
+            return new Live(stats.realtime(site, name, asOf.minus(REALTIME_WINDOW), asOf), asOf,
+                    minutes(first, stats.liveMinutes(site, name, from, asOf)), stats.livePages(site, name, from, asOf),
+                    stats.liveSources(site, name, from, asOf));
+        });
+        return ResponseEntity.ok(new StatsLive(integer(now.visitors()), StatsLive.WindowMinutesEnum.NUMBER_5,
+                StatsLive.RecentMinutesEnum.NUMBER_30, now.asOf().atOffset(ZoneOffset.UTC),
+                now.minutes().stream().map(minute -> new LiveMinute(minute.start().atOffset(ZoneOffset.UTC),
+                        integer(minute.pageviews()), integer(minute.visitors()))).toList(),
+                now.pages().stream().map(page -> new LivePage(Objects.requireNonNull(page.value()),
+                        integer(page.visitors()), integer(page.pageviews()))).toList(),
+                now.sources().stream().map(source -> new LiveSource(source.value(), integer(source.visitors())))
+                        .toList()));
+    }
+
+    /** The start of the first of the {@value #RECENT_MINUTES} minutes up to and including the minute of {@code asOf}. */
+    static Instant firstRecentMinute(final Instant asOf) {
+        return asOf.truncatedTo(ChronoUnit.MINUTES).minus(RECENT_MINUTES - 1, ChronoUnit.MINUTES);
+    }
+
+    /**
+     * The start of the window of the recent minutes: the queries count events after it, so it is one millisecond
+     * before the first minute (timestamps have milliseconds), which includes an event at that minute's first instant.
+     */
+    static Instant recentWindowStart(final Instant asOf) {
+        return firstRecentMinute(asOf).minusMillis(1);
+    }
+
+    /** Every minute from {@code first}, those without events with zeros. */
+    static List<StatsRepository.LiveMinute> minutes(final Instant first, final List<StatsRepository.LiveMinute> rows) {
+        final Map<Instant, StatsRepository.LiveMinute> byStart = new HashMap<>();
+        rows.forEach(row -> byStart.put(row.start(), row));
+        final List<StatsRepository.LiveMinute> minutes = new ArrayList<>(RECENT_MINUTES);
+        for (int index = 0; index < RECENT_MINUTES; index++) {
+            final Instant start = first.plus(index, ChronoUnit.MINUTES);
+            minutes.add(byStart.getOrDefault(start, new StatsRepository.LiveMinute(start, 0, 0)));
+        }
+        return List.copyOf(minutes);
     }
 
     private static String environment(final @Nullable String environment) {

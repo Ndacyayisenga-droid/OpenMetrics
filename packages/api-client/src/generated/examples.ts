@@ -543,6 +543,202 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsRealtime", 200>,
     },
   },
+  getStatsLive: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/live",
+    status: 200,
+    examples: {
+      "live": {
+        "visitors_now": 7,
+        "window_minutes": 5,
+        "recent_minutes": 30,
+        "as_of": "2026-12-13T11:02:50Z",
+        "minutes": [
+          {
+            "minute": "2026-12-13T10:33:00Z",
+            "pageviews": 3,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:34:00Z",
+            "pageviews": 5,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:35:00Z",
+            "pageviews": 2,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:36:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:37:00Z",
+            "pageviews": 6,
+            "visitors": 4
+          },
+          {
+            "minute": "2026-12-13T10:38:00Z",
+            "pageviews": 3,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:39:00Z",
+            "pageviews": 1,
+            "visitors": 1
+          },
+          {
+            "minute": "2026-12-13T10:40:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:41:00Z",
+            "pageviews": 5,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:42:00Z",
+            "pageviews": 7,
+            "visitors": 4
+          },
+          {
+            "minute": "2026-12-13T10:43:00Z",
+            "pageviews": 2,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:44:00Z",
+            "pageviews": 3,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:45:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:46:00Z",
+            "pageviews": 6,
+            "visitors": 4
+          },
+          {
+            "minute": "2026-12-13T10:47:00Z",
+            "pageviews": 5,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:48:00Z",
+            "pageviews": 3,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:49:00Z",
+            "pageviews": 2,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:50:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:51:00Z",
+            "pageviews": 5,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:52:00Z",
+            "pageviews": 6,
+            "visitors": 4
+          },
+          {
+            "minute": "2026-12-13T10:53:00Z",
+            "pageviews": 8,
+            "visitors": 5
+          },
+          {
+            "minute": "2026-12-13T10:54:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:55:00Z",
+            "pageviews": 3,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T10:56:00Z",
+            "pageviews": 5,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:57:00Z",
+            "pageviews": 6,
+            "visitors": 4
+          },
+          {
+            "minute": "2026-12-13T10:58:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T10:59:00Z",
+            "pageviews": 3,
+            "visitors": 2
+          },
+          {
+            "minute": "2026-12-13T11:00:00Z",
+            "pageviews": 5,
+            "visitors": 3
+          },
+          {
+            "minute": "2026-12-13T11:01:00Z",
+            "pageviews": 7,
+            "visitors": 5
+          },
+          {
+            "minute": "2026-12-13T11:02:00Z",
+            "pageviews": 4,
+            "visitors": 3
+          }
+        ],
+        "pages": [
+          {
+            "page": "/",
+            "visitors": 18,
+            "pageviews": 26
+          },
+          {
+            "page": "/pricing",
+            "visitors": 9,
+            "pageviews": 12
+          },
+          {
+            "page": "/blog/launch",
+            "visitors": 6,
+            "pageviews": 7
+          }
+        ],
+        "sources": [
+          {
+            "source": null,
+            "visitors": 14
+          },
+          {
+            "source": "google.com",
+            "visitors": 11
+          },
+          {
+            "source": "newsletter",
+            "visitors": 4
+          }
+        ]
+      } satisfies JsonBody<"getStatsLive", 200>,
+    },
+  },
   getStatsConversions: {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/conversions",
@@ -1093,6 +1289,7 @@ export type OperationSuccessBody = {
   getStatsEvents: JsonBody<"getStatsEvents", 200>;
   getStatsPages: JsonBody<"getStatsPages", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
+  getStatsLive: JsonBody<"getStatsLive", 200>;
   getStatsConversions: JsonBody<"getStatsConversions", 200>;
   getStatsRevenue: JsonBody<"getStatsRevenue", 200>;
   getStatsFunnel: JsonBody<"getStatsFunnel", 200>;

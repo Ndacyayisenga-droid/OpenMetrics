@@ -117,6 +117,9 @@ export function createApiSource(client: ApiClient): DataSource {
     getRealtime: (siteId) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/realtime", { params: { path: { site_id: siteId } } })),
 
+    getLive: (siteId) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/stats/live", { params: { path: { site_id: siteId } } })),
+
     listSegments: async (siteId) =>
       (await callBackend(client.GET("/api/v1/sites/{site_id}/segments", { params: { path: { site_id: siteId } } }))).data,
 
