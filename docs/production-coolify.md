@@ -36,7 +36,7 @@ Coolify generates every secret on the first deployment and keeps it. Nobody type
 | `SERVICE_PASSWORD_CLICKHOUSE` | ClickHouse `openmetrics` user |
 | `SERVICE_PASSWORD_ZITADELDB` | Zitadel's own database user |
 | `SERVICE_PASSWORD_ZITADELMASTERKEY` | 32 characters; encrypts Zitadel's secrets |
-| `SERVICE_PASSWORD_ZITADELADMIN` | The first Zitadel admin, login name `admin@openmetrics.auth.open-metrics.com` |
+| `SERVICE_PASSWORDWITHSYMBOLS_ZITADELADMIN` | The first Zitadel admin, login name `admin@openmetrics.auth.open-metrics.com`. With symbols, because Zitadel's default password policy requires one |
 | `SERVICE_PASSWORD_ZITADELCOOKIE` | Session cookie secret of the Zitadel login UI |
 | `SERVICE_USER_MAILPIT`, `SERVICE_PASSWORD_MAILPIT` | Basic auth of https://mail.open-metrics.com |
 

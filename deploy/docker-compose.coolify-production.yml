@@ -95,10 +95,11 @@ services:
       ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
       ZITADEL_DATABASE_POSTGRES_ADMIN_EXISTINGDATABASE: openmetrics
 
-      # The first admin: login name admin@openmetrics.auth.open-metrics.com, password in Coolify.
+      # The first admin: login name admin@openmetrics.auth.open-metrics.com, password in Coolify. With symbols, because
+      # Zitadel's default password policy requires one and rejects the instance setup otherwise.
       ZITADEL_FIRSTINSTANCE_ORG_NAME: OpenMetrics
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
-      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${SERVICE_PASSWORD_ZITADELADMIN}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${SERVICE_PASSWORDWITHSYMBOLS_ZITADELADMIN}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_EMAIL_ADDRESS: ${ZITADEL_ADMIN_EMAIL:-admin@open-metrics.com}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_EMAIL_VERIFIED: "true"
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
