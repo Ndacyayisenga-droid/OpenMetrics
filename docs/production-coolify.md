@@ -66,7 +66,7 @@ Zitadel sends verification codes and password resets through **Brevo** (EU, free
 - **Rotating the key:** generate a new SMTP key in Brevo, replace `SMTP_PASSWORD` in Coolify, redeploy, then delete the old key in Brevo.
 - **Changing host, user or sender:** Zitadel keeps those on an existing provider. Delete the provider *Open Metrics (setup.mjs)* in the Zitadel console (*Default settings* → *Email providers*), change the settings in Coolify and redeploy.
 - **Activation can take a minute:** Zitadel applies the change to the provider in the background, so the first emails after a deployment may still go to Mailpit.
-- **Tracking:** Brevo must not add open or click tracking to these emails. Keep tracking off in Brevo's transactional settings.
+- **Tracking:** Brevo has no switch to turn off open and click tracking for SMTP emails. Keep "Anonymous email tracking" set to Yes in Brevo (Transactional → Settings → Tracking), so opens and clicks aren't linked to the address. The privacy page says so.
 
 Mailpit (https://mail.open-metrics.com) still holds the emails sent before Brevo was active; remove its domain in Coolify once Brevo is confirmed working.
 

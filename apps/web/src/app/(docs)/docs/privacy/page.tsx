@@ -135,8 +135,8 @@ export default function PrivacyPage() {
       </p>
       <p>
         The emails of the sign-in provider, such as verification codes and password resets, are sent through Brevo
-        (Sendinblue SAS, France), which receives your email address for that purpose. Open and click tracking is off for
-        these emails.
+        (Sendinblue SAS, France), which receives your email address for that purpose. Brevo counts opens and clicks of
+        these emails without linking them to your address.
       </p>
     </Prose>
   );

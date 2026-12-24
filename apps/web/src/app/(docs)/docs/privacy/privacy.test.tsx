@@ -33,7 +33,7 @@ describe("Privacy page", () => {
     const text = textOf(render(<PrivacyPage />).container);
 
     expect(text).toContain("are sent through Brevo (Sendinblue SAS, France), which receives your email address");
-    expect(text).toContain("Open and click tracking is off for these emails.");
+    expect(text).toContain("Brevo counts opens and clicks of these emails without linking them to your address.");
   });
 
   it("makes no compliance or anonymity claim outside the section that disclaims them", () => {
