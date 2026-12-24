@@ -1,0 +1,183 @@
+#!/usr/bin/env sh
+# Tests the backups of the production Compose file on this machine (issue #77), with MinIO standing in for the
+# object storage:
+# 1. applies the migrations and loads two sites with 1,000,000 events;
+# 2. backs up (a full ClickHouse backup), adds 100,000 events and backs up again (an incremental one);
+# 3. deletes site B the way the deletion executor does, and backs up a third time, which writes the journal with it;
+# 4. checks that everything uploaded is age-encrypted and that backups older than the retention are deleted;
+# 5. removes the databases with their volumes, as on a new server, and restores the full backup, then the
+#    incremental one, timing each: the second restore brings site B back, and the journal must delete it again.
+# Prints the restore times for docs/backups.md. Needs Docker; builds deploy/backup.
+#
+# Usage: deploy/test-backup.sh
+set -eu
+
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/.." && pwd)"
+work="$(mktemp -d)"
+project=openmetrics-backup-test
+minio_image="minio/minio:RELEASE.2025-09-07T16-13-09Z"
+
+log() { echo "[test $(date -u +%H:%M:%S)] $*"; }
+fail() { echo "[test $(date -u +%H:%M:%S)] ✖ $*" >&2; exit 1; }
+expect() { [ "$2" = "$3" ] || fail "$1: expected $3, got $2"; log "✔ $1: $2"; }
+
+# pg_dump must match the server: deploy/backup builds on the same PostgreSQL image.
+[ "$(sed -n 's/^FROM \(postgres:.*\)$/\1/p' "$here/backup/Dockerfile")" = "$(sed -n 's/^ *image: \(postgres:.*\)$/\1/p' "$here/docker-compose.prod.yml")" ] \
+  || fail "deploy/backup/Dockerfile and docker-compose.prod.yml use different PostgreSQL images"
+docker compose ls --all --format json | grep -q "\"$project\"" && fail "a Compose project $project exists"
+
+mkdir "$work/caddy"
+cp "$here/docker-compose.prod.yml" "$work/"
+cp -R "$here/backup" "$here/clickhouse" "$work/"
+cat > "$work/minio.yml" <<EOF
+services:
+  minio:
+    image: $minio_image
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: backup-test
+      MINIO_ROOT_PASSWORD: backup-test-secret
+    networks: [backup]
+EOF
+cat > "$work/prod.env" <<EOF
+DOMAIN=localhost
+ACME_EMAIL=ops@example.org
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
+CLICKHOUSE_PASSWORD=$(openssl rand -hex 16)
+BACKUP_S3_ENDPOINT=http://minio:9000
+BACKUP_S3_BUCKET=openmetrics-backups
+BACKUP_S3_ACCESS_KEY_ID=backup-test
+BACKUP_S3_SECRET_ACCESS_KEY=backup-test-secret
+EOF
+
+compose() { docker compose -p "$project" -f "$work/docker-compose.prod.yml" -f "$work/minio.yml" --env-file "$work/prod.env" "$@"; }
+cleanup() {
+  status=$?
+  [ "$status" -eq 0 ] || compose logs --no-color --tail 50 clickhouse postgres >&2 || true
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT INT TERM
+
+psql() { compose exec -T postgres psql -U openmetrics -d openmetrics -v ON_ERROR_STOP=1 -qtAX "$@"; }
+# shellcheck disable=SC2016 # expanded by the container's shell
+ch() { compose exec -T clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d openmetrics --multiquery' ; }
+chq() { echo "$1" | ch; }
+backup() { compose run --rm -T "$@" backup backup.sh | tee "$work/backup.log" >&2; sed -n 's/.*Run \([0-9TZ-]*\)$/\1/p' "$work/backup.log"; }
+s3() { compose run --rm -T --no-deps backup aws --endpoint-url http://minio:9000 s3 "$@"; }
+# Waits until ClickHouse's entrypoint has created the database, after which the server keeps running.
+clickhouse_ready() {
+  for _ in $(seq 1 60); do [ "$(chq 'EXISTS DATABASE openmetrics' 2>/dev/null)" = 1 ] && return 0; sleep 1; done
+  fail "ClickHouse did not create its database"
+}
+
+log "Building the backup image and starting PostgreSQL, ClickHouse and MinIO"
+compose build -q backup
+compose up -d --wait postgres clickhouse
+compose up -d minio
+clickhouse_ready
+
+key="$(compose run --rm -T --no-deps --entrypoint age-keygen backup 2>/dev/null)"
+printf '%s\n' "$key" > "$work/age.key"
+recipient="$(printf '%s\n' "$key" | sed -n 's/^# public key: //p')"
+echo "BACKUP_AGE_RECIPIENT=$recipient" >> "$work/prod.env"
+for _ in $(seq 1 30); do s3 mb s3://openmetrics-backups >/dev/null 2>&1 && break; sleep 1; done
+s3 ls s3://openmetrics-backups >/dev/null || fail "MinIO did not start"
+
+log "Applying the migrations and loading the data"
+# shellcheck disable=SC2012 # migration names have no spaces; sort -V orders V2 before V10
+for file in $(ls "$root"/db/postgres/V*.sql | sort -V); do psql < "$file" >/dev/null; done
+# shellcheck disable=SC2012
+for file in $(ls "$root"/db/clickhouse/V*.sql | sort -V); do ch < "$file"; done
+org=0193b9f0-0000-7000-8000-000000000001
+site_a=0193b9f0-0000-7000-8000-00000000000a
+site_b=0193b9f0-0000-7000-8000-00000000000b
+user=0193b9f0-0000-7000-8000-0000000000aa
+psql <<EOF
+INSERT INTO users (id, idp_issuer, idp_subject, email) VALUES ('$user', 'https://idp.example', 'u1', 'owner@example.org');
+INSERT INTO organizations (id, name) VALUES ('$org', 'Shop');
+INSERT INTO memberships (organization_id, user_id, role) VALUES ('$org', '$user', 'owner');
+INSERT INTO sites (id, organization_id, name, timezone) VALUES ('$site_a', '$org', 'A', 'UTC'), ('$site_b', '$org', 'B', 'UTC');
+INSERT INTO site_hostnames (site_id, organization_id, hostname) VALUES ('$site_a', '$org', 'a.example'), ('$site_b', '$org', 'b.example');
+EOF
+events() {
+  chq "INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name)
+       SELECT '$1', 'production', today(), now64(3), now64(3), generateUUIDv4(), 'pageview' FROM numbers($2)"
+}
+count() { chq "SELECT count() FROM events WHERE site_id = '$1'"; }
+events "$site_a" 600000
+events "$site_b" 400000
+
+log "Backup 1 (full)"
+first="$(backup -e BACKUP_FORCE=full)"
+events "$site_a" 100000
+log "Backup 2 (incremental)"
+second="$(backup -e BACKUP_FULL_WEEKDAY=0)"
+grep -q "clickhouse/full-$first/incr-$second.tar.age" "$work/backup.log" || fail "backup 2 is not an incremental on backup 1"
+
+log "Deleting site B as the deletion executor does"
+psql <<EOF
+UPDATE sites SET status = 'deleting' WHERE id = '$site_b';
+DELETE FROM site_hostnames WHERE site_id = '$site_b';
+INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, status, completed_at)
+VALUES ('site', '$user', '$org', '$site_b', 'completed', now());
+EOF
+chq "DELETE FROM events WHERE site_id = '$site_b'"
+
+old="$(date -u -d "@$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ 2>/dev/null || date -u -r "$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ)"
+echo stale > "$work/stale"
+compose run --rm -T --no-deps -v "$work/stale:/stale:ro" --entrypoint sh backup -c "
+  for key in postgres/$old.dump.age journal/$old.csv.age clickhouse/full-$old/full-$old.tar.age; do
+    aws --endpoint-url http://minio:9000 s3 cp --only-show-errors /stale s3://openmetrics-backups/\$key
+  done"
+log "Backup 3 (incremental, with site B's deletion in the journal)"
+backup -e BACKUP_FULL_WEEKDAY=0 >/dev/null
+
+log "Checking the uploads"
+listing="$(s3 ls --recursive s3://openmetrics-backups/)"
+echo "$listing"
+expect "PostgreSQL dumps" "$(echo "$listing" | grep -c ' postgres/')" 3
+expect "journals" "$(echo "$listing" | grep -c ' journal/')" 3
+expect "ClickHouse backups" "$(echo "$listing" | grep -c " clickhouse/full-$first/")" 3
+expect "backups older than the retention" "$(echo "$listing" | grep -c "$old" || true)" 0
+for key in $(echo "$listing" | awk '{ print $NF }'); do
+  header="$(s3 cp --only-show-errors "s3://openmetrics-backups/$key" - | head -c 21)"
+  [ "$header" = "age-encryption.org/v1" ] || fail "$key is not age-encrypted"
+done
+log "✔ every upload is age-encrypted"
+
+restore() {
+  compose run --rm -T -v "$work/age.key:/run/age.key:ro" -e BACKUP_AGE_IDENTITY=/run/age.key backup restore.sh "$1" \
+    | tee "$work/restore.log" >&2
+  sed -n 's/.*Restore finished in \([0-9]*\) s$/\1/p' "$work/restore.log"
+}
+lose_everything() {
+  log "Removing the databases and their volumes"
+  compose rm -sfv postgres clickhouse >/dev/null
+  docker volume rm "${project}_postgres-data" "${project}_clickhouse-data" "${project}_clickhouse-backups" >/dev/null
+  compose up -d --wait postgres clickhouse
+  clickhouse_ready
+}
+
+lose_everything
+log "Restoring backup 1 (full)"
+full_seconds="$(restore "$first")"
+expect "events of site A after restoring backup 1" "$(count "$site_a")" 600000
+expect "events of site B after restoring backup 1" "$(count "$site_b")" 400000
+expect "sites after restoring backup 1" "$(psql -c 'SELECT count(*) FROM sites')" 2
+
+lose_everything
+log "Restoring backup 2 (incremental) and re-applying the journal"
+incremental_seconds="$(restore "$second")"
+expect "events of site A after restoring backup 2" "$(count "$site_a")" 700000
+expect "events of site B after restoring backup 2" "$(count "$site_b")" 400000
+expect "site B's status" "$(psql -c "SELECT status FROM sites WHERE id = '$site_b'")" deleting
+expect "site B's hostnames" "$(psql -c "SELECT count(*) FROM site_hostnames WHERE site_id = '$site_b'")" 0
+expect "site A's hostnames" "$(psql -c "SELECT count(*) FROM site_hostnames WHERE site_id = '$site_a'")" 1
+expect "site B's deletion request" "$(psql -c "SELECT status FROM deletion_requests WHERE site_id = '$site_b'")" requested
+expect "its tasks" "$(psql -c "SELECT string_agg(store, ',' ORDER BY store) FROM deletion_tasks")" "clickhouse,postgresql,query_cache"
+expect "audit records" "$(psql -c "SELECT count(*) FROM audit_log WHERE action = 'deletion_request.reapplied'")" 1
+
+log "✔ Backups and restores work. Restore of 1,000,000 events: ${full_seconds} s (full), ${incremental_seconds} s (full + incremental, with the journal)"

@@ -90,6 +90,9 @@ services:
       nofile: { soft: 262144, hard: 262144 }
     volumes:
       - clickhouse-data:/var/lib/clickhouse
+      # BACKUP and RESTORE write to and read from the disk `backups` (docs/backups.md).
+      - clickhouse-backups:/backups
+      - ./clickhouse/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
     networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "clickhouse-client --user \"$$CLICKHOUSE_USER\" --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1'"]
@@ -100,6 +103,44 @@ services:
     deploy:
       resources:
         limits: { cpus: "2.0", memory: 3G }
+    logging: *logging
+
+  # Nightly encrypted backups of both databases to object storage in another location, and the restore script
+  # (docs/backups.md). Built on the server from ./backup; deploy.sh rebuilds it when its files change.
+  backup:
+    build: ./backup
+    image: openmetrics-backup:local
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: openmetrics
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: openmetrics
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: openmetrics
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DB: openmetrics
+      # Not required here, so that the rest starts without them; the backup run fails, in this container's log,
+      # while they are missing.
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-us-east-1}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-30 2 * * *}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - clickhouse-backups:/backups
+    networks: [data, backup]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }
     logging: *logging
 
 networks:
@@ -115,9 +156,14 @@ networks:
   data:
     name: openmetrics-data
     internal: true
+  # The backup job's way to object storage.
+  backup:
+    name: openmetrics-backup
 
 volumes:
   caddy-data:
   caddy-config:
   postgres-data:
   clickhouse-data:
+  # ClickHouse's backups before upload; the current week's full backup stays here for the incrementals.
+  clickhouse-backups:

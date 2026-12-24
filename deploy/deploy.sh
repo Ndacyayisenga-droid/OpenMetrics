@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 # Deploys one version to production without downtime (ADR 011, docs/production.md "Deploying"):
 # 1. starts Caddy and the databases (docker-compose.prod.yml) if they are not running; it never recreates them,
-#    because that would interrupt traffic (changing them is a separate step, see docs/production.md);
+#    because that would interrupt traffic (changing them is a separate step, see docs/production.md). The backup job
+#    is rebuilt and, if it changed, recreated;
 # 2. starts the web app and the backend of the new version in the other color (docker-compose.prod-app.yml), next to
 #    the running one, and waits until both are healthy. If they do not get healthy, it removes them and stops: the
 #    running color keeps serving;
@@ -60,6 +61,8 @@ esac
 
 log "Starting Caddy and the databases if they are not running"
 infra up -d --wait --no-recreate
+# The backup job holds no traffic: rebuilt from ./backup, and recreated only when its image changed.
+infra up -d --build --no-deps backup
 
 log "Starting $next with $tag${active:+ next to $active}"
 if ! app "$next" up -d --wait --wait-timeout "$wait_seconds"; then

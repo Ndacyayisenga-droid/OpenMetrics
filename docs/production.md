@@ -21,6 +21,7 @@ Two Compose files, with their settings in an environment file on the server ([`d
 - **Identity:** the managed identity provider. No identity provider runs on the VM.
 - **Health:** every service has a health check. The backend reports healthy once it is ready (databases reachable, migrations applied); Caddy sends traffic to a color only after its web app and backend are healthy.
 - **Logs:** each container's log is capped at five files of 10 MB.
+- **Backups:** the `backup` service backs up both databases every night, encrypted, to object storage in another location, and restores them ([backups.md](backups.md)). It is the only service besides Caddy, the web app and the backend with internet access, on its own network.
 
 ## Privacy at the proxy
 
@@ -90,6 +91,7 @@ No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the ser
 | `DOMAIN`, `ACME_EMAIL` | The public host name and the contact address for Let's Encrypt |
 | `POSTGRES_PASSWORD`, `CLICKHOUSE_PASSWORD` | `openssl rand -base64 32` each, before the first start: the databases create their user with them |
 | `AUTH_ZITADEL_*`, `AUTH_SECRET` | `deploy/zitadel/setup.mjs` (above) |
+| `BACKUP_S3_*`, `BACKUP_AGE_RECIPIENT` | The backup bucket's access key and the age public key ([backups.md](backups.md), "Setting it up"); the age private key is kept off the server |
 
 The server pulls the images from GHCR. While the packages are private, log in once with a token that has only `read:packages`: `docker login ghcr.io -u <user>` on the server, with the token as the password.
 

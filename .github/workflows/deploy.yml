@@ -72,6 +72,7 @@ jobs:
         run: |
           scp deploy/docker-compose.prod.yml deploy/docker-compose.prod-app.yml deploy/deploy.sh "$TARGET:/opt/openmetrics/"
           scp deploy/caddy/Caddyfile "$TARGET:/opt/openmetrics/caddy/"
+          scp -r deploy/backup deploy/clickhouse "$TARGET:/opt/openmetrics/"
 
       - name: Deploy
         run: ssh "$TARGET" /opt/openmetrics/deploy.sh "$SHA"

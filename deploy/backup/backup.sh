@@ -1,0 +1,106 @@
+#!/bin/sh
+# One backup run (docs/backups.md; docs/ARCHITECTURE.md section 9.4). Everything it uploads is encrypted with age to
+# BACKUP_AGE_RECIPIENT, whose private key is not on the server:
+#   postgres/<stamp>.dump.age              pg_dump of the whole database (custom format)
+#   journal/<stamp>.csv.age                the deletion journal: every deletion request that was not cancelled
+#   clickhouse/<full>/<name>.tar.age       ClickHouse BACKUP of the database: a full one (<full> = full-<stamp>) on
+#                                          BACKUP_FULL_WEEKDAY (1 = Monday ... 7 = Sunday, default 7) or when there is
+#                                          none yet, otherwise an incremental one (incr-<stamp>) against that week's full
+# <stamp> is the UTC start time, YYYY-MM-DDTHHMMSSZ, so names sort by time. Then it deletes what is older than
+# BACKUP_RETENTION_DAYS (default 30): dumps and journals by their stamp, and a week's ClickHouse backups once its
+# newest member can be older (the full's date before today - retention - 7 days).
+#
+# ClickHouse writes its backups to the disk `backups` (deploy/clickhouse/backups.xml), the volume this container has
+# at /backups. The current week's full stays there, because the incrementals refer to it; an incremental is removed
+# once uploaded.
+#
+# Settings: PGHOST, PGUSER, PGPASSWORD, PGDATABASE; CLICKHOUSE_URL, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD,
+# CLICKHOUSE_DB; BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION;
+# BACKUP_AGE_RECIPIENT. BACKUP_FORCE=full forces a full ClickHouse backup.
+set -eu
+# BusyBox ash, the image's shell, has pipefail.
+# shellcheck disable=SC3040
+set -o pipefail
+
+stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+started="$(date +%s)"
+bucket="s3://${BACKUP_S3_BUCKET:?}"
+retention="${BACKUP_RETENTION_DAYS:-30}"
+backups=/backups
+
+log() { echo "[backup $(date -u +%H:%M:%S)] $*"; }
+fail() { echo "[backup $(date -u +%H:%M:%S)] FAILED: $*" >&2; exit 1; }
+s3() { aws --endpoint-url "${BACKUP_S3_ENDPOINT:?}" s3 "$@"; }
+encrypt() { age -r "${BACKUP_AGE_RECIPIENT:?}"; }
+clickhouse() {
+  curl -fsS --max-time 60 -u "${CLICKHOUSE_USER:?}:${CLICKHOUSE_PASSWORD:?}" --data-binary "$1" "${CLICKHOUSE_URL:?}/"
+}
+
+log "Run $stamp"
+
+# --- PostgreSQL ---
+pg_dump --format=custom --no-owner | encrypt | s3 cp --only-show-errors - "$bucket/postgres/$stamp.dump.age" \
+  || fail "PostgreSQL dump"
+log "PostgreSQL: postgres/$stamp.dump.age"
+
+journal="SELECT id, scope, requested_by, organization_id, site_id, status, requested_at, completed_at
+  FROM deletion_requests WHERE status <> 'cancelled' ORDER BY requested_at"
+psql -v ON_ERROR_STOP=1 -q -c "COPY ($journal) TO STDOUT WITH (FORMAT csv, HEADER)" \
+  | encrypt | s3 cp --only-show-errors - "$bucket/journal/$stamp.csv.age" || fail "deletion journal"
+log "Deletion journal: journal/$stamp.csv.age"
+
+# --- ClickHouse ---
+current="$(cat "$backups/current-full" 2>/dev/null || true)"
+if [ "${BACKUP_FORCE:-}" = full ] || [ -z "$current" ] || [ ! -d "$backups/$current" ] \
+    || [ "$(date -u +%u)" = "${BACKUP_FULL_WEEKDAY:-7}" ]; then
+  name="full-$stamp"
+  settings=""
+  week="$name"
+else
+  name="incr-$stamp"
+  settings=" SETTINGS base_backup = Disk('backups', '$current')"
+  week="$current"
+fi
+
+id="$(clickhouse "BACKUP DATABASE ${CLICKHOUSE_DB:?} TO Disk('backups', '$name')$settings ASYNC" | cut -f1)"
+while :; do
+  status="$(clickhouse "SELECT status, error FROM system.backups WHERE id = '$id' FORMAT TSV")"
+  case "$status" in
+    BACKUP_CREATED*) break ;;
+    CREATING_BACKUP*|"") sleep 2 ;;
+    *) fail "ClickHouse backup $name: $status" ;;
+  esac
+done
+tar -C "$backups" -cf - "$name" | encrypt | s3 cp --only-show-errors - "$bucket/clickhouse/$week/$name.tar.age" \
+  || fail "ClickHouse upload"
+log "ClickHouse: clickhouse/$week/$name.tar.age"
+
+if [ "$name" = "$week" ]; then
+  echo "$name" > "$backups/current-full"
+  # The previous week's full and anything left from failed runs.
+  for old in "$backups"/full-* "$backups"/incr-*; do
+    if [ -e "$old" ] && [ "$(basename "$old")" != "$name" ]; then rm -rf "$old"; fi
+  done
+else
+  rm -rf "${backups:?}/$name"
+fi
+
+# --- Retention ---
+day=86400
+cutoff="$(date -u -d "@$((started - retention * day))" +%Y-%m-%d)"
+week_cutoff="$(date -u -d "@$((started - (retention + 7) * day))" +%Y-%m-%d)"
+expired() { awk -v cutoff="$1" -v trim="$2" '{ name = $NF; sub(trim, "", name); if (substr(name, 1, 10) < cutoff) print $NF }'; }
+
+for prefix in postgres journal; do
+  s3 ls "$bucket/$prefix/" | expired "$cutoff" "^" | while read -r key; do
+    s3 rm --only-show-errors "$bucket/$prefix/$key"
+    log "Deleted $prefix/$key (older than $retention days)"
+  done
+done
+s3 ls "$bucket/clickhouse/" | awk '$1 == "PRE" { print $2 }' | expired "$week_cutoff" "^full-" | while read -r week_dir; do
+  s3 rm --only-show-errors --recursive "$bucket/clickhouse/$week_dir"
+  log "Deleted clickhouse/$week_dir (newest backup older than $retention days)"
+done
+
+date -u +%Y-%m-%dT%H:%M:%SZ > "$backups/last-success"
+log "Done in $(($(date +%s) - started)) s"

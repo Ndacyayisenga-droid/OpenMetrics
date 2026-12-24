@@ -29,6 +29,7 @@ jobs:
       backend-image: ${{ steps.filter.outputs.backend-image }}
       stack: ${{ steps.filter.outputs.stack }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      backup: ${{ steps.filter.outputs.backup }}
       journeys: ${{ steps.filter.outputs.journeys }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,9 +84,19 @@ jobs:
               - 'deploy/docker-compose.prod.yml'
               - 'deploy/docker-compose.prod-app.yml'
               - 'deploy/caddy/**'
+              - 'deploy/backup/**'
+              - 'deploy/clickhouse/**'
               - 'deploy/deploy.sh'
               - 'deploy/send-events.mjs'
               - 'deploy/test-deploy.sh'
+              - '.github/workflows/ci.yml'
+            # The backups dump and restore the databases with the current migrations.
+            backup:
+              - 'deploy/docker-compose.prod.yml'
+              - 'deploy/backup/**'
+              - 'deploy/clickhouse/**'
+              - 'deploy/test-backup.sh'
+              - 'db/**'
               - '.github/workflows/ci.yml'
             # The user journeys run the web app, the backend and the local stack together.
             journeys:
@@ -511,3 +522,18 @@ jobs:
 
       - name: Deploy under load
         run: deploy/test-deploy.sh openmetrics-web openmetrics-backend
+
+  # Backups and restores (issue #77; docs/backups.md): builds deploy/backup and runs deploy/test-backup.sh, which backs
+  # up the production Compose file's databases to MinIO, removes them, restores a full and an incremental backup with
+  # the deletion journal, and prints the restore times.
+  backup:
+    name: Backups (backup, restore, journal)
+    needs: changes
+    if: needs.changes.outputs.backup == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Back up, lose and restore
+        run: deploy/test-backup.sh

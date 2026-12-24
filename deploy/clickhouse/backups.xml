@@ -1,0 +1,16 @@
+<!-- The disk ClickHouse's BACKUP and RESTORE write to and read from (docs/backups.md). The backup container shares
+     the volume mounted at /backups, encrypts what ClickHouse writes there and uploads it; ClickHouse itself has no
+     internet access. -->
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <backups>
+                <type>local</type>
+                <path>/backups/</path>
+            </backups>
+        </disks>
+    </storage_configuration>
+    <backups>
+        <allowed_disk>backups</allowed_disk>
+    </backups>
+</clickhouse>
