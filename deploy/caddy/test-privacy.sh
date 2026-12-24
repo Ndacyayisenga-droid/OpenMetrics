@@ -11,6 +11,10 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 image="$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' "$here/../docker-compose.prod.yml")"
 network="openmetrics-caddy-test-$$"
+# The Caddyfile with a route to the blue color, as deploy.sh writes it.
+config="$(mktemp -d)"
+cp "$here/Caddyfile" "$config/"
+echo 'import routes blue' > "$config/active.caddy"
 port="${TEST_PORT:-18443}"
 http_port="${TEST_HTTP_PORT:-18080}"
 forged="203.0.113.77"
@@ -18,6 +22,7 @@ forged="203.0.113.77"
 cleanup() {
   docker rm -f "$network-caddy" "$network-web" "$network-backend" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
+  rm -rf "$config"
 }
 trap cleanup EXIT
 fail() { echo "✖ $1" >&2; docker logs "$network-caddy" >&2 2>&1 || true; exit 1; }
@@ -25,12 +30,12 @@ fail() { echo "✖ $1" >&2; docker logs "$network-caddy" >&2 2>&1 || true; exit 
 docker network create "$network" >/dev/null
 for upstream in web:3000 backend:8080; do
   name="${upstream%%:*}"
-  docker run -d --name "$network-$name" --network "$network" --network-alias "$name" "$image" \
+  docker run -d --name "$network-$name" --network "$network" --network-alias "$name-blue" "$image" \
     caddy respond --listen ":${upstream#*:}" "$name xff={http.request.header.X-Forwarded-For}" >/dev/null
 done
 # DOMAIN=localhost: Caddy issues the certificate from its own local authority instead of Let's Encrypt.
 docker run -d --name "$network-caddy" --network "$network" -p "127.0.0.1:$port:443" -p "127.0.0.1:$http_port:80" \
-  -e DOMAIN=localhost -e ACME_EMAIL=ops@example.org -v "$here/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null
+  -e DOMAIN=localhost -e ACME_EMAIL=ops@example.org -v "$config:/etc/caddy:ro" "$image" >/dev/null
 
 for _ in $(seq 1 30); do
   curl -sk -o /dev/null "https://localhost:$port/" 2>/dev/null && break

@@ -5,12 +5,14 @@
 # - Routing: the tracking endpoint (/t/*) goes to the backend, everything else to the web app. The backend's
 #   other paths (the API, /actuator) are not reachable from outside; the web app calls the API on the Docker
 #   network.
+# - Colors: the web app and the backend run as blue or green (docker-compose.prod-app.yml). active.caddy, written by
+#   deploy.sh and not in Git, names the color that gets the traffic (`import routes green`); deploy.sh switches it
+#   with `caddy reload`, which keeps open connections and lets requests in progress finish.
 # - No client IP addresses in any log (docs/ARCHITECTURE.md section 15.2): the access log drops the client
 #   address, the port and every request header, and the same filter applies to Caddy's own logs, whose errors
 #   also carry the request. The backend learns the client address from X-Forwarded-For, which Caddy sets from
 #   the connection (Caddy trusts no proxy in front of it, so a value the client sends is replaced) and the
 #   backend trusts from this proxy's address only.
-
 {
 	email {$ACME_EMAIL}
 	# Caddy's own logs without addresses or headers: the reverse proxy's errors carry the request, and the admin
@@ -27,6 +29,17 @@
 			headers delete
 			wrap json
 		}
+	}
+}
+
+# The routes to one color: `import routes <color>`.
+(routes) {
+	handle /t/* {
+		reverse_proxy backend-{args[0]}:8080
+	}
+
+	handle {
+		reverse_proxy web-{args[0]}:3000
 	}
 }
 
@@ -52,11 +65,5 @@
 
 	encode zstd gzip
 
-	handle /t/* {
-		reverse_proxy backend:8080
-	}
-
-	handle {
-		reverse_proxy web:3000
-	}
+	import active.caddy
 }

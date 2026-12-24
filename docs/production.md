@@ -1,23 +1,25 @@
 # Production
 
-The product runs on one EU virtual machine with Docker Compose ([ADR 011](adr/011-docker-compose-zero-downtime.md); [ARCHITECTURE.md](ARCHITECTURE.md) sections 5.2 and 15.2). This page sets up that machine and starts the stack. Deploying a new version without downtime is [#75](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/75), and backups are [#77](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/77).
+The product runs on one EU virtual machine with Docker Compose ([ADR 011](adr/011-docker-compose-zero-downtime.md); [ARCHITECTURE.md](ARCHITECTURE.md) sections 5.2 and 15.2). This page sets up that machine, starts the stack and deploys new versions without downtime. Backups are [#77](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/77).
 
 ## What runs
 
-[`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml), with its settings in an environment file on the server ([`deploy/prod.env.example`](../deploy/prod.env.example) lists them):
+Two Compose files, with their settings in an environment file on the server ([`deploy/prod.env.example`](../deploy/prod.env.example) lists them):
+- [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) holds what stays while versions change: Caddy and the databases;
+- [`deploy/docker-compose.prod-app.yml`](../deploy/docker-compose.prod-app.yml) holds the web app and the backend of one version, in one of two colors, blue or green (see [Deploying](#deploying)).
 
 | Service | Image | Reachable from | Memory limit |
 | --- | --- | --- | --- |
 | `caddy` | `caddy:2.11.9-alpine` with [`deploy/caddy/Caddyfile`](../deploy/caddy/Caddyfile) | The internet: ports 80 and 443 (TCP, and UDP for HTTP/3) | 256 MB |
-| `web` | `ghcr.io/ndacyayisenga-droid/openmetrics-web:<IMAGE_TAG>` | Caddy | 768 MB |
-| `backend` | `ghcr.io/ndacyayisenga-droid/openmetrics-backend:<IMAGE_TAG>` | Caddy (`/t/*` only) and `web` | 1.5 GB |
-| `postgres` | `postgres:18.7-alpine` | `backend` only | 1 GB |
-| `clickhouse` | `clickhouse/clickhouse-server:26.11.19.9` | `backend` only | 3 GB |
+| `web-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-web:<commit SHA>` | Caddy | 768 MB |
+| `backend-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-backend:<commit SHA>` | Caddy (`/t/*` only) and the web app of its color | 1.5 GB |
+| `postgres` | `postgres:18.7-alpine` | The backends only | 1 GB |
+| `clickhouse` | `clickhouse/clickhouse-server:26.11.19.9` | The backends only | 3 GB |
 
 - **Routing:** Caddy sends the tracking endpoint (`/t/*`) to the backend and everything else to the web app. The tracker script (`/om.js`) and the tracking endpoint share the public origin. The backend's API and `/actuator` are reachable only on the Docker network.
-- **Isolation:** the databases are on an internal Docker network, which only the backend shares; it has no internet access and no published port.
+- **Isolation:** the databases are on an internal Docker network, which only the backends share; it has no internet access and no published port.
 - **Identity:** the managed identity provider. No identity provider runs on the VM.
-- **Health:** every service has a health check. The backend reports healthy once it is ready (databases reachable, migrations applied), and Caddy starts only after the web app and the backend are healthy.
+- **Health:** every service has a health check. The backend reports healthy once it is ready (databases reachable, migrations applied); Caddy sends traffic to a color only after its web app and backend are healthy.
 - **Logs:** each container's log is capped at five files of 10 MB.
 
 ## Privacy at the proxy
@@ -37,7 +39,7 @@ The machine itself (provider account, server, firewall, SSH keys, DNS) is set up
 | What | Value |
 | --- | --- |
 | Location | EU, for example Hetzner in Germany |
-| Size | 4 vCPUs and 8 GB of memory (the memory limits above leave about 1 GB to the system); disk for 24 months of events |
+| Size | 4 vCPUs and 8 GB of memory (the memory limits above leave about 1 GB to the system); disk for 24 months of events. During a deploy both colors run for about a minute: their limits then add up to more than the memory, but the new color is still starting and uses far less |
 | System | A current Ubuntu LTS with Docker Engine and the Compose plugin, from Docker's own packages |
 | Firewall | Inbound 22/tcp (SSH, keys only), 80/tcp, 443/tcp and 443/udp; nothing else |
 | DNS | An `A` record from `DOMAIN` to the VM. Add an `AAAA` record only when Docker on the VM has IPv6 enabled: otherwise Docker forwards IPv6 connections through a proxy, every IPv6 visitor arrives with the same address, and they share one rate limit |
@@ -60,37 +62,73 @@ Run it again after changing `DOMAIN`. It keeps the client secret unless `ROTATE_
 
 ## Secrets
 
-No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the server, owned by root with mode 600, and are also kept in the team's password manager. `docker compose` refuses to start when a required setting is missing.
+No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the server, owned by the deploy user (below) with mode 600, and are also kept in the team's password manager. `docker compose` refuses to start when a required setting is missing.
 
 | Setting | Where it comes from |
 | --- | --- |
-| `IMAGE_TAG` | The full SHA of the commit to run; its images are in GHCR once CI has passed on `main` (deploy/README.md, "Images") |
 | `DOMAIN`, `ACME_EMAIL` | The public host name and the contact address for Let's Encrypt |
 | `POSTGRES_PASSWORD`, `CLICKHOUSE_PASSWORD` | `openssl rand -base64 32` each, before the first start: the databases create their user with them |
 | `AUTH_ZITADEL_*`, `AUTH_SECRET` | `deploy/zitadel/setup.mjs` (above) |
 
 The server pulls the images from GHCR. While the packages are private, log in once with a token that has only `read:packages`: `docker login ghcr.io -u <user>` on the server, with the token as the password.
 
+## The deploy user
+
+Deploys run as a user without root rights, for example `deploy`, which is in the `docker` group and owns `/opt/openmetrics` and `/etc/openmetrics/prod.env`. It logs in with an SSH key only. The GHCR login above is made as this user.
+
 ## First start
 
-On the server, with the repository's `deploy` directory copied to `/opt/openmetrics` and the environment file in place:
+On the server, as the deploy user, with the repository's `deploy` directory copied to `/opt/openmetrics` (at least `docker-compose.prod.yml`, `docker-compose.prod-app.yml`, `deploy.sh` and `caddy/Caddyfile`) and the environment file in place, deploy a commit:
 
 ```bash
-cd /opt/openmetrics
-docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env up -d --wait
+/opt/openmetrics/deploy.sh <commit SHA>
 ```
 
-The backend applies the database migrations when it starts. Then check:
+The first deploy starts Caddy and the databases, then the blue color. The backend applies the database migrations when it starts. Then check:
 
 ```bash
 curl -sI https://<DOMAIN>/login | grep -i strict-transport      # HTTPS with HSTS
 curl -s -o /dev/null -w '%{http_code}\n' http://<DOMAIN>/      # 308: redirect to HTTPS
 curl -s -X POST https://<DOMAIN>/t/v1/events -d '{}'           # the backend's problem details: missing_key
-docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env logs caddy | grep -c remote_ip   # 0
+docker logs openmetrics-prod-caddy-1 2>&1 | grep -c remote_ip   # 0
 ```
 
 Then sign up through the web app, create a site and send it a pageview. It should show on the dashboard.
 
-## Running another version
+## Deploying
 
-Until the zero-downtime deploy (#75) exists, set `IMAGE_TAG` to the new commit's SHA and run the same `up -d --wait`. The web app and the backend are restarted, and tracking requests fail for the few seconds this takes. The migrations follow expand → migrate → contract (ADR 004), so the previous version can be started again the same way.
+A restart would turn tracking requests away, and browsers do not send them again, so a new version starts next to the running one ([ADR 011](adr/011-docker-compose-zero-downtime.md)). [`deploy/deploy.sh <commit SHA>`](../deploy/deploy.sh):
+
+1. starts Caddy and the databases if they are not running. It never recreates them, because that would interrupt traffic;
+2. starts the web app and the backend of the new version in the color that is not serving, and waits until both are healthy (at most `WAIT_SECONDS`, 300). The backend's health check gives it 3 minutes to start, because it starts while the old one serves: in a test with a busy CPU it needed more than the 90 seconds allowed before. If they do not get healthy, it removes them and stops with an error: the running color keeps serving;
+3. switches Caddy: it rewrites `caddy/active.caddy` (`import routes green`) and runs `caddy reload`. Caddy keeps its connections and lets requests in progress finish on the old color;
+4. waits `DRAIN_SECONDS` (10), then stops the old color. Its backend stops accepting connections and finishes the requests it has (graceful shutdown, at most 30 seconds; Docker waits 45).
+
+Only one deploy runs at a time; an interrupted one leaves `/opt/openmetrics/.deploy.lock`, which must then be removed by hand.
+
+- **Rollback:** deploy the previous commit the same way. Database migrations follow expand → migrate → contract ([ADR 004](adr/004-clickhouse-and-postgresql.md)): both versions run side by side for a minute, and the previous version must keep working with the new schema.
+- **Which version runs:** `docker ps --format '{{.Names}} {{.Image}}'` shows the color and the commit; `cat /opt/openmetrics/caddy/active.caddy` shows the color that gets the traffic.
+- **Changing Caddy or the databases** (a new image or setting in `docker-compose.prod.yml`) is not part of a deploy: `docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env up -d --wait` recreates what changed, and tracking requests fail for the seconds a restart of Caddy or a database takes. A change to the Caddyfile alone needs no restart: every deploy reloads it.
+
+**Tested** by [`deploy/test-deploy.sh`](../deploy/test-deploy.sh), in CI ("Production deploy (zero downtime)") and locally: with the production Compose files, it deploys a second version, a version whose backend never becomes healthy, and the first version again, while [`deploy/send-events.mjs`](../deploy/send-events.mjs) sends tracking events through Caddy without pause on 16 kept-alive connections. In December 2026, 6,045 requests in 2.5 minutes all got `202`, ClickHouse held all 6,045 events, and the failed version was removed while the other color kept serving. The same test with the old color stopped before the switch (a plain restart) got 1,918 `502` answers and 4 reset connections.
+
+What the test does not show: tracking requests finish in milliseconds, so none were still running on the old color when it stopped, even with no drain time and the backend's graceful shutdown turned off. The drain time and the graceful shutdown are there for slower requests. The test also runs on one machine without a real network or certificate; the check on the production VM is in issues.md, entry 28.
+
+## Deploying from GitHub
+
+[`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) deploys a release when a tag `v*` is pushed: it checks that the tagged commit's images are in GHCR, copies the Compose files, `deploy.sh` and the Caddyfile to `/opt/openmetrics`, runs `deploy.sh` over SSH, and checks the sign-in page and the tracking endpoint at the public URL. To deploy an older release again (a rollback), run the workflow by hand on that tag: *Actions* → *Deploy to production* → *Run workflow*, with the tag under *Use workflow from*.
+
+```bash
+git tag -a v0.1.0 -m "v0.1.0" <commit on main whose CI passed> && git push origin v0.1.0
+```
+
+It needs the GitHub environment `production` (*Settings* → *Environments*), where required reviewers can also be set:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `PRODUCTION_SSH_KEY` | Secret | The private key of the deploy user's SSH key, used for nothing else |
+| `PRODUCTION_SSH_KNOWN_HOSTS` | Secret | The server's host key line, from `ssh-keyscan <host>` checked against the server's own fingerprint |
+| `PRODUCTION_SSH_TARGET` | Variable | `deploy@<host>` |
+| `PRODUCTION_DOMAIN` | Variable | The public host name, as `DOMAIN` |
+
+Staging is deployed on every push to `main` by Coolify ([staging.md](staging.md#deploying)), not by this workflow.

@@ -1,0 +1,97 @@
+# Production: the web app and the backend of one version, in one color (docs/production.md, "Deploying").
+#
+# deploy.sh starts this file as the Compose project openmetrics-prod-<color>, next to the running color, and switches
+# Caddy to it once both services are healthy. It needs docker-compose.prod.yml running: its networks (openmetrics-edge,
+# openmetrics-data), Caddy and the databases.
+#
+# - COLOR (blue or green) and IMAGE_TAG (the full commit SHA whose images CI pushed, deploy/README.md "Images") come
+#   from deploy.sh; the other settings from the environment file on the server.
+# - Each service is reachable as <service>-<color> (web-blue, backend-green). Caddy and the web app use those names:
+#   the plain service names would reach both colors while two run.
+# - Both colors run side by side during a deploy, so database migrations follow expand → migrate → contract (ADR 004):
+#   the previous version keeps working with the new schema.
+
+name: openmetrics-prod-${COLOR:?set COLOR, blue or green}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  web:
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-web:${IMAGE_TAG:?set IMAGE_TAG, the commit SHA to run}
+    restart: unless-stopped
+    environment:
+      AUTH_URL: https://${DOMAIN:?}
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      AUTH_ZITADEL_ISSUER: ${AUTH_ZITADEL_ISSUER:?}
+      AUTH_ZITADEL_ID: ${AUTH_ZITADEL_ID:?}
+      AUTH_ZITADEL_SECRET: ${AUTH_ZITADEL_SECRET:?}
+      # The backend of the same color.
+      BACKEND_URL: http://backend-${COLOR}:8080
+      # The tracker script and the tracking endpoint share the public origin (/om.js, /t/v1/events).
+      TRACKING_API_URL: https://${DOMAIN}
+    networks:
+      edge:
+        aliases:
+          - web-${COLOR}
+    depends_on:
+      backend:
+        condition: service_healthy
+    # The image's HEALTHCHECK: the sign-in page answers.
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768M }
+    logging: *logging
+
+  backend:
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-backend:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      OPENMETRICS_ROLE: all
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openmetrics
+      SPRING_DATASOURCE_USERNAME: openmetrics
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      OPENMETRICS_CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/openmetrics
+      OPENMETRICS_CLICKHOUSE_USERNAME: openmetrics
+      OPENMETRICS_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
+      OPENMETRICS_IDENTITY_ISSUER: ${AUTH_ZITADEL_ISSUER}
+      # The API audience is the identity provider's project ID.
+      OPENMETRICS_IDENTITY_AUDIENCE: ${AUTH_ZITADEL_PROJECT_ID:?}
+      # Caddy's fixed address: the only X-Forwarded-For the backend believes (docs/ARCHITECTURE.md section 15.2).
+      OPENMETRICS_INGEST_TRUSTED_PROXIES: 172.30.0.2/32
+      # Optional; the backend's defaults (application.yml) when unset.
+      OPENMETRICS_INGEST_RATE_LIMIT_PER_CLIENT: ${INGEST_RATE_LIMIT_PER_CLIENT:-50}
+      OPENMETRICS_INGEST_RATE_LIMIT_PER_KEY: ${INGEST_RATE_LIMIT_PER_KEY:-1000}
+    networks:
+      edge:
+        aliases:
+          - backend-${COLOR}
+      data: {}
+    # Ready, not only alive: the databases are reachable and the migrations are applied.
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      # Failed checks during the start period do not count. Generous, because during a deploy the new backend starts
+      # while the old one serves; checked every 2 seconds meanwhile, so the switch still follows soon after it is ready.
+      start_period: 180s
+      start_interval: 2s
+    # The backend finishes the requests it has accepted before it stops (graceful shutdown, at most 30 seconds in
+    # application.yml); Docker waits longer than that before it kills it.
+    stop_grace_period: 45s
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 1536M }
+    logging: *logging
+
+networks:
+  edge:
+    name: openmetrics-edge
+    external: true
+  data:
+    name: openmetrics-data
+    external: true
