@@ -903,7 +903,7 @@ export interface components {
         ReasonCode: string;
         /** @description One invalid field of a Management, Stats or Admin API request. */
         FieldError: {
-            /** @description JSON Pointer (RFC 6901) to the field in the request body, or #/query/<name> or #/header/<name> for parameters. */
+            /** @description JSON Pointer (RFC 6901) to the field in the request body, with its JSON names (for example /hostnames/0), or #/query/<name>, #/header/<name> or #/path/<name> for parameters. */
             pointer: string;
             code: components["schemas"]["ReasonCode"];
             /** @description Human-readable explanation. Never echoes the submitted value. */

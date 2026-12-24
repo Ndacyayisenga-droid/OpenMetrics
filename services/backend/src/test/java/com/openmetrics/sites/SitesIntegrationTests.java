@@ -3,6 +3,7 @@ package com.openmetrics.sites;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import java.io.IOException;
 import java.net.URI;
@@ -105,12 +106,12 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
     }
 
     private HttpResponse<String> send(final String method, final String path, final String token,
-            final @Nullable String body) throws IOException, InterruptedException {
-        final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            final @Nullable String body, final String... headers) throws IOException, InterruptedException {
+        final HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
-                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
-                .build();
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        final HttpRequest request = headers.length == 0 ? builder.build() : builder.headers(headers).build();
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(request, HttpResponse.BodyHandlers.ofString());
         }
@@ -136,6 +137,9 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
         assertThat(response.statusCode()).as("status code").isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type")).as("content type").hasValue("application/problem+json");
         assertThat(json(response).get("code").asString()).as("reason code").isEqualTo(code);
+        if ("validation_failed".equals(code)) {
+            ValidationFailedAssertions.assertValidationFailed(response.body());
+        }
     }
 
     @Nested
@@ -210,10 +214,43 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
         @Test
         void shouldRejectAnInvalidHostname() throws IOException, InterruptedException {
             // WHEN
-            final HttpResponse<String> response = createSite(owner, "Shop", "UTC", "https://shop.example.com/");
+            final HttpResponse<String> response =
+                    createSite(owner, "Shop", "UTC", "shop.example.com", "https://shop.example.com/");
 
             // THEN
             assertProblem(response, 422, "validation_failed");
+            assertThat(json(response).get("errors")).as("errors").containsExactly(JSON.readTree("""
+                    {"pointer": "/hostnames/1", "code": "invalid_format", "detail": "hostnames[1] has an invalid format."}
+                    """));
+        }
+
+        @Test
+        void shouldPointToEveryInvalidMemberWithoutRepeatingItsValue() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = send("POST", "/api/v1/organizations/" + organization + "/sites",
+                    owner, "{\"name\":\"" + "x".repeat(101) + "\",\"timezone\":\"not a zone!\",\"hostnames\":[]}");
+
+            // THEN
+            assertProblem(response, 422, "validation_failed");
+            assertThat(json(response).get("errors").valueStream().map(error -> error.get("pointer").asString()))
+                    .as("pointers").containsExactly("/hostnames", "/name", "/timezone");
+            assertThat(response.body()).as("body").doesNotContain("xxxxx").doesNotContain("not a zone!");
+        }
+
+        @Test
+        void shouldPointToAnInvalidHeader() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = send("POST", "/api/v1/organizations/" + organization + "/sites",
+                    owner, JSON.writeValueAsString(Map.of("name", "Shop", "timezone", "UTC",
+                            "hostnames", List.of("shop.example.com"))),
+                    "Idempotency-Key", "k".repeat(256));
+
+            // THEN: the idempotency filter checks the header before the API's own validation, with its own detail.
+            assertProblem(response, 422, "validation_failed");
+            assertThat(json(response).get("errors")).as("errors").containsExactly(JSON.readTree("""
+                    {"pointer": "#/header/Idempotency-Key", "code": "invalid_format",
+                     "detail": "Must be 1 to 255 visible ASCII characters, for example a UUID."}
+                    """));
         }
 
         @Test
@@ -506,6 +543,22 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
 
     @Nested
     class Hostnames {
+
+        @Test
+        void shouldPointToAnInvalidPathParameter() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN
+            final HttpResponse<String> response =
+                    send("DELETE", "/api/v1/sites/" + site + "/hostnames/not_a_hostname", owner, null);
+
+            // THEN
+            assertProblem(response, 422, "validation_failed");
+            assertThat(json(response).get("errors")).as("errors").containsExactly(JSON.readTree("""
+                    {"pointer": "#/path/hostname", "code": "invalid_format", "detail": "hostname has an invalid format."}
+                    """));
+        }
 
         @Test
         void shouldAddListAndRemoveHostnames() throws IOException, InterruptedException {

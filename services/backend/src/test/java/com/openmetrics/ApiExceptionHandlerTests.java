@@ -20,7 +20,7 @@ class ApiExceptionHandlerTests {
     void shouldAnswerValidationErrorsWithValidationFailed() {
         // WHEN
         final ResponseEntity<ProblemDetail> response =
-                handler.validationFailed(new jakarta.validation.ConstraintViolationException(java.util.Set.of()));
+                handler.parametersInvalid(new jakarta.validation.ConstraintViolationException(java.util.Set.of()));
 
         // THEN
         assertThat(response.getStatusCode().value()).as("status").isEqualTo(422);
@@ -30,7 +30,8 @@ class ApiExceptionHandlerTests {
         assertThat(problem.getType()).as("type")
                 .isEqualTo(URI.create("https://docs.open-metrics.com/problems/validation_failed"));
         assertThat(problem.getTitle()).as("title").isEqualTo("Request has invalid fields");
-        assertThat(problem.getProperties()).as("extension members").containsEntry("code", "validation_failed");
+        assertThat(problem.getProperties()).as("extension members").containsEntry("code", "validation_failed")
+                .containsEntry("errors", List.of());
     }
 
     @Test

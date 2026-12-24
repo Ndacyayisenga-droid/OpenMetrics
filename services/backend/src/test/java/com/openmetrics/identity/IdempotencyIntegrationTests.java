@@ -3,6 +3,7 @@ package com.openmetrics.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -123,6 +124,9 @@ class IdempotencyIntegrationTests extends AbstractIntegrationTest {
         assertThat(response.statusCode()).as("status code").isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type")).as("content type").hasValue("application/problem+json");
         assertThat(json(response).get("code").asString()).as("reason code").isEqualTo(code);
+        if ("validation_failed".equals(code)) {
+            ValidationFailedAssertions.assertValidationFailed(response.body());
+        }
     }
 
     @Test

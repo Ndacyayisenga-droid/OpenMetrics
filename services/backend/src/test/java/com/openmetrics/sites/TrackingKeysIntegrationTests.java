@@ -3,6 +3,7 @@ package com.openmetrics.sites;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import com.openmetrics.sites.trackingkeys.TrackingKeyLookup;
@@ -152,6 +153,9 @@ class TrackingKeysIntegrationTests extends AbstractIntegrationTest {
         assertThat(response.statusCode()).as("status code").isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type")).as("content type").hasValue("application/problem+json");
         assertThat(json(response).get("code").asString()).as("reason code").isEqualTo(code);
+        if ("validation_failed".equals(code)) {
+            ValidationFailedAssertions.assertValidationFailed(response.body());
+        }
     }
 
     @Nested
