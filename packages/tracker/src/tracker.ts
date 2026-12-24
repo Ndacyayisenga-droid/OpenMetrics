@@ -50,7 +50,18 @@ export interface TrackerOptions {
   api: string;
   /** The window to track; a parameter so tests can pass their own. */
   win?: Window;
+  /** Sends `outbound_link` for clicks on links to other hosts (`data-outbound`). Off by default. */
+  outbound?: boolean;
+  /** Sends `file_download` for clicks on links to files with these extensions (`data-downloads`). Off by default. */
+  downloads?: readonly string[];
+  /** Sends `404` after the first pageview when the browser reports the page's status as 404 (`data-404`). */
+  notFound?: boolean;
+  /** Sends `scroll_depth` when leaving a page the visitor scrolled at least a quarter of (`data-scroll`). */
+  scroll?: boolean;
 }
+
+/** The file extensions `data-downloads` tracks when it has no value. */
+export const DOWNLOADS = "pdf,zip,gz,7z,rar,dmg,exe,msi,pkg,deb,apk,csv,xlsx,docx,pptx,txt,epub,mp3,mp4,mov".split(",");
 
 export interface Tracker {
   /** Sends a pageview for the current URL unless it was the last one tracked. */
@@ -78,7 +89,7 @@ export const MAX_BODY_BYTES = 32768;
  * `event_id`; `sendBeacon` for events still waiting for a retry when the page is hidden or
  * closed. Nothing is stored on the device: no cookies, no localStorage.
  */
-export function createTracker({ key, api, win = window }: TrackerOptions): Tracker {
+export function createTracker({ key, api, win = window, outbound, downloads, notFound, scroll }: TrackerOptions): Tracker {
   const doc = win.document;
   const loc = win.location;
   const hist = win.history;
@@ -90,6 +101,9 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
   // The page (path and query) last tracked; the hash is ignored.
   let last: string | undefined;
   let lastUrl = "";
+  // Scroll depth of the current page: the deepest quarter reached since the visitor scrolled, and the one sent.
+  let depth = 0;
+  let sentDepth = 0;
 
   // A text/plain body (fetch's default for a string) keeps the request "simple", so the
   // browser sends no CORS preflight; the server reads it as JSON (tracking protocol).
@@ -141,6 +155,18 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
     beacon(events);
   };
 
+  // An event of the script itself, for the page at `url`; its names and properties need no checks.
+  const send = (name: string, url: string, properties?: Properties) => {
+    const event: TrackedEvent = { event_id: uuidv7(), name, url };
+    if (properties) event.properties = properties;
+    deliver(event, 0);
+  };
+
+  // Scroll depth is sent once per page and depth, when the page is left: hidden, closed or navigated away from.
+  const sendDepth = () => {
+    if (depth > sentDepth) send("scroll_depth", lastUrl, { depth: (sentDepth = depth) });
+  };
+
   const pageview = (onlyNewPath?: boolean) => {
     const page = loc.pathname + loc.search;
     const same = page == last || (onlyNewPath && last?.split("?")[0] == loc.pathname);
@@ -148,8 +174,13 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
     const referrer = last == undefined ? doc.referrer : lastUrl;
     // Updated even when nothing is sent, so the next navigation compares with the real URL.
     last = page;
+    if (same) {
+      lastUrl = loc.href;
+      return;
+    }
+    sendDepth();
+    depth = sentDepth = 0;
     lastUrl = loc.href;
-    if (same) return;
     const event: TrackedEvent = { event_id: uuidv7(), name: "pageview", url: loc.href };
     if (referrer) event.referrer = referrer;
     deliver(event, 0);
@@ -167,10 +198,44 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
   wrap("pushState");
   wrap("replaceState", true);
   win.addEventListener("popstate", () => pageview());
-  win.addEventListener("pagehide", flush);
-  doc.addEventListener("visibilitychange", () => {
-    if (doc.visibilityState == "hidden") flush();
+  win.addEventListener("pagehide", () => {
+    if (scroll) sendDepth();
+    flush();
   });
+  doc.addEventListener("visibilitychange", () => {
+    if (doc.visibilityState == "hidden") {
+      if (scroll) sendDepth();
+      flush();
+    }
+  });
+
+  if (scroll) {
+    win.addEventListener(
+      "scroll",
+      () => {
+        const height = doc.documentElement.scrollHeight;
+        const reached = height ? Math.floor(((win.scrollY + win.innerHeight) / height) * 4) * 25 : 0;
+        depth = Math.max(depth, Math.min(reached, 100));
+      },
+      { passive: true },
+    );
+  }
+
+  // A click on a link, with any button that opens it: the event goes out with keepalive, so it survives the
+  // navigation. Only the link's origin and path are sent, without its query or hash.
+  const click = (e: Event) => {
+    const target = e.target as Element;
+    const link = target.closest && (target.closest("a[href]") as HTMLAnchorElement | null);
+    if (!link || !/^https?:$/.test(link.protocol)) return;
+    const url = link.origin + link.pathname;
+    const extension = (/\.(\w+)$/.exec(link.pathname) || [])[1];
+    if (downloads && extension && downloads.includes(extension.toLowerCase())) send("file_download", loc.href, { url });
+    else if (outbound && link.host != loc.host) send("outbound_link", loc.href, { url });
+  };
+  if (outbound || downloads) {
+    doc.addEventListener("click", click, true);
+    doc.addEventListener("auxclick", click, true);
+  }
 
   const track: Tracker["track"] = (name, properties, options) => {
     const revenue = options?.revenue;
@@ -197,5 +262,14 @@ export function createTracker({ key, api, win = window }: TrackerOptions): Track
     return true;
   };
 
-  return { pageview: () => pageview(), track };
+  return {
+    pageview: () => {
+      const first = last == undefined;
+      pageview();
+      // responseStatus: Chromium and Firefox report the page's HTTP status; Safari does not.
+      const navigation = notFound && first && (win.performance.getEntriesByType("navigation")[0] as { responseStatus?: number });
+      if (navigation && navigation.responseStatus == 404) send("404", loc.href, { path: loc.pathname });
+    },
+    track,
+  };
 }

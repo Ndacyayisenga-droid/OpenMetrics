@@ -21,6 +21,12 @@ Copy the snippet from onboarding or the site's settings, which fill in the lates
 | --- | --- | --- |
 | `data-key` | Yes | The site's public tracking key, from the site's settings page. Without it the script sends nothing and logs a warning |
 | `data-api` | No | Base URL of the ingest API. Events go to `<data-api>/t/v1/events`. Defaults to the origin the script is loaded from |
+| `data-outbound` | No | Opt-in. Sends `outbound_link` for clicks (and middle clicks) on links to another host, with the property `url`: the link's origin and path, without query or hash |
+| `data-downloads` | No | Opt-in. Sends `file_download` for clicks on links to files, with `url` as above. Without a value: the extensions of `DOWNLOADS` in `src/tracker.ts`; with a value, only those (`"pdf,zip,csv"`). A file on another host is a download, not an outbound link |
+| `data-404` | No | Opt-in. Sends `404` with the property `path` after the first pageview when the browser reports the page's status as 404 (`PerformanceNavigationTiming.responseStatus`: Chromium and Firefox, not Safari) |
+| `data-scroll` | No | Opt-in. Sends `scroll_depth` with the property `depth` (25, 50, 75 or 100, the deepest quarter of the page seen) when the visitor leaves a page they scrolled: page hidden or closed, or a single-page-app navigation. Once per page and depth; nothing below a quarter or without scrolling |
+
+The opt-in events are custom events with names the script sets. Like every event other than a pageview they are engagement events (docs/ARCHITECTURE.md section 6.4): a visit with one is not a bounce, and a `scroll_depth` sent on leaving makes the visit longer.
 
 ## Custom events
 
@@ -89,7 +95,7 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 | Command | What it does |
 | --- | --- |
 | `pnpm build` | Builds `dist/om.js` with esbuild and checks the size budget |
-| `pnpm test` | Unit tests in jsdom: pageviews, SPA navigation, custom events and their checks, retries, beacons, the script tag and `window.openmetrics`. Every body sent is checked against the tracking protocol schema |
+| `pnpm test` | Unit tests in jsdom: pageviews, SPA navigation, custom events and their checks, the opt-ins, retries, beacons, the script tag and `window.openmetrics`. Every body sent is checked against the tracking protocol schema |
 | `pnpm typecheck` | TypeScript |
 
 `createTracker` from `src/tracker.ts` is exported for tests and for the SDKs of later phases; `src/index.ts` is the script's entry.
