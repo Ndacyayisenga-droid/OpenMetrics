@@ -74,6 +74,25 @@ describe("script tag", () => {
     expect(window.openmetrics).not.toHaveProperty("q");
   });
 
+  it("turns on the opt-ins whose attributes are present, with data-downloads' own extensions", async () => {
+    scriptTag({ src: "https://cdn.example.net/om.js", "data-key": "om_pk_abc", "data-outbound": "", "data-downloads": "CSV, zip" });
+    await import("../src/index");
+    const link = (href: string) => {
+      const a = document.createElement("a");
+      a.href = href;
+      a.addEventListener("click", (e) => e.preventDefault());
+      document.body.append(a);
+      a.click();
+    };
+    link("https://github.com/example");
+    link(window.location.origin + "/export.csv");
+    link(window.location.origin + "/backup.zip");
+    link(window.location.origin + "/manual.pdf");
+
+    const names = fetch.mock.calls.flatMap(([, init]) => parse(init.body as string)).map((e) => e.name);
+    expect(names).toEqual(["pageview", "outbound_link", "file_download", "file_download"]);
+  });
+
   it("sends nothing and warns without data-key", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     scriptTag({ src: "https://cdn.example.net/om.js" });

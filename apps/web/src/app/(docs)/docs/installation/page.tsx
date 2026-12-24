@@ -30,6 +30,9 @@ const REVENUE = `window.openmetrics.track(
   { revenue: { amount: "49.99", currency: "EUR" } },
 );`;
 
+const OPT_INS = `<script defer src="…" data-key="om_pk_…"
+  data-outbound data-downloads="pdf,zip,csv" data-404 data-scroll></script>`;
+
 const CSP = `script-src 'self' https://<script address>;
 connect-src 'self' https://<ingest address>;`;
 
@@ -117,6 +120,40 @@ export default function InstallationPage() {
         <li>The currency is an upper-case ISO 4217 code such as <code>EUR</code> or <code>USD</code>.</li>
         <li>Revenue is stored from now on; reports show it in a later release.</li>
       </ul>
+
+      <h2 id="automatic-events">Automatic events (opt-in)</h2>
+      <p>
+        The script can send some events for you. Each is off until you add its attribute to the script tag; the dashboard&apos;s
+        snippet has none of them:
+      </p>
+      <CodeBlock label="Script tag with every automatic event">{OPT_INS}</CodeBlock>
+      <ul>
+        <li>
+          <code>data-outbound</code>: <code>outbound_link</code> when a visitor clicks a link to another host, including another
+          subdomain of yours. The property <code>url</code> has the link&apos;s address without its query and fragment.
+        </li>
+        <li>
+          <code>data-downloads</code>: <code>file_download</code> when a visitor clicks a link to a file, with <code>url</code> as
+          above. Without a value it tracks pdf, zip, gz, 7z, rar, dmg, exe, msi, pkg, deb, apk, csv, xlsx, docx, pptx, txt, epub,
+          mp3, mp4 and mov files; a value such as <code>&quot;pdf,zip,csv&quot;</code> tracks only those. A file on another host
+          counts as a download, not as an outbound link.
+        </li>
+        <li>
+          <code>data-404</code>: <code>404</code> with the property <code>path</code> when the page was answered with status 404.
+          Chrome, Edge and Firefox report the status to the script; Safari does not. Single-page apps, which show their own
+          not-found page, can send <code>openmetrics.track(&quot;404&quot;, {"{ path: location.pathname }"})</code> themselves.
+        </li>
+        <li>
+          <code>data-scroll</code>: <code>scroll_depth</code> when the visitor leaves a page they scrolled, with the property{" "}
+          <code>depth</code>: the deepest quarter of the page they saw, 25, 50, 75 or 100. Nothing is sent for a page that was
+          not scrolled or for less than a quarter.
+        </li>
+      </ul>
+      <p>
+        These are custom events: they appear on the Events page and count as Custom events. Like every event other than a
+        pageview, they are engagement: a visit with one of them is not a bounce, and a <code>scroll_depth</code> sent when the
+        visitor leaves makes the visit longer.
+      </p>
 
       <h2 id="content-security-policy">Content Security Policy</h2>
       <p>
