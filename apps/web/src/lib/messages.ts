@@ -195,14 +195,14 @@ export const messages = {
   "glossary.shownOn": "Shown on",
   "glossary.pageviews.term": "Pageviews",
   "glossary.pageviews.definition": "Number of distinct events named pageview.",
-  "glossary.pageviews.shownOn": "Dashboard card, traffic chart",
+  "glossary.pageviews.shownOn": "Dashboard card, traffic chart, Reports → Overview, Live page",
   "glossary.daily-unique-visitors.term": "Daily unique visitors",
   "glossary.daily-unique-visitors.definition": "For one local date: number of distinct visitors (visitor_ids).",
   "glossary.daily-unique-visitors.shownOn": "Basis of Visitors and Average daily visitors",
   "glossary.visitors.term": "Visitors",
   "glossary.visitors.definition":
     "Sum of daily unique visitors over the local dates in the range. A person who visits on three different days counts three times.",
-  "glossary.visitors.shownOn": "Dashboard card, traffic chart",
+  "glossary.visitors.shownOn": "Dashboard card, traffic chart, Reports → Overview, Live page",
   "glossary.average-daily-visitors.term": "Average daily visitors",
   "glossary.average-daily-visitors.definition": "Visitors ÷ number of local dates in the range.",
   "glossary.average-daily-visitors.shownOn": "Dashboard card",
@@ -213,11 +213,11 @@ export const messages = {
   "glossary.visits.term": "Visits",
   "glossary.visits.definition":
     "Number of visits that started in the range. A visit is one visitor’s sequence of events with no gap over 30 minutes. It belongs to the local date on which it started, also when it goes on past midnight.",
-  "glossary.visits.shownOn": "Dashboard card",
+  "glossary.visits.shownOn": "Dashboard card, Reports → Overview",
   "glossary.bounce-rate.term": "Bounce rate",
   "glossary.bounce-rate.definition":
     "Share of visits whose only event is one pageview. A visit with any other event, such as a custom event, is not a bounce, and neither is a visit without a pageview.",
-  "glossary.bounce-rate.shownOn": "Dashboard card, Reports → Engagement",
+  "glossary.bounce-rate.shownOn": "Dashboard card, Reports → Overview, Reports → Engagement",
   "glossary.visit-duration.term": "Visit duration",
   "glossary.visit-duration.definition":
     "Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a single event has no duration and is left out.",
@@ -227,7 +227,11 @@ export const messages = {
   "glossary.views-per-visit.shownOn": "Reports → Engagement",
   "glossary.visitors-now.term": "Visitors now",
   "glossary.visitors-now.definition": "Distinct visitors with at least one event in the last 5 minutes.",
-  "glossary.visitors-now.shownOn": "Live indicator in the dashboard header",
+  "glossary.visitors-now.shownOn": "Live indicator in the dashboard header, Live page",
+  "glossary.live-activity.term": "Live activity",
+  "glossary.live-activity.definition":
+    "Pageviews and Visitors, as defined above, for each minute of the last 30 minutes, the running minute included, and the pages and sources with the most visitors over those 30 minutes. Pages and sources count pageviews only; a source is as in the acquisition breakdowns, and pageviews without one are direct. The numbers are read again every 5 seconds while the page is open.",
+  "glossary.live-activity.shownOn": "Live page",
   "glossary.custom-events-by-name.term": "Custom events by name",
   "glossary.custom-events-by-name.definition":
     "Custom events and Visitors, as defined above, grouped by event name, for every name other than pageview. Each row counts on its own: a visitor who sent two event names on one day appears in both rows.",
@@ -239,7 +243,7 @@ export const messages = {
   "glossary.channel.term": "Channel",
   "glossary.channel.definition":
     "How a pageview arrived, classified from its URL’s UTM parameters and its referrer when the event is received. The first rule that applies wins: paid if utm_medium names paid traffic (cpc, ppc, cpm, cpv, cpa, display, banner, or a medium starting with paid); email if utm_medium or utm_source is an email medium, or the referrer is a webmail or mail app; social if utm_medium names social media, or the referrer or utm_source is a known social network; organic search if utm_medium is organic, or the referrer is a known search engine; referral for any other external referrer or utm_source; direct when there is no referrer, or the referrer is one of the site’s own hostnames.",
-  "glossary.channel.shownOn": "Reports → Acquisition",
+  "glossary.channel.shownOn": "Reports → Overview, Reports → Acquisition",
   "glossary.acquisition-breakdowns.term": "Acquisition breakdowns",
   "glossary.acquisition-breakdowns.definition":
     "Pageviews and Visitors, as defined above, grouped by channel, source, UTM medium, UTM campaign, UTM term or UTM content and sorted by count. Source is utm_source if the URL had one, otherwise the referrer’s hostname. Each pageview counts under its own channel and parameters: a visitor who arrives from a search engine and then opens two more pages appears under Organic search with one pageview and under Direct with two.",
@@ -267,7 +271,7 @@ export const messages = {
   "glossary.comparison.term": "Comparison",
   "glossary.comparison.definition":
     "The change next to a number compares it with the same number for another period: by default the period of the same length just before the range, or the same dates a year earlier (29 February compared with 28 February), or a custom period. The change is the difference as a percentage of the earlier number; it is left out when the earlier number is 0 and the current one is not. The comparison is filtered like the range, and one that starts before the retention limit is cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour of the range against the first of the comparison.",
-  "glossary.comparison.shownOn": "Comparison picker; changes on the Dashboard, Events and Reports → Engagement; dashed line on the traffic chart",
+  "glossary.comparison.shownOn": "Comparison picker; changes on the Dashboard, Events, Reports → Overview and Reports → Engagement; dashed line on the traffic chart",
   "glossary.conversions.term": "Conversions",
   "glossary.conversions.definition":
     "Visits, or visitors (chosen per goal), with at least one event that completes a goal: a pageview of a page that matches the goal’s path, where * matches any characters, or a custom event of the goal’s name (for a revenue goal, one that carries revenue). A visit counts on the date it started; visitors are counted per day, as above. With filters, the event that completes the goal must also match them. The Dashboard card adds up the conversions of all goals.",

@@ -263,7 +263,7 @@ At the start of Phase 0 (this section describes that starting point; the reposit
 
 - Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui (Base UI primitives), Recharts 3, d3-geo, pnpm, Node.js 24.
 - Pages: Dashboard, Websites, Events, Event Explorer, Goals, Reports (5 tabs), API & SDKs, Billing & Usage, Settings (5 tabs), plus placeholder Docs and Community pages.
-- Mock data in `src/lib/dashboard-data.ts` and `src/lib/app-data.ts`; in-memory React contexts (`SitesProvider`, `EventsProvider`) simulate adding websites and sending test events.
+- Mock data in `src/lib/app-data.ts`; in-memory React contexts (`SitesProvider`, `EventsProvider`) simulate adding websites and sending test events.
 - All user-facing strings in `src/lib/messages.ts`.
 
 There was no backend, persistence, authentication or deployment.

@@ -227,6 +227,15 @@ export interface DashboardData {
   operatingSystems: ValueShare[];
 }
 
+/** Reports → Overview: the main numbers of the range with their changes, and the traffic chart. */
+export interface OverviewData {
+  /** The resolved range; null without data (no site, or no stats API). */
+  range: DashboardRange | null;
+  /** Visitors, Visits, Pageviews and Bounce rate, as the dashboard's cards. */
+  stats: StatMetric[];
+  traffic: TrafficPoint[];
+}
+
 export interface EventsData {
   /** The resolved range; null without data (no site, or no stats API). */
   range: DashboardRange | null;

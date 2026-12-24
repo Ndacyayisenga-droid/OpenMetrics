@@ -81,7 +81,7 @@ export function LiveView({ siteId, timezone, initial }: LiveViewProps) {
 
       {quiet && <p className="text-sm text-muted-foreground">{t("livePage.quiet")}</p>}
 
-      <Panel title={t("livePage.minutes")} contentClassName="px-3">
+      <Panel title={t("livePage.minutes")} info={<MetricInfo ids={["live-activity"]} label={t("livePage.minutes")} />} contentClassName="px-3">
         <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
           <BarChart data={minutes} margin={{ top: 10, right: 12, bottom: 0, left: 0 }} title={t("livePage.minutes")}>
             <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} vertical={false} />
@@ -123,14 +123,14 @@ export function LiveView({ siteId, timezone, initial }: LiveViewProps) {
       </Panel>
 
       <section className="grid gap-5 lg:grid-cols-2">
-        <Panel title={t("livePage.pages")}>
+        <Panel title={t("livePage.pages")} info={<MetricInfo ids={["live-activity"]} label={t("livePage.pages")} />}>
           <LiveTable
             caption={t("livePage.pages")}
             columns={[t("livePage.page"), t("traffic.visitors"), t("traffic.pageviews")]}
             rows={(data?.pages ?? []).map((page) => [page.page, formatNumber(page.visitors), formatNumber(page.pageviews)])}
           />
         </Panel>
-        <Panel title={t("livePage.sources")}>
+        <Panel title={t("livePage.sources")} info={<MetricInfo ids={["live-activity"]} label={t("livePage.sources")} />}>
           <LiveTable
             caption={t("livePage.sources")}
             columns={[t("livePage.source"), t("traffic.visitors")]}

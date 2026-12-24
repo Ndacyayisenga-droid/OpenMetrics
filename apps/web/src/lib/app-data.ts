@@ -56,19 +56,3 @@ export const apiEndpoints = [
   { method: "GET", path: "/api/v1/events", description: "Query events" },
   { method: "POST", path: "/api/v1/events", description: "Send custom events" },
 ] as const;
-
-// ── Billing ───────────────────────────────────────────────────────────────
-// ── Reports ───────────────────────────────────────────────────────────────
-export const reportStats = {
-  visitors: { value: 48750, change: 12.5 },
-  pageviews: { value: 142320, change: 16.8 },
-  avgDurationSeconds: { value: 204, change: 8.4 },
-};
-
-export const trafficSources = [
-  { key: "organic", label: "Organic Search", share: 48.2, color: "var(--chart-1)" },
-  { key: "direct", label: "Direct", share: 28.7, color: "var(--chart-3)" },
-  { key: "referrals", label: "Referrals", share: 14.1, color: "var(--chart-2)" },
-  { key: "social", label: "Social Media", share: 8.9, color: "var(--chart-4)" },
-];
-

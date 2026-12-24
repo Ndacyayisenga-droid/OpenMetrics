@@ -12,7 +12,7 @@ describe("Metric glossary page", () => {
     expect(within(visitors).getByRole("term")).toHaveTextContent("Visitors");
     expect(within(visitors).getAllByRole("definition").map((d) => d.textContent)).toEqual([
       "Sum of daily unique visitors over the local dates in the range. A person who visits on three different days counts three times.",
-      "Shown on: Dashboard card, traffic chart",
+      "Shown on: Dashboard card, traffic chart, Reports → Overview, Live page",
     ]);
   });
 
