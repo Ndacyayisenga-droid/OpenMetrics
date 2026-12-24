@@ -49,8 +49,8 @@ jobs:
           cache: maven
           cache-dependency-path: services/backend/pom.xml
 
-      - name: Test the generator
-        run: node --test tools/benchmark/ordering-key.test.mjs tools/benchmark/generate-events.test.mjs
+      - name: Test the benchmark generators
+        run: node --test tools/benchmark/ordering-key.test.mjs tools/benchmark/generate-events.test.mjs tools/benchmark/property-storage.test.mjs
 
       - name: Measure the main queries
         working-directory: services/backend

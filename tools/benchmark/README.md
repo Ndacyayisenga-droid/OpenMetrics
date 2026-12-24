@@ -9,6 +9,9 @@
 | [generate-events.mjs](generate-events.mjs) | Prints the generator's inserts for the `events` table as JSON, for the query budgets |
 | [generate-events.test.mjs](generate-events.test.mjs) | Unit tests: `node --test tools/benchmark/generate-events.test.mjs` |
 | [budgets.json](budgets.json) | The query budgets: the data's scale, the runs, and the p95 budget of each query in milliseconds |
+| [clickhouse-property-storage.mjs](clickhouse-property-storage.mjs) | `pnpm benchmark:property-storage`: measures the typed property maps against the ClickHouse `JSON` type ([ADR 009](../../docs/adr/009-typed-property-maps.md)) |
+| [property-storage.mjs](property-storage.mjs) | Its table variants, multi-tenant property generator and query workload, as pure functions |
+| [property-storage.test.mjs](property-storage.test.mjs) | Unit tests: `node --test tools/benchmark/property-storage.test.mjs` |
 
 ## Ordering-key benchmark
 
@@ -71,6 +74,31 @@ Each query runs once per variant as a warm-up and then `--runs` times (default 5
 ### Reading the results
 
 Rows read and marks selected depend only on the key and the data, so they are the same on every machine and say how well a key prunes. Durations depend on the machine and are best compared between variants of one run.
+
+## Property-storage benchmark
+
+```sh
+pnpm benchmark:property-storage                       # the recorded run: 3 million events, about 10 minutes
+pnpm benchmark:property-storage --scale=0.02 --runs=1 # a quick check in about two minutes
+pnpm benchmark:property-storage --keep                # leaves the container running to look at the tables
+```
+
+Like the ordering-key benchmark it needs only Docker, and uses the same container name and port, so the two cannot run at the same time.
+
+### What it compares
+
+| Variant | Property columns |
+| --- | --- |
+| `maps` | The migration's table as it is: `props_string`, `props_number`, `props_bool`, `props_array` and `props_null` ([ADR 009](../../docs/adr/009-typed-property-maps.md)) |
+| `json` | The same table with one `props JSON` column instead, with ClickHouse's default settings (1,024 dynamic paths per part, the rest in shared data) |
+
+### The data
+
+One month for a large site (2 million events at `--scale=1`), a medium site (200,000), a small site (10,000) and 1,000 background sites (10,000 each); the default scale, 0.25, is a quarter of each, with the same tenants and paths. 40% are pageviews without properties; the other 60% are 10 custom event names. Each custom event carries 5 of its site's own 40 property paths (`t<tenant>_p<k>`: strings, numbers, booleans and arrays), so the table holds about 40,000 distinct paths, plus 3 paths every site has (`plan`, `cart.value`, `newsletter`). The events are generated once into a source table with the maps and the same properties as JSON text, then inserted into both variants one site at a time, with background merges paused, and merged with `OPTIMIZE TABLE … FINAL`, so the insert of `json` measures parsing and writing, not building the text. At scale 1 (12 million events) the `json` table runs out of ClickHouse's 12 GiB of memory, in one insert, in background merges and in the final merge; the details are in ADR 009.
+
+### The workload
+
+For each measured site: a breakdown by one of its own string paths and the sum of one of its own number paths over 30 days, the same sum and a filter over the shared paths, the Event Explorer's latest 50 events with all properties, and the paths seen per event name (the observed-properties catalogue). Before measuring, the benchmark checks that both variants give the same answers, and stops if they do not. With `JSON` a number is read with a cast, because whole numbers are stored as `Int64` and the others as `Float64`.
 
 ## Query budgets
 

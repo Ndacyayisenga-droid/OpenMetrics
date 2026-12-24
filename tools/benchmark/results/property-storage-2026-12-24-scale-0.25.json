@@ -1,0 +1,408 @@
+{
+  "date": "2026-12-24",
+  "clickhouse": "26.11.19.9",
+  "machine": "Apple M4 (Docker VM: 10 CPUs, 15 GiB)",
+  "scale": 0.25,
+  "runs": 5,
+  "sites": [
+    {
+      "size": "large",
+      "eventsPerMonth": 2000000,
+      "count": 1
+    },
+    {
+      "size": "medium",
+      "eventsPerMonth": 200000,
+      "count": 1
+    },
+    {
+      "size": "small",
+      "eventsPerMonth": 10000,
+      "count": 1
+    },
+    {
+      "size": "background",
+      "eventsPerMonth": 10000,
+      "count": 1000
+    }
+  ],
+  "loaded": {
+    "rows": 3052500,
+    "sites": 1003,
+    "loading": [
+      {
+        "variant": "maps",
+        "insertSeconds": 24,
+        "optimizeSeconds": 4.4
+      },
+      {
+        "variant": "json",
+        "insertSeconds": 30.4,
+        "optimizeSeconds": 95.8
+      }
+    ]
+  },
+  "storage": [
+    {
+      "variant": "json",
+      "rows": 3052500,
+      "bytes_on_disk": 122255864,
+      "parts": 2,
+      "compressed": 45303821,
+      "uncompressed": 451200923,
+      "merge_memory": 2440095405,
+      "all_paths": 40123,
+      "dynamic_paths": 1495,
+      "shared_paths": 39570
+    },
+    {
+      "variant": "maps",
+      "rows": 3052500,
+      "bytes_on_disk": 89603320,
+      "parts": 2,
+      "compressed": 16628431,
+      "uncompressed": 293461660,
+      "merge_memory": 895561019
+    }
+  ],
+  "placement": {
+    "large": {
+      "dynamic": 299557,
+      "shared": 0
+    },
+    "medium": {
+      "dynamic": 30001,
+      "shared": 0
+    },
+    "small": {
+      "dynamic": 0,
+      "shared": 1492
+    }
+  },
+  "summary": [
+    {
+      "variant": "json",
+      "size": "large",
+      "query": "observed_paths_7d",
+      "ms": 740,
+      "readRows": 79326,
+      "readBytes": 728481612,
+      "memory": 3303078333
+    },
+    {
+      "variant": "maps",
+      "size": "large",
+      "query": "observed_paths_7d",
+      "ms": 24,
+      "readRows": 122880,
+      "readBytes": 6994984,
+      "memory": 5653992
+    },
+    {
+      "variant": "json",
+      "size": "medium",
+      "query": "own_string_breakdown_30d",
+      "ms": 8,
+      "readRows": 42288,
+      "readBytes": 1100677,
+      "memory": 4155771
+    },
+    {
+      "variant": "maps",
+      "size": "medium",
+      "query": "own_string_breakdown_30d",
+      "ms": 6,
+      "readRows": 59148,
+      "readBytes": 2652880,
+      "memory": 3016275
+    },
+    {
+      "variant": "json",
+      "size": "medium",
+      "query": "own_number_sum_30d",
+      "ms": 7,
+      "readRows": 42288,
+      "readBytes": 1117300,
+      "memory": 4638654
+    },
+    {
+      "variant": "maps",
+      "size": "medium",
+      "query": "own_number_sum_30d",
+      "ms": 6,
+      "readRows": 59148,
+      "readBytes": 2404134,
+      "memory": 2845616
+    },
+    {
+      "variant": "json",
+      "size": "medium",
+      "query": "shared_number_sum_30d",
+      "ms": 11,
+      "readRows": 42288,
+      "readBytes": 1265548,
+      "memory": 5003018
+    },
+    {
+      "variant": "maps",
+      "size": "medium",
+      "query": "shared_number_sum_30d",
+      "ms": 8,
+      "readRows": 59148,
+      "readBytes": 2404134,
+      "memory": 2845264
+    },
+    {
+      "variant": "json",
+      "size": "medium",
+      "query": "shared_string_filter_30d",
+      "ms": 8,
+      "readRows": 52815,
+      "readBytes": 2020213,
+      "memory": 6621636
+    },
+    {
+      "variant": "maps",
+      "size": "medium",
+      "query": "shared_string_filter_30d",
+      "ms": 8,
+      "readRows": 60840,
+      "readBytes": 3175031,
+      "memory": 3229371
+    },
+    {
+      "variant": "json",
+      "size": "medium",
+      "query": "explorer_latest_7d",
+      "ms": 126,
+      "readRows": 7236,
+      "readBytes": 33722624,
+      "memory": 347684050
+    },
+    {
+      "variant": "maps",
+      "size": "medium",
+      "query": "explorer_latest_7d",
+      "ms": 6,
+      "readRows": 16384,
+      "readBytes": 1055854,
+      "memory": 5552529
+    },
+    {
+      "variant": "json",
+      "size": "medium",
+      "query": "observed_paths_7d",
+      "ms": 380,
+      "readRows": 13086,
+      "readBytes": 111740444,
+      "memory": 386193163
+    },
+    {
+      "variant": "maps",
+      "size": "medium",
+      "query": "observed_paths_7d",
+      "ms": 7,
+      "readRows": 16384,
+      "readBytes": 931488,
+      "memory": 5711887
+    },
+    {
+      "variant": "json",
+      "size": "small",
+      "query": "own_string_breakdown_30d",
+      "ms": 7,
+      "readRows": 5698,
+      "readBytes": 147495,
+      "memory": 3581533
+    },
+    {
+      "variant": "maps",
+      "size": "small",
+      "query": "own_string_breakdown_30d",
+      "ms": 5,
+      "readRows": 10682,
+      "readBytes": 424928,
+      "memory": 3006315
+    },
+    {
+      "variant": "json",
+      "size": "small",
+      "query": "own_number_sum_30d",
+      "ms": 4,
+      "readRows": 5698,
+      "readBytes": 148302,
+      "memory": 3427670
+    },
+    {
+      "variant": "maps",
+      "size": "small",
+      "query": "own_number_sum_30d",
+      "ms": 3,
+      "readRows": 10682,
+      "readBytes": 389542,
+      "memory": 2706587
+    },
+    {
+      "variant": "json",
+      "size": "small",
+      "query": "shared_number_sum_30d",
+      "ms": 4,
+      "readRows": 5698,
+      "readBytes": 165118,
+      "memory": 3825670
+    },
+    {
+      "variant": "maps",
+      "size": "small",
+      "query": "shared_number_sum_30d",
+      "ms": 3,
+      "readRows": 10682,
+      "readBytes": 389542,
+      "memory": 2706587
+    },
+    {
+      "variant": "json",
+      "size": "small",
+      "query": "shared_string_filter_30d",
+      "ms": 5,
+      "readRows": 5698,
+      "readBytes": 201662,
+      "memory": 4467949
+    },
+    {
+      "variant": "maps",
+      "size": "small",
+      "query": "shared_string_filter_30d",
+      "ms": 4,
+      "readRows": 10682,
+      "readBytes": 531469,
+      "memory": 3043808
+    },
+    {
+      "variant": "json",
+      "size": "small",
+      "query": "explorer_latest_7d",
+      "ms": 101,
+      "readRows": 4004,
+      "readBytes": 8788306,
+      "memory": 320194402
+    },
+    {
+      "variant": "maps",
+      "size": "small",
+      "query": "explorer_latest_7d",
+      "ms": 6,
+      "readRows": 16384,
+      "readBytes": 1055854,
+      "memory": 5552497
+    },
+    {
+      "variant": "json",
+      "size": "small",
+      "query": "observed_paths_7d",
+      "ms": 100,
+      "readRows": 2002,
+      "readBytes": 8767362,
+      "memory": 320234138
+    },
+    {
+      "variant": "maps",
+      "size": "small",
+      "query": "observed_paths_7d",
+      "ms": 4,
+      "readRows": 8192,
+      "readBytes": 465288,
+      "memory": 3469440
+    },
+    {
+      "variant": "json",
+      "size": "large",
+      "query": "own_string_breakdown_30d",
+      "ms": 12,
+      "readRows": 112254,
+      "readBytes": 3330539,
+      "memory": 5657770
+    },
+    {
+      "variant": "maps",
+      "size": "large",
+      "query": "own_string_breakdown_30d",
+      "ms": 10,
+      "readRows": 270336,
+      "readBytes": 8737737,
+      "memory": 6123393
+    },
+    {
+      "variant": "json",
+      "size": "large",
+      "query": "own_number_sum_30d",
+      "ms": 15,
+      "readRows": 112254,
+      "readBytes": 3495662,
+      "memory": 5208546
+    },
+    {
+      "variant": "maps",
+      "size": "large",
+      "query": "own_number_sum_30d",
+      "ms": 12,
+      "readRows": 270336,
+      "readBytes": 8043007,
+      "memory": 5996723
+    },
+    {
+      "variant": "json",
+      "size": "large",
+      "query": "shared_number_sum_30d",
+      "ms": 16,
+      "readRows": 112254,
+      "readBytes": 3829806,
+      "memory": 5591335
+    },
+    {
+      "variant": "maps",
+      "size": "large",
+      "query": "shared_number_sum_30d",
+      "ms": 15,
+      "readRows": 270336,
+      "readBytes": 8043007,
+      "memory": 5996115
+    },
+    {
+      "variant": "json",
+      "size": "large",
+      "query": "shared_string_filter_30d",
+      "ms": 27,
+      "readRows": 396942,
+      "readBytes": 15390006,
+      "memory": 17752305
+    },
+    {
+      "variant": "maps",
+      "size": "large",
+      "query": "shared_string_filter_30d",
+      "ms": 23,
+      "readRows": 501404,
+      "readBytes": 25841861,
+      "memory": 15808731
+    },
+    {
+      "variant": "json",
+      "size": "large",
+      "query": "explorer_latest_7d",
+      "ms": 224,
+      "readRows": 41652,
+      "readBytes": 37887857,
+      "memory": 669792892
+    },
+    {
+      "variant": "maps",
+      "size": "large",
+      "query": "explorer_latest_7d",
+      "ms": 8,
+      "readRows": 49152,
+      "readBytes": 3056825,
+      "memory": 5486569
+    }
+  ]
+}
