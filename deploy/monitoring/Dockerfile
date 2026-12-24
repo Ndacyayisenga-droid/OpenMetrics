@@ -11,4 +11,5 @@ ENTRYPOINT ["/bin/sh", "/usr/local/bin/alertmanager.sh"]
 
 FROM grafana/grafana:13.4.1 AS grafana
 COPY deploy/monitoring/grafana/provisioning /etc/grafana/provisioning
-COPY deploy/monitoring/grafana/dashboards /var/lib/grafana/dashboards
+# Not under /var/lib/grafana: production mounts its data volume there, which would hide a newer image's dashboards.
+COPY deploy/monitoring/grafana/dashboards /etc/grafana/dashboards
