@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -74,6 +75,9 @@ final class StatsQueries {
      */
     Query aggregate(final ReadableSite site, final String environment, final StatsRange range,
             final Set<Metric> metrics, final RollupWindow.@Nullable Days rollup) {
+        if (!Collections.disjoint(metrics, Metric.SESSIONS)) {
+            throw new IllegalArgumentException("visit metrics come from sessionTotals: " + metrics);
+        }
         final RollupWindow.@Nullable Days days = overlap(range, rollup);
         if (days != null) {
             return combined(null, site, environment, range, metrics, days);
@@ -92,13 +96,10 @@ final class StatsQueries {
      */
     Query timeseries(final ReadableSite site, final String environment, final StatsRange range,
             final Interval interval, final Set<Metric> metrics, final RollupWindow.@Nullable Days rollup) {
-        if (!Metric.TIMESERIES.containsAll(metrics)) {
-            throw new IllegalArgumentException("not a timeseries metric: " + metrics);
+        if (!Metric.TIMESERIES.containsAll(metrics) || !Collections.disjoint(metrics, Metric.SESSIONS)) {
+            throw new IllegalArgumentException("not a timeseries metric of events: " + metrics);
         }
-        if (interval == Interval.HOUR && range.days() > Interval.MAX_HOURLY_DAYS) {
-            throw new ValidationFailedException(new FieldError("#/query/interval", "out_of_range",
-                    "interval=hour is allowed for ranges of at most " + Interval.MAX_HOURLY_DAYS + " days."));
-        }
+        checkHourly(range, interval);
         final RollupWindow.@Nullable Days days = interval == Interval.DAY ? overlap(range, rollup) : null;
         if (days != null) {
             return combined(interval.start(), site, environment, range, metrics, days);
@@ -207,6 +208,26 @@ final class StatsQueries {
                 + " AS duration_ms FROM (" + source.sql() + ") " + settings, source.parameters());
     }
 
+    /**
+     * The visits over time: one row per interval in which visits started, oldest first, with its start in epoch
+     * seconds ({@code start}), {@code visits} and {@code bounces} (as in {@link #sessionTotals}).
+     *
+     * @param rollup the start dates built into {@code sessions}, or {@code null} for none
+     * @throws ValidationFailedException if {@code hour} is asked for a range of more than
+     *     {@value Interval#MAX_HOURLY_DAYS} days
+     */
+    Query sessionTimeseries(final ReadableSite site, final String environment, final StatsRange range,
+            final Interval interval, final RollupWindow.@Nullable Days rollup) {
+        checkHourly(range, interval);
+        final Query source = sessionSource(site, environment, range, rollup);
+        final List<Object> parameters = new ArrayList<>();
+        parameters.add(range.timezone().getId());
+        parameters.addAll(source.parameters());
+        return new Query("SELECT " + interval.sessionStart() + " AS start, count() AS visits,"
+                + " countIf(events = 1 AND pageviews = 1) AS bounces FROM (" + source.sql()
+                + ") GROUP BY start ORDER BY start " + settings, parameters);
+    }
+
     /** The built days within the range, or {@code null} if there are none. */
     private static RollupWindow.@Nullable Days overlap(final StatsRange range,
             final RollupWindow.@Nullable Days rollup) {
@@ -287,6 +308,13 @@ final class StatsQueries {
                 + " AND timestamp > ? AND timestamp <= ? " + settings, List.of(site.siteId().toString(), environment,
                 LocalDate.ofInstant(from, zone).toString(), LocalDate.ofInstant(to, zone).toString(),
                 TIMESTAMP.format(from), TIMESTAMP.format(to)));
+    }
+
+    private static void checkHourly(final StatsRange range, final Interval interval) {
+        if (interval == Interval.HOUR && range.days() > Interval.MAX_HOURLY_DAYS) {
+            throw new ValidationFailedException(new FieldError("#/query/interval", "out_of_range",
+                    "interval=hour is allowed for ranges of at most " + Interval.MAX_HOURLY_DAYS + " days."));
+        }
     }
 
     private static void page(final int limit, final long offset) {

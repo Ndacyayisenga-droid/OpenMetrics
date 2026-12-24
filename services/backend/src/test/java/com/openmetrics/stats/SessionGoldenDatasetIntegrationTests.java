@@ -27,6 +27,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -370,6 +372,40 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                             : Optional.of(Duration.ofSeconds(totals.get("visit_duration_seconds").asLong())));
             assertThat(actual.viewsPerVisit()).as("%s from %s: views per visit", range, name)
                     .isEqualTo(decimal(totals.get("views_per_visit")));
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("ranges")
+    void shouldGiveTheSessionMetricsAsTotalsAndPerDay(final String range) {
+        final Expected expected = expected(range);
+        final JsonNode totals = expected.values().get("totals");
+        final Map<Metric, @Nullable Number> wanted = new EnumMap<>(Metric.class);
+        wanted.put(Metric.VISITS, totals.get("visits").asLong());
+        wanted.put(Metric.BOUNCE_RATE, decimal(totals.get("bounce_rate")).orElse(null));
+        wanted.put(Metric.VISIT_DURATION, totals.get("visit_duration_seconds").isNull() ? null
+                : totals.get("visit_duration_seconds").asLong());
+        wanted.put(Metric.VIEWS_PER_VISIT, decimal(totals.get("views_per_visit")).orElse(null));
+        final GoldenCase golden = expected.golden();
+        final StatsRange resolved = range(golden, expected.values());
+        sources.get(golden.name()).forEach((name, source) -> {
+            assertThat(source.aggregate(site(golden), ENVIRONMENT, resolved, Metric.SESSIONS))
+                    .as("%s from %s: aggregate", range, name).isEqualTo(wanted);
+            final List<StatsRepository.Point> days = source.timeseries(site(golden), ENVIRONMENT, resolved,
+                    Interval.DAY, EnumSet.of(Metric.VISITS, Metric.BOUNCE_RATE));
+            assertThat(days.stream().mapToLong(point -> point.values().get(Metric.VISITS).longValue()).sum())
+                    .as("%s from %s: visits of the days", range, name).isEqualTo(totals.get("visits").asLong());
+            if (resolved.days() == 1) {
+                // Only an interval with events is a point, and bounce rate is absent without visits.
+                assertThat(days).as("%s from %s: the day", range, name).hasSize(totals.get("visits").asLong() > 0
+                        ? 1 : 0).allSatisfy(point -> assertThat(point.values().get(Metric.BOUNCE_RATE))
+                                .isEqualTo(wanted.get(Metric.BOUNCE_RATE)));
+                // Per hour, each visit is in the hour of its first event, also on a 23- or 25-hour day.
+                assertThat(source.timeseries(site(golden), ENVIRONMENT, resolved, Interval.HOUR,
+                        EnumSet.of(Metric.VISITS)).stream().mapToLong(point -> point.values().get(Metric.VISITS)
+                        .longValue()).sum()).as("%s from %s: visits of the hours", range, name)
+                        .isEqualTo(totals.get("visits").asLong());
+            }
         });
     }
 

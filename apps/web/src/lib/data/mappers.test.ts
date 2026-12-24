@@ -20,7 +20,7 @@ import {
 const siteId = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
 const range: Schemas["ResolvedRange"] = { preset: "7d", from: "2026-12-07", to: "2026-12-13", timezone: "UTC", days: 7 };
 
-const aggregate = (visitors: number, pageviews: number): Schemas["StatsAggregate"] => ({
+const aggregate = (visitors: number, pageviews: number, bounceRate: number | null = 0.4): Schemas["StatsAggregate"] => ({
   site_id: siteId,
   environment: "production",
   range,
@@ -29,6 +29,10 @@ const aggregate = (visitors: number, pageviews: number): Schemas["StatsAggregate
     average_daily_visitors: { value: visitors / 7 },
     pageviews: { value: pageviews },
     custom_events: { value: 0 },
+    visits: { value: visitors * 2 },
+    bounce_rate: { value: bounceRate },
+    visit_duration: { value: 60 },
+    views_per_visit: { value: 1.5 },
   },
 });
 
@@ -47,8 +51,8 @@ const series: Schemas["StatsTimeseries"] = {
   range,
   interval: "day",
   points: [
-    { start: "2026-12-12T00:00:00+01:00", visitors: 10, pageviews: 30, custom_events: 2 },
-    { start: "2026-12-13T00:00:00+01:00", visitors: 20, pageviews: 50 },
+    { start: "2026-12-12T00:00:00+01:00", visitors: 10, pageviews: 30, custom_events: 2, visits: 12, bounce_rate: 0.417 },
+    { start: "2026-12-13T00:00:00+01:00", visitors: 20, pageviews: 50, visits: 0 },
   ],
 };
 
@@ -101,14 +105,21 @@ describe("percentChange", () => {
 });
 
 describe("toStatMetrics", () => {
-  it("builds the four cards in order with change and daily trend", () => {
-    const cards = toStatMetrics(aggregate(210, 400), aggregate(200, 500), series);
+  it("builds the six cards in order with change and daily trend", () => {
+    const cards = toStatMetrics(aggregate(210, 400, 0.42), aggregate(200, 500, 0.4), series);
 
-    expect(cards.map((c) => c.id)).toEqual(["visitors", "avgDailyVisitors", "pageviews", "customEvents"]);
-    expect(cards[0]).toMatchObject({ value: 210, change: 5, labelKey: "stats.visitors", trend: [10, 20] });
-    expect(cards[1]).toMatchObject({ value: 30, trend: [10, 20] });
+    expect(cards.map((c) => c.id)).toEqual(["visitors", "visits", "pageviews", "bounceRate", "avgDailyVisitors", "customEvents"]);
+    expect(cards[0]).toMatchObject({ value: 210, change: 5, labelKey: "stats.visitors", trend: [10, 20], format: "number" });
+    expect(cards[1]).toMatchObject({ value: 420, change: 5, trend: [12, 0] });
     expect(cards[2]).toMatchObject({ value: 400, change: -20, trend: [30, 50] });
-    expect(cards[3]).toMatchObject({ value: 0, change: 0, trend: [2, 0] });
+    // Bounce rate as a percentage; a rise is bad news; a day without visits is 0 in the sparkline.
+    expect(cards[3]).toMatchObject({ value: 42, change: 5, format: "percent", lowerIsBetter: true, trend: [41.7, 0] });
+    expect(cards[4]).toMatchObject({ value: 30, trend: [10, 20] });
+    expect(cards[5]).toMatchObject({ value: 0, change: 0, trend: [2, 0] });
+  });
+
+  it("shows no bounce rate without visits", () => {
+    expect(toStatMetrics(aggregate(0, 0, null), aggregate(1, 1), series)[3]).toMatchObject({ value: null, change: 0 });
   });
 
   it("shows no change without a previous period", () => {

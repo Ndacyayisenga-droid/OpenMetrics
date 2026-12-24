@@ -22,7 +22,7 @@ function Section({ id, title, children }: { id: string; title: MessageKey; child
 }
 
 /**
- * The Phase 1 metric glossary (docs/metrics.md): definitions, ground rules, visitor identification and known
+ * The metric glossary (docs/metrics.md): definitions, ground rules, visitor identification and known
  * limitations. Shown in the dashboard (/glossary, where the metrics' info buttons link) and in the public
  * documentation (/docs/glossary).
  */

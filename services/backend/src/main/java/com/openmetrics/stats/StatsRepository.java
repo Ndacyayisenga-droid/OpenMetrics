@@ -10,12 +10,15 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
@@ -51,9 +54,10 @@ class StatsRepository {
      * A point of a timeseries.
      *
      * @param start when the interval starts
-     * @param values the metrics
+     * @param values the metrics: a {@code Long}, and for bounce rate a {@code BigDecimal} with three decimal places,
+     *     absent for an interval without visits
      */
-    record Point(Instant start, Map<Metric, Long> values) {
+    record Point(Instant start, Map<Metric, Number> values) {
     }
 
     /**
@@ -97,37 +101,93 @@ class StatsRepository {
     /**
      * The totals of a range.
      *
-     * @return each metric's value: a {@code Long}, and for average daily visitors a {@code BigDecimal} with one
-     *     decimal place
+     * @return each metric's value: a {@code Long}; for average daily visitors a {@code BigDecimal} with one decimal
+     *     place; for the visit metrics as {@link SessionTotals} computes them, the value or {@code null} where it has
+     *     none, with visit duration in seconds
      */
-    Map<Metric, Number> aggregate(final ReadableSite site, final String environment, final StatsRange range,
-            final Set<Metric> metrics) {
-        final StatsQueries.Query query = queries.aggregate(site, environment, range, metrics,
-                rollup.current());
-        return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> {
-            final Map<Metric, Number> values = new EnumMap<>(Metric.class);
+    Map<Metric, @Nullable Number> aggregate(final ReadableSite site, final String environment,
+            final StatsRange range, final Set<Metric> metrics) {
+        final Map<Metric, @Nullable Number> values = new EnumMap<>(Metric.class);
+        final Set<Metric> events = EnumSet.copyOf(Metric.EVENTS);
+        events.retainAll(metrics);
+        if (!events.isEmpty()) {
+            final StatsQueries.Query query = queries.aggregate(site, environment, range, events, rollup.current());
+            run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> {
+                for (final Metric metric : events) {
+                    values.put(metric, metric == Metric.AVERAGE_DAILY_VISITORS
+                            ? BigDecimal.valueOf(row.getLong(Metric.VISITORS.apiName()))
+                                    .divide(BigDecimal.valueOf(range.days()), 1, RoundingMode.HALF_UP)
+                            : row.getLong(metric.apiName()));
+                }
+                return values;
+            }, query.parameters().toArray()));
+        }
+        if (!Collections.disjoint(metrics, Metric.SESSIONS)) {
+            final SessionTotals totals = sessionTotals(site, environment, range);
             for (final Metric metric : metrics) {
-                values.put(metric, metric == Metric.AVERAGE_DAILY_VISITORS
-                        ? BigDecimal.valueOf(row.getLong(Metric.VISITORS.apiName()))
-                                .divide(BigDecimal.valueOf(range.days()), 1, RoundingMode.HALF_UP)
-                        : row.getLong(metric.apiName()));
+                switch (metric) {
+                    case VISITS -> values.put(metric, totals.visits());
+                    case BOUNCE_RATE -> values.put(metric, totals.bounceRate().orElse(null));
+                    case VISIT_DURATION -> values.put(metric,
+                            totals.visitDuration().map(Duration::toSeconds).orElse(null));
+                    case VIEWS_PER_VISIT -> values.put(metric, totals.viewsPerVisit().orElse(null));
+                    default -> {
+                        // An event metric, read above.
+                    }
+                }
             }
-            return values;
-        }, query.parameters().toArray()));
+        }
+        return values;
     }
 
-    /** The intervals of a range that have events, oldest first. */
+    /**
+     * The intervals of a range that have events, oldest first. Bounce rate is absent from an interval without
+     * visits; any other metric asked for is in every interval.
+     */
     List<Point> timeseries(final ReadableSite site, final String environment, final StatsRange range,
             final Interval interval, final Set<Metric> metrics) {
-        final StatsQueries.Query query = queries.timeseries(site, environment, range, interval, metrics,
-                rollup.current());
-        return run(() -> clickHouse.query(query.sql(), (row, number) -> {
-            final Map<Metric, Long> values = new EnumMap<>(Metric.class);
+        final Map<Instant, Map<Metric, Number>> points = new TreeMap<>();
+        final Set<Metric> events = EnumSet.copyOf(Metric.EVENTS);
+        events.retainAll(metrics);
+        if (!events.isEmpty()) {
+            final StatsQueries.Query query = queries.timeseries(site, environment, range, interval, events,
+                    rollup.current());
+            run(() -> clickHouse.query(query.sql(), (row, number) -> {
+                final Map<Metric, Number> values = point(points, row.getLong("start"));
+                for (final Metric metric : events) {
+                    values.put(metric, row.getLong(metric.apiName()));
+                }
+                return values;
+            }, query.parameters().toArray()));
+        }
+        if (!Collections.disjoint(metrics, Metric.SESSIONS)) {
+            final StatsQueries.Query query = queries.sessionTimeseries(site, environment, range, interval,
+                    rollup.current(RollupWindow.SESSIONS));
+            run(() -> clickHouse.query(query.sql(), (row, number) -> {
+                final Map<Metric, Number> values = point(points, row.getLong("start"));
+                final long visits = row.getLong("visits");
+                if (metrics.contains(Metric.VISITS)) {
+                    values.put(Metric.VISITS, visits);
+                }
+                if (metrics.contains(Metric.BOUNCE_RATE)) {
+                    new SessionTotals(visits, row.getLong("bounces"), 0, 0, 0).bounceRate()
+                            .ifPresent(rate -> values.put(Metric.BOUNCE_RATE, rate));
+                }
+                return values;
+            }, query.parameters().toArray()));
+        }
+        return points.entrySet().stream().map(entry -> {
             for (final Metric metric : metrics) {
-                values.put(metric, row.getLong(metric.apiName()));
+                if (metric != Metric.BOUNCE_RATE) {
+                    entry.getValue().putIfAbsent(metric, 0L);
+                }
             }
-            return new Point(Instant.ofEpochSecond(row.getLong("start")), values);
-        }, query.parameters().toArray()));
+            return new Point(entry.getKey(), entry.getValue());
+        }).toList();
+    }
+
+    private static Map<Metric, Number> point(final Map<Instant, Map<Metric, Number>> points, final long start) {
+        return points.computeIfAbsent(Instant.ofEpochSecond(start), key -> new EnumMap<>(Metric.class));
     }
 
     /** One page of a dimension's values. */

@@ -45,7 +45,13 @@ function PanelSkeleton({ className }: { className?: string }) {
  */
 export function PageSkeleton({ stats = 0, layout = "page", sidePanel = false }: PageSkeletonProps) {
   const statGrid =
-    stats >= 4 ? "sm:grid-cols-2 xl:grid-cols-4" : stats === 3 ? "md:grid-cols-3" : "sm:grid-cols-2";
+    stats >= 6
+      ? "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+      : stats >= 4
+        ? "sm:grid-cols-2 xl:grid-cols-4"
+        : stats === 3
+          ? "md:grid-cols-3"
+          : "sm:grid-cols-2";
 
   return (
     <div

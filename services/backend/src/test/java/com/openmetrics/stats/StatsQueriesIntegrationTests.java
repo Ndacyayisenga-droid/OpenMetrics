@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -65,7 +66,7 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
     @Test
     void shouldTotalTheRange() {
         // WHEN
-        final Map<Metric, Number> totals = stats.aggregate(site, "production", range, Metric.AGGREGATE);
+        final Map<Metric, @Nullable Number> totals = stats.aggregate(site, "production", range, Metric.EVENTS);
 
         // THEN: visitor 1 on both days and visitor 2 on the second; the duplicate signup counts once
         assertThat(totals).containsExactly(Map.entry(Metric.PAGEVIEWS, 4L), Map.entry(Metric.VISITORS, 3L),
@@ -82,7 +83,7 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
     void shouldCountEachDayFromItsLocalMidnight() {
         // WHEN
         final List<StatsRepository.Point> points = stats.timeseries(site, "production", range, Interval.DAY,
-                Metric.TIMESERIES);
+                EnumSet.of(Metric.PAGEVIEWS, Metric.VISITORS, Metric.CUSTOM_EVENTS));
 
         // THEN
         assertThat(points).extracting(StatsRepository.Point::start, StatsRepository.Point::values).containsExactly(

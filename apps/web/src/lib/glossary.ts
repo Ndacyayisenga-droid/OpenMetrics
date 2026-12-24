@@ -1,7 +1,7 @@
 import type { MessageKey } from "@/lib/messages";
 
 /**
- * The Phase 1 metric glossary (docs/metrics.md, ARCHITECTURE.md section 6.4) as the product shows it: on the glossary
+ * The metric glossary (docs/metrics.md, ARCHITECTURE.md section 6.4) as the product shows it: on the glossary
  * page and in each metric's info popover. The texts are in the message catalogue under `glossary.*`;
  * src/lib/glossary.test.ts checks that they say what docs/metrics.md says.
  */
@@ -13,6 +13,10 @@ export const GLOSSARY_IDS = [
   "visitors",
   "average-daily-visitors",
   "custom-events",
+  "visits",
+  "bounce-rate",
+  "visit-duration",
+  "views-per-visit",
   "visitors-now",
   "custom-events-by-name",
   "breakdowns",

@@ -22,11 +22,13 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
@@ -68,6 +70,10 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final String ENVIRONMENT = "production";
+
+    /** The timeseries metrics of Phase 1; the visit metrics have their own dataset (sessions.json). */
+    private static final Set<Metric> PHASE1_TIMESERIES = EnumSet.of(Metric.PAGEVIEWS, Metric.VISITORS,
+            Metric.CUSTOM_EVENTS);
 
     /** Day 4 of the dataset: ten days back, within the retention period and before today in every timezone. */
     private static final LocalDate LAST_DAY = LocalDate.now(ZoneOffset.UTC).minusDays(10);
@@ -258,7 +264,7 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
     }
 
     private long aggregate(final StatsRepository source, final GoldenSite site, final Metric metric) {
-        return (Long) source.aggregate(site.site(), ENVIRONMENT, range(site), Metric.AGGREGATE).get(metric);
+        return (Long) source.aggregate(site.site(), ENVIRONMENT, range(site), Metric.EVENTS).get(metric);
     }
 
     private long stored(final GoldenSite site, final String id, final String condition) {
@@ -302,7 +308,7 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
     void shouldAverageTheDailyVisitors() {
         for (final GoldenSite site : sites) {
             sources.forEach((name, source) -> assertThat(source.aggregate(site.site(), ENVIRONMENT, range(site),
-                    Metric.AGGREGATE).get(Metric.AVERAGE_DAILY_VISITORS))
+                    Metric.EVENTS).get(Metric.AVERAGE_DAILY_VISITORS))
                     .as("%s from %s", site.name(), name)
                     .isEqualTo(new BigDecimal(expected(site).get("aggregate").get("average_daily_visitors")
                             .asString())));
@@ -324,14 +330,14 @@ class GoldenDatasetIntegrationTests extends AbstractIntegrationTest {
             final ZoneId zone = ZoneId.of(site.site().timezone());
             final List<StatsRepository.Point> points = new ArrayList<>();
             for (final JsonNode day : expected(site).get("timeseries")) {
-                final Map<Metric, Long> values = new EnumMap<>(Metric.class);
-                for (final Metric metric : Metric.TIMESERIES) {
+                final Map<Metric, Number> values = new EnumMap<>(Metric.class);
+                for (final Metric metric : PHASE1_TIMESERIES) {
                     values.put(metric, day.get(metric.apiName()).asLong());
                 }
                 points.add(new StatsRepository.Point(date(day.get("day")).atStartOfDay(zone).toInstant(), values));
             }
             sources.forEach((name, source) -> assertThat(source.timeseries(site.site(), ENVIRONMENT, range(site),
-                    Interval.DAY, Metric.TIMESERIES)).as("%s from %s", site.name(), name).isEqualTo(points));
+                    Interval.DAY, PHASE1_TIMESERIES)).as("%s from %s", site.name(), name).isEqualTo(points));
         }
     }
 

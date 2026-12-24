@@ -121,6 +121,8 @@ export const messages = {
   "dashboard.invalidRange.action": "Show the last 30 days",
   "dashboard.status": "All systems operational",
   "stats.visitors": "Visitors",
+  "stats.visits": "Visits",
+  "stats.bounceRate": "Bounce rate",
   "stats.avgDailyVisitors": "Average daily visitors",
   "stats.pageviews": "Pageviews",
   "stats.customEvents": "Custom events",
@@ -188,6 +190,21 @@ export const messages = {
   "glossary.custom-events.definition":
     "Number of distinct events with any name other than pageview, such as signup or button_click.",
   "glossary.custom-events.shownOn": "Dashboard card, Events page",
+  "glossary.visits.term": "Visits",
+  "glossary.visits.definition":
+    "Number of visits that started in the range. A visit is one visitor’s sequence of events with no gap over 30 minutes. It belongs to the local date on which it started, also when it goes on past midnight.",
+  "glossary.visits.shownOn": "Dashboard card",
+  "glossary.bounce-rate.term": "Bounce rate",
+  "glossary.bounce-rate.definition":
+    "Share of visits whose only event is one pageview. A visit with any other event, such as a custom event, is not a bounce, and neither is a visit without a pageview.",
+  "glossary.bounce-rate.shownOn": "Dashboard card",
+  "glossary.visit-duration.term": "Visit duration",
+  "glossary.visit-duration.definition":
+    "Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a single event has no duration and is left out.",
+  "glossary.visit-duration.shownOn": "Stats API",
+  "glossary.views-per-visit.term": "Views per visit",
+  "glossary.views-per-visit.definition": "Pageviews in visits ÷ visits.",
+  "glossary.views-per-visit.shownOn": "Stats API",
   "glossary.visitors-now.term": "Visitors now",
   "glossary.visitors-now.definition": "Distinct visitors with at least one event in the last 5 minutes.",
   "glossary.visitors-now.shownOn": "Live indicator in the dashboard header",
@@ -224,7 +241,8 @@ export const messages = {
   "glossary.limitation.midnightRestart.effect": "A visit across midnight splits in two if the service restarted just before or after midnight.",
   "glossary.limitation.midnightRestart.direction": "Over-count of visits, rare",
   "glossary.limitation.midnightRestart.cause": "The midnight carry-over is kept in memory only.",
-  "glossary.limitations.events": "Pageviews and Custom events are not affected. They count events, not people.",
+  "glossary.limitations.events":
+    "Visits are affected in the same way. Pageviews and Custom events are not affected. They count events, not people.",
 
   "eventsPage.title": "Events",
   "eventsPage.subtitle": "Custom events sent from your website, by name.",

@@ -36,7 +36,7 @@ describe("the dashboard for the URL's range", () => {
     const data = await getDashboardData(siteId, { range: "custom", from: "2026-12-01", to: "2026-12-07" });
 
     expect(data.range).toEqual({ from: "2026-12-01", to: "2026-12-07", timezone: "Europe/Berlin" });
-    expect(data.stats.slice(0, 2).map((s) => [s.id, s.value, s.change])).toEqual([
+    expect(data.stats.filter((s) => s.id === "visitors" || s.id === "avgDailyVisitors").map((s) => [s.id, s.value, s.change])).toEqual([
       ["visitors", 49_100, -70.8],
       ["avgDailyVisitors", 7014.3, -70.8],
     ]);
@@ -197,8 +197,10 @@ describe("data functions on the mock source", () => {
 
     expect(data.stats.map((s) => [s.id, s.value, s.change])).toEqual([
       ["visitors", 484_084, 23.1],
-      ["avgDailyVisitors", 16_136.1, 23.1],
+      ["visits", 605_105, 23.1],
       ["pageviews", 679_100, 21.5],
+      ["bounceRate", 41, 0],
+      ["avgDailyVisitors", 16_136.1, 23.1],
       ["customEvents", 23_088, 21.5],
     ]);
     expect(data.countries.map((c) => [c.name, c.share])).toEqual([

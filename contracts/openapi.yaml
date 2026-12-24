@@ -897,8 +897,12 @@ paths:
       tags: [Stats]
       summary: Get totals for a range
       description: |
-        The numbers on the dashboard cards: Pageviews, Visitors, Average daily visitors and
-        Custom events over the range. Use `metrics` to ask for fewer.
+        The numbers on the dashboard cards over the range: Pageviews, Visitors, Average daily
+        visitors, Custom events, Visits and Bounce rate, and also Visit duration and Views per
+        visit. Use `metrics` to ask for fewer.
+
+        The visit metrics count the visits (sessions) that started in the range. A visit that
+        goes on past the range's last day is counted whole.
       x-required-role: viewer
       parameters:
         - $ref: "#/components/parameters/Environment"
@@ -960,6 +964,8 @@ paths:
         - `day`: Visitors of a point is the daily unique visitors of that date.
         - `hour`: Visitors of a point is the distinct visitors in that hour, so the hours of a
           day do not add up to the day. Allowed for ranges of at most 7 local dates.
+
+        Visits and Bounce rate of a point are for the visits that started in that interval.
 
         `start` carries the site's UTC offset at that moment. On a daylight-saving change the
         repeated hour appears twice with different offsets, and the skipped hour is absent.
@@ -1752,12 +1758,12 @@ components:
     AggregateMetric:
       description: A metric of docs/metrics.md that can be totalled over a range.
       type: string
-      enum: [pageviews, visitors, average_daily_visitors, custom_events]
+      enum: [pageviews, visitors, average_daily_visitors, custom_events, visits, bounce_rate, visit_duration, views_per_visit]
 
     TimeseriesMetric:
       description: A metric of docs/metrics.md that can be shown per day or hour.
       type: string
-      enum: [pageviews, visitors, custom_events]
+      enum: [pageviews, visitors, custom_events, visits, bounce_rate]
 
     RangePreset:
       type: string
@@ -1822,6 +1828,37 @@ components:
                   minimum: 0
             custom_events:
               $ref: "#/components/schemas/CountResult"
+            visits:
+              $ref: "#/components/schemas/CountResult"
+            bounce_rate:
+              description: |
+                The share of visits whose only event is one pageview, from 0 to 1, rounded to three
+                decimal places. Null without visits.
+              type: object
+              required: [value]
+              properties:
+                value:
+                  type: [number, "null"]
+                  minimum: 0
+                  maximum: 1
+            visit_duration:
+              description: |
+                The average duration of the visits with more than one event, in seconds, rounded to
+                the second. Single-event visits are left out. Null without such visits.
+              type: object
+              required: [value]
+              properties:
+                value:
+                  type: [integer, "null"]
+                  minimum: 0
+            views_per_visit:
+              description: Pageviews in visits divided by visits, rounded to two decimal places. Null without visits.
+              type: object
+              required: [value]
+              properties:
+                value:
+                  type: [number, "null"]
+                  minimum: 0
 
     CountResult:
       type: object
@@ -1868,6 +1905,16 @@ components:
         custom_events:
           type: integer
           minimum: 0
+        visits:
+          type: integer
+          minimum: 0
+        bounce_rate:
+          description: |
+            The share of the interval's visits whose only event is one pageview, from 0 to 1,
+            rounded to three decimal places. Absent for an interval without visits.
+          type: number
+          minimum: 0
+          maximum: 1
 
     StatsBreakdown:
       type: object
@@ -2454,6 +2501,14 @@ components:
             value: 1625.0
           custom_events:
             value: 9120
+          visits:
+            value: 61240
+          bounce_rate:
+            value: 0.412
+          visit_duration:
+            value: 154
+          views_per_visit:
+            value: 2.1
     StatsTimeseries:
       summary: Three days
       value:
@@ -2471,14 +2526,20 @@ components:
             pageviews: 4310
             visitors: 1702
             custom_events: 301
+            visits: 2051
+            bounce_rate: 0.398
           - start: "2026-12-12T00:00:00+01:00"
             pageviews: 3988
             visitors: 1588
             custom_events: 276
+            visits: 1903
+            bounce_rate: 0.421
           - start: "2026-12-13T00:00:00+01:00"
             pageviews: 1204
             visitors: 611
             custom_events: 88
+            visits: 702
+            bounce_rate: 0.437
     StatsEvents:
       summary: Custom events by name, on the last page
       value:

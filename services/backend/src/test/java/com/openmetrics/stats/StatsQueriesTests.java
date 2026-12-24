@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +31,10 @@ class StatsQueriesTests {
 
     private static final StatsQueries QUERIES = new StatsQueries(
             new StatsProperties(Duration.ofSeconds(5), 1_000_000, DataSize.ofMegabytes(512)));
+
+    /** The timeseries metrics computed from events. */
+    private static final Set<Metric> EVENT_TIMESERIES = EnumSet.of(Metric.PAGEVIEWS, Metric.VISITORS,
+            Metric.CUSTOM_EVENTS);
 
     private static StatsRange range(final String preset) {
         return StatsRange.resolve(preset, null, null, BERLIN,
@@ -57,10 +62,14 @@ class StatsQueriesTests {
     void shouldLimitEveryQuery() {
         final String limits = "SETTINGS max_execution_time = 5, timeout_overflow_mode = 'throw', "
                 + "max_rows_to_read = 1000000, read_overflow_mode = 'throw', max_memory_usage = 536870912";
-        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE, null).sql()).endsWith(limits);
-        assertThat(QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY, Metric.TIMESERIES, null).sql())
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.EVENTS, null).sql()).endsWith(limits);
+        assertThat(QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY, EVENT_TIMESERIES, null)
+                .sql())
                 .endsWith(limits);
         assertThat(QUERIES.breakdown(SITE, "production", range("7d"), Dimension.PAGE, 10, 0).sql()).endsWith(limits);
+        assertThat(QUERIES.sessionTotals(SITE, "production", range("7d"), null).sql()).endsWith(limits);
+        assertThat(QUERIES.sessionTimeseries(SITE, "production", range("7d"), Interval.DAY, null).sql())
+                .endsWith(limits);
         assertThat(QUERIES.events(SITE, "production", range("7d"), 10, 0, null).sql()).endsWith(limits);
         assertThat(QUERIES.events(SITE, "production", range("7d"), 10, 0,
                 new RollupWindow.Days(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-15"))).sql())
@@ -71,7 +80,7 @@ class StatsQueriesTests {
 
     @Test
     void shouldSelectOneColumnPerMetricAndComputeTheAverageFromVisitors() {
-        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE, null).sql()).startsWith(
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.EVENTS, null).sql()).startsWith(
                 "SELECT uniqExactIf(event_id, name = 'pageview') AS pageviews, uniqExact(local_date, visitor_id) "
                         + "AS visitors, uniqExactIf(event_id, name != 'pageview') AS custom_events FROM events");
         assertThat(QUERIES.aggregate(SITE, "production", range("7d"), EnumSet.of(Metric.AVERAGE_DAILY_VISITORS), null)
@@ -134,7 +143,7 @@ class StatsQueriesTests {
 
     @Test
     void shouldReadEverythingRawWhenNoDayOfTheRangeIsBuilt() {
-        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE,
+        assertThat(QUERIES.aggregate(SITE, "production", range("7d"), Metric.EVENTS,
                 new RollupWindow.Days(LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-10"))).sql())
                 .doesNotContain("events_daily");
     }
@@ -142,8 +151,21 @@ class StatsQueriesTests {
     @Test
     void shouldShowHoursForAtMostSevenDays() {
         assertThatThrownBy(() -> QUERIES.timeseries(SITE, "production", range("30d"), Interval.HOUR,
-                Metric.TIMESERIES, null)).isInstanceOfSatisfying(ValidationFailedException.class, exception ->
+                EVENT_TIMESERIES, null)).isInstanceOfSatisfying(ValidationFailedException.class, exception ->
                 assertThat(exception.errors()).extracting(FieldError::pointer).containsExactly("#/query/interval"));
+        assertThatThrownBy(() -> QUERIES.sessionTimeseries(SITE, "production", range("30d"), Interval.HOUR, null))
+                .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                        .extracting(FieldError::pointer).containsExactly("#/query/interval"));
+        assertThat(QUERIES.sessionTimeseries(SITE, "production", range("7d"), Interval.HOUR, null).sql())
+                .startsWith("SELECT toUnixTimestamp(toStartOfHour(started_at, ?)) AS start");
+    }
+
+    @Test
+    void shouldLeaveTheVisitMetricsToTheSessionQueries() {
+        assertThatThrownBy(() -> QUERIES.aggregate(SITE, "production", range("7d"), Metric.AGGREGATE, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> QUERIES.timeseries(SITE, "production", range("7d"), Interval.DAY,
+                EnumSet.of(Metric.VISITS), null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -226,7 +248,7 @@ class StatsQueriesTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "sessions", "Visitors", "visitors,", "pageviews; DROP TABLE events",
-        "average_daily_visitors"})
+        "average_daily_visitors", "visit_duration", "views_per_visit"})
     void shouldRefuseAnUnknownOrUnofferedMetric(final String names) {
         assertThatThrownBy(() -> Metric.parse(names, Metric.TIMESERIES))
                 .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())

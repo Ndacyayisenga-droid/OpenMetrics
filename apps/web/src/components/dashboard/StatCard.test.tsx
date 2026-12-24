@@ -13,6 +13,8 @@ const metric: StatMetric = {
   labelKey: "stats.pageviews",
   glossary: "pageviews",
   value: 48750,
+  format: "number",
+  lowerIsBetter: false,
   change: 12.5,
   tone: "violet",
   trend: [1, 2, 3, 4],
@@ -49,6 +51,30 @@ describe("StatCard", () => {
     expect(screen.getByText("0.0%").querySelector("svg")).toBeNull();
   });
 
+  it("shows a percentage, colours a rise as bad news where lower is better, and a dash without a value", () => {
+    const bounceRate: StatMetric = {
+      ...metric,
+      id: "bounceRate",
+      labelKey: "stats.bounceRate",
+      glossary: "bounce-rate",
+      value: 41.2,
+      format: "percent",
+      lowerIsBetter: true,
+      change: 3,
+    };
+    const { unmount } = render(<StatCard metric={bounceRate} />);
+    expect(screen.getByText("41.2%")).toBeInTheDocument();
+    expect(screen.getByText("+3.0%")).toHaveClass("text-destructive");
+    unmount();
+
+    const fallen = render(<StatCard metric={{ ...bounceRate, change: -3 }} />);
+    expect(screen.getByText("−3.0%")).toHaveClass("text-success");
+    fallen.unmount();
+
+    render(<StatCard metric={{ ...bounceRate, value: null, change: 0 }} />);
+    expect(screen.getByText("–")).toBeInTheDocument();
+  });
+
   it("explains the metric in a popover opened from the info button, linking to its glossary entry", async () => {
     render(<StatCard metric={metric} />);
 
@@ -66,14 +92,16 @@ describe("dashboard stat cards", () => {
     ({ stats } = await getDashboardData("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"));
   });
 
-  // ARCHITECTURE.md section 4.3: the cards must match the Phase 1 metric definitions.
-  it("use the Phase 1 metric labels", () => {
+  // ARCHITECTURE.md section 4.3: the cards must match the metric definitions.
+  it("use the metric labels of the definitions", () => {
     for (const metric of stats) render(<StatCard metric={metric} />);
 
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Visitors",
-      "Average daily visitors",
+      "Visits",
       "Pageviews",
+      "Bounce rate",
+      "Average daily visitors",
       "Custom events",
     ]);
   });
@@ -87,12 +115,20 @@ describe("dashboard stat cards", () => {
   });
 
   it("link each card to its own glossary entry", () => {
-    expect(stats.map((s) => s.glossary)).toEqual(["visitors", "average-daily-visitors", "pageviews", "custom-events"]);
+    expect(stats.map((s) => s.glossary)).toEqual([
+      "visitors",
+      "visits",
+      "pageviews",
+      "bounce-rate",
+      "average-daily-visitors",
+      "custom-events",
+    ]);
   });
 
   it("keep average daily visitors consistent with visitors over 30 days", () => {
-    const [visitors, average] = stats;
-    expect(average.value).toBe(Math.round((visitors.value / 30) * 10) / 10);
+    const visitors = stats.find((s) => s.id === "visitors")!;
+    const average = stats.find((s) => s.id === "avgDailyVisitors")!;
+    expect(average.value).toBe(Math.round((visitors.value! / 30) * 10) / 10);
     expect(visitors.trend).toHaveLength(30);
   });
 });

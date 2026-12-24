@@ -15,6 +15,9 @@ import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.StatsAggregate;
 import com.openmetrics.api.model.StatsAggregateResults;
 import com.openmetrics.api.model.StatsAggregateResultsAverageDailyVisitors;
+import com.openmetrics.api.model.StatsAggregateResultsBounceRate;
+import com.openmetrics.api.model.StatsAggregateResultsViewsPerVisit;
+import com.openmetrics.api.model.StatsAggregateResultsVisitDuration;
 import com.openmetrics.api.model.StatsBreakdown;
 import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsRealtime;
@@ -92,7 +95,7 @@ class StatsController implements StatsApi {
 
     private final Clock clock;
 
-    private final Cache<AggregateKey, Map<Metric, Number>> totals = cache();
+    private final Cache<AggregateKey, Map<Metric, @Nullable Number>> totals = cache();
 
     private final Cache<TimeseriesKey, List<StatsRepository.Point>> series = cache();
 
@@ -127,13 +130,24 @@ class StatsController implements StatsApi {
         final String name = environment(environment);
         final StatsRange resolved = range(site, range, from, to);
         final Set<Metric> asked = metrics(metrics, AggregateMetric::getValue, Metric.AGGREGATE);
-        final Map<Metric, Number> values = totals.get(new AggregateKey(site.siteId(), name, resolved, asked),
+        final Map<Metric, @Nullable Number> values = totals.get(
+                new AggregateKey(site.siteId(), name, resolved, asked),
                 key -> stats.aggregate(site, name, resolved, asked));
         return ResponseEntity.ok(new StatsAggregate(site.siteId(), name, resolved(resolved),
                 new StatsAggregateResults(count(values.get(Metric.PAGEVIEWS)), count(values.get(Metric.VISITORS)),
                         values.get(Metric.AVERAGE_DAILY_VISITORS) instanceof final BigDecimal average
                                 ? new StatsAggregateResultsAverageDailyVisitors(average) : null,
-                        count(values.get(Metric.CUSTOM_EVENTS)))));
+                        count(values.get(Metric.CUSTOM_EVENTS)), count(values.get(Metric.VISITS)),
+                        // Asked for but without a value (no visits) is {"value": null}; not asked for is absent.
+                        asked.contains(Metric.BOUNCE_RATE)
+                                ? new StatsAggregateResultsBounceRate((BigDecimal) values.get(Metric.BOUNCE_RATE))
+                                : null,
+                        asked.contains(Metric.VISIT_DURATION)
+                                ? new StatsAggregateResultsVisitDuration(integer(values.get(Metric.VISIT_DURATION)))
+                                : null,
+                        asked.contains(Metric.VIEWS_PER_VISIT)
+                                ? new StatsAggregateResultsViewsPerVisit((BigDecimal) values.get(Metric.VIEWS_PER_VISIT))
+                                : null)));
     }
 
     @Override
@@ -154,7 +168,9 @@ class StatsController implements StatsApi {
                         .map(point -> new TimeseriesPoint(point.start().atZone(resolved.timezone()).toOffsetDateTime(),
                                 integer(point.values().get(Metric.PAGEVIEWS)),
                                 integer(point.values().get(Metric.VISITORS)),
-                                integer(point.values().get(Metric.CUSTOM_EVENTS))))
+                                integer(point.values().get(Metric.CUSTOM_EVENTS)),
+                                integer(point.values().get(Metric.VISITS)),
+                                (BigDecimal) point.values().get(Metric.BOUNCE_RATE)))
                         .toList()));
     }
 
@@ -166,7 +182,9 @@ class StatsController implements StatsApi {
     static List<StatsRepository.Point> points(final StatsRange range, final Interval interval,
             final Set<Metric> metrics, final List<StatsRepository.Point> stored, final Instant now) {
         final ZoneId zone = range.timezone();
-        final Map<Metric, Long> zeros = metrics.stream().collect(Collectors.toMap(metric -> metric, metric -> 0L));
+        // Bounce rate has no value without visits, so an interval without events has none.
+        final Map<Metric, Number> zeros = metrics.stream().filter(metric -> metric != Metric.BOUNCE_RATE)
+                .collect(Collectors.toMap(metric -> metric, metric -> 0L));
         final List<StatsRepository.Point> points = new ArrayList<>();
         if (interval == Interval.DAY) {
             final Map<LocalDate, StatsRepository.Point> byDate = stored.stream()

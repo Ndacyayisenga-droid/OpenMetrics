@@ -9,9 +9,11 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Phase 1 metrics of docs/metrics.md (ARCHITECTURE.md section 6.4), each with the one ClickHouse expression that
- * computes it over a group of events, whatever the group: the range, a day, an hour or a dimension value; and the one
- * that computes it over one day of the rollup {@code events_daily}. Its API name is the lower-case constant name.
+ * The metrics of docs/metrics.md (ARCHITECTURE.md section 6.4). An event metric has the one ClickHouse expression
+ * that computes it over a group of events, whatever the group: the range, a day, an hour or a dimension value; and
+ * the one that computes it over one day of the rollup {@code events_daily}. The visit metrics ({@link #SESSIONS}) are
+ * computed from sessions instead ({@link StatsRepository.SessionTotals}). Its API name is the lower-case constant
+ * name.
  */
 enum Metric {
 
@@ -28,13 +30,31 @@ enum Metric {
     AVERAGE_DAILY_VISITORS(null, null),
 
     /** Distinct {@code event_id}s with any other name. */
-    CUSTOM_EVENTS("uniqExactIf(event_id, name != 'pageview')", "sumIf(events, name != 'pageview')");
+    CUSTOM_EVENTS("uniqExactIf(event_id, name != 'pageview')", "sumIf(events, name != 'pageview')"),
+
+    /** The visits (sessions) that started. */
+    VISITS(null, null),
+
+    /** The share of visits whose only event is one pageview. */
+    BOUNCE_RATE(null, null),
+
+    /** The average duration of the visits with more than one event. */
+    VISIT_DURATION(null, null),
+
+    /** Pageviews in visits divided by visits. */
+    VIEWS_PER_VISIT(null, null);
 
     /** What {@code stats/aggregate} accepts. */
     static final Set<Metric> AGGREGATE = EnumSet.allOf(Metric.class);
 
     /** What {@code stats/timeseries} accepts. */
-    static final Set<Metric> TIMESERIES = EnumSet.of(PAGEVIEWS, VISITORS, CUSTOM_EVENTS);
+    static final Set<Metric> TIMESERIES = EnumSet.of(PAGEVIEWS, VISITORS, CUSTOM_EVENTS, VISITS, BOUNCE_RATE);
+
+    /** The visit metrics, computed from sessions rather than events. */
+    static final Set<Metric> SESSIONS = EnumSet.of(VISITS, BOUNCE_RATE, VISIT_DURATION, VIEWS_PER_VISIT);
+
+    /** The event metrics: all but the visit metrics. */
+    static final Set<Metric> EVENTS = EnumSet.of(PAGEVIEWS, VISITORS, AVERAGE_DAILY_VISITORS, CUSTOM_EVENTS);
 
     private final @Nullable String expression;
 
@@ -45,7 +65,7 @@ enum Metric {
         this.daily = daily;
     }
 
-    /** The expression over {@code events}, or {@code null} for a metric computed from another. */
+    /** The expression over {@code events}, or {@code null} for a metric computed from another or from sessions. */
     @Nullable String expression() {
         return expression;
     }

@@ -343,8 +343,12 @@ export interface paths {
         };
         /**
          * Get totals for a range
-         * @description The numbers on the dashboard cards: Pageviews, Visitors, Average daily visitors and
-         *     Custom events over the range. Use `metrics` to ask for fewer.
+         * @description The numbers on the dashboard cards over the range: Pageviews, Visitors, Average daily
+         *     visitors, Custom events, Visits and Bounce rate, and also Visit duration and Views per
+         *     visit. Use `metrics` to ask for fewer.
+         *
+         *     The visit metrics count the visits (sessions) that started in the range. A visit that
+         *     goes on past the range's last day is counted whole.
          */
         get: operations["getStatsAggregate"];
         put?: never;
@@ -376,6 +380,8 @@ export interface paths {
          *     - `day`: Visitors of a point is the daily unique visitors of that date.
          *     - `hour`: Visitors of a point is the distinct visitors in that hour, so the hours of a
          *       day do not add up to the day. Allowed for ranges of at most 7 local dates.
+         *
+         *     Visits and Bounce rate of a point are for the visits that started in that interval.
          *
          *     `start` carries the site's UTC offset at that moment. On a daylight-saving change the
          *     repeated hour appears twice with different offsets, and the skipped hour is absent.
@@ -752,12 +758,12 @@ export interface components {
          * @description A metric of docs/metrics.md that can be totalled over a range.
          * @enum {string}
          */
-        AggregateMetric: "pageviews" | "visitors" | "average_daily_visitors" | "custom_events";
+        AggregateMetric: "pageviews" | "visitors" | "average_daily_visitors" | "custom_events" | "visits" | "bounce_rate" | "visit_duration" | "views_per_visit";
         /**
          * @description A metric of docs/metrics.md that can be shown per day or hour.
          * @enum {string}
          */
-        TimeseriesMetric: "pageviews" | "visitors" | "custom_events";
+        TimeseriesMetric: "pageviews" | "visitors" | "custom_events" | "visits" | "bounce_rate";
         /**
          * @default 30d
          * @enum {string}
@@ -799,6 +805,25 @@ export interface components {
                     value: number;
                 };
                 custom_events?: components["schemas"]["CountResult"];
+                visits?: components["schemas"]["CountResult"];
+                /**
+                 * @description The share of visits whose only event is one pageview, from 0 to 1, rounded to three
+                 *     decimal places. Null without visits.
+                 */
+                bounce_rate?: {
+                    value: number | null;
+                };
+                /**
+                 * @description The average duration of the visits with more than one event, in seconds, rounded to
+                 *     the second. Single-event visits are left out. Null without such visits.
+                 */
+                visit_duration?: {
+                    value: number | null;
+                };
+                /** @description Pageviews in visits divided by visits, rounded to two decimal places. Null without visits. */
+                views_per_visit?: {
+                    value: number | null;
+                };
             };
         };
         CountResult: {
@@ -822,6 +847,12 @@ export interface components {
             pageviews?: number;
             visitors?: number;
             custom_events?: number;
+            visits?: number;
+            /**
+             * @description The share of the interval's visits whose only event is one pageview, from 0 to 1,
+             *     rounded to three decimal places. Absent for an interval without visits.
+             */
+            bounce_rate?: number;
         };
         StatsBreakdown: {
             site_id: components["schemas"]["Id"];

@@ -83,12 +83,12 @@ class DailyRollupIntegrationTests extends AbstractIntegrationTest {
         assertThat(built.from()).isBeforeOrEqualTo(first);
         assertThat(built.through()).isEqualTo(last);
         final StatsRepository raw = StatsDataset.raw(clickHouse, limits);
-        assertThat(fromRollup().aggregate(site, "production", range, Metric.AGGREGATE))
-                .isEqualTo(raw.aggregate(site, "production", range, Metric.AGGREGATE))
+        assertThat(fromRollup().aggregate(site, "production", range, Metric.EVENTS))
+                .isEqualTo(raw.aggregate(site, "production", range, Metric.EVENTS))
                 .containsEntry(Metric.PAGEVIEWS, 4L).containsEntry(Metric.VISITORS, 3L)
                 .containsEntry(Metric.CUSTOM_EVENTS, 1L);
-        assertThat(fromRollup().timeseries(site, "production", range, Interval.DAY, Metric.TIMESERIES))
-                .isEqualTo(raw.timeseries(site, "production", range, Interval.DAY, Metric.TIMESERIES))
+        assertThat(fromRollup().timeseries(site, "production", range, Interval.DAY, EnumSet.of(Metric.PAGEVIEWS, Metric.VISITORS, Metric.CUSTOM_EVENTS)))
+                .isEqualTo(raw.timeseries(site, "production", range, Interval.DAY, EnumSet.of(Metric.PAGEVIEWS, Metric.VISITORS, Metric.CUSTOM_EVENTS)))
                 .hasSize(2);
         // One row per date, environment and name; duplicates counted once and the bot left out.
         assertThat(new JdbcTemplate(clickHouse).query("""

@@ -88,7 +88,7 @@ function resolveRange(query: URLSearchParams): Schemas["ResolvedRange"] | undefi
 
 /**
  * Daily unique visitors and pageviews on a date: December from the series, each month before it 15% lower than the
- * next, so the dashboard's change values are positive.
+ * next, so the dashboard's change values are positive. Visits are a quarter more than visitors, and 41% of them bounce.
  */
 function dailyTotals(date: string) {
   const months = (2026 - +date.slice(0, 4)) * 12 + (12 - +date.slice(5, 7));
@@ -96,8 +96,12 @@ function dailyTotals(date: string) {
   const index = +date.slice(8, 10) - 1;
   const visitors = Math.round(visitorSeries[index] * scale);
   const pageviews = Math.round(pageviewSeries[index] * scale);
-  return { visitors, pageviews, custom_events: Math.round(pageviews * 0.034) };
+  const visits = Math.round(visitors * 1.25);
+  return { visitors, pageviews, custom_events: Math.round(pageviews * 0.034), visits, bounces: Math.round(visits * 0.41) };
 }
+
+/** A share from 0 to 1 with three decimals, as the API rounds bounce rate; undefined without visits. */
+const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 1000 : undefined);
 
 const datesOf = (range: Schemas["ResolvedRange"]) =>
   Array.from({ length: range.days }, (_, i) => addDays(range.from, i));
@@ -106,6 +110,7 @@ function aggregate(range: Schemas["ResolvedRange"]): Schemas["StatsAggregate"] {
   const days = datesOf(range).map(dailyTotals);
   const sum = (key: keyof ReturnType<typeof dailyTotals>) => days.reduce((total, d) => total + d[key], 0);
   const visitors = sum("visitors");
+  const visits = sum("visits");
   return {
     site_id: siteId,
     environment: "production",
@@ -115,6 +120,10 @@ function aggregate(range: Schemas["ResolvedRange"]): Schemas["StatsAggregate"] {
       average_daily_visitors: { value: Math.round((visitors / range.days) * 10) / 10 },
       pageviews: { value: sum("pageviews") },
       custom_events: { value: sum("custom_events") },
+      visits: { value: visits },
+      bounce_rate: { value: share(sum("bounces"), visits) ?? null },
+      visit_duration: { value: visits ? 154 : null },
+      views_per_visit: { value: visits ? Math.round((sum("pageviews") / visits) * 100) / 100 : null },
     },
   };
 }
@@ -128,13 +137,16 @@ const weightSum = hourlyWeights.reduce((a, b) => a + b, 0);
 
 function timeseries(range: Schemas["ResolvedRange"], interval: Schemas["StatsTimeseries"]["interval"]): Schemas["StatsTimeseries"] {
   const points = datesOf(range).flatMap((date) => {
-    const totals = dailyTotals(date);
-    if (interval === "day") return [{ start: `${date}T00:00:00${OFFSET}`, ...totals }];
+    const { bounces, ...totals } = dailyTotals(date);
+    const bounce_rate = share(bounces, totals.visits);
+    if (interval === "day") return [{ start: `${date}T00:00:00${OFFSET}`, ...totals, bounce_rate }];
     return hourlyWeights.map((weight, hour) => ({
       start: `${date}T${String(hour).padStart(2, "0")}:00:00${OFFSET}`,
       visitors: Math.round((totals.visitors * weight) / weightSum),
       pageviews: Math.round((totals.pageviews * weight) / weightSum),
       custom_events: Math.round((totals.custom_events * weight) / weightSum),
+      visits: Math.round((totals.visits * weight) / weightSum),
+      bounce_rate,
     }));
   });
   return { site_id: siteId, environment: "production", range, interval, points };
