@@ -5,10 +5,13 @@
   "description": "The browser tracking script: pageviews, single-page-app navigation and best-effort delivery.",
   "type": "module",
   "exports": {
-    ".": "./src/tracker.ts"
+    ".": "./src/tracker.ts",
+    "./releases/latest.json": "./releases/latest.json"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "release": "node scripts/release.mjs",
+    "release:check": "node scripts/release.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

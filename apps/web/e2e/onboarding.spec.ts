@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import latest from "@openmetrics/tracker/releases/latest.json";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { t } from "../src/lib/messages";
@@ -16,7 +18,10 @@ test("adds a website, shows its snippet and its first event, and links to its da
   await page.getByRole("button", { name: t("websitesPage.add") }).click();
 
   await expect(page).toHaveURL(/\/onboarding\?site=[0-9a-f-]{36}$/);
-  await expect(page.getByLabel(`${t("devPage.snippetLabel")}: HTML`)).toContainText('data-key="om_pk_');
+  const html = page.getByLabel(`${t("devPage.snippetLabel")}: HTML`);
+  await expect(html).toContainText('data-key="om_pk_');
+  await expect(html).toContainText(`/s/${latest.file}"`);
+  await expect(html).toContainText(`integrity="${latest.integrity}"`);
   // The installation check's status; the snippet's copy button has its own.
   const status = page.getByRole("status").filter({ hasText: /First event received on/ });
   await expect(status).toBeVisible();
@@ -37,6 +42,15 @@ test("serves the tracking script to websites without a sign-in", async ({ page, 
   expect(script.status()).toBe(200);
   expect(script.headers()["content-type"]).toContain("javascript");
   expect(await script.text()).toContain("dataset");
+
+  // The release the snippets pin: cached for a year, loadable across origins with its integrity hash.
+  const release = await page.request.get(`/s/${latest.file}`, { maxRedirects: 0 });
+  expect(release.status()).toBe(200);
+  expect(release.headers()["content-type"]).toContain("javascript");
+  expect(release.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  expect(release.headers()["access-control-allow-origin"]).toBe("*");
+  expect(`sha384-${createHash("sha384").update(await release.body()).digest("base64")}`).toBe(latest.integrity);
+  expect((await page.request.get("/s/om.0000000000000000.js", { maxRedirects: 0 })).status()).toBe(404);
 
   // Pages still need a sign-in.
   expect((await page.request.get("/developers", { maxRedirects: 0 })).status()).toBe(307);

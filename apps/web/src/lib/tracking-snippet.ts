@@ -1,11 +1,20 @@
 import type { Schemas } from "@openmetrics/api-client";
+import latestRelease from "@openmetrics/tracker/releases/latest.json";
 import { backendUrl } from "@/lib/api/backend";
 
 /** Where the snippet loads the tracking script from, and where the script sends events. */
 export interface SnippetConfig {
   scriptUrl: string;
+  /** The Subresource Integrity value of the script, so a browser runs only the exact release. */
+  integrity?: string;
   /** The ingest origin, as `data-api`; without it the script sends to the origin it was loaded from. */
   apiUrl?: string;
+}
+
+/** A released tracker build (packages/tracker/releases). */
+export interface TrackerRelease {
+  file: string;
+  integrity: string;
 }
 
 export interface TrackingSnippet {
@@ -15,16 +24,24 @@ export interface TrackingSnippet {
 }
 
 /**
- * The snippet settings, read on the server at request time:
- * - `TRACKER_SCRIPT_URL`: the tracking script, by default `/om.js` of this web app (`AUTH_URL`, or
- *   `http://localhost:3000`), which serves it until it moves to a CDN (#76).
- * - `TRACKING_API_URL`: the public origin of ingest (the backend). Development falls back to the local backend;
- *   in production the snippet has no `data-api` without it, because `BACKEND_URL` may be an internal address.
+ * The snippet settings, read on the server at request time. The script is the latest tracker release, at
+ * `/s/om.<hash>.js` (served by this web app, apps/web/scripts/tracker.mjs), with its integrity hash.
+ * - `TRACKER_CDN_URL`: the origin of a pull CDN in front of this web app (docs/production.md, "Tracker CDN"). Without
+ *   it the script comes from this web app itself (`AUTH_URL`, or `http://localhost:3000`).
+ * - `TRACKING_API_URL`: the public origin of ingest (the backend). Development falls back to the local backend. In
+ *   production, without it, the script sends to the origin it was loaded from, which Caddy routes to ingest; with a
+ *   CDN that origin is the CDN, so the snippet names this web app's origin instead. `BACKEND_URL` is never used in
+ *   production, because it may be an internal address.
  */
-export function snippetConfig(env: Record<string, string | undefined> = process.env): SnippetConfig {
-  const scriptUrl = env.TRACKER_SCRIPT_URL || `${(env.AUTH_URL || "http://localhost:3000").replace(/\/+$/, "")}/om.js`;
-  const apiUrl = env.TRACKING_API_URL || (env.NODE_ENV === "production" ? undefined : backendUrl(env));
-  return { scriptUrl, apiUrl: apiUrl?.replace(/\/+$/, "") };
+export function snippetConfig(
+  env: Record<string, string | undefined> = process.env,
+  release: TrackerRelease = latestRelease,
+): SnippetConfig {
+  const trim = (url: string) => url.replace(/\/+$/, "");
+  const appOrigin = trim(env.AUTH_URL || "http://localhost:3000");
+  const cdn = env.TRACKER_CDN_URL ? trim(env.TRACKER_CDN_URL) : undefined;
+  const apiUrl = env.TRACKING_API_URL || (env.NODE_ENV === "production" ? (cdn ? appOrigin : undefined) : backendUrl(env));
+  return { scriptUrl: `${cdn ?? appOrigin}/s/${release.file}`, integrity: release.integrity, apiUrl: apiUrl && trim(apiUrl) };
 }
 
 /** The production tracking key of a site: the one its snippet carries. */
@@ -33,20 +50,27 @@ export function productionKey(keys: readonly Schemas["TrackingKey"][]): string |
 }
 
 /** The tracking snippet with the site's key, for plain HTML and the common frameworks. */
-export function trackingSnippets(key: string, { scriptUrl, apiUrl }: SnippetConfig): TrackingSnippet[] {
-  const attributes = [`src="${scriptUrl}"`, `data-key="${key}"`, ...(apiUrl ? [`data-api="${apiUrl}"`] : [])];
+export function trackingSnippets(key: string, { scriptUrl, integrity, apiUrl }: SnippetConfig): TrackingSnippet[] {
+  // HTML attribute names; JSX (Next.js) spells crossorigin as crossOrigin.
+  const attributes = (crossorigin: string) => [
+    `src="${scriptUrl}"`,
+    ...(integrity ? [`integrity="${integrity}"`, `${crossorigin}="anonymous"`] : []),
+    `data-key="${key}"`,
+    ...(apiUrl ? [`data-api="${apiUrl}"`] : []),
+  ];
   // The script finds its settings on its own element (document.currentScript), also when it is added later.
   const insert = [
     'const s = document.createElement("script");',
     "s.defer = true;",
     `s.src = "${scriptUrl}";`,
+    ...(integrity ? [`s.integrity = "${integrity}";`, 's.crossOrigin = "anonymous";'] : []),
     `s.dataset.key = "${key}";`,
     ...(apiUrl ? [`s.dataset.api = "${apiUrl}";`] : []),
     "document.head.appendChild(s);",
   ];
   const indent = (lines: string[], by: string) => lines.map((line) => by + line).join("\n");
   return [
-    { id: "html", label: "HTML", code: `<script defer\n${indent(attributes, "  ")}>\n</script>` },
+    { id: "html", label: "HTML", code: `<script defer\n${indent(attributes("crossorigin"), "  ")}>\n</script>` },
     {
       id: "react",
       label: "React",
@@ -55,13 +79,13 @@ export function trackingSnippets(key: string, { scriptUrl, apiUrl }: SnippetConf
     {
       id: "next",
       label: "Next.js",
-      code: `import Script from "next/script";\n\n<Script\n  strategy="afterInteractive"\n${indent(attributes, "  ")}\n/>`,
+      code: `import Script from "next/script";\n\n<Script\n  strategy="afterInteractive"\n${indent(attributes("crossOrigin"), "  ")}\n/>`,
     },
     { id: "vue", label: "Vue", code: `// main.ts\n${insert.join("\n")}` },
     {
       id: "wordpress",
       label: "WordPress",
-      code: `// functions.php\nadd_action('wp_head', function () {\n  echo '<script defer ${attributes.join(" ")}></script>';\n});`,
+      code: `// functions.php\nadd_action('wp_head', function () {\n  echo '<script defer ${attributes("crossorigin").join(" ")}></script>';\n});`,
     },
   ];
 }

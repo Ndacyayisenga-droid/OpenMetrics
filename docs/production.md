@@ -16,7 +16,7 @@ Two Compose files, with their settings in an environment file on the server ([`d
 | `postgres` | `postgres:18.7-alpine` | The backends only | 1 GB |
 | `clickhouse` | `clickhouse/clickhouse-server:26.11.19.9` | The backends only | 3 GB |
 
-- **Routing:** Caddy sends the tracking endpoint (`/t/*`) to the backend and everything else to the web app. The tracker script (`/om.js`) and the tracking endpoint share the public origin. The backend's API and `/actuator` are reachable only on the Docker network.
+- **Routing:** Caddy sends the tracking endpoint (`/t/*`) to the backend and everything else to the web app. The tracker script (`/s/om.<hash>.js`, see "Tracker CDN") and the tracking endpoint share the public origin. The backend's API and `/actuator` are reachable only on the Docker network.
 - **Isolation:** the databases are on an internal Docker network, which only the backends share; it has no internet access and no published port.
 - **Identity:** the managed identity provider. No identity provider runs on the VM.
 - **Health:** every service has a health check. The backend reports healthy once it is ready (databases reachable, migrations applied); Caddy sends traffic to a color only after its web app and backend are healthy.
@@ -31,6 +31,27 @@ Two Compose files, with their settings in an environment file on the server ([`d
 Checked locally with the production file (December 2026):
 - requests with a forged `X-Forwarded-For`, and failed requests while the backend was stopped, left no address in Caddy's logs;
 - a header-echoing stand-in for the backend received the connection address instead of the forged one.
+
+## Tracker CDN
+
+Tracked websites load the tracker script from `/s/om.<hash>.js` (issue #76). Each file is a release from `packages/tracker/releases`. A release is named by its content, never changes and is never removed, because the snippets pin it with Subresource Integrity (`integrity` and `crossorigin="anonymous"`). The web app serves every release with `Cache-Control: public, max-age=31536000, immutable` and `Access-Control-Allow-Origin: *`. A browser needs the CORS header to check the integrity of a script from another origin. New snippets get the release named in `releases/latest.json`, and CI fails when the tracker built from the source is not that release (`pnpm --filter @openmetrics/tracker release:check`). After changing the tracker, or after an esbuild update changes its output, run `pnpm --filter @openmetrics/tracker release` and commit `packages/tracker/releases/`.
+
+Releases are published to a CDN by pulling: a pull zone whose origin is `https://<DOMAIN>` fetches each release once and keeps it as long as the headers allow. Deploying an image that contains a new release is the publication, and nothing has to be uploaded. To put a CDN in front:
+
+1. Create a pull zone at a CDN provider with servers in the EU, with origin `https://<DOMAIN>` and its own host name, for example `cdn.open-metrics.com` (a CNAME record to the provider).
+2. Configure it to:
+   - honour the origin's `Cache-Control`;
+   - ignore query strings in the cache key;
+   - pass `Access-Control-Allow-Origin` through;
+   - cache only `/s/*`. Other paths, the dashboard included, must not be served through it.
+3. Turn its request logging off, or, where the provider cannot turn it off, set it to anonymize client IP addresses (section 15.2). Record what the provider logs and for how long.
+4. Add the provider to the list of sub-processors (section 15.2, P10), and mention it on the privacy page (`/docs/privacy`, "Where an IP address appears").
+5. Set `TRACKER_CDN_URL=https://cdn.open-metrics.com` in `/etc/openmetrics/prod.env` and deploy. New snippets then load the script from the CDN and send events to `https://<DOMAIN>` (`data-api`). Snippets that are already installed keep working, because the web app still serves every release.
+
+To check it:
+- `curl -sI https://cdn.open-metrics.com/s/<file from latest.json>` answers `200` with the cache and CORS headers above;
+- a second request shows a cache hit in the provider's header;
+- `curl -sI https://cdn.open-metrics.com/login` must not return the sign-in page.
 
 ## The virtual machine
 

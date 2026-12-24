@@ -172,6 +172,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Snippets pin the latest release with its integrity hash, so the tracker that was just built must be it.
+      - name: Check the tracker release
+        run: pnpm --filter @openmetrics/tracker release:check
+
   # Every page renders and has no serious or critical axe violations, at desktop and mobile widths:
   # Playwright against the production build with the Mock Service Worker handlers (apps/web/e2e).
   web-e2e:

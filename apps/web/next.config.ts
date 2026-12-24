@@ -17,8 +17,15 @@ const nextConfig: NextConfig = {
     staleTimes: { dynamic: 60 },
   },
   // Security headers on every response; the Content Security Policy is set per request in src/proxy.ts.
+  // The tracking script (scripts/tracker.mjs): a release never changes, so browsers and the CDN keep it for a year;
+  // the unpinned /om.js changes with every deploy. Both allow CORS, which Subresource Integrity needs across origins.
   async headers() {
-    return [{ source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] }];
+    const cors = { key: "Access-Control-Allow-Origin", value: "*" };
+    return [
+      { source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] },
+      { source: "/s/:file", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }, cors] },
+      { source: "/om.js", headers: [{ key: "Cache-Control", value: "public, max-age=300" }, cors] },
+    ];
   },
   turbopack: {
     rules: {

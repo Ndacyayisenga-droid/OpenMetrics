@@ -5,8 +5,17 @@ The browser tracking script (docs/ARCHITECTURE.md sections 7.1, 7.2 and 7.5, fea
 ## Install
 
 ```html
-<script defer src="https://…/om.js" data-key="om_pk_…"></script>
+<script defer src="https://…/s/om.<hash>.js" integrity="sha384-…" crossorigin="anonymous" data-key="om_pk_…"></script>
 ```
+
+Copy the snippet from onboarding or the site's settings, which fill in the latest release and the key.
+
+## Releases
+
+`releases/` holds every build a snippet may point at, named by its content (`om.<first 16 hex digits of the SHA-256>.js`); `releases/latest.json` names the one new snippets get, with its Subresource Integrity value. Releases are never changed or removed, because installed snippets pin them. The web app serves them at `/s/` and a CDN may pull them from there (docs/production.md, "Tracker CDN").
+
+- `pnpm --filter @openmetrics/tracker release` builds the script and, if the build is new, adds it as a release and makes it the latest. Run it after changing the source, and commit `releases/`.
+- `pnpm --filter @openmetrics/tracker release:check` fails when the build is not the latest release (CI's web job).
 
 | Attribute | Required | Meaning |
 | --- | --- | --- |
