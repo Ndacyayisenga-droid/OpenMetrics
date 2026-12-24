@@ -48,6 +48,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'turbo.json'
               - '.nvmrc'
+              - '.zap/**'
               - '.github/workflows/ci.yml'
             contracts:
               - 'contracts/**'
@@ -315,6 +316,27 @@ jobs:
 
       - name: Smoke-test image
         run: apps/web/scripts/smoke-test-image.sh openmetrics-web
+
+      # OWASP ZAP baseline (passive) scan of the image's pages: no high findings (issue #79; .zap/check-report.sh).
+      # Staging is scanned the same way every week (.github/workflows/zap-staging.yml).
+      - name: Start the image for the scan
+        run: |
+          docker run -d --name openmetrics-web-zap -p 127.0.0.1:3000:3000 \
+            -e AUTH_URL=http://localhost:3000 -e AUTH_SECRET=zap-scan-secret-not-used-anywhere-else \
+            -e AUTH_ZITADEL_ISSUER=http://127.0.0.1:9 -e AUTH_ZITADEL_ID=zap -e AUTH_ZITADEL_SECRET=zap \
+            -e BACKEND_URL=http://127.0.0.1:9 openmetrics-web
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000/login && exit 0; sleep 1; done
+          docker logs openmetrics-web-zap; exit 1
+
+      - name: Scan with ZAP
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: http://localhost:3000/
+          allow_issue_writing: false
+          artifact_name: zap-web-image
+
+      - name: Check the ZAP findings
+        run: .zap/check-report.sh report_json.json
 
       # Fails on critical vulnerabilities that have a fixed version to update to.
       - name: Scan image

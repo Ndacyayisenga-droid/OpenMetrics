@@ -1,0 +1,32 @@
+# OWASP ZAP baseline (passive) scan of staging (issue #79; docs/ARCHITECTURE.md section 16): fails on any high
+# finding (.zap/check-report.sh) and lists every finding in the job summary; the full report is an artifact.
+# The web image is scanned the same way before it is pushed (ci.yml, web-image job).
+#
+# Weekly, and by hand: Actions → "ZAP baseline (staging)" → "Run workflow". Staging deploys every push to main.
+name: ZAP baseline (staging)
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan with ZAP
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: https://staging.open-metrics.com/
+          allow_issue_writing: false
+          artifact_name: zap-staging
+
+      - name: Check the ZAP findings
+        run: .zap/check-report.sh report_json.json

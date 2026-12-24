@@ -23,10 +23,11 @@ Each significant technical decision is recorded here as `NNN-short-title.md`, so
 | [017](017-api-surfaces-and-credentials.md) | Four API surfaces and separate credential types | Accepted |
 | [018](018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please and a per-phase definition of done | Accepted |
 | [019](019-clickhouse-ordering-key.md) | ClickHouse ordering key: the benchmarked hypothesis `(site_id, environment, local_date, name, timestamp)`, no skip indexes or projection | Accepted |
+| [020](020-content-security-policy.md) | Content Security Policy without nonces while pages are partially prerendered: scripts from this site with inline ones allowed, every other directive strict | Accepted |
 
 ## Writing an ADR
 
-1. Copy [template.md](template.md) to the next free number, for example `020-json-property-storage.md`.
+1. Copy [template.md](template.md) to the next free number, for example `021-json-property-storage.md`.
 2. Fill in context, decision and consequences, with status **Proposed**, and open a pull request.
 3. When the pull request is merged, the status is **Accepted**. Add the ADR to the table above and link it in section 20.3 of ARCHITECTURE.md.
 4. ADRs are not rewritten after acceptance. To change a decision, write a new ADR and set the old one to **Superseded by NNN** (with a link to the new ADR).
