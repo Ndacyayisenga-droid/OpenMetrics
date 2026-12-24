@@ -2,6 +2,8 @@
 
 The product runs on one EU virtual machine with Docker Compose ([ADR 011](adr/011-docker-compose-zero-downtime.md); [ARCHITECTURE.md](ARCHITECTURE.md) sections 5.2 and 15.2). This page sets up that machine, starts the stack and deploys new versions without downtime. Backups are [#77](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/77).
 
+> **For now production runs on the Coolify server next to staging**, at https://open-metrics.com: see [production-coolify.md](production-coolify.md). This page describes the target setup it will move to.
+
 ## What runs
 
 Two Compose files, with their settings in an environment file on the server ([`deploy/prod.env.example`](../deploy/prod.env.example) lists them):
