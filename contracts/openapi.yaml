@@ -1355,6 +1355,50 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/stats/live:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getStatsLive
+      tags: [Stats]
+      summary: Get the live activity
+      description: |
+        What is happening on the site now: visitors now (distinct visitors with an event in the
+        last 5 minutes, as in `stats/realtime`), and for the last 30 minutes the pageviews and
+        visitors of each minute, the top 10 pages and the top 10 sources by visitors. Bots and
+        repeated events are left out, as in every report. Filters do not apply. The result is
+        cached for up to 5 seconds; poll at most every 5 seconds.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+      responses:
+        "200":
+          description: The live activity.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsLive"
+              examples:
+                live:
+                  $ref: "#/components/examples/StatsLive"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/stats/conversions:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -3708,6 +3752,89 @@ components:
           description: End of the window.
           $ref: "#/components/schemas/Timestamp"
 
+    StatsLive:
+      type: object
+      required: [visitors_now, window_minutes, recent_minutes, as_of, minutes, pages, sources]
+      properties:
+        visitors_now:
+          description: Distinct visitors with at least one event in the last `window_minutes`.
+          type: integer
+          minimum: 0
+        window_minutes:
+          description: Length of the window of `visitors_now`.
+          type: integer
+          const: 5
+        recent_minutes:
+          description: Length of the window of `minutes`, `pages` and `sources`.
+          type: integer
+          const: 30
+        as_of:
+          description: End of both windows.
+          $ref: "#/components/schemas/Timestamp"
+        minutes:
+          description: |
+            Every minute of the last `recent_minutes`, oldest first; the last one is the minute of
+            `as_of`, so it is still running.
+          type: array
+          minItems: 30
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/LiveMinute"
+        pages:
+          description: The pages with the most visitors in the last `recent_minutes`, at most 10.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/LivePage"
+        sources:
+          description: |
+            The sources with the most visitors in the last `recent_minutes`, at most 10, as the
+            `source` dimension of `stats/breakdown`; `null` is direct traffic.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/LiveSource"
+
+    LiveMinute:
+      type: object
+      required: [minute, pageviews, visitors]
+      properties:
+        minute:
+          description: Start of the minute.
+          $ref: "#/components/schemas/Timestamp"
+        pageviews:
+          type: integer
+          minimum: 0
+        visitors:
+          description: Distinct visitors with an event in the minute.
+          type: integer
+          minimum: 0
+
+    LivePage:
+      type: object
+      required: [page, visitors, pageviews]
+      properties:
+        page:
+          description: The pathname.
+          type: string
+        visitors:
+          type: integer
+          minimum: 0
+        pageviews:
+          type: integer
+          minimum: 0
+
+    LiveSource:
+      type: object
+      required: [source, visitors]
+      properties:
+        source:
+          description: The UTM source or referring domain; `null` for direct traffic.
+          type: [string, "null"]
+        visitors:
+          type: integer
+          minimum: 0
+
     UsageCounts:
       type: object
       required: [billable_events, duplicate_events, rejected_events]
@@ -4176,6 +4303,121 @@ components:
             text: Newsletter campaign
             editable: false
             created_at: "2026-12-11T14:00:00Z"
+    StatsLive:
+      summary: Seven visitors right now
+      value:
+        visitors_now: 7
+        window_minutes: 5
+        recent_minutes: 30
+        as_of: "2026-12-13T11:02:50Z"
+        minutes:
+          - minute: "2026-12-13T10:33:00Z"
+            pageviews: 3
+            visitors: 2
+          - minute: "2026-12-13T10:34:00Z"
+            pageviews: 5
+            visitors: 3
+          - minute: "2026-12-13T10:35:00Z"
+            pageviews: 2
+            visitors: 2
+          - minute: "2026-12-13T10:36:00Z"
+            pageviews: 4
+            visitors: 3
+          - minute: "2026-12-13T10:37:00Z"
+            pageviews: 6
+            visitors: 4
+          - minute: "2026-12-13T10:38:00Z"
+            pageviews: 3
+            visitors: 2
+          - minute: "2026-12-13T10:39:00Z"
+            pageviews: 1
+            visitors: 1
+          - minute: "2026-12-13T10:40:00Z"
+            pageviews: 4
+            visitors: 3
+          - minute: "2026-12-13T10:41:00Z"
+            pageviews: 5
+            visitors: 3
+          - minute: "2026-12-13T10:42:00Z"
+            pageviews: 7
+            visitors: 4
+          - minute: "2026-12-13T10:43:00Z"
+            pageviews: 2
+            visitors: 2
+          - minute: "2026-12-13T10:44:00Z"
+            pageviews: 3
+            visitors: 2
+          - minute: "2026-12-13T10:45:00Z"
+            pageviews: 4
+            visitors: 3
+          - minute: "2026-12-13T10:46:00Z"
+            pageviews: 6
+            visitors: 4
+          - minute: "2026-12-13T10:47:00Z"
+            pageviews: 5
+            visitors: 3
+          - minute: "2026-12-13T10:48:00Z"
+            pageviews: 3
+            visitors: 2
+          - minute: "2026-12-13T10:49:00Z"
+            pageviews: 2
+            visitors: 2
+          - minute: "2026-12-13T10:50:00Z"
+            pageviews: 4
+            visitors: 3
+          - minute: "2026-12-13T10:51:00Z"
+            pageviews: 5
+            visitors: 3
+          - minute: "2026-12-13T10:52:00Z"
+            pageviews: 6
+            visitors: 4
+          - minute: "2026-12-13T10:53:00Z"
+            pageviews: 8
+            visitors: 5
+          - minute: "2026-12-13T10:54:00Z"
+            pageviews: 4
+            visitors: 3
+          - minute: "2026-12-13T10:55:00Z"
+            pageviews: 3
+            visitors: 2
+          - minute: "2026-12-13T10:56:00Z"
+            pageviews: 5
+            visitors: 3
+          - minute: "2026-12-13T10:57:00Z"
+            pageviews: 6
+            visitors: 4
+          - minute: "2026-12-13T10:58:00Z"
+            pageviews: 4
+            visitors: 3
+          - minute: "2026-12-13T10:59:00Z"
+            pageviews: 3
+            visitors: 2
+          - minute: "2026-12-13T11:00:00Z"
+            pageviews: 5
+            visitors: 3
+          - minute: "2026-12-13T11:01:00Z"
+            pageviews: 7
+            visitors: 5
+          - minute: "2026-12-13T11:02:00Z"
+            pageviews: 4
+            visitors: 3
+        pages:
+          - page: /
+            visitors: 18
+            pageviews: 26
+          - page: /pricing
+            visitors: 9
+            pageviews: 12
+          - page: /blog/launch
+            visitors: 6
+            pageviews: 7
+        sources:
+          - source: null
+            visitors: 14
+          - source: google.com
+            visitors: 11
+          - source: newsletter
+            visitors: 4
     Segment:
       summary: A saved segment
       value:

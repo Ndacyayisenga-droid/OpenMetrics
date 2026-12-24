@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -447,6 +448,40 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         assertThat(realtime.get("window_minutes").asInt()).as("window").isEqualTo(5);
         assertThat(OffsetDateTime.parse(realtime.get("as_of").asString()).toInstant()).as("as of")
                 .isBetween(now.minusSeconds(5), Instant.now());
+    }
+
+    @Test
+    void shouldReportTheLiveActivityOfTheLast30Minutes() throws IOException, InterruptedException {
+        // GIVEN: visitor 21 two minutes ago, visitor 22 ten minutes ago, visitor 23 forty minutes ago
+        final Instant now = Instant.now();
+        recent(21, now.minusSeconds(120));
+        recent(22, now.minusSeconds(600));
+        recent(23, now.minusSeconds(2400));
+
+        // WHEN
+        final JsonNode live = ok("live", "");
+
+        // THEN: visitors now counts the last 5 minutes, the rest the last 30, minute by minute
+        final Instant asOf = OffsetDateTime.parse(live.get("as_of").asString()).toInstant();
+        assertThat(asOf).as("as of").isBetween(now.minusSeconds(5), Instant.now());
+        assertThat(live.get("visitors_now").asLong()).as("visitors now").isEqualTo(1);
+        assertThat(live.get("window_minutes").asInt()).as("window").isEqualTo(5);
+        assertThat(live.get("recent_minutes").asInt()).as("recent minutes").isEqualTo(30);
+        final JsonNode minutes = live.get("minutes");
+        assertThat(minutes.size()).as("minutes").isEqualTo(30);
+        assertThat(OffsetDateTime.parse(minutes.get(29).get("minute").asString()).toInstant()).as("last minute")
+                .isEqualTo(asOf.truncatedTo(ChronoUnit.MINUTES));
+        assertThat(OffsetDateTime.parse(minutes.get(0).get("minute").asString()).toInstant()).as("first minute")
+                .isEqualTo(asOf.truncatedTo(ChronoUnit.MINUTES).minus(29, ChronoUnit.MINUTES));
+        long pageviews = 0;
+        for (final JsonNode minute : minutes) {
+            pageviews += minute.get("pageviews").asLong();
+        }
+        assertThat(pageviews).as("pageviews of the 30 minutes").isEqualTo(2);
+        assertThat(live.get("pages").get(0).get("page").asString()).as("top page").isEqualTo("/");
+        assertThat(live.get("pages").get(0).get("visitors").asLong()).as("its visitors").isEqualTo(2);
+        assertThat(live.get("sources").get(0).get("source").isNull()).as("direct").isTrue();
+        assertThat(stats("live", "environment=staging").statusCode()).as("another environment").isEqualTo(404);
     }
 
     @Test

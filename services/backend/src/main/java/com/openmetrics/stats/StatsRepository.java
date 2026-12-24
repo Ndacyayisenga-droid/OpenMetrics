@@ -393,6 +393,39 @@ class StatsRepository {
                 row.getObject("to_date", LocalDate.class)), query.parameters().toArray())));
     }
 
+    /** The minutes after {@code from} up to {@code to} that have events, oldest first. */
+    List<LiveMinute> liveMinutes(final ReadableSite site, final String environment, final Instant from,
+            final Instant to) {
+        final StatsQueries.Query query = queries.liveMinutes(site, environment, from, to);
+        return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new LiveMinute(
+                Instant.ofEpochSecond(row.getLong("minute")), row.getLong("pageviews"), row.getLong("visitors")),
+                query.parameters().toArray())));
+    }
+
+    /** The pages with the most visitors after {@code from} up to {@code to}, as rows of the page. */
+    List<Row> livePages(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        final StatsQueries.Query query = queries.livePages(site, environment, from, to);
+        return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("page"),
+                row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray())));
+    }
+
+    /** The sources with the most visitors after {@code from} up to {@code to}, as rows without pageviews. */
+    List<Row> liveSources(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        final StatsQueries.Query query = queries.liveSources(site, environment, from, to);
+        return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("source"),
+                row.getLong("visitors"), 0), query.parameters().toArray())));
+    }
+
+    /**
+     * A minute of the live activity.
+     *
+     * @param start the start of the minute
+     * @param pageviews its pageviews
+     * @param visitors its distinct visitors
+     */
+    record LiveMinute(Instant start, long pageviews, long visitors) {
+    }
+
     /** The distinct visitors with an event after {@code from} up to {@code to}. */
     long realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
         final StatsQueries.Query query = queries.realtime(site, environment, from, to);

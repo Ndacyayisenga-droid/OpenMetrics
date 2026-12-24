@@ -123,6 +123,11 @@ class StatsQueriesTests {
                 Instant.parse("2026-12-17T10:00:00Z")).sql()).endsWith(limits);
         assertThat(QUERIES.revenue(SITE, "production", range("7d"), Filters.NONE).sql())
                 .endsWith(limits + ", join_use_nulls = 1");
+        final Instant from = Instant.parse("2026-12-17T09:30:59.999Z");
+        final Instant to = Instant.parse("2026-12-17T10:00:00Z");
+        assertThat(QUERIES.liveMinutes(SITE, "production", from, to).sql()).endsWith(limits);
+        assertThat(QUERIES.livePages(SITE, "production", from, to).sql()).endsWith(limits);
+        assertThat(QUERIES.liveSources(SITE, "production", from, to).sql()).endsWith(limits);
     }
 
     @Test
@@ -282,6 +287,30 @@ class StatsQueriesTests {
         assertThat(query.sql()).contains("uniqExact(visitor_id)", "NOT is_bot", "timestamp > ? AND timestamp <= ?");
         assertThat(query.parameters()).containsExactly(SITE.siteId().toString(), "production", "2026-12-16",
                 "2026-12-17", "2026-12-16 22:58:00.000", "2026-12-16 23:03:00.250");
+    }
+
+    @Test
+    void shouldBindTheLiveWindowAndItsLocalDates() {
+        // GIVEN: 23:30 to 00:00:30 in Berlin, and an environment that would break out of a string literal
+        final String environment = "prod' OR 1=1 --";
+        final Instant from = Instant.parse("2026-12-16T22:30:59.999Z");
+        final Instant to = Instant.parse("2026-12-16T23:00:30Z");
+
+        // WHEN
+        final List<StatsQueries.Query> queries = List.of(QUERIES.liveMinutes(SITE, environment, from, to),
+                QUERIES.livePages(SITE, environment, from, to), QUERIES.liveSources(SITE, environment, from, to));
+
+        // THEN
+        for (final StatsQueries.Query query : queries) {
+            assertThat(query.sql()).as(query.sql()).doesNotContain(environment)
+                    .contains("NOT is_bot", "timestamp > ? AND timestamp <= ?");
+            assertThat(query.parameters()).as(query.sql()).containsExactly(SITE.siteId().toString(), environment,
+                    "2026-12-16", "2026-12-17", "2026-12-16 22:30:59.999", "2026-12-16 23:00:30.000");
+        }
+        assertThat(queries.get(1).sql()).as("pages").contains("name = 'pageview'", "LIMIT 10");
+        assertThat(queries.get(2).sql()).as("sources").contains(Dimension.SOURCE.expression(), "LIMIT 10");
+        assertThatThrownBy(() -> QUERIES.livePages(SITE, "production", to, to)).as("empty window")
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

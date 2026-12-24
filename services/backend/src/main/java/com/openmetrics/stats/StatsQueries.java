@@ -41,6 +41,12 @@ final class StatsQueries {
     private static final String FILTER =
             "site_id = ? AND environment = ? AND local_date BETWEEN ? AND ? AND NOT is_bot";
 
+    /** Events after one instant up to another, after {@link #FILTER}. */
+    private static final String WINDOW = " AND timestamp > ? AND timestamp <= ?";
+
+    /** The live activity lists at most this many pages and sources (contracts/openapi.yaml, {@code StatsLive}). */
+    static final int LIVE_ROWS = 10;
+
     /** The {@code DateTime64(3, 'UTC')} text of an instant. */
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
             .withZone(ZoneOffset.UTC);
@@ -389,16 +395,53 @@ final class StatsQueries {
      * {@code visitors}. The local dates of the two instants narrow the parts read.
      */
     Query realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return new Query("SELECT uniqExact(visitor_id) AS visitors FROM events WHERE " + FILTER + WINDOW + " "
+                + settings, window(site, environment, from, to));
+    }
+
+    /**
+     * The live activity's minutes: per minute ({@code minute}, its start in seconds since the epoch) after {@code from} up to {@code to}
+     * that has events, the {@code pageviews} and the {@code visitors}. Minutes without events have no row.
+     */
+    Query liveMinutes(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return new Query("SELECT toUnixTimestamp(toStartOfMinute(timestamp)) AS minute, uniqExactIf(event_id, name = 'pageview')"
+                + " AS pageviews, " + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER
+                + WINDOW + " GROUP BY minute ORDER BY minute " + settings, window(site, environment, from, to));
+    }
+
+    /**
+     * The live activity's top pages: the {@value #LIVE_ROWS} pathnames ({@code page}) with the most {@code visitors}
+     * among the pageviews after {@code from} up to {@code to}, with their {@code pageviews}.
+     */
+    Query livePages(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return new Query("SELECT pathname AS page, " + Metric.VISITORS.expression() + " AS visitors,"
+                + " uniqExact(event_id) AS pageviews FROM events WHERE " + FILTER + WINDOW + " AND name = 'pageview'"
+                + " GROUP BY page ORDER BY visitors DESC, pageviews DESC, page ASC LIMIT " + LIVE_ROWS + " "
+                + settings, window(site, environment, from, to));
+    }
+
+    /**
+     * The live activity's top sources: the {@value #LIVE_ROWS} values of the {@code source} dimension ({@code source},
+     * null for direct traffic) with the most {@code visitors} among the pageviews after {@code from} up to {@code to}.
+     */
+    Query liveSources(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return new Query("SELECT toNullable(" + Dimension.SOURCE.expression() + ") AS source, "
+                + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER + WINDOW
+                + " AND name = 'pageview' GROUP BY source ORDER BY visitors DESC, source ASC NULLS FIRST LIMIT "
+                + LIVE_ROWS + " " + settings, window(site, environment, from, to));
+    }
+
+    /** The parameters of {@link #FILTER} and {@link #WINDOW}; the local dates of the two instants narrow the parts read. */
+    private static List<Object> window(final ReadableSite site, final String environment, final Instant from,
+            final Instant to) {
         Objects.requireNonNull(site, "site must not be null");
         Objects.requireNonNull(environment, "environment must not be null");
         if (!from.isBefore(to)) {
             throw new IllegalArgumentException("from must be before to");
         }
         final ZoneId zone = ZoneId.of(site.timezone());
-        return new Query("SELECT uniqExact(visitor_id) AS visitors FROM events WHERE " + FILTER
-                + " AND timestamp > ? AND timestamp <= ? " + settings, List.of(site.siteId().toString(), environment,
-                LocalDate.ofInstant(from, zone).toString(), LocalDate.ofInstant(to, zone).toString(),
-                TIMESTAMP.format(from), TIMESTAMP.format(to)));
+        return List.of(site.siteId().toString(), environment, LocalDate.ofInstant(from, zone).toString(),
+                LocalDate.ofInstant(to, zone).toString(), TIMESTAMP.format(from), TIMESTAMP.format(to));
     }
 
     private static void checkHourly(final StatsRange range, final Interval interval) {

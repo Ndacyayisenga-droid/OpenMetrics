@@ -5,6 +5,7 @@
 export const messages = {
   "app.name": "Open Metrics",
   "nav.dashboard": "Dashboard",
+  "nav.live": "Live",
   "nav.websites": "Websites",
   "nav.events": "Events",
   "nav.goals": "Goals",
@@ -680,6 +681,20 @@ export const messages = {
   "segments.forbidden": "You can delete only the segments you saved. Ask an owner or admin to delete this one.",
   "segments.notFound": "This segment no longer exists.",
   "segments.nameInvalid": "Give the segment a name of 1 to {maxName} characters.",
+  "livePage.title": "Live",
+  "livePage.subtitle": "What is happening on your website right now. Updates every few seconds.",
+  "livePage.updated": "Updated at {time}",
+  "livePage.unavailable": "The live numbers could not be loaded. Trying again in a few seconds.",
+  "livePage.paused": "Paused while this tab is in the background.",
+  "livePage.minutes": "Pageviews per minute, last 30 minutes",
+  "livePage.minute": "Minute",
+  "livePage.pages": "Top pages, last 30 minutes",
+  "livePage.sources": "Top sources, last 30 minutes",
+  "livePage.page": "Page",
+  "livePage.source": "Source",
+  "livePage.direct": "Direct",
+  "livePage.quiet": "No visitors in the last 30 minutes.",
+  "livePage.noSite": "Add a website to see its live activity.",
   "annotations.title": "Annotations",
   "annotations.open": "Annotations ({count})",
   "annotations.empty": "No annotations in this range. Add one to mark a release, a campaign or anything else that explains a change.",
@@ -818,6 +833,16 @@ export const formatDateTime = (iso: string): string =>
     second: "2-digit",
     hour12: false,
     timeZone: "UTC",
+  }).format(new Date(iso));
+
+/** "14:05" (or "14:05:09" with seconds) for an instant, on the clock of a timezone. */
+export const formatClock = (iso: string, timeZone: string, seconds = false): string =>
+  new Intl.DateTimeFormat(LOCALE, {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(seconds ? { second: "2-digit" } : {}),
+    hour12: false,
+    timeZone,
   }).format(new Date(iso));
 
 export const formatMonth = (iso: string): string =>

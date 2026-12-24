@@ -244,6 +244,19 @@ export interface EventsData {
 }
 
 /** A saved filter combination of the site (contracts/openapi.yaml, Segments tag). */
+/** The live page: what happened on the site in the last minutes (`stats/live`). */
+export interface LiveData {
+  /** Distinct visitors in the last 5 minutes. */
+  visitorsNow: number;
+  /** When the numbers were read (RFC 3339, UTC). */
+  asOf: string;
+  /** The last 30 minutes, oldest first; `minute` is the start (RFC 3339, UTC). */
+  minutes: { minute: string; pageviews: number; visitors: number }[];
+  pages: { page: string; visitors: number; pageviews: number }[];
+  /** `source` is null for direct traffic. */
+  sources: { source: string | null; visitors: number }[];
+}
+
 /** A note on one day of the site's charts (contracts/openapi.yaml, Annotations tag). */
 export interface ChartAnnotation {
   id: string;

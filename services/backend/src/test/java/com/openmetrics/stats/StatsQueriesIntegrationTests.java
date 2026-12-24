@@ -276,6 +276,68 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
         assertThat(stats.realtime(site, "staging", now.minusSeconds(300), now)).isZero();
     }
 
+    @Test
+    void shouldReportTheLiveActivityPerMinutePageAndSource() {
+        // GIVEN: the 30 minutes from 10:00 to 10:29:59 UTC, with a pageview at the first instant, a retried
+        // pageview, a custom event at the last instant, a bot and a pageview just before the window
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        final UUID retried = UUID.randomUUID();
+        live(jdbc, 1, "10:00:00", "pageview", "/", "google.com", "", false, UUID.randomUUID());
+        live(jdbc, 1, "10:05:10", "pageview", "/pricing", "google.com", "", false, retried);
+        live(jdbc, 1, "10:05:10", "pageview", "/pricing", "google.com", "", false, retried);
+        live(jdbc, 2, "10:05:40", "pageview", "/", "", "", false, UUID.randomUUID());
+        live(jdbc, 3, "10:29:00", "pageview", "/blog", "", "newsletter", false, UUID.randomUUID());
+        // A custom event without a referrer at the window's last instant: a visitor of its minute, no source
+        live(jdbc, 6, "10:29:59", "signup", "/", "", "", false, UUID.randomUUID());
+        live(jdbc, 4, "10:10:00", "pageview", "/", "", "", true, UUID.randomUUID());
+        live(jdbc, 5, "09:59:00", "pageview", "/old", "bing.com", "", false, UUID.randomUUID());
+        final Instant from = Instant.parse("2026-12-17T09:59:59.999Z");
+        final Instant to = Instant.parse("2026-12-17T10:29:59Z");
+
+        // WHEN
+        final List<StatsRepository.LiveMinute> minutes = stats.liveMinutes(site, "production", from, to);
+        final List<StatsRepository.Row> pages = stats.livePages(site, "production", from, to);
+        final List<StatsRepository.Row> sources = stats.liveSources(site, "production", from, to);
+
+        // THEN
+        assertThat(minutes).as("minutes with events").containsExactly(
+                new StatsRepository.LiveMinute(Instant.parse("2026-12-17T10:00:00Z"), 1, 1),
+                new StatsRepository.LiveMinute(Instant.parse("2026-12-17T10:05:00Z"), 2, 2),
+                new StatsRepository.LiveMinute(Instant.parse("2026-12-17T10:29:00Z"), 1, 2));
+        assertThat(pages).as("pages by visitors, then pageviews, then name").containsExactly(
+                new StatsRepository.Row("/", 2, 2), new StatsRepository.Row("/blog", 1, 1),
+                new StatsRepository.Row("/pricing", 1, 1));
+        assertThat(sources).as("sources of pageviews by visitors, direct first among equals, then name")
+                .containsExactly(new StatsRepository.Row(null, 1, 0), new StatsRepository.Row("google.com", 1, 0),
+                        new StatsRepository.Row("newsletter", 1, 0));
+        assertThat(stats.livePages(site, "staging", from, to)).as("another environment").isEmpty();
+    }
+
+    @Test
+    void shouldListAtMostTenLivePagesAndSources() {
+        // GIVEN: twelve pages from twelve sources
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        for (int index = 0; index < 12; index++) {
+            live(jdbc, 100 + index, "10:00:00", "pageview", "/page-" + index, "site-" + index + ".example", "",
+                    false, UUID.randomUUID());
+        }
+        final Instant from = Instant.parse("2026-12-17T09:59:59.999Z");
+        final Instant to = Instant.parse("2026-12-17T10:29:59Z");
+
+        // THEN
+        assertThat(stats.livePages(site, "production", from, to)).as("pages").hasSize(StatsQueries.LIVE_ROWS);
+        assertThat(stats.liveSources(site, "production", from, to)).as("sources").hasSize(StatsQueries.LIVE_ROWS);
+    }
+
+    /** An event on 2026-12-17 at a UTC time. */
+    private void live(final JdbcTemplate jdbc, final long visitor, final String utcTime, final String name,
+            final String path, final String referrer, final String utmSource, final boolean bot, final UUID eventId) {
+        final LocalDateTime local = LocalDateTime.ofInstant(Instant.parse("2026-12-17T" + utcTime + "Z"), BERLIN);
+        StatsDataset.insert(jdbc, site.siteId(), "production", visitor, local.toLocalDate(),
+                local.toLocalTime().toString(), name, path, referrer, utmSource, "", "desktop", "Firefox", "Linux",
+                bot, eventId);
+    }
+
     private void event(final JdbcTemplate jdbc, final long visitor, final LocalDate date, final String name) {
         event(jdbc, visitor, date, name, false);
     }
