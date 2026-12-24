@@ -110,6 +110,8 @@ services:
   backup:
     build: ./backup
     image: openmetrics-backup:local
+    # Built here, never pulled.
+    pull_policy: build
     restart: unless-stopped
     environment:
       PGHOST: postgres

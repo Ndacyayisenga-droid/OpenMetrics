@@ -31,8 +31,12 @@ decrypt() { age -d -i "$identity"; }
 clickhouse() {
   curl -fsS --max-time 60 -u "${CLICKHOUSE_USER:?}:${CLICKHOUSE_PASSWORD:?}" --data-binary "$1" "${CLICKHOUSE_URL:?}/"
 }
-# The newest key (last field of `aws s3 ls`) whose stamp, after the given prefix, is at or before the target.
-newest() { awk -v target="$target" -v prefix="$1" '{ key = $NF; stamp = key; sub(prefix, "", stamp); if (stamp <= target) print key }' | sort | tail -n 1; }
+# The newest key (last field of `aws s3 ls`) whose stamp (YYYY-MM-DDTHHMMSSZ, after the given prefix) is at or before
+# the target.
+newest() {
+  awk -v target="$target" -v prefix="$1" '{ key = $NF; stamp = key; sub(prefix, "", stamp); if (substr(stamp, 1, 18) <= target) print key }' \
+    | sort | tail -n 1
+}
 [ -r "$identity" ] || fail "cannot read $identity"
 
 # --- Choose ---
