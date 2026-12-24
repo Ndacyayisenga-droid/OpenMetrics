@@ -159,7 +159,8 @@ final class SessionsSql {
                 + " CURRENT ROW), timestamp) > " + GAP_MINUTES * 60_000 + ", 1, 0) AS new_session"
                 + " FROM (SELECT site_id, environment, local_date, timestamp, event_id, name, visitor_id, hostname,"
                 + " pathname, referrer_host, referrer_path, channel, utm_source, utm_medium, utm_campaign, utm_term,"
-                + " utm_content, country_code, region, city, browser, os, device_type FROM events WHERE " + filter
+                + " utm_content, country_code, region, city, browser, os, device_type, revenue_amount FROM events"
+                + " WHERE " + filter
                 + " ORDER BY site_id, environment, event_id, received_at LIMIT 1 BY site_id, environment, event_id))";
     }
 

@@ -10,8 +10,11 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -585,6 +588,93 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
         }
     }
 
+    @Nested
+    class Goals {
+
+        @Test
+        void shouldStoreAGoalCountedPerVisitByDefault() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN
+            final UUID goal = insertGoal(site, "Pricing", "pageview", "/pricing*", null);
+
+            // THEN
+            final Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT name, type, path, event_name, count_by, created_at FROM goals WHERE id = ?", goal);
+            assertThat(row).as("goal").containsEntry("name", "Pricing").containsEntry("type", "pageview")
+                    .containsEntry("path", "/pricing*").containsEntry("event_name", null)
+                    .containsEntry("count_by", "visits");
+            assertThat(row.get("created_at")).as("created at").isNotNull();
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(nullValues = "null", textBlock = """
+                pageview without a path,     pageview, null,     null
+                pageview with an event name, pageview, /pricing, signup
+                event without a name,        event,    null,     null
+                event with a path,           event,    /pricing, signup
+                revenue with a path,         revenue,  /pricing, purchase
+                the pageview event,          event,    null,     pageview
+                a path without a slash,      pageview, pricing,  null
+                an unknown type,             visit,    /pricing, null
+                """)
+        void shouldRejectAnInconsistentGoal(final String label, final String type, final String path,
+                final String eventName) {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertGoal(site, "Goal", type, path, eventName)).as(label)
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldRejectTheSameNameInAnotherCase() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+            insertGoal(site, "Signup", "event", null, "signup");
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertGoal(site, "SIGNUP", "event", null, "register")).as("same name, other case")
+                    .isInstanceOf(DuplicateKeyException.class);
+        }
+
+        @Test
+        void shouldRejectANameWithSurroundingSpaces() {
+            // GIVEN
+            final UUID site = insertSite(insertOrganization());
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> insertGoal(site, "Signup ", "event", null, "signup")).as("trailing space")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        void shouldDeleteTheGoalsWithTheSiteAndKeepThemWithoutACreator() {
+            // GIVEN
+            final UUID user = jdbc.queryForObject(
+                    "INSERT INTO users (idp_issuer, idp_subject, email) VALUES ('https://idp.test', ?, 'a@example.com') "
+                            + "RETURNING id", UUID.class, UUID.randomUUID().toString());
+            final UUID site = insertSite(insertOrganization());
+            final UUID goal = insertGoal(site, "Signup", "event", null, "signup");
+            jdbc.update("UPDATE goals SET created_by = ? WHERE id = ?", user, goal);
+
+            // WHEN
+            jdbc.update("DELETE FROM users WHERE id = ?", user);
+
+            // THEN
+            assertThat(jdbc.queryForObject("SELECT created_by FROM goals WHERE id = ?", UUID.class, goal))
+                    .as("creator after deleting the user").isNull();
+
+            // WHEN
+            jdbc.update("DELETE FROM sites WHERE id = ?", site);
+
+            // THEN
+            assertThat(count("goals")).as("goals after deleting the site").isZero();
+        }
+    }
+
     private UUID insertOrganization() {
         return jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Acme') RETURNING id", UUID.class);
     }
@@ -631,6 +721,13 @@ class SupportingSchemaIntegrationTests extends AbstractIntegrationTest {
     private UUID insertSegment(final UUID site, final String name, final String... filters) {
         return jdbc.queryForObject("INSERT INTO saved_segments (site_id, name, filters) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, site, name, filters);
+    }
+
+    private UUID insertGoal(final UUID site, final String name, final String type, final @Nullable String path,
+            final @Nullable String eventName) {
+        return jdbc.queryForObject(
+                "INSERT INTO goals (site_id, name, type, path, event_name) VALUES (?, ?, ?, ?, ?) RETURNING id",
+                UUID.class, site, name, type, path, eventName);
     }
 
     private static byte[] salt(final byte fill) {

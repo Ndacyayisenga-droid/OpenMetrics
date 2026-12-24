@@ -111,4 +111,26 @@ class FiltersTests {
                 new Filters.Filter(Dimension.PAGE, Filters.Operator.IS, "/"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void shouldAddAGoalsConditionLastWithItsParametersLast() {
+        // GIVEN
+        final Filters filters = Filters.parse(List.of("country:is:DE"));
+        final Filters.Condition goal = new Filters.Condition("name = ? AND revenue_amount IS NOT NULL",
+                List.of("purchase"));
+
+        // WHEN
+        final Filters withGoal = filters.withGoal(goal);
+        final Filters onlyGoal = Filters.NONE.withGoal(goal);
+
+        // THEN
+        assertThat(withGoal.condition()).isEqualTo("ifNull((nullIf(country_code, '')) = ?, 0)"
+                + " AND (name = ? AND revenue_amount IS NOT NULL)");
+        assertThat(withGoal.parameters()).containsExactly("DE", "purchase");
+        assertThat(onlyGoal.isEmpty()).as("a goal alone is not empty: it reads the raw events").isFalse();
+        assertThat(onlyGoal.and()).isEqualTo(" AND (name = ? AND revenue_amount IS NOT NULL)");
+        assertThat(onlyGoal.parameters()).containsExactly("purchase");
+        assertThat(filters.goal()).as("the filters themselves").isNull();
+        assertThat(withGoal).as("a different cache key").isNotEqualTo(filters);
+    }
 }

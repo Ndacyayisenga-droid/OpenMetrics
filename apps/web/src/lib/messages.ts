@@ -264,6 +264,14 @@ export const messages = {
   "glossary.comparison.definition":
     "The change next to a number compares it with the same number for another period: by default the period of the same length just before the range, or the same dates a year earlier (29 February compared with 28 February), or a custom period. The change is the difference as a percentage of the earlier number; it is left out when the earlier number is 0 and the current one is not. The comparison is filtered like the range, and one that starts before the retention limit is cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour of the range against the first of the comparison.",
   "glossary.comparison.shownOn": "Comparison picker; changes on the Dashboard, Events and Reports → Engagement; dashed line on the traffic chart",
+  "glossary.conversions.term": "Conversions",
+  "glossary.conversions.definition":
+    "Visits, or visitors (chosen per goal), with at least one event that completes a goal: a pageview of a page that matches the goal’s path, where * matches any characters, or a custom event of the goal’s name (for a revenue goal, one that carries revenue). A visit counts on the date it started; visitors are counted per day, as above. With filters, the event that completes the goal must also match them.",
+  "glossary.conversions.shownOn": "Goals page, Reports → Conversions",
+  "glossary.conversion-rate.term": "Conversion rate",
+  "glossary.conversion-rate.definition":
+    "Conversions ÷ all visits (or visitors, as the goal counts) in the range, rounded to three decimal places, for example 0.132 (13.2 %). With filters, both numbers count only what matches them. None without visits.",
+  "glossary.conversion-rate.shownOn": "Goals page, Reports → Conversions",
   "glossary.why.title": "Why “Visitors” and not “Unique visitors”",
   "glossary.why.text":
     "A visitor can only be recognised within a single day, because the salt changes every day. Counting “unique visitors” over a whole month would need a stable identifier, which is exactly what Open Metrics avoids. So Visitors adds up each day’s unique visitors. This is an honest number, and it is higher than a cookie-based “monthly unique visitors” figure for the same traffic.",

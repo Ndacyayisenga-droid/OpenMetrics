@@ -29,7 +29,7 @@ info:
     | Role | Can |
     | --- | --- |
     | `viewer` | Read the organization, its sites and their settings; save segments and delete their own |
-    | `admin` | Also create sites and change site settings, hostnames and tracking keys; delete any segment |
+    | `admin` | Also create sites and change site settings, hostnames, tracking keys and goals; delete any segment |
     | `owner` | Also delete sites |
 
     `self` means the operation acts only on the caller's own account. A caller who is not a
@@ -166,6 +166,22 @@ tags:
       the `filter` values of the Stats API (see the Stats tag); applying it means sending them
       with the stats requests. A site has at most 50 segments, with names unique regardless of
       case. Every member can save a segment; members delete their own, admins and owners any.
+  - name: Goals
+    description: |
+      The goals of a site: what counts as a conversion. A goal is one of
+
+      | Type | A conversion is a visit or visitor with |
+      | --- | --- |
+      | `pageview` | a pageview whose page (pathname) matches `path`; `*` in `path` matches any characters, `/` included, so `/blog/*` matches every page under `/blog/` |
+      | `event` | a custom event named `event_name` |
+      | `revenue` | a custom event named `event_name` that carries revenue; its amounts are reported with revenue (Phase 2) |
+
+      `count_by` chooses what a conversion is: a visit (`visits`, the default) or a visitor
+      (`visitors`). Visitors are counted per day like everywhere else (see the metric glossary),
+      so over several days a visitor who converts on two of them counts twice. A site has at
+      most 20 goals, with names unique regardless of case. Every member can list goals; admins
+      and owners create, change and delete them. The conversions are in
+      `GET /api/v1/sites/{site_id}/stats/conversions`.
 
 paths:
   /api/v1/me:
@@ -1315,6 +1331,258 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/stats/conversions:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getStatsConversions
+      tags: [Stats]
+      summary: Get the conversions of each goal
+      description: |
+        For each goal of the site (see the Goals tag), in the order of the goal list:
+
+        - `conversions`: the visits (or visitors, as the goal's `count_by` says) in the range
+          with at least one event that completes the goal. A visit counts on the date it started.
+        - `total`: all visits (or visitors) in the range, the denominator;
+        - `conversion_rate`: conversions ÷ total, from 0 to 1, rounded to three decimal places;
+          null when `total` is 0.
+
+        Filters narrow both numbers: the event that completes the goal must then also match the
+        filters, and the total counts only the visits (or visitors) with an event that matches
+        them. Conversions read the raw events, never rollups. A site without goals gets an empty
+        list.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
+      responses:
+        "200":
+          description: The conversions of each goal.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsConversions"
+              examples:
+                conversions:
+                  $ref: "#/components/examples/StatsConversions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidStatsQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/goals:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listGoals
+      tags: [Goals]
+      summary: List a site's goals
+      description: Sorted by name, regardless of case. A site has at most 20, so the list is not paged.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's goals.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalList"
+              examples:
+                goals:
+                  $ref: "#/components/examples/GoalList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createGoal
+      tags: [Goals]
+      summary: Create a goal
+      description: |
+        A `pageview` goal needs `path` and no `event_name`; an `event` or `revenue` goal needs
+        `event_name` and no `path`. Returns `409 conflict` if the site already has a goal with
+        this name, regardless of case, or already has 20.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalInput"
+            examples:
+              signup:
+                summary: Signups, counted per visit
+                value:
+                  name: Signup
+                  type: event
+                  event_name: signup
+              pricing:
+                summary: Pricing page views, counted per visitor
+                value:
+                  name: Saw pricing
+                  type: pageview
+                  path: /pricing*
+                  count_by: visitors
+      responses:
+        "201":
+          description: The goal was created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Goal"
+              examples:
+                signup:
+                  $ref: "#/components/examples/Goal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/goals/{goal_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: goal_id
+        in: path
+        required: true
+        description: The goal's ID.
+        schema:
+          $ref: "#/components/schemas/Id"
+        example: 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+    put:
+      operationId: updateGoal
+      tags: [Goals]
+      summary: Change a goal
+      description: |
+        Replaces the goal's definition with the one sent, under the same rules as creating it;
+        a `count_by` left out becomes `visits`. Conversions are always computed from the events,
+        so past numbers follow the new definition. Returns `409 conflict` if another goal of the
+        site has this name, regardless of case.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalInput"
+            examples:
+              visitors:
+                summary: Count signups per visitor
+                value:
+                  name: Signup
+                  type: event
+                  event_name: signup
+                  count_by: visitors
+      responses:
+        "200":
+          description: The changed goal.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Goal"
+              examples:
+                signup:
+                  $ref: "#/components/examples/Goal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteGoal
+      tags: [Goals]
+      summary: Delete a goal
+      description: Deletes the goal; its conversions are no longer reported. The events stay.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The goal was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/segments:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -1882,6 +2150,135 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/Hostname"
+
+    GoalName:
+      description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
+      type: string
+      minLength: 1
+      maxLength: 60
+      examples: ["Signup"]
+
+    GoalType:
+      description: What completes the goal (see the Goals tag).
+      type: string
+      enum: [pageview, event, revenue]
+
+    GoalCountBy:
+      description: Whether a conversion is a visit or a visitor.
+      type: string
+      enum: [visits, visitors]
+
+    GoalPath:
+      description: |
+        The page of a `pageview` goal: a pathname starting with `/`, compared exactly and with
+        case; `*` matches any characters, `/` included.
+      type: string
+      pattern: "^/[^\\s]*$"
+      maxLength: 500
+      examples: ["/pricing", "/blog/*"]
+
+    GoalEventName:
+      description: The custom event of an `event` or `revenue` goal, as the tracking protocol names it; not `pageview`.
+      type: string
+      pattern: "^[A-Za-z0-9_.:-]{1,120}$"
+      examples: ["signup"]
+
+    GoalInput:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name:
+          $ref: "#/components/schemas/GoalName"
+        type:
+          $ref: "#/components/schemas/GoalType"
+        path:
+          $ref: "#/components/schemas/GoalPath"
+        event_name:
+          $ref: "#/components/schemas/GoalEventName"
+        count_by:
+          $ref: "#/components/schemas/GoalCountBy"
+
+    Goal:
+      description: A goal of a site.
+      type: object
+      required: [id, name, type, path, event_name, count_by, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/GoalName"
+        type:
+          $ref: "#/components/schemas/GoalType"
+        path:
+          description: The page of a `pageview` goal; null for the other types.
+          oneOf:
+            - $ref: "#/components/schemas/GoalPath"
+            - type: "null"
+        event_name:
+          description: The custom event of an `event` or `revenue` goal; null for a `pageview` goal.
+          oneOf:
+            - $ref: "#/components/schemas/GoalEventName"
+            - type: "null"
+        count_by:
+          $ref: "#/components/schemas/GoalCountBy"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    GoalList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/Goal"
+
+    StatsConversions:
+      type: object
+      required: [site_id, environment, range, goals]
+      properties:
+        site_id:
+          $ref: "#/components/schemas/Id"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        range:
+          $ref: "#/components/schemas/ResolvedRange"
+        goals:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/GoalConversions"
+
+    GoalConversions:
+      description: The conversions of one goal in the range.
+      type: object
+      required: [goal_id, name, type, count_by, conversions, total, conversion_rate]
+      properties:
+        goal_id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/GoalName"
+        type:
+          $ref: "#/components/schemas/GoalType"
+        count_by:
+          $ref: "#/components/schemas/GoalCountBy"
+        conversions:
+          description: Visits (or visitors) that completed the goal.
+          type: integer
+          format: int64
+          minimum: 0
+        total:
+          description: All visits (or visitors) in the range.
+          type: integer
+          format: int64
+          minimum: 0
+        conversion_rate:
+          description: Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0.
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
 
     SegmentName:
       description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -2889,6 +3286,60 @@ components:
         filters: ["country:is:DE", "page:contains:/docs"]
         deletable: true
         created_at: "2026-12-14T10:15:00Z"
+    Goal:
+      summary: A goal
+      value:
+        id: 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+        name: Signup
+        type: event
+        path: null
+        event_name: signup
+        count_by: visits
+        created_at: "2026-12-14T10:20:00Z"
+    GoalList:
+      summary: Two goals
+      value:
+        data:
+          - id: 0193ba21-6f7a-7b8c-9d0e-2f3a4b5c6d7e
+            name: Saw pricing
+            type: pageview
+            path: /pricing*
+            event_name: null
+            count_by: visitors
+            created_at: "2026-12-14T10:25:00Z"
+          - id: 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+            name: Signup
+            type: event
+            path: null
+            event_name: signup
+            count_by: visits
+            created_at: "2026-12-14T10:20:00Z"
+    StatsConversions:
+      summary: Two goals over the last 30 days
+      value:
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        environment: production
+        range:
+          preset: 30d
+          from: "2026-11-14"
+          to: "2026-12-13"
+          timezone: Europe/Berlin
+          days: 30
+        goals:
+          - goal_id: 0193ba21-6f7a-7b8c-9d0e-2f3a4b5c6d7e
+            name: Saw pricing
+            type: pageview
+            count_by: visitors
+            conversions: 6420
+            total: 48750
+            conversion_rate: 0.132
+          - goal_id: 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+            name: Signup
+            type: event
+            count_by: visits
+            conversions: 1290
+            total: 61200
+            conversion_rate: 0.021
     SegmentList:
       summary: Two segments
       value:

@@ -538,6 +538,110 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsRealtime", 200>,
     },
   },
+  getStatsConversions: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/conversions",
+    status: 200,
+    examples: {
+      "conversions": {
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "environment": "production",
+        "range": {
+          "preset": "30d",
+          "from": "2026-11-14",
+          "to": "2026-12-13",
+          "timezone": "Europe/Berlin",
+          "days": 30
+        },
+        "goals": [
+          {
+            "goal_id": "0193ba21-6f7a-7b8c-9d0e-2f3a4b5c6d7e",
+            "name": "Saw pricing",
+            "type": "pageview",
+            "count_by": "visitors",
+            "conversions": 6420,
+            "total": 48750,
+            "conversion_rate": 0.132
+          },
+          {
+            "goal_id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+            "name": "Signup",
+            "type": "event",
+            "count_by": "visits",
+            "conversions": 1290,
+            "total": 61200,
+            "conversion_rate": 0.021
+          }
+        ]
+      } satisfies JsonBody<"getStatsConversions", 200>,
+    },
+  },
+  listGoals: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/goals",
+    status: 200,
+    examples: {
+      "goals": {
+        "data": [
+          {
+            "id": "0193ba21-6f7a-7b8c-9d0e-2f3a4b5c6d7e",
+            "name": "Saw pricing",
+            "type": "pageview",
+            "path": "/pricing*",
+            "event_name": null,
+            "count_by": "visitors",
+            "created_at": "2026-12-14T10:25:00Z"
+          },
+          {
+            "id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+            "name": "Signup",
+            "type": "event",
+            "path": null,
+            "event_name": "signup",
+            "count_by": "visits",
+            "created_at": "2026-12-14T10:20:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listGoals", 200>,
+    },
+  },
+  createGoal: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/goals",
+    status: 201,
+    examples: {
+      "signup": {
+        "id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "name": "Signup",
+        "type": "event",
+        "path": null,
+        "event_name": "signup",
+        "count_by": "visits",
+        "created_at": "2026-12-14T10:20:00Z"
+      } satisfies JsonBody<"createGoal", 201>,
+    },
+  },
+  updateGoal: {
+    method: "put",
+    path: "/api/v1/sites/{site_id}/goals/{goal_id}",
+    status: 200,
+    examples: {
+      "signup": {
+        "id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "name": "Signup",
+        "type": "event",
+        "path": null,
+        "event_name": "signup",
+        "count_by": "visits",
+        "created_at": "2026-12-14T10:20:00Z"
+      } satisfies JsonBody<"updateGoal", 200>,
+    },
+  },
+  deleteGoal: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/goals/{goal_id}",
+    status: 204,
+  },
   listSegments: {
     method: "get",
     path: "/api/v1/sites/{site_id}/segments",
@@ -688,6 +792,11 @@ export type OperationSuccessBody = {
   getStatsEvents: JsonBody<"getStatsEvents", 200>;
   getStatsPages: JsonBody<"getStatsPages", 200>;
   getStatsRealtime: JsonBody<"getStatsRealtime", 200>;
+  getStatsConversions: JsonBody<"getStatsConversions", 200>;
+  listGoals: JsonBody<"listGoals", 200>;
+  createGoal: JsonBody<"createGoal", 201>;
+  updateGoal: JsonBody<"updateGoal", 200>;
+  deleteGoal: never;
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;
