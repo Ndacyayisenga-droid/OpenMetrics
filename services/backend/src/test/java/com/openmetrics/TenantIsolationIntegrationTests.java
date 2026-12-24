@@ -163,6 +163,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("updateFunnel", Case.tenant(fixture -> json(Map.of("name", "Renamed funnel", "steps",
                     List.of(Map.of("type", "pageview", "path", "/r"), Map.of("type", "pageview", "path", "/s")))))),
             Map.entry("deleteFunnel", Case.tenant()),
+            Map.entry("listAnnotations", Case.tenant()),
+            Map.entry("createAnnotation", Case.tenant(fixture -> json(Map.of("date", "2026-12-10",
+                    "text", "Another annotation")))),
+            Map.entry("updateAnnotation", Case.tenant(fixture -> json(Map.of("text", "Changed annotation")))),
+            Map.entry("deleteAnnotation", Case.tenant()),
             Map.entry("listSegments", Case.tenant()),
             Map.entry("createSegment", Case.tenant(fixture -> json(Map.of("name", "Another segment",
                     "filters", List.of("country:is:AT"))))),
@@ -335,8 +340,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
      * funnel, the deletion request of a second site, and an unrelated user.
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
-            String hostname, String trackingKey, String segment, String goal, String funnel, String deletionRequest,
-            String other, String suffix) {
+            String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
+            String deletionRequest, String other, String suffix) {
     }
 
     private Fixture fixture() throws IOException, InterruptedException {
@@ -356,6 +361,10 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final HttpResponse<String> segment = send("POST", "/api/v1/sites/" + site + "/segments", owner,
                 json(Map.of("name", "Germany", "filters", List.of("country:is:DE"))));
         assertThat(segment.statusCode()).as("status code of saving A's segment (%s)", segment.body()).isEqualTo(201);
+        final HttpResponse<String> annotation = send("POST", "/api/v1/sites/" + site + "/annotations", owner,
+                json(Map.of("date", "2026-12-09", "text", "Release")));
+        assertThat(annotation.statusCode()).as("status code of adding A's annotation (%s)", annotation.body())
+                .isEqualTo(201);
         final HttpResponse<String> goal = send("POST", "/api/v1/sites/" + site + "/goals", owner,
                 json(Map.of("name", "Signup", "type", "event", "event_name", "signup")));
         assertThat(goal.statusCode()).as("status code of creating A's goal (%s)", goal.body()).isEqualTo(201);
@@ -371,7 +380,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
-                hostname, trackingKey, json(segment).get("id").asString(), json(goal).get("id").asString(),
+                hostname, trackingKey, json(segment).get("id").asString(),
+                json(annotation).get("id").asString(), json(goal).get("id").asString(),
                 json(funnel).get("id").asString(), deletionRequest, other, suffix);
     }
 
@@ -383,6 +393,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             // The second hostname, so A's owner may remove it.
             case "hostname" -> "www." + fixture.hostname;
             case "segment_id" -> fixture.segment;
+            case "annotation_id" -> fixture.annotation;
             case "goal_id" -> fixture.goal;
             case "funnel_id" -> fixture.funnel;
             case "deletion_request_id" -> fixture.deletionRequest;

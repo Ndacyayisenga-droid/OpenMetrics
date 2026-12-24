@@ -804,6 +804,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's annotations
+         * @description Sorted by date, then by when they were added. A site has at most 500, so the list is not
+         *     paged.
+         */
+        get: operations["listAnnotations"];
+        put?: never;
+        /**
+         * Add an annotation
+         * @description Returns `409 conflict` if the site already has 500 annotations.
+         */
+        post: operations["createAnnotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/annotations/{annotation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The annotation's ID.
+                 * @example 0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e
+                 */
+                annotation_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an annotation
+         * @description Members delete the annotations they added; admins and owners delete any. A viewer deleting
+         *     another member's annotation gets `403 forbidden`.
+         */
+        delete: operations["deleteAnnotation"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an annotation
+         * @description Changes the date, the text or both. Members change the annotations they added; admins and
+         *     owners change any. A viewer changing another member's annotation gets `403 forbidden`.
+         */
+        patch: operations["updateAnnotation"];
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/segments": {
         parameters: {
             query?: never;
@@ -1255,6 +1323,38 @@ export interface components {
             drop_off: number;
             /** @description Drop-off ÷ the visits of the step before, rounded to three decimal places; null for the first step and when the step before has none. */
             drop_off_rate: number | null;
+        };
+        /**
+         * Format: date
+         * @description The day of the annotation, a date in the site's timezone, from 2000-01-01 to 2099-12-31.
+         * @example 2026-12-09
+         */
+        AnnotationDate: string;
+        /**
+         * @description 1 to 120 characters, not only spaces; leading and trailing spaces are removed.
+         * @example Released the new pricing page
+         */
+        AnnotationText: string;
+        /** @description A note on one day of a site's charts. */
+        Annotation: {
+            id: components["schemas"]["Id"];
+            date: components["schemas"]["AnnotationDate"];
+            text: components["schemas"]["AnnotationText"];
+            /** @description Whether the caller may change and delete the annotation. */
+            editable: boolean;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        AnnotationCreate: {
+            date: components["schemas"]["AnnotationDate"];
+            text: components["schemas"]["AnnotationText"];
+        };
+        /** @description At least one of `date` and `text`. */
+        AnnotationUpdate: {
+            date?: components["schemas"]["AnnotationDate"];
+            text?: components["schemas"]["AnnotationText"];
+        };
+        AnnotationList: {
+            data: components["schemas"]["Annotation"][];
         };
         /**
          * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -3461,6 +3561,182 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAnnotations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's annotations. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createAnnotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationCreate"];
+            };
+        };
+        responses: {
+            /** @description The annotation was added. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteAnnotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The annotation's ID.
+                 * @example 0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e
+                 */
+                annotation_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The annotation was deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateAnnotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The annotation's ID.
+                 * @example 0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e
+                 */
+                annotation_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed annotation. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

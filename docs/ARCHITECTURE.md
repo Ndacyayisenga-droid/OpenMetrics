@@ -1068,7 +1068,7 @@ In addition to its own criteria, a phase is done when **all** of the following a
 | **Features** | T3; A4 (live page), A5–A15, A8 (region and city), A16 (complete). |
 | **Backend** | Session model (section 6.3) including the midnight carry-over; `sessions` job; dimension rollups; filters and segments in the query builder; comparisons; goals and conversions; funnels (an ordered walk over each visit's events); revenue reporting with reference rates and refunds; annotations; saved segments. |
 | **Frontend** | Session metrics on the Dashboard; Reports (Overview, Acquisition, Engagement, Conversions); Goals; filter bar with click-to-filter; comparison toggle; funnel builder; annotations; live page; complete glossary. |
-| **Database / infrastructure** | PostgreSQL: `goals`, `funnels`, `funnel_steps`, `annotations`, `saved_segments`, `reporting_currency`. ClickHouse: `sessions`, dimension rollups, FX rates dictionary. Prometheus + Grafana in a light form. |
+| **Database / infrastructure** | PostgreSQL: `goals`, `funnels`, `funnel_steps`, `annotations`, `saved_segments`, `reporting_currency`. ClickHouse: `sessions`, dimension rollups, `fx_rates` reference rates (a table read with an ASOF JOIN, section 8.5). Prometheus + Grafana in a light form. |
 | **Security / privacy** | Allow-listed filters and operators only, parameterized; query cost limits; region/city precision documented. |
 | **Testing** | Golden datasets for sessions (including midnight, DST and timezone-change cases), goals, funnels and revenue (multi-currency, refunds); performance tests on large synthetic datasets with recorded p95 values. |
 | **Validation** | Ask early-access website owners whether the reports answer their questions; review which reports are used. |

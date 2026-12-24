@@ -28,8 +28,8 @@ info:
 
     | Role | Can |
     | --- | --- |
-    | `viewer` | Read the organization, its sites and their settings; save segments and delete their own |
-    | `admin` | Also create sites and change site settings, hostnames, tracking keys, goals and funnels; delete any segment |
+    | `viewer` | Read the organization, its sites and their settings; save segments and add annotations, and change or delete their own |
+    | `admin` | Also create sites and change site settings, hostnames, tracking keys, goals and funnels; delete any segment and change or delete any annotation |
     | `owner` | Also delete sites |
 
     `self` means the operation acts only on the caller's own account. A caller who is not a
@@ -166,6 +166,12 @@ tags:
       the `filter` values of the Stats API (see the Stats tag); applying it means sending them
       with the stats requests. A site has at most 50 segments, with names unique regardless of
       case. Every member can save a segment; members delete their own, admins and owners any.
+  - name: Annotations
+    description: |
+      Notes on a site's charts, such as a release or a campaign, each on one day. The day is a
+      date in the site's timezone, so an annotation shows on the day it names in every chart,
+      also after the timezone changes. A site has at most 500 annotations. Every member can add
+      annotations and change or delete their own; admins and owners change and delete any.
   - name: Goals
     description: |
       The goals of a site: what counts as a conversion. A goal is one of
@@ -1908,6 +1914,187 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/annotations:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listAnnotations
+      tags: [Annotations]
+      summary: List a site's annotations
+      description: |
+        Sorted by date, then by when they were added. A site has at most 500, so the list is not
+        paged.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's annotations.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnotationList"
+              examples:
+                annotations:
+                  $ref: "#/components/examples/AnnotationList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAnnotation
+      tags: [Annotations]
+      summary: Add an annotation
+      description: Returns `409 conflict` if the site already has 500 annotations.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnotationCreate"
+            examples:
+              release:
+                summary: A release
+                value:
+                  date: "2026-12-09"
+                  text: Released the new pricing page
+      responses:
+        "201":
+          description: The annotation was added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+              examples:
+                release:
+                  $ref: "#/components/examples/Annotation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/annotations/{annotation_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: annotation_id
+        in: path
+        required: true
+        description: The annotation's ID.
+        schema:
+          $ref: "#/components/schemas/Id"
+        example: 0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e
+    patch:
+      operationId: updateAnnotation
+      tags: [Annotations]
+      summary: Change an annotation
+      description: |
+        Changes the date, the text or both. Members change the annotations they added; admins and
+        owners change any. A viewer changing another member's annotation gets `403 forbidden`.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnotationUpdate"
+            examples:
+              text:
+                summary: New text
+                value:
+                  text: Released the new pricing page (v2)
+      responses:
+        "200":
+          description: The changed annotation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+              examples:
+                release:
+                  $ref: "#/components/examples/Annotation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAnnotation
+      tags: [Annotations]
+      summary: Delete an annotation
+      description: |
+        Members delete the annotations they added; admins and owners delete any. A viewer deleting
+        another member's annotation gets `403 forbidden`.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The annotation was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/segments:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -2886,6 +3073,67 @@ components:
           type: [number, "null"]
           minimum: 0
           maximum: 1
+
+    AnnotationDate:
+      description: The day of the annotation, a date in the site's timezone, from 2000-01-01 to 2099-12-31.
+      type: string
+      format: date
+      examples: ["2026-12-09"]
+
+    AnnotationText:
+      description: 1 to 120 characters, not only spaces; leading and trailing spaces are removed.
+      type: string
+      minLength: 1
+      maxLength: 120
+      examples: ["Released the new pricing page"]
+
+    Annotation:
+      description: A note on one day of a site's charts.
+      type: object
+      required: [id, date, text, editable, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        date:
+          $ref: "#/components/schemas/AnnotationDate"
+        text:
+          $ref: "#/components/schemas/AnnotationText"
+        editable:
+          description: Whether the caller may change and delete the annotation.
+          type: boolean
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    AnnotationCreate:
+      type: object
+      additionalProperties: false
+      required: [date, text]
+      properties:
+        date:
+          $ref: "#/components/schemas/AnnotationDate"
+        text:
+          $ref: "#/components/schemas/AnnotationText"
+
+    AnnotationUpdate:
+      description: At least one of `date` and `text`.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        date:
+          $ref: "#/components/schemas/AnnotationDate"
+        text:
+          $ref: "#/components/schemas/AnnotationText"
+
+    AnnotationList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Annotation"
 
     SegmentName:
       description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -3906,6 +4154,28 @@ components:
             created_at: "2026-12-13T09:30:00Z"
           - hostname: www.shop.example.com
             created_at: "2026-12-13T09:40:00Z"
+    Annotation:
+      summary: An annotation
+      value:
+        id: 0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e
+        date: "2026-12-09"
+        text: Released the new pricing page
+        editable: true
+        created_at: "2026-12-09T08:30:00Z"
+    AnnotationList:
+      summary: Two annotations
+      value:
+        data:
+          - id: 0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e
+            date: "2026-12-09"
+            text: Released the new pricing page
+            editable: true
+            created_at: "2026-12-09T08:30:00Z"
+          - id: 0193ba31-7a8b-7c9d-8e0f-2a3b4c5d6e7f
+            date: "2026-12-11"
+            text: Newsletter campaign
+            editable: false
+            created_at: "2026-12-11T14:00:00Z"
     Segment:
       summary: A saved segment
       value:
