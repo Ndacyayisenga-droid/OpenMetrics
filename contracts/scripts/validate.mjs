@@ -243,6 +243,11 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
       }
     }
     if (!roles.includes(op["x-required-role"])) fail(`${at}: x-required-role must be one of ${roles.join(", ")}`);
+    // Secret API keys read statistics only (stats:read): GETs of the Stats tag, which refuse keys without the scope.
+    const acceptsApiKey = (security ?? []).some((requirement) => "apiKey" in requirement);
+    if (acceptsApiKey !== (method === "get" && (op.tags ?? []).includes("Stats"))) {
+      fail(`${at}: the apiKey scheme is for the GET operations of the Stats tag, and all of them`);
+    }
 
     const params = [...pathParams, ...(op.parameters ?? []).map(deref)];
     for (const name of path.match(/(?<=\{)[^}]+(?=\})/g) ?? []) {
@@ -272,7 +277,7 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
     if (!statuses.some((s) => s.startsWith("2"))) fail(`${at}: no 2xx response`);
     const expected = ["401", "429", "500", "503"];
     if (params.some((p) => p.in === "path")) expected.push("404");
-    if (op["x-required-role"] === "admin" || op["x-required-role"] === "owner") expected.push("403");
+    if (op["x-required-role"] === "admin" || op["x-required-role"] === "owner" || acceptsApiKey) expected.push("403");
     if (body || params.some((p) => p.in === "query")) expected.push("400", "422");
     if (isWrite) expected.push("422");
     for (const status of expected) if (!statuses.includes(status)) fail(`${at}: no ${status} response`);

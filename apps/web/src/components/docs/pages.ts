@@ -6,4 +6,5 @@ export const DOCS_PAGES: { href: string; title: MessageKey; summary: MessageKey 
   { href: "/docs/glossary", title: "docs.glossary.title", summary: "docs.glossary.summary" },
   { href: "/docs/privacy", title: "docs.privacy.title", summary: "docs.privacy.summary" },
   { href: "/docs/guarantees", title: "docs.guarantees.title", summary: "docs.guarantees.summary" },
+  { href: "/docs/stats-api", title: "docs.statsApi.title", summary: "docs.statsApi.summary" },
 ];

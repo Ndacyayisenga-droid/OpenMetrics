@@ -44,6 +44,17 @@ export function snippetConfig(
   return { scriptUrl: `${cdn ?? appOrigin}/s/${release.file}`, integrity: release.integrity, apiUrl: apiUrl && trim(apiUrl) };
 }
 
+/**
+ * The public address of the backend's API for servers, as the Stats API reference shows it: `TRACKING_API_URL` when the
+ * backend has its own origin, otherwise this web app's origin in production (Caddy routes the Stats API's requests
+ * with a secret key to the backend, deploy/caddy/Caddyfile) and the local backend in development.
+ */
+export function publicApiUrl(env: Record<string, string | undefined> = process.env): string {
+  const trim = (url: string) => url.replace(/\/+$/, "");
+  if (env.TRACKING_API_URL) return trim(env.TRACKING_API_URL);
+  return trim(env.NODE_ENV === "production" ? env.AUTH_URL || "http://localhost:3000" : backendUrl(env));
+}
+
 /** The production tracking key of a site: the one its snippet carries. */
 export function productionKey(keys: readonly Schemas["TrackingKey"][]): string | undefined {
   return keys.find((key) => key.environment === "production")?.key;

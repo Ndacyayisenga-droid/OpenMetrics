@@ -73,6 +73,7 @@ flowchart LR
     stats --> api
     stats --> audit
     stats --> identity
+    stats --> keys
     stats --> sites
     usage --> api
     usage --> identity

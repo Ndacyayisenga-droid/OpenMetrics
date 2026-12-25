@@ -96,6 +96,14 @@ class SiteService {
         return sites.find(membership.organizationId(), siteId).orElseThrow(() -> new SiteNotFoundException(SITE_NOT_FOUND));
     }
 
+    /**
+     * Returns an active site of the organization, for a caller that acts for the whole organization (a secret API
+     * key); a site of another organization is {@code 404}, like one that does not exist.
+     */
+    StoredSite getInOrganization(final UUID organizationId, final UUID siteId) {
+        return sites.find(organizationId, siteId).orElseThrow(() -> new SiteNotFoundException(SITE_NOT_FOUND));
+    }
+
     /** Whether the user may manage the site; a site the user may not read is {@code 404}. */
     boolean canManage(final UUID userId, final UUID siteId) {
         return authorize(userId, siteId, OrganizationRole::canReadSite).role().canManageSite();

@@ -9,14 +9,16 @@ export type JsonBody<Op extends keyof operations, Status extends keyof operation
 
 /**
  * Every operation of the contract with its method, path (OpenAPI template, for example
- * `/api/v1/sites/{site_id}`), success status and the example bodies of that response, keyed by
- * example name. Operations without a response body (for example `204`) have no `examples`.
+ * `/api/v1/sites/{site_id}`), success status, whether secret API keys may call it (the
+ * `apiKey` security scheme) and the example bodies of that response, keyed by example name.
+ * Operations without a response body (for example `204`) have no `examples`.
  */
 export const operationExamples = {
   getMe: {
     method: "get",
     path: "/api/v1/me",
     status: 200,
+    apiKey: false,
     examples: {
       "user": {
         "id": "0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a",
@@ -32,6 +34,7 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/me",
     status: 202,
+    apiKey: false,
     examples: {
       "account": {
         "id": "0193ba10-7e8f-7a90-8b1c-2d3e4f5a6b70",
@@ -48,6 +51,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/organizations",
     status: 200,
+    apiKey: false,
     examples: {
       "organizations": {
         "data": [
@@ -66,6 +70,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/organizations/{organization_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "organization": {
         "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
@@ -79,6 +84,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/sites",
     status: 200,
+    apiKey: false,
     examples: {
       "sites": {
         "data": [
@@ -124,6 +130,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/organizations/{organization_id}/sites",
     status: 201,
+    apiKey: false,
     examples: {
       "shop": {
         "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -147,6 +154,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "shop": {
         "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -170,6 +178,7 @@ export const operationExamples = {
     method: "patch",
     path: "/api/v1/sites/{site_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "timezone": {
         "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -195,6 +204,7 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}",
     status: 202,
+    apiKey: false,
     examples: {
       "site": {
         "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
@@ -211,6 +221,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/hostnames",
     status: 200,
+    apiKey: false,
     examples: {
       "hostnames": {
         "data": [
@@ -230,6 +241,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/hostnames",
     status: 201,
+    apiKey: false,
     examples: {
       "www": {
         "hostname": "www.shop.example.com",
@@ -241,11 +253,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}/hostnames/{hostname}",
     status: 204,
+    apiKey: false,
   },
   listTrackingKeys: {
     method: "get",
     path: "/api/v1/sites/{site_id}/tracking-keys",
     status: 200,
+    apiKey: false,
     examples: {
       "production": {
         "data": [
@@ -263,6 +277,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/environments",
     status: 200,
+    apiKey: false,
     examples: {
       "default": {
         "data": [
@@ -284,6 +299,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/environments",
     status: 201,
+    apiKey: false,
     examples: {
       "staging": {
         "environment": "staging",
@@ -297,6 +313,7 @@ export const operationExamples = {
     method: "patch",
     path: "/api/v1/sites/{site_id}/environments/{environment}",
     status: 200,
+    apiKey: false,
     examples: {
       "enforce": {
         "name": "staging",
@@ -309,6 +326,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate",
     status: 200,
+    apiKey: false,
     examples: {
       "rotated": {
         "environment": "production",
@@ -325,6 +343,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/installation",
     status: 200,
+    apiKey: false,
     examples: {
       "waiting": {
         "status": "waiting_for_events",
@@ -346,6 +365,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/aggregate",
     status: 200,
+    apiKey: true,
     examples: {
       "last30": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -426,6 +446,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/timeseries",
     status: 200,
+    apiKey: true,
     examples: {
       "days": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -471,6 +492,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/breakdown",
     status: 200,
+    apiKey: true,
     examples: {
       "pages": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -533,6 +555,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/events",
     status: 200,
+    apiKey: true,
     examples: {
       "events": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -564,6 +587,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/pages",
     status: 200,
+    apiKey: true,
     examples: {
       "pages": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -602,6 +626,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/realtime",
     status: 200,
+    apiKey: true,
     examples: {
       "now": {
         "visitors_now": 7,
@@ -614,6 +639,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/live",
     status: 200,
+    apiKey: true,
     examples: {
       "live": {
         "visitors_now": 7,
@@ -810,6 +836,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/conversions",
     status: 200,
+    apiKey: true,
     examples: {
       "conversions": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -848,6 +875,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/revenue",
     status: 200,
+    apiKey: true,
     examples: {
       "revenue": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -941,6 +969,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}",
     status: 200,
+    apiKey: true,
     examples: {
       "funnel": {
         "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
@@ -990,6 +1019,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/goals",
     status: 200,
+    apiKey: false,
     examples: {
       "goals": {
         "data": [
@@ -1019,6 +1049,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/goals",
     status: 201,
+    apiKey: false,
     examples: {
       "signup": {
         "id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
@@ -1035,6 +1066,7 @@ export const operationExamples = {
     method: "put",
     path: "/api/v1/sites/{site_id}/goals/{goal_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "signup": {
         "id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
@@ -1051,11 +1083,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}/goals/{goal_id}",
     status: 204,
+    apiKey: false,
   },
   listFunnels: {
     method: "get",
     path: "/api/v1/sites/{site_id}/funnels",
     status: 200,
+    apiKey: false,
     examples: {
       "funnels": {
         "data": [
@@ -1089,6 +1123,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/funnels",
     status: 201,
+    apiKey: false,
     examples: {
       "signup": {
         "id": "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
@@ -1118,6 +1153,7 @@ export const operationExamples = {
     method: "put",
     path: "/api/v1/sites/{site_id}/funnels/{funnel_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "signup": {
         "id": "0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f",
@@ -1147,11 +1183,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}/funnels/{funnel_id}",
     status: 204,
+    apiKey: false,
   },
   listAnnotations: {
     method: "get",
     path: "/api/v1/sites/{site_id}/annotations",
     status: 200,
+    apiKey: false,
     examples: {
       "annotations": {
         "data": [
@@ -1177,6 +1215,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/annotations",
     status: 201,
+    apiKey: false,
     examples: {
       "release": {
         "id": "0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e",
@@ -1191,6 +1230,7 @@ export const operationExamples = {
     method: "patch",
     path: "/api/v1/sites/{site_id}/annotations/{annotation_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "release": {
         "id": "0193ba30-6f7a-7b8c-9d0e-1f2a3b4c5d6e",
@@ -1205,11 +1245,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}/annotations/{annotation_id}",
     status: 204,
+    apiKey: false,
   },
   listSegments: {
     method: "get",
     path: "/api/v1/sites/{site_id}/segments",
     status: 200,
+    apiKey: false,
     examples: {
       "segments": {
         "data": [
@@ -1240,6 +1282,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/segments",
     status: 201,
+    apiKey: false,
     examples: {
       "germany": {
         "id": "0193ba10-4c5d-7e6f-8a9b-0c1d2e3f4a5b",
@@ -1257,11 +1300,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}/segments/{segment_id}",
     status: 204,
+    apiKey: false,
   },
   listDiagnostics: {
     method: "get",
     path: "/api/v1/sites/{site_id}/diagnostics",
     status: 200,
+    apiKey: false,
     examples: {
       "diagnostics": {
         "data": [
@@ -1300,6 +1345,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas",
     status: 200,
+    apiKey: false,
     examples: {
       "schemas": {
         "data": [
@@ -1353,6 +1399,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/sites/{site_id}/event-schemas",
     status: 201,
+    apiKey: false,
     examples: {
       "signup": {
         "event_name": "signup",
@@ -1386,6 +1433,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
     status: 200,
+    apiKey: false,
     examples: {
       "signup": {
         "event_name": "signup",
@@ -1426,6 +1474,7 @@ export const operationExamples = {
     method: "put",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
     status: 200,
+    apiKey: false,
     examples: {
       "signup": {
         "event_name": "signup",
@@ -1466,11 +1515,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
     status: 204,
+    apiKey: false,
   },
   listEventSchemaVersions: {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions",
     status: 200,
+    apiKey: false,
     examples: {
       "versions": {
         "data": [
@@ -1521,6 +1572,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions/{version}",
     status: 200,
+    apiKey: false,
     examples: {
       "signup": {
         "event_name": "signup",
@@ -1554,6 +1606,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/usage",
     status: 200,
+    apiKey: false,
     examples: {
       "december": {
         "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
@@ -1602,6 +1655,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/api-keys",
     status: 200,
+    apiKey: false,
     examples: {
       "keys": {
         "data": [
@@ -1635,6 +1689,7 @@ export const operationExamples = {
     method: "post",
     path: "/api/v1/organizations/{organization_id}/api-keys",
     status: 201,
+    apiKey: false,
     examples: {
       "created": {
         "api_key": {
@@ -1656,11 +1711,13 @@ export const operationExamples = {
     method: "delete",
     path: "/api/v1/organizations/{organization_id}/api-keys/{api_key_id}",
     status: 204,
+    apiKey: false,
   },
   rotateApiKey: {
     method: "post",
     path: "/api/v1/organizations/{organization_id}/api-keys/{api_key_id}/rotate",
     status: 200,
+    apiKey: false,
     examples: {
       "rotated": {
         "api_key": {
@@ -1682,6 +1739,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/deletion-requests/{deletion_request_id}",
     status: 200,
+    apiKey: false,
     examples: {
       "running": {
         "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",

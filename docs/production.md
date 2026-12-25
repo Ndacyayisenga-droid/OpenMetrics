@@ -14,11 +14,11 @@ Two Compose files, with their settings in an environment file on the server ([`d
 | --- | --- | --- | --- |
 | `caddy` | `caddy:2.11.9-alpine` with [`deploy/caddy/Caddyfile`](../deploy/caddy/Caddyfile) | The internet: ports 80 and 443 (TCP, and UDP for HTTP/3) | 256 MB |
 | `web-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-web:<commit SHA>` | Caddy | 768 MB |
-| `backend-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-backend:<commit SHA>` | Caddy (`/t/*` only) and the web app of its color | 1.5 GB |
+| `backend-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-backend:<commit SHA>` | Caddy (`/t/*` and the public Stats API only) and the web app of its color | 1.5 GB |
 | `postgres` | `postgres:18.7-alpine` | The backends only | 1 GB |
 | `clickhouse` | `clickhouse/clickhouse-server:26.11.19.9` | The backends only | 3 GB |
 
-- **Routing:** Caddy sends the tracking endpoint (`/t/*`) to the backend and everything else to the web app. The tracker script (`/s/om.<hash>.js`, see "Tracker CDN") and the tracking endpoint share the public origin. The backend's API and `/actuator` are reachable only on the Docker network.
+- **Routing:** Caddy sends the tracking endpoint (`/t/*`) and the public Stats API's requests (`GET /api/v1/sites/<id>/stats/...` with `Authorization: Bearer om_sk_...`) to the backend, and everything else to the web app. The tracker script (`/s/om.<hash>.js`, see "Tracker CDN") and the tracking endpoint share the public origin. The rest of the backend's API and `/actuator` are reachable only on the Docker network.
 - **Isolation:** the databases are on an internal Docker network, which only the backends share; it has no internet access and no published port.
 - **Identity:** the managed identity provider. No identity provider runs on the VM.
 - **Reference rates:** the backend's worker downloads the European Central Bank's euro reference rates for revenue reports every 6 hours (job `fx-rates`, `https://www.ecb.europa.eu/stats/eurofxref/`), so it needs outbound HTTPS to that host. A failed download is logged as an error; reports then use the last rates loaded, for up to 7 days.

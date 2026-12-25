@@ -58,6 +58,7 @@ for (const [path, item] of Object.entries(api.paths)) {
       `    method: "${method}",`,
       `    path: "${path}",`,
       `    status: ${status},`,
+      `    apiKey: ${(op.security ?? api.security ?? []).some((requirement) => "apiKey" in requirement)},`,
     ];
     if (media) {
       lines.push("    examples: {");
@@ -80,8 +81,9 @@ export type JsonBody<Op extends keyof operations, Status extends keyof operation
 
 /**
  * Every operation of the contract with its method, path (OpenAPI template, for example
- * \`/api/v1/sites/{site_id}\`), success status and the example bodies of that response, keyed by
- * example name. Operations without a response body (for example \`204\`) have no \`examples\`.
+ * \`/api/v1/sites/{site_id}\`), success status, whether secret API keys may call it (the
+ * \`apiKey\` security scheme) and the example bodies of that response, keyed by example name.
+ * Operations without a response body (for example \`204\`) have no \`examples\`.
  */
 export const operationExamples = {
 ${entries.join("\n")}
