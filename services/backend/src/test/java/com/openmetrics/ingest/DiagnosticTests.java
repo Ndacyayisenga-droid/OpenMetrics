@@ -119,4 +119,14 @@ class DiagnosticTests {
         // WHEN / THEN
         assertThat(of("{\"event_id\":\"" + "e".repeat(100) + "\"}").eventId()).hasSize(Diagnostic.MAX_EVENT_ID_LENGTH);
     }
+
+    @Test
+    void shouldLeaveOutTheEndUserContextOfServerEvents() {
+        // WHEN
+        final Diagnostic diagnostic = of("{\"name\":\"signup\",\"context\":{\"ip\":\"81.2.69.142\","
+                + "\"user_agent\":\"Mozilla/5.0\"},\"properties\":{\"plan\":\"pro\"}}");
+
+        // THEN
+        assertThat(diagnostic.payload()).isEqualTo("{\"name\":\"signup\",\"properties\":{\"plan\":\"pro\"}}");
+    }
 }

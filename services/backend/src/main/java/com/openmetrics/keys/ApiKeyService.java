@@ -1,6 +1,8 @@
 package com.openmetrics.keys;
 
 import com.openmetrics.FieldError;
+import com.openmetrics.OnlyInRoles;
+import com.openmetrics.Role;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.audit.AuditLog;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * secret.
  */
 @Service
+@OnlyInRoles(Role.APP)
 class ApiKeyService {
 
     /** Keys an organization may have that are not revoked. */

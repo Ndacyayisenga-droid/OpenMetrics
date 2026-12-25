@@ -1,6 +1,7 @@
 package com.openmetrics.ingest;
 
 import java.math.BigDecimal;
+import java.net.InetAddress;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param name the event name
  * @param url the page URL, or {@code null} if the event has none
  * @param referrer the referring URL, or {@code null} if there is none
- * @param timestamp the event time: the receive time for browser keys, whose timestamps are ignored
+ * @param timestamp the event time: the receive time for browser keys, whose timestamps are ignored, and the
+ *     {@code timestamp} sent with a secret API key, if any
  * @param receivedAt when ingest received the request
  * @param schemaVersion the version of the event's schema, or {@code null} if none was sent
  * @param revenue the revenue, or {@code null} if none was sent
@@ -25,6 +27,8 @@ import org.jspecify.annotations.Nullable;
  *     ({@code validation_status = 'warned'})
  * @param schemaChecked whether the event was checked against its schema and matched it ({@code validation_status =
  *     'valid'} unless it is also warned)
+ * @param context the end user's address and user agent sent with a secret API key, used for enrichment and the
+ *     visitor hash and never stored; {@code null} for browser keys and when none was sent
  */
 record ValidatedEvent(
         UUID eventId,
@@ -37,7 +41,8 @@ record ValidatedEvent(
         @Nullable Revenue revenue,
         Properties properties,
         boolean warned,
-        boolean schemaChecked) {
+        boolean schemaChecked,
+        @Nullable Context context) {
 
     ValidatedEvent {
         Objects.requireNonNull(eventId, "eventId must not be null");
@@ -51,7 +56,8 @@ record ValidatedEvent(
     ValidatedEvent(final UUID eventId, final String name, final @Nullable String url, final @Nullable String referrer,
             final Instant timestamp, final Instant receivedAt, final @Nullable Integer schemaVersion,
             final @Nullable Revenue revenue, final Properties properties, final boolean warned) {
-        this(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue, properties, warned, false);
+        this(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue, properties, warned, false,
+                null);
     }
 
     /**
@@ -61,7 +67,7 @@ record ValidatedEvent(
      */
     ValidatedEvent withWarning() {
         return new ValidatedEvent(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue,
-                properties, true, schemaChecked);
+                properties, true, schemaChecked, context);
     }
 
     /**
@@ -72,7 +78,7 @@ record ValidatedEvent(
      */
     ValidatedEvent checked(final boolean matched) {
         return new ValidatedEvent(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue,
-                properties, warned || !matched, matched);
+                properties, warned || !matched, matched, context);
     }
 
     /**
@@ -82,6 +88,22 @@ record ValidatedEvent(
      */
     String validationStatus() {
         return warned ? "warned" : schemaChecked ? "valid" : "unvalidated";
+    }
+
+    /**
+     * The end user's context that a server sends with an event (tracking protocol, {@code ServerContext}). Kept in
+     * memory only; {@link #toString()} leaves the values out, so they cannot reach a log.
+     *
+     * @param ip the end user's address, or {@code null}
+     * @param userAgent the end user's user agent, or {@code null}
+     */
+    record Context(@Nullable InetAddress ip, @Nullable String userAgent) {
+
+        @Override
+        public String toString() {
+            return "Context[ip=" + (ip == null ? "none" : "***") + ", userAgent=" + (userAgent == null ? "none" : "***")
+                    + "]";
+        }
     }
 
     /**

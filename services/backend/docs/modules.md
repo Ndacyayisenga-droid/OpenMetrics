@@ -11,8 +11,8 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Audit | `audit` | app, worker | any | none |
 | Diagnostics | `diagnostics` | app | any | none |
 | Identity | `identity` | app | any | none |
-| Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup` | none |
-| API keys | `keys` | app | any | none |
+| Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup`, `keys` | none |
+| API keys | `keys` | app, ingest | any | none |
 | Operations | `operations` | app, ingest, worker | any | none |
 | Organizations | `organizations` | app | any | none |
 | Privacy | `privacy` | app, ingest, worker | any | `salts` |
@@ -42,12 +42,14 @@ flowchart LR
     diagnostics --> identity
     diagnostics --> sites
     identity --> api
+    ingest --> keys
     ingest --> privacy
     ingest --> schemas
     ingest --> sites
     ingest -. tracking-keys .-> sites
     ingest -. salts .-> privacy
     ingest -. lookup .-> schemas
+    ingest -.-> keys
     keys --> api
     keys --> audit
     keys --> identity

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.github.benmanes.caffeine.cache.Ticker;
+import com.openmetrics.keys.ApiKeyAuthenticator;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
@@ -24,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.ProblemDetail;
@@ -63,7 +65,8 @@ class TrackingControllerTests {
                 new SchemaValidation(key -> Optional.empty(), properties, Ticker.systemTicker()),
                 (source, receivedAt, diagnostics) -> { }, new IngestCounts(new JdbcTemplate(), new SimpleMeterRegistry()),
                 JsonMapper.builder().build(), properties,
-                Clock.systemUTC());
+                // Browser requests only: the API key checks are covered by ServerTrackingIntegrationTests.
+                Mockito.mock(ApiKeyAuthenticator.class), Clock.systemUTC());
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,

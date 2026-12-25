@@ -496,4 +496,69 @@ class EventValidatorTests {
                     .as("truncated value").isEqualTo(emoji);
         }
     }
+
+    @Nested
+    class Server {
+
+        private ValidatedEvent server(final String event) {
+            final EventValidator.Result result = EventValidator.validate(JSON.readTree(event), 0, RECEIVED_AT, true);
+            assertThat(result).as("result of %s", event).isInstanceOf(EventValidator.Result.Accepted.class);
+            return ((EventValidator.Result.Accepted) result).event();
+        }
+
+        private EventIssueDTO serverRejected(final String event) {
+            final EventValidator.Result result = EventValidator.validate(JSON.readTree(event), 0, RECEIVED_AT, true);
+            assertThat(result).as("result of %s", event).isInstanceOf(EventValidator.Result.Rejected.class);
+            return ((EventValidator.Result.Rejected) result).issue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"2026-12-09T10:00:00Z", "2026-12-16T10:05:00Z", "2026-12-16T11:00:00+01:00",
+            "2026-12-14T08:30:00.123Z"})
+        void shouldKeepATimestampWithinTheWindow(final String timestamp) {
+            // WHEN
+            final ValidatedEvent event = server(event("\"timestamp\":\"" + timestamp + "\""));
+
+            // THEN
+            assertThat(event.timestamp()).as("timestamp").isEqualTo(java.time.OffsetDateTime.parse(timestamp).toInstant());
+            assertThat(event.receivedAt()).as("received at").isEqualTo(RECEIVED_AT);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"2026-12-09T09:59:59.999Z", "2026-12-16T10:05:00.001Z", "2020-01-01T00:00:00Z"})
+        void shouldRejectATimestampOutsideTheWindow(final String timestamp) {
+            // WHEN
+            final EventIssueDTO issue = serverRejected(event("\"timestamp\":\"" + timestamp + "\""));
+
+            // THEN
+            assertThat(issue.code()).as("code").isEqualTo("timestamp_out_of_range");
+            assertThat(issue.pointer()).as("pointer").isEqualTo("/events/0/timestamp");
+        }
+
+        @Test
+        void shouldUseTheReceiveTimeWithoutATimestamp() {
+            // WHEN / THEN
+            assertThat(server(event("")).timestamp()).as("timestamp").isEqualTo(RECEIVED_AT);
+        }
+
+        @Test
+        void shouldKeepTheContextForServersOnly() {
+            // GIVEN
+            final String sent = event("\"context\":{\"ip\":\"2001:db8::1\",\"user_agent\":\"Mozilla/5.0\"}");
+
+            // WHEN
+            final ValidatedEvent fromServer = server(sent);
+            final ValidatedEvent fromBrowser = accepted(sent);
+
+            // THEN
+            assertThat(fromServer.context()).as("server context")
+                    .isEqualTo(new ValidatedEvent.Context(java.net.InetAddress.ofLiteral("2001:db8::1"), "Mozilla/5.0"));
+            assertThat(fromServer.context().toString()).as("context as text").doesNotContain("2001")
+                    .doesNotContain("Mozilla");
+            assertThat(fromBrowser.context()).as("browser context").isNull();
+            assertThat(server(event("\"context\":{\"ip\":\"192.0.2.1\"}")).context()).as("address only")
+                    .isEqualTo(new ValidatedEvent.Context(java.net.InetAddress.ofLiteral("192.0.2.1"), null));
+            assertThat(server(event("")).context()).as("no context").isNull();
+        }
+    }
 }
