@@ -117,7 +117,7 @@ services:
       start_period: 20s
 
   zitadel-login:
-    image: ghcr.io/zitadel/zitadel-login:v4.23.1
+    image: ghcr.io/zitadel/zitadel-login:v4.23.2
     restart: unless-stopped
     user: "0"
     environment:
