@@ -5,7 +5,7 @@ import { t } from "../src/lib/messages";
 import { addWebsite, expectAccessible, signUp } from "./support";
 
 // A new user's first visit: sign up, add a website, install the snippet on it, send an event and see it on the
-// dashboard. The website is a page served by the test on a loopback address under shop.localhost, so Chrome lets it
+// dashboard and in the Event Explorer, where the next event arrives live. The website is a page served by the test on a loopback address under shop.localhost, so Chrome lets it
 // load the tracking script from the web app and send to the backend (both on localhost), as on a real website.
 
 const SHOP = "shop.localhost";
@@ -55,4 +55,25 @@ test("signs up, adds a website, receives its first event and shows it on the das
     await expect(card.locator("p").first(), label).toHaveText("1");
   }
   await expectAccessible(page, t("app.name"));
+
+  // The Event Explorer lists the stored pageview with its enrichment, then streams the next one as it arrives.
+  await page.goto(`/explorer?site=${site}`);
+  const rows = page.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("/products");
+  await page.getByRole("tab", { name: t("explorerPage.enrichment") }).click();
+  await expect(page.getByRole("tabpanel", { name: t("explorerPage.enrichment") })).toContainText("source=journey");
+  await expect(page.getByRole("status").filter({ hasText: t("explorerPage.status.live") })).toBeVisible({ timeout: 30_000 });
+
+  const next = await context.newPage();
+  const sentNext = next.waitForResponse((response) => response.url().includes("/t/v1/") && response.request().method() === "POST");
+  await next.goto(`http://${SHOP}:${(shop.address() as AddressInfo).port}/checkout`);
+  expect((await sentNext).status()).toBe(202);
+  await next.close();
+  await expect(rows).toHaveCount(2, { timeout: 30_000 });
+  await expect(rows.first()).toContainText("/checkout");
+  await expectAccessible(page, t("explorerPage.title"));
+
+  await page.getByRole("tab", { name: t("explorerPage.tabRejected") }).click();
+  await expect(page.getByText(t("explorerPage.noRejected.title"))).toBeVisible();
 });

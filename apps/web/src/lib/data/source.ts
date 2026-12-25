@@ -14,6 +14,8 @@ export type ConversionsQuery = Query<"getStatsConversions">;
 export type RevenueQuery = Query<"getStatsRevenue">;
 export type FunnelQuery = Query<"getStatsFunnel">;
 export type UsageQuery = Query<"getUsage">;
+export type ExplorerEventsQuery = Query<"listEvents">;
+export type DiagnosticsQuery = Query<"listDiagnostics">;
 
 /**
  * Where the data functions get their data from. Every method returns contract types, so
@@ -113,6 +115,10 @@ export interface DataSource {
   /** Deletes a funnel; owners and admins only. */
   deleteFunnel(siteId: string, funnelId: string, idempotencyKey: string): Promise<void>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
+  /** One page of the events of an environment received in the last 7 days, newest first (Event Explorer tag). */
+  listExplorerEvents(siteId: string, query: ExplorerEventsQuery): Promise<Schemas["ExplorerEventPage"]>;
+  /** One page of the rejected and warned events of an environment, newest first (Diagnostics tag). */
+  listDiagnostics(siteId: string, query: DiagnosticsQuery): Promise<Schemas["DiagnosticPage"]>;
 }
 
 let source: DataSource | undefined;

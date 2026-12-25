@@ -1,19 +1,68 @@
 import type { Metadata } from "next";
-import { LiveClock } from "@/components/common/LiveClock";
+import { Suspense } from "react";
+import { Activity } from "lucide-react";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
-import { SampleDataNotice } from "@/components/common/SampleData";
+import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { ExplorerView } from "@/components/explorer/ExplorerView";
+import { getExplorerEvents, getRejectedEvents } from "@/lib/data/explorer";
+import { getCurrentSite } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
+import { DEFAULT_ENVIRONMENT, loadEnvironmentParam, loadExplorerParams, loadSiteParam } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("explorerPage.title") };
 
-export default function ExplorerPage() {
+export default async function ExplorerPage({ searchParams }: PageProps<"/explorer">) {
+  const [{ site }, { environment }, { event }] = await Promise.all([
+    loadSiteParam(searchParams),
+    loadEnvironmentParam(searchParams),
+    loadExplorerParams(searchParams),
+  ]);
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Explorer selected={site} environment={environment} eventName={event} />
+    </Suspense>
+  );
+}
+
+const EVENT_NAME = /^[A-Za-z0-9_.:-]{1,120}$/;
+
+async function Explorer({
+  selected,
+  environment: requested,
+  eventName: requestedName,
+}: {
+  selected: string | null;
+  environment: string | null;
+  eventName: string | null;
+}) {
+  const site = await getCurrentSite(selected);
+  // A stale `?environment=` (another site, a link) shows production, like the stats pages; an invalid `?event=` all names.
+  const environment = requested && requested !== DEFAULT_ENVIRONMENT && site?.environments.includes(requested) ? requested : null;
+  const eventName = requestedName && EVENT_NAME.test(requestedName) ? requestedName : null;
+  const [initial, rejected] = site
+    ? await Promise.all([
+        getExplorerEvents(site.id, { environment, eventName, cursor: null }),
+        getRejectedEvents(site.id, { environment, outcome: null, cursor: null }),
+      ])
+    : [null, null];
   return (
     <PageShell>
-      <PageHeader title={t("explorerPage.title")} subtitle={t("explorerPage.subtitle")} actions={<LiveClock />} />
-      {/* TODO(P3-12, #119): remove with the real Explorer feed. */}
-      <SampleDataNotice />
-      <ExplorerView />
+      <PageHeader title={t("explorerPage.title")} subtitle={t("explorerPage.subtitle")} />
+      {site && initial && rejected ? (
+        // Another site, environment or name starts over with its own first page and stream.
+        <ExplorerView
+          key={`${site.id}/${environment ?? ""}/${eventName ?? ""}`}
+          siteId={site.id}
+          environment={environment}
+          eventName={eventName}
+          timezone={site.timezone}
+          initial={initial}
+          rejected={rejected}
+        />
+      ) : (
+        <EmptyState icon={Activity} title={t("explorerPage.title")} description={t("explorerPage.noSite")} className="min-h-64" />
+      )}
     </PageShell>
   );
 }

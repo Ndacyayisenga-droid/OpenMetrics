@@ -294,5 +294,11 @@ export function createApiSource(client: ApiClient): DataSource {
           params: { path: { organization_id: organizationId }, query },
         }),
       ),
+
+    listExplorerEvents: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/events", { params: { path: { site_id: siteId }, query } })),
+
+    listDiagnostics: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/diagnostics", { params: { path: { site_id: siteId }, query } })),
   };
 }

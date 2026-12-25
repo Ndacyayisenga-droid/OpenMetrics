@@ -1,5 +1,6 @@
 import { operationExamples, type Schemas } from "@openmetrics/api-client";
 import type { SeedRequest, SeedResolvers } from "@/mocks/handlers";
+import { listDiagnostics, listExplorerEvents } from "@/mocks/explorer";
 
 /**
  * Seeds for the mock API: the prototype's data, in the shapes of contracts/openapi.yaml. They
@@ -499,4 +500,6 @@ export const seeds: SeedResolvers = {
       params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,
   ),
   getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),
+  listEvents: listExplorerEvents(siteId, site.environments),
+  listDiagnostics: listDiagnostics(siteId, site.environments),
 };
