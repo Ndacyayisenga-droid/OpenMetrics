@@ -25,6 +25,7 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+    mem_limit: 512m
 
   # Reached only from the application's Docker network, like PostgreSQL. The backend's Flyway creates the tables.
   clickhouse:
@@ -48,6 +49,8 @@ services:
       timeout: 5s
       retries: 30
       start_period: 10s
+    # ClickHouse sizes its own memory limit from the container's.
+    mem_limit: 1536m
 
   # Zitadel v4 as in the local stack, at its public HTTPS origin. The first start creates its database
   # role and database with the PostgreSQL admin login, initialises the instance, and writes the login
@@ -116,6 +119,7 @@ services:
       timeout: 30s
       retries: 60
       start_period: 30s
+    mem_limit: 512m
 
   zitadel-login:
     image: ghcr.io/zitadel/zitadel-login:v4.23.1
@@ -139,6 +143,7 @@ services:
       timeout: 30s
       retries: 30
       start_period: 15s
+    mem_limit: 256m
 
   # One origin for Zitadel: /ui/v2/login goes to the login UI, everything else to the API.
   zitadel-proxy:
@@ -157,6 +162,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    mem_limit: 64m
 
   # Configures Zitadel for Open Metrics (deploy/zitadel/setup.mjs) at its public URL, then exits. Writes
   # the web app's settings (client ID and secret, project ID, AUTH_SECRET) to the bootstrap volume,
@@ -172,6 +178,14 @@ services:
       WEB_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
       EXTRA_WEB_URLS: ""
       ENV_FILE: /zitadel/bootstrap/web.env
+      # A real mail provider for verification codes and password resets, as in production
+      # (docs/production-coolify.md, "Email"): set up and activated once SMTP_HOST and SMTP_PASSWORD are set in
+      # Coolify; until then emails go to Mailpit.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SENDER_ADDRESS: ${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}
+      SMTP_SENDER_NAME: Open Metrics (staging)
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
     depends_on:
@@ -202,7 +216,7 @@ services:
       - -c
       - >-
         export OPENMETRICS_IDENTITY_AUDIENCE="$$(sed -n 's/^AUTH_ZITADEL_PROJECT_ID=//p' /zitadel/bootstrap/web.env)"
-        && exec java -XX:MaxRAMPercentage=75 --enable-native-access=ALL-UNNAMED org.springframework.boot.loader.launch.JarLauncher
+        && exec java -XX:MaxRAMPercentage=60 --enable-native-access=ALL-UNNAMED org.springframework.boot.loader.launch.JarLauncher
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
     depends_on:
@@ -212,6 +226,8 @@ services:
         condition: service_healthy
       zitadel-setup:
         condition: service_completed_successfully
+    # 60 % of the limit for the heap leaves room for metaspace, threads and buffers.
+    mem_limit: 1g
 
   # Signs in with Zitadel and reads the data from the backend. API_MOCKING=enabled puts the pages back on
   # the contract fixtures, for example to show the prototype's data.
@@ -236,6 +252,7 @@ services:
         condition: service_completed_successfully
       backend:
         condition: service_started
+    mem_limit: 512m
 
   mailpit:
     image: axllent/mailpit:v1.35.1
@@ -254,6 +271,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    mem_limit: 64m
 
 volumes:
   postgres-data:

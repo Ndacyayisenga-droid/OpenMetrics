@@ -7,7 +7,7 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 | https://staging.open-metrics.com | `web` | Reads the data from the backend. Dashboard and Billing & Usage show no data until the stats and usage APIs exist (#59, #66) |
 | https://api.staging.open-metrics.com | `backend` | `/actuator/health`, `/api/v1/…` (needs an access token from the staging Zitadel) |
 | https://auth.staging.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
-| https://mail.staging.open-metrics.com | `mailpit` | Catches every email (verification codes, password reset); browser basic auth |
+| https://mail.staging.open-metrics.com | `mailpit` | Catches every email (verification codes, password reset) while no `SMTP_*` provider is set; browser basic auth |
 
 ## What runs where
 
@@ -23,6 +23,8 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 Coolify's Traefik proxy terminates TLS (Let's Encrypt) and routes each domain to its service. No container publishes a port: each public service names its port with `expose`, because Coolify routes to the first exposed port.
 
 Traefik connects to the backend from the application's Docker network, so the backend trusts `X-Forwarded-For` from private addresses (`TRUSTED_PROXIES`) and takes the visitor's address from it for the tracking rate limits. Nothing in front of Traefik (no CDN) rewrites the address; if one is added, add its ranges too.
+
+**Memory.** Staging shares a server of about 6 GB with Coolify (production was stopped on 2026-12-25 to make room; issues.md entry 82). Every service has production's memory limit (`mem_limit`), about 4.4 GB together, and the backend's heap is 60 % of its 1 GB: without limits the backend sized its heap from the whole server, and the kernel killed it seven times on 2026-12-25 for lack of memory.
 
 ## How the services find each other
 
@@ -43,6 +45,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `ZITADEL_ADMIN_PASSWORD`, `ZITADEL_ADMIN_EMAIL` | The first-instance admin (login name `admin@openmetrics.auth.staging.open-metrics.com`) |
 | `ZITADEL_LOGIN_COOKIE_SECRET` | Session cookie secret of the Zitadel login UI |
 | `MAILPIT_UI_AUTH` | `user:password` for the Mailpit web UI |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Optional; a real mail provider for Zitadel's emails, as in production (Brevo: `smtp-relay.brevo.com:587`, the login and an SMTP key from Brevo's *SMTP & API* page; [production-coolify.md](production-coolify.md), "Email"). `zitadel-setup` adds and activates it on the next deployment once `SMTP_HOST` and `SMTP_PASSWORD` are set; without them every email stays in Mailpit |
 | `SERVICE_PASSWORD_CLICKHOUSE` | ClickHouse `openmetrics` user. Coolify generates it on the first deployment and keeps it; nobody sets it |
 | `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
 | `WEB_DOMAIN`, `AUTH_DOMAIN`, `API_DOMAIN` | Optional; default to `staging.open-metrics.com`, `auth.staging.open-metrics.com` and `api.staging.open-metrics.com`. The tracking snippet in the app sends events to `https://$API_DOMAIN` |
