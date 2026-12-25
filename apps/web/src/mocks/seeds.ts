@@ -418,7 +418,7 @@ function inEnvironment<T extends object>(
   };
 }
 
-const trackingKeys: Schemas["TrackingKey"][] = [
+export const trackingKeys: Schemas["TrackingKey"][] = [
   // The contract's example key (TrackingKeyList), which the snippet tests expect.
   { environment: "production", key: "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd", created_at: "2026-12-13T09:30:00Z", previous_key: null },
   { environment: "staging", key: "om_pk_K2wP8sQd4Lm7Xr9Tb3Vn6Hc5Jy1Fg0Za", created_at: "2026-12-12T10:00:00Z", previous_key: null },

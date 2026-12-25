@@ -33,6 +33,8 @@ const pages: { name: string; path: string; heading: string | RegExp; status?: nu
   { name: "Unknown event schema", path: "/schemas/unknown", heading: "unknown" },
   { name: "Data quality", path: "/quality", heading: t("quality.title") },
   { name: "Data quality of today", path: "/quality?days=1", heading: t("quality.title") },
+  { name: "Playground", path: "/playground", heading: t("playground.title") },
+  { name: "Playground of staging", path: "/playground?environment=staging", heading: t("playground.title") },
   { name: "Goals", path: "/goals", heading: t("goalsPage.title") },
   { name: "Funnels", path: "/funnels", heading: t("funnelsPage.title") },
   { name: "Reports", path: "/reports", heading: t("reportsPage.title") },
