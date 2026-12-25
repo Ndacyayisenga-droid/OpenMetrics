@@ -55,22 +55,28 @@ The maintainer keeps a copy of all staging credentials outside Git. Ask them for
 
 ## Deploying
 
-**Every push to `main` deploys staging.** A repository webhook (event `push`) calls Coolify at `https://admin.open-metrics.com/webhooks/source/github/events/manual`, signed with a secret that is stored in the webhook and in the application's Coolify settings (*Webhooks* → *GitHub*). Coolify deploys only when the pushed branch is the application's branch, `main`; a push that arrives while a deployment is queued replaces the queued one. Pushes to other branches deploy nothing.
+**Every push to `main` deploys staging, from images built in CI.** The server never builds `web` or `backend`: a build there took up to 30 minutes and 1–2 GB of the server's memory (issues.md entry 82). Instead:
+
+1. CI builds, tests and scans both images for the commit and pushes them to GHCR, tagged with its SHA ([deploy/README.md](../deploy/README.md), "Images").
+2. The CI job *Staging (promote images, deploy)* moves the images' `staging` tag to that commit, unless a newer commit is already on `main`, whose own run deploys it.
+3. The same job asks Coolify to deploy (`/api/v1/deploy?uuid=<application uuid>`, with the repository secret `COOLIFY_TOKEN`: a Coolify API token with the *deploy* permission). Coolify pulls the `staging` images (`pull_policy: always`) and restarts what changed. Without the secret the images are still promoted, and **Redeploy** in Coolify deploys them.
+
+Coolify's own auto-deploy is off, so a push no longer deploys before its images exist. To run another commit, for example to roll back, set `IMAGE_TAG` to its full SHA in Coolify and redeploy; remove it to follow `staging` again. Only `zitadel-setup`, a copy of one script, is still built on the server.
 
 To deploy by hand, for example after changing an environment variable:
 
 - **From the Coolify dashboard:** project *OpenMetrics* → environment *staging* → application *openmetrics-staging* → **Deploy**.
-- **From the API:** `POST /api/v1/deploy?uuid=<application uuid>` with a Coolify API token.
+- **From the API:** `GET /api/v1/deploy?uuid=<application uuid>` with a Coolify API token.
 
-If pushes stop deploying, check the webhook's *Recent Deliveries* in the repository settings: `No matching application or invalid signature.` means the secrets differ, or the branch is not `main`.
+If pushes stop deploying, look at the *Staging* job of the push's CI run: a notice means `COOLIFY_TOKEN` is missing, an HTTP error that the token is wrong or lacks the deploy permission.
 
-A deployment builds the images on the server, then starts the services in dependency order. It takes about five minutes with a warm build cache. The application settings in Coolify are:
+A deployment pulls the images, then starts the services in dependency order. The application settings in Coolify are:
 
 | Setting | Value |
 | --- | --- |
 | Build pack | Docker Compose |
 | Repository and branch | this repository, `main` (read-only deploy key) |
-| Auto-deploy | On, triggered by the repository webhook |
+| Auto-deploy | Off: CI deploys once the images are pushed (above) |
 | Base directory | `/`; Compose paths are relative to the repository root, where Coolify runs Compose |
 | Compose file | `/deploy/docker-compose.staging.yml` |
 | Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com` |

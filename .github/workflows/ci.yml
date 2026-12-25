@@ -537,3 +537,60 @@ jobs:
 
       - name: Back up, lose and restore
         run: deploy/test-backup.sh
+
+  # Staging (docs/staging.md, "Deploying"): once both images of a main commit are pushed, moves their `staging` tag
+  # to that commit and asks Coolify to deploy, so the shared server only pulls images and never builds them. Skipped
+  # when a newer commit is already on main (its own run deploys it), so staging never goes back to an older commit.
+  staging:
+    name: Staging (promote images, deploy)
+    needs: [backend-image, web-image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: staging-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write # move the staging tag
+    env:
+      COOLIFY_URL: https://admin.open-metrics.com
+      COOLIFY_APPLICATION: kigb1kabkwe3bag80wilm5pk
+    steps:
+      - name: Check that this commit is still the newest on main
+        id: newest
+        run: |
+          head=$(git ls-remote "${{ github.server_url }}/${{ github.repository }}" refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "main is at $head now; its own run deploys it." >> "$GITHUB_STEP_SUMMARY"
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Move the staging tag
+        if: steps.newest.outputs.newest == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in backend web; do
+            ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-$image"
+            docker buildx imagetools create -t "$ref:staging" "$ref:$GITHUB_SHA"
+            echo "\`$ref:staging\` → \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # COOLIFY_TOKEN: a Coolify API token with the deploy permission (repository secret). Without it the images are
+      # promoted and staging is deployed with Redeploy in Coolify.
+      - name: Deploy staging
+        if: steps.newest.outputs.newest == 'true'
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::notice::COOLIFY_TOKEN is not set: the images are promoted; deploy staging with Redeploy in Coolify."
+            exit 0
+          fi
+          curl -fsS --max-time 60 -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APPLICATION&force=false"
+          echo "Coolify is deploying staging with $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"

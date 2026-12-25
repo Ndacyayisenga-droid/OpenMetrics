@@ -23,7 +23,8 @@ CI builds the `web` and `backend` images once per commit to `main` and pushes th
 - **One image for every environment:** the web app reads `BACKEND_URL`, the sign-in settings and the tracking settings at runtime, not at build time, so the environment is set where the image runs.
 - **Scanning:** both images are scanned with [Trivy](https://trivy.dev) on every pull request that changes them and on `main`. A critical vulnerability with a fixed version fails the job, and nothing is pushed. Critical vulnerabilities without a fix are left out (`ignore-unfixed`): there is nothing to update to, and blocking every merge would not remove them. Run `trivy image <image>` to see them.
 - **Base images** are updated by Dependabot (`.github/dependabot.yml`).
-- **Access:** the packages belong to the repository owner and start private. A server that pulls them needs a token with `read:packages`, or the packages can be made public in their GitHub settings.
+- **Access:** the packages belong to the repository owner. `openmetrics-web` and `openmetrics-backend` are public, so servers pull them without a token.
+- **`staging` tag:** after both images of a `main` commit are pushed, CI moves their `staging` tag to that commit and deploys staging ([docs/staging.md](../docs/staging.md), "Deploying").
 
 Pull a commit's images with, for example:
 
