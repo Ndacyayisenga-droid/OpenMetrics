@@ -8,18 +8,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLSession;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -148,6 +152,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("createEnvironment", Case.tenant(fixture -> json(Map.of("name", "staging")))),
             Map.entry("listEnvironments", Case.tenant()),
             Map.entry("listDiagnostics", Case.tenant()),
+            Map.entry("listEvents", Case.tenant()),
+            Map.entry("streamEvents", Case.tenant()),
             Map.entry("listApiKeys", Case.tenant()),
             Map.entry("createApiKey", Case.tenant(fixture -> json(Map.of("name", "Another key",
                     "scopes", List.of("stats:read"))))),
@@ -518,7 +524,55 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
                 .build();
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return client.send(request, HttpResponse.BodyHandlers.ofString());
+            final HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream in = response.body()) {
+                // A stream of server-sent events stays open: read its first line, then let it go.
+                final boolean stream = response.headers().firstValue("Content-Type")
+                        .filter(type -> type.startsWith("text/event-stream")).isPresent();
+                final String text = stream
+                        ? new java.io.BufferedReader(new java.io.InputStreamReader(in, StandardCharsets.UTF_8)).readLine()
+                        : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                return new StringResponse(response, text == null ? "" : text);
+            }
+        }
+    }
+
+    /** A response with its body read as text. */
+    private record StringResponse(HttpResponse<InputStream> response, String body) implements HttpResponse<String> {
+
+        @Override
+        public int statusCode() {
+            return response.statusCode();
+        }
+
+        @Override
+        public HttpRequest request() {
+            return response.request();
+        }
+
+        @Override
+        public Optional<HttpResponse<String>> previousResponse() {
+            return Optional.empty();
+        }
+
+        @Override
+        public HttpHeaders headers() {
+            return response.headers();
+        }
+
+        @Override
+        public Optional<SSLSession> sslSession() {
+            return response.sslSession();
+        }
+
+        @Override
+        public URI uri() {
+            return response.uri();
+        }
+
+        @Override
+        public HttpClient.Version version() {
+            return response.version();
         }
     }
 

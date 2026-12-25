@@ -2,6 +2,7 @@ package com.openmetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.openmetrics.explorer.ExplorerProperties;
 import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
 import com.openmetrics.keys.KeysProperties;
@@ -34,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RoleWiringTests {
 
     private static final List<String> ALL_MODULES =
-            List.of("audit", "diagnostics", "identity", "ingest", "keys", "operations", "organizations", "privacy", "schemas", "sites",
+            List.of("audit", "diagnostics", "explorer", "identity", "ingest", "keys", "operations", "organizations", "privacy", "schemas", "sites",
                     "stats", "usage");
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
@@ -56,7 +57,7 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties({IdentityProperties.class, IngestProperties.class, KeysProperties.class,
+    @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IngestProperties.class, KeysProperties.class,
             OperationsProperties.class,
             PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class})
     static class Infrastructure {
@@ -260,8 +261,8 @@ class RoleWiringTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "all    | audit diagnostics identity ingest keys operations organizations privacy schemas sites stats usage",
-        "app    | audit diagnostics identity keys operations organizations privacy schemas sites stats usage",
+        "all    | audit diagnostics explorer identity ingest keys operations organizations privacy schemas sites stats usage",
+        "app    | audit diagnostics explorer identity keys operations organizations privacy schemas sites stats usage",
         "ingest | ingest keys operations privacy schemas sites",
         "worker | audit operations privacy stats usage"
     })

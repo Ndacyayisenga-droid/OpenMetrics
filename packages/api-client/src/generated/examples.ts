@@ -1341,6 +1341,104 @@ export const operationExamples = {
       } satisfies JsonBody<"listDiagnostics", 200>,
     },
   },
+  listEvents: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/events",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "events": {
+        "data": [
+          {
+            "event_id": "0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e",
+            "name": "signup",
+            "environment": "production",
+            "timestamp": "2026-12-25T10:14:58.000Z",
+            "received_at": "2026-12-25T10:15:02.120Z",
+            "page": {
+              "hostname": "shop.example.com",
+              "path": "/signup"
+            },
+            "referrer": {
+              "hostname": "",
+              "path": ""
+            },
+            "channel": "direct",
+            "utm": {
+              "source": "",
+              "medium": "",
+              "campaign": "",
+              "term": "",
+              "content": ""
+            },
+            "country": "DE",
+            "region": "",
+            "city": "",
+            "browser": "Firefox",
+            "browser_version": "133",
+            "os": "Linux",
+            "os_version": "",
+            "device_type": "desktop",
+            "is_bot": false,
+            "properties": {
+              "plan": "pro",
+              "seats": 3,
+              "trial": false
+            },
+            "revenue": {
+              "amount": "49.9900",
+              "currency": "EUR"
+            },
+            "schema_version": 2,
+            "validation_status": "valid"
+          },
+          {
+            "event_id": "0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f",
+            "name": "pageview",
+            "environment": "production",
+            "timestamp": "2026-12-25T10:14:40.007Z",
+            "received_at": "2026-12-25T10:14:40.007Z",
+            "page": {
+              "hostname": "shop.example.com",
+              "path": "/pricing"
+            },
+            "referrer": {
+              "hostname": "www.google.com",
+              "path": "/"
+            },
+            "channel": "organic_search",
+            "utm": {
+              "source": "",
+              "medium": "",
+              "campaign": "",
+              "term": "",
+              "content": ""
+            },
+            "country": "FR",
+            "region": "",
+            "city": "",
+            "browser": "Chrome",
+            "browser_version": "131",
+            "os": "Android",
+            "os_version": "14",
+            "device_type": "mobile",
+            "is_bot": false,
+            "properties": {},
+            "revenue": null,
+            "schema_version": null,
+            "validation_status": "unvalidated"
+          }
+        ],
+        "next_cursor": "MTc2NjY1NzY4MDAwN3wwMTkzZjBhMS02OWYwLTdjNGEtOWYyZS02YTFkMmIzYzRkNWY"
+      } satisfies JsonBody<"listEvents", 200>,
+    },
+  },
+  streamEvents: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/events/stream",
+    status: 200,
+    apiKey: false,
+  },
   listEventSchemas: {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas",
@@ -1809,6 +1907,8 @@ export type OperationSuccessBody = {
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;
   listDiagnostics: JsonBody<"listDiagnostics", 200>;
+  listEvents: JsonBody<"listEvents", 200>;
+  streamEvents: never;
   listEventSchemas: JsonBody<"listEventSchemas", 200>;
   createEventSchema: JsonBody<"createEventSchema", 201>;
   getEventSchema: JsonBody<"getEventSchema", 200>;
