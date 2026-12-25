@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { isIsoDate, isSingleDay, loadCompareParams, loadRangeParams, toCompareQuery, toRangeQuery } from "@/lib/search-params";
+import {
+  forSite,
+  isIsoDate,
+  isSingleDay,
+  loadCompareParams,
+  loadEnvironmentParam,
+  loadRangeParams,
+  toCompareQuery,
+  toEnvironmentQuery,
+  toRangeQuery,
+  withSite,
+} from "@/lib/search-params";
 
 describe("isIsoDate", () => {
   it.each(["2026-12-31", "2028-02-29"])("accepts the calendar date %s", (value) => {
@@ -106,5 +117,37 @@ describe("isSingleDay", () => {
     expect(isSingleDay({ range: "7d" })).toBe(false);
     expect(isSingleDay({ range: "month" })).toBe(false);
     expect(isSingleDay({ range: "custom", from: "2026-12-06", to: "2026-12-07" })).toBe(false);
+  });
+});
+
+describe("environment", () => {
+  it("reads ?environment= and leaves production out of the stats request", async () => {
+    expect(await loadEnvironmentParam(Promise.resolve({ environment: "staging" }))).toEqual({ environment: "staging" });
+    expect(await loadEnvironmentParam(Promise.resolve({}))).toEqual({ environment: null });
+    expect(toEnvironmentQuery("staging")).toEqual({ environment: "staging" });
+    expect(toEnvironmentQuery("production")).toEqual({});
+    expect(toEnvironmentQuery(null)).toEqual({});
+  });
+
+  it("keeps an environment the site has", () => {
+    const query = { range: "7d" as const, environment: "staging" };
+    expect(forSite(query, { environments: ["production", "staging"] })).toEqual(query);
+  });
+
+  it("drops an environment the site does not have, or without a site", () => {
+    const query = { range: "7d" as const, filter: ["page:is:/"], environment: "preview" };
+    expect(forSite(query, { environments: ["production", "staging"] })).toEqual({ range: "7d", filter: ["page:is:/"] });
+    expect(forSite(query, undefined)).toEqual({ range: "7d", filter: ["page:is:/"] });
+    expect(query.environment).toBe("preview");
+  });
+});
+
+describe("withSite", () => {
+  it("keeps the site and an environment other than production", () => {
+    expect(withSite("/events", "site-1")).toBe("/events?site=site-1");
+    expect(withSite("/events", "site-1", "staging")).toBe("/events?site=site-1&environment=staging");
+    expect(withSite("/events", "site-1", "production")).toBe("/events?site=site-1");
+    expect(withSite("/events", null, "staging")).toBe("/events?environment=staging");
+    expect(withSite("/events", null)).toBe("/events");
   });
 });

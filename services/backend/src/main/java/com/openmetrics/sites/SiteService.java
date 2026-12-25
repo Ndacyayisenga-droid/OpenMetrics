@@ -43,6 +43,9 @@ class SiteService {
     /** A site has at most this many hostnames (contracts/openapi.yaml, {@code Site.hostnames}). */
     static final int MAX_HOSTNAMES = 20;
 
+    /** The most environments of one site, {@code production} included (contracts/openapi.yaml). */
+    static final int MAX_ENVIRONMENTS = 10;
+
     private static final String SITE_NOT_FOUND = "No site with this ID.";
 
     private final SiteRepository sites;
@@ -179,6 +182,44 @@ class SiteService {
         final Membership membership = authorize(userId, siteId, OrganizationRole::canReadSite);
         sites.find(membership.organizationId(), siteId).orElseThrow(() -> new SiteNotFoundException(SITE_NOT_FOUND));
         return sites.trackingKeys(siteId);
+    }
+
+    /**
+     * Adds an environment with its own tracking key. Recorded in the audit log (without the key).
+     *
+     * @throws SiteConflictException if the site already has the environment, or {@value #MAX_ENVIRONMENTS}
+     */
+    @Transactional
+    StoredTrackingKey addEnvironment(final UUID userId, final UUID siteId, final String name) {
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
+        locked(membership, siteId);
+        final List<String> environments = sites.environments(siteId);
+        if (environments.contains(name)) {
+            throw new SiteConflictException("The site already has an environment named " + name + ".");
+        }
+        if (environments.size() >= MAX_ENVIRONMENTS) {
+            throw new SiteConflictException("A site can have at most " + MAX_ENVIRONMENTS + " environments.");
+        }
+        final StoredTrackingKey added;
+        try {
+            added = sites.addEnvironment(siteId, name, TrackingKeys.newKey());
+        } catch (final DuplicateKeyException exception) {
+            throw new SiteConflictException("The site already has an environment named " + name + ".");
+        }
+        auditLog.record(Actor.user(userId), "environment.created", Target.of(membership.organizationId(), "site", siteId),
+                Map.of("environment", name));
+        return added;
+    }
+
+    /**
+     * Returns whether a site has an environment, for reading its data. The caller has authorized the user.
+     *
+     * @param siteId the site
+     * @param name the environment's name
+     * @return {@code true} if the site has it
+     */
+    boolean hasEnvironment(final UUID siteId, final String name) {
+        return sites.environments(siteId).contains(name);
     }
 
     /**

@@ -10,17 +10,27 @@ import { getSegments } from "@/lib/data/segments";
 import { getCurrentSite } from "@/lib/data/sites";
 import { toFilterQuery } from "@/lib/filters";
 import { t } from "@/lib/messages";
-import { loadFilterParams, loadRangeParams, loadSiteParam, toRangeQuery, type RangeQuery } from "@/lib/search-params";
+import {
+  forSite,
+  loadEnvironmentParam,
+  loadFilterParams,
+  loadRangeParams,
+  loadSiteParam,
+  toEnvironmentQuery,
+  toRangeQuery,
+  type RangeQuery,
+} from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("goalsPage.title") };
 
 export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
-  const [{ site }, range, { filter }] = await Promise.all([
+  const [{ site }, { environment }, range, { filter }] = await Promise.all([
     loadSiteParam(searchParams),
+    loadEnvironmentParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
   ]);
-  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Goals selected={site} query={query} />
@@ -28,8 +38,9 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
   );
 }
 
-async function Goals({ selected, query }: { selected: string | null; query: RangeQuery }) {
+async function Goals({ selected, query: requested }: { selected: string | null; query: RangeQuery }) {
   const site = await getCurrentSite(selected);
+  const query = forSite(requested, site);
   const [data, segments] = await Promise.all([getGoalsForRange(site, query), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/goals" selected={selected} />;
 

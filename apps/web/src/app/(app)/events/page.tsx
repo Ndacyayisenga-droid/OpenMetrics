@@ -15,11 +15,14 @@ import { formatNumber, formatPercent, t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
 import {
+  forSite,
   loadCompareParams,
+  loadEnvironmentParam,
   loadFilterParams,
   loadRangeParams,
   loadSiteParam,
   toCompareQuery,
+  toEnvironmentQuery,
   toRangeQuery,
   type CompareQuery,
   type RangeQuery,
@@ -30,13 +33,14 @@ export const metadata: Metadata = { title: t("eventsPage.title") };
 // Phase 1 shows custom events by name; properties, the live feed and test events come with the Event Explorer (P3).
 
 export default async function EventsPage({ searchParams }: PageProps<"/events">) {
-  const [{ site }, range, { filter }, compare] = await Promise.all([
+  const [{ site }, { environment }, range, { filter }, compare] = await Promise.all([
     loadSiteParam(searchParams),
+    loadEnvironmentParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
     loadCompareParams(searchParams),
   ]);
-  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   return (
     <Suspense fallback={<PageSkeleton stats={3} />}>
       <Events selected={site} query={query} compare={toCompareQuery(compare)} />
@@ -46,7 +50,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
 
 async function Events({
   selected,
-  query,
+  query: requested,
   compare,
 }: {
   selected: string | null;
@@ -54,6 +58,7 @@ async function Events({
   compare: CompareQuery;
 }) {
   const site = await getCurrentSite(selected);
+  const query = forSite(requested, site);
   const [data, segments] = await Promise.all([getEventsForRange(site, query, compare), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/events" selected={selected} />;
   const top = data.names[0];

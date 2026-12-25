@@ -24,7 +24,7 @@ import {
 import { ComingSoonBadge } from "@/components/billing/ComingSoonBadge";
 import { Logo } from "@/components/layout/Logo";
 import { t, type MessageKey } from "@/lib/messages";
-import { siteParser, withSite } from "@/lib/search-params";
+import { environmentParser, siteParser, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -61,18 +61,21 @@ function NavLink({
   item,
   active,
   site,
+  environment,
   onNavigate,
 }: {
   item: NavItem;
   active: boolean;
   /** The selected site, kept in the link so every page shows the same site. */
   site: string | null;
+  /** The selected environment, kept like the site. */
+  environment: string | null;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
   return (
     <Link
-      href={withSite(item.href, site)}
+      href={withSite(item.href, site, environment)}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -91,11 +94,13 @@ function NavLink({
 function NavLinks({
   items,
   site,
+  environment,
   pathname,
   onNavigate,
 }: {
   items: NavItem[];
   site: string | null;
+  environment: string | null;
   pathname: string | null;
   onNavigate?: () => void;
 }) {
@@ -105,6 +110,7 @@ function NavLinks({
       item={item}
       active={pathname !== null && isActive(pathname, item.href)}
       site={site}
+      environment={environment}
       onNavigate={onNavigate}
     />
   ));
@@ -116,14 +122,15 @@ function NavLinks({
  */
 function SiteNavLinks(props: { items: NavItem[]; onNavigate?: () => void }) {
   const [site] = useQueryState("site", siteParser);
+  const [environment] = useQueryState("environment", environmentParser);
   const pathname = usePathname();
-  return <NavLinks {...props} site={site} pathname={pathname} />;
+  return <NavLinks {...props} site={site} environment={environment} pathname={pathname} />;
 }
 
 /** The links, keeping the selected site and marking the current page; until the URL is read (prerendering), plain. */
 function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
   return (
-    <Suspense fallback={<NavLinks items={items} site={null} pathname={null} onNavigate={onNavigate} />}>
+    <Suspense fallback={<NavLinks items={items} site={null} environment={null} pathname={null} onNavigate={onNavigate} />}>
       <SiteNavLinks items={items} onNavigate={onNavigate} />
     </Suspense>
   );

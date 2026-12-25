@@ -81,6 +81,14 @@ export function createApiSource(client: ApiClient): DataSource {
     listTrackingKeys: async (siteId) =>
       (await callBackend(client.GET("/api/v1/sites/{site_id}/tracking-keys", { params: { path: { site_id: siteId } } }))).data,
 
+    createEnvironment: (siteId, name, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/environments", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { name },
+        }),
+      ),
+
     rotateTrackingKey: (siteId, environment, previousKeyGraceHours, idempotencyKey) =>
       callBackend(
         client.POST("/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate", {
@@ -114,8 +122,12 @@ export function createApiSource(client: ApiClient): DataSource {
     getPages: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/pages", { params: { path: { site_id: siteId }, query } })),
 
-    getRealtime: (siteId) =>
-      callBackend(client.GET("/api/v1/sites/{site_id}/stats/realtime", { params: { path: { site_id: siteId } } })),
+    getRealtime: (siteId, environment) =>
+      callBackend(
+        client.GET("/api/v1/sites/{site_id}/stats/realtime", {
+          params: { path: { site_id: siteId }, query: environment ? { environment } : {} },
+        }),
+      ),
 
     getLive: (siteId) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/live", { params: { path: { site_id: siteId } } })),

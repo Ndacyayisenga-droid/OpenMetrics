@@ -85,7 +85,7 @@ class SitesController implements SitesApi {
 
     private static Site site(final StoredSite site) {
         return new Site(site.id(), site.organizationId(), site.name(), site.timezone(),
-                ReportingCurrency.fromValue(site.reportingCurrency()), site.hostnames(),
+                ReportingCurrency.fromValue(site.reportingCurrency()), site.hostnames(), site.environments(),
                 site.createdAt().atOffset(ZoneOffset.UTC), site.updatedAt().atOffset(ZoneOffset.UTC));
     }
 }

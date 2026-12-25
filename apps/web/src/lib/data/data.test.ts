@@ -403,6 +403,7 @@ describe("data functions on the mock source", () => {
         {
           id: "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
           label: "open-metrics.com",
+          environments: ["production", "staging"],
           name: "Open Metrics",
           addedOn: "2026-12-10",
           installation: "receiving",
@@ -468,7 +469,7 @@ describe("getSiteSettings", () => {
     const settings = await getSiteSettings("0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01");
 
     expect(settings?.site.name).toBe("Open Metrics");
-    expect(settings?.trackingKeys.map((key) => key.environment)).toEqual(["production"]);
+    expect(settings?.trackingKeys.map((key) => key.environment)).toEqual(["production", "staging"]);
   });
 
   it("is undefined for a site the user cannot see", async () => {

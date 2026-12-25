@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import {
   addAllowedHostname,
+  addEnvironment,
   removeAllowedHostname,
   rotateTrackingKey,
   updateWebsite,
@@ -189,5 +190,59 @@ describe("rotateTrackingKey", () => {
       error: "siteSettings.notFound",
       keepKey: false,
     });
+  });
+});
+
+describe("addEnvironment", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("sends the name with the Idempotency-Key and refreshes the pages", async () => {
+    // GIVEN
+    let sent: Recorded | undefined;
+    server.use(
+      http.post("*/api/v1/sites/:site_id/environments", async ({ request, params }) => {
+        sent = await record(request, params);
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+
+    // WHEN
+    const result = await addEnvironment("site-1", "staging", "key-7");
+
+    // THEN
+    expect(result).toEqual({ ok: true });
+    expect(sent).toEqual({ body: { name: "staging" }, key: "key-7", params: { site_id: "site-1" } });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("shows an invalid name at the name field", async () => {
+    server.use(
+      http.post("*/api/v1/sites/:site_id/environments", () =>
+        problem(422, "validation_failed", [{ pointer: "/name", code: "invalid_format", detail: "x" }]),
+      ),
+    );
+
+    expect(await addEnvironment("site-1", "Staging", "key-8")).toEqual({
+      ok: false,
+      fieldErrors: { environment: "siteSettings.environmentInvalid" },
+      keepKey: false,
+    });
+  });
+
+  it("explains a name the site has, or its tenth environment", async () => {
+    server.use(http.post("*/api/v1/sites/:site_id/environments", () => problem(409, "conflict")));
+
+    expect(await addEnvironment("site-1", "staging", "key-9")).toEqual({
+      ok: false,
+      fieldErrors: {},
+      error: "siteSettings.environmentConflict",
+      keepKey: false,
+    });
+  });
+
+  it("explains a role that may not add environments", async () => {
+    server.use(http.post("*/api/v1/sites/:site_id/environments", () => problem(403, "forbidden")));
+
+    expect(await addEnvironment("site-1", "staging", "key-10")).toMatchObject({ ok: false, error: "siteSettings.forbidden" });
   });
 });

@@ -79,8 +79,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code stats/realtime} for visitors now, {@code stats/live} for the live page.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
- * queries use the site of that answer. Phase 1 sites have only the {@code production} environment; other names are
- * {@code 404}. Results are cached for {@value #CACHE_SECONDS} seconds per site, environment and query.
+ * queries use the site of that answer. The environment is {@code production} unless the request names another the
+ * site has; an environment the site does not have is {@code 404}. Results are cached for {@value #CACHE_SECONDS} seconds per site, environment and query.
  */
 @RestController
 @OnlyInRoles(Role.APP)
@@ -88,6 +88,7 @@ class StatsController implements StatsApi {
 
     static final int CACHE_SECONDS = 10;
 
+    /** The environment of a request that names none; every site has it. */
     private static final String ENVIRONMENT = "production";
 
     /** The window of visitors now. */
@@ -194,7 +195,7 @@ class StatsController implements StatsApi {
             final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
             final @Nullable LocalDate compareTo, final @Nullable Set<AggregateMetric> metrics) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
@@ -210,7 +211,7 @@ class StatsController implements StatsApi {
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final List<GoalConversions> conversions = goals.list(site.siteId()).stream().map(goal -> {
@@ -234,7 +235,7 @@ class StatsController implements StatsApi {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
         final FunnelRepository.StoredFunnel funnel = funnels.find(site.siteId(), funnelId)
                 .orElseThrow(() -> new FunnelNotFoundException("No funnel with this ID."));
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final List<FunnelRepository.Step> steps = funnel.definition().steps();
@@ -259,7 +260,7 @@ class StatsController implements StatsApi {
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final RevenueReport.Report report = revenue.get(
@@ -324,7 +325,7 @@ class StatsController implements StatsApi {
             final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
             final @Nullable LocalDate compareTo, final String interval, final @Nullable Set<TimeseriesMetric> metrics) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
@@ -391,7 +392,7 @@ class StatsController implements StatsApi {
             final @Nullable LocalDate to, final @Nullable List<String> filter, final Integer limit,
             final @Nullable String cursor) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final com.openmetrics.stats.Dimension grouped = com.openmetrics.stats.Dimension.parse(dimension.getValue());
@@ -410,7 +411,7 @@ class StatsController implements StatsApi {
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter, final Integer limit, final @Nullable String cursor) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final long offset = RowCursor.offset(cursor);
@@ -428,7 +429,7 @@ class StatsController implements StatsApi {
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter, final PageSort sort, final Integer limit, final @Nullable String cursor) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final com.openmetrics.stats.PageSort column = com.openmetrics.stats.PageSort.parse(sort.getValue());
@@ -446,7 +447,7 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsRealtime> getStatsRealtime(final UUID siteId, final @Nullable String environment) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final Realtime now = realtime.get(new RealtimeKey(site.siteId(), name), key -> {
             final Instant asOf = clock.instant();
             return new Realtime(stats.realtime(site, name, asOf.minus(REALTIME_WINDOW), asOf), asOf);
@@ -458,7 +459,7 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsLive> getStatsLive(final UUID siteId, final @Nullable String environment) {
         final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
-        final String name = environment(environment);
+        final String name = environment(site, environment);
         final Live now = live.get(new RealtimeKey(site.siteId(), name), key -> {
             final Instant asOf = clock.instant();
             final Instant first = firstRecentMinute(asOf);
@@ -502,11 +503,15 @@ class StatsController implements StatsApi {
         return List.copyOf(minutes);
     }
 
-    private static String environment(final @Nullable String environment) {
-        if (environment != null && !ENVIRONMENT.equals(environment)) {
+    /** The environment to report on: {@code production} if none is given, else one the site has. */
+    private String environment(final ReadableSite site, final @Nullable String environment) {
+        if (environment == null || ENVIRONMENT.equals(environment)) {
+            return ENVIRONMENT;
+        }
+        if (!siteAccess.hasEnvironment(site, environment)) {
             throw new EnvironmentNotFoundException();
         }
-        return ENVIRONMENT;
+        return environment;
     }
 
     private StatsRange range(final ReadableSite site, final RangePreset range, final @Nullable LocalDate from,

@@ -244,12 +244,45 @@ export interface paths {
         };
         /**
          * List a site's tracking keys
-         * @description One key per environment. In Phase 1 the list has exactly one entry, for `production`.
-         *     Each environment gets its own key from Phase 3, which is why this is a list.
+         * @description One key per environment, sorted by environment. Every site has `production`; more
+         *     environments, such as `staging` or `development`, are added with
+         *     `POST /api/v1/sites/{site_id}/environments`.
          */
         get: operations["listTrackingKeys"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an environment
+         * @description Adds an environment, such as `staging` or `development`, with its own tracking key.
+         *     Events sent with that key are stored and reported for that environment only, apart from
+         *     `production`; choose it with the `environment` parameter of the Stats API. The site's
+         *     allowed hostnames apply to every environment.
+         *
+         *     Returns `409 conflict` if the site already has an environment with this name, or
+         *     already has 10 environments.
+         */
+        post: operations["createEnvironment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -267,7 +300,7 @@ export interface paths {
                  */
                 site_id: components["parameters"]["SiteId"];
                 /**
-                 * @description The environment whose key is replaced. In Phase 1 only `production` exists; other names return `404`.
+                 * @description The environment whose key is replaced. An environment the site does not have returns `404`.
                  * @example production
                  */
                 environment: components["schemas"]["EnvironmentName"];
@@ -1424,6 +1457,8 @@ export interface components {
             reporting_currency: components["schemas"]["ReportingCurrency"];
             /** @description The allowed hostnames, sorted. Change them with the Hostnames endpoints. */
             hostnames: components["schemas"]["HostnameValue"][];
+            /** @description The names of the site's environments, sorted; `production` is always one of them. Add one with `createEnvironment`; read one environment's data with the `environment` parameter of the stats endpoints. */
+            readonly environments: components["schemas"]["EnvironmentName"][];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
         };
@@ -1454,10 +1489,13 @@ export interface components {
          */
         ReportingCurrency: "EUR" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "GBP" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "JPY" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "USD" | "ZAR";
         /**
-         * @description Name of an environment of a site. Phase 1 sites have one, `production`.
+         * @description Name of an environment of a site. Every site has `production`; others are added per site.
          * @example production
          */
         EnvironmentName: string;
+        EnvironmentCreate: {
+            name: components["schemas"]["EnvironmentName"];
+        };
         /**
          * @description A public tracking key. It identifies the site and environment; it is not a secret.
          * @example om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
@@ -2015,7 +2053,7 @@ export interface components {
         Limit: number;
         /** @description The `next_cursor` of the previous page. Omit it for the first page. */
         Cursor: string;
-        /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+        /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
         Environment: components["schemas"]["EnvironmentName"];
         /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
         Range: components["schemas"]["RangePreset"];
@@ -2628,6 +2666,54 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    createEnvironment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentCreate"];
+            };
+        };
+        responses: {
+            /** @description The environment was added; this is its tracking key. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingKey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     rotateTrackingKey: {
         parameters: {
             query?: never;
@@ -2646,7 +2732,7 @@ export interface operations {
                  */
                 site_id: components["parameters"]["SiteId"];
                 /**
-                 * @description The environment whose key is replaced. In Phase 1 only `production` exists; other names return `404`.
+                 * @description The environment whose key is replaced. An environment the site does not have returns `404`.
                  * @example production
                  */
                 environment: components["schemas"]["EnvironmentName"];
@@ -2716,7 +2802,7 @@ export interface operations {
     getStatsAggregate: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -2797,7 +2883,7 @@ export interface operations {
     getStatsTimeseries: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -2880,7 +2966,7 @@ export interface operations {
     getStatsBreakdown: {
         parameters: {
             query: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -2947,7 +3033,7 @@ export interface operations {
     getStatsEvents: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -3009,7 +3095,7 @@ export interface operations {
     getStatsPages: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -3073,7 +3159,7 @@ export interface operations {
     getStatsRealtime: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
             };
             header?: never;
@@ -3110,7 +3196,7 @@ export interface operations {
     getStatsLive: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
             };
             header?: never;
@@ -3147,7 +3233,7 @@ export interface operations {
     getStatsConversions: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -3205,7 +3291,7 @@ export interface operations {
     getStatsRevenue: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];
@@ -3263,7 +3349,7 @@ export interface operations {
     getStatsFunnel: {
         parameters: {
             query?: {
-                /** @description The environment to report on. Phase 1 sites have only `production`; other names return `404`. */
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
                 /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
                 range?: components["parameters"]["Range"];

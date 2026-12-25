@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { ComparePicker } from "@/components/layout/ComparePicker";
+import { EnvironmentPicker } from "@/components/layout/EnvironmentPicker";
 import { RangePicker } from "@/components/layout/RangePicker";
 import { logout } from "@/lib/auth/actions";
 import type { CurrentUser, SiteOption } from "@/lib/data/types";
@@ -38,7 +39,8 @@ const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
 
 /**
- * The site picker, the comparison ({@link ComparePicker}), the date range ({@link RangePicker}) and the account menu. The selected site is the `site` URL
+ * The site picker, the environment of a site with more than production ({@link EnvironmentPicker}), the comparison
+ * ({@link ComparePicker}), the date range ({@link RangePicker}) and the account menu. The selected site is the `site` URL
  * parameter; without one, or with one that names no site of the organization, the first site is shown, as the pages
  * do.
  */
@@ -92,6 +94,9 @@ export function TopBar({
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {RANGE_PAGES.includes(pathname) && (
           <div className="flex items-center gap-2">
+            {selected && selected.environments.length > 1 && (
+              <EnvironmentPicker key={selected.id} environments={selected.environments} className={pillClass} />
+            )}
             {COMPARE_PAGES.includes(pathname) && <ComparePicker className={pillClass} />}
             <RangePicker className={pillClass} />
           </div>

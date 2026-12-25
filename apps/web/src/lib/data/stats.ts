@@ -354,10 +354,10 @@ export async function getEngagementForRange(
  * Visitors now: distinct visitors in the last five minutes, or null when the number cannot be read. The dashboard
  * still shows everything else then; the next refresh tries again.
  */
-export async function getVisitorsNow(siteId: string): Promise<number | null> {
+export async function getVisitorsNow(siteId: string, environment?: string): Promise<number | null> {
   const source = await getDataSource();
   try {
-    return (await source.getRealtime(siteId)).visitors_now;
+    return (await source.getRealtime(siteId, environment)).visitors_now;
   } catch {
     return null;
   }

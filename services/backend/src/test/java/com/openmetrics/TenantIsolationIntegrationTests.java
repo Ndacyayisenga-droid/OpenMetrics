@@ -141,6 +141,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("removeHostname", Case.tenant()),
             Map.entry("listTrackingKeys", Case.tenant()),
             Map.entry("rotateTrackingKey", Case.tenant(fixture -> json(Map.of("previous_key_grace_hours", 24)))),
+            Map.entry("createEnvironment", Case.tenant(fixture -> json(Map.of("name", "staging")))),
             Map.entry("getInstallation", Case.tenant()),
             Map.entry("getStatsAggregate", Case.tenant()),
             Map.entry("getStatsTimeseries", Case.tenant()),

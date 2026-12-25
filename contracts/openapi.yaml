@@ -88,9 +88,10 @@ tags:
       control, not authentication (section 7.7).
   - name: Tracking keys
     description: |
-      The public key the tracker sends with every event, one per environment. Phase 1 sites
-      have one environment, `production`. A tracking key is visible in every page source and
-      can only write events, never read them.
+      The public key the tracker sends with every event, one per environment. Every site has
+      `production`; staging or development environments with their own keys and data can be
+      added. A tracking key is visible in every page source and can only write events, never
+      read them.
   - name: Installation
     description: Whether a site's tracker is sending events, for onboarding and the Websites page.
   - name: Stats
@@ -811,8 +812,9 @@ paths:
       tags: [Tracking keys]
       summary: List a site's tracking keys
       description: |
-        One key per environment. In Phase 1 the list has exactly one entry, for `production`.
-        Each environment gets its own key from Phase 3, which is why this is a list.
+        One key per environment, sorted by environment. Every site has `production`; more
+        environments, such as `staging` or `development`, are added with
+        `POST /api/v1/sites/{site_id}/environments`.
       x-required-role: viewer
       responses:
         "200":
@@ -838,13 +840,81 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/environments:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    post:
+      operationId: createEnvironment
+      tags: [Tracking keys]
+      summary: Add an environment
+      description: |
+        Adds an environment, such as `staging` or `development`, with its own tracking key.
+        Events sent with that key are stored and reported for that environment only, apart from
+        `production`; choose it with the `environment` parameter of the Stats API. The site's
+        allowed hostnames apply to every environment.
+
+        Returns `409 conflict` if the site already has an environment with this name, or
+        already has 10 environments.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnvironmentCreate"
+            examples:
+              staging:
+                summary: Add a staging environment
+                value:
+                  name: staging
+      responses:
+        "201":
+          description: The environment was added; this is its tracking key.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackingKey"
+              examples:
+                staging:
+                  summary: The staging environment's key
+                  value:
+                    environment: staging
+                    key: om_pk_K2wP8sQd4Lm7Xr9Tb3Vn6Hc5Jy1Fg0Za
+                    created_at: "2026-12-25T09:00:00Z"
+                    previous_key: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/tracking-keys/{environment}/rotate:
     parameters:
       - $ref: "#/components/parameters/SiteId"
       - name: environment
         in: path
         required: true
-        description: The environment whose key is replaced. In Phase 1 only `production` exists; other names return `404`.
+        description: The environment whose key is replaced. An environment the site does not have returns `404`.
         schema:
           $ref: "#/components/schemas/EnvironmentName"
         example: production
@@ -2443,7 +2513,7 @@ components:
       name: environment
       in: query
       required: false
-      description: The environment to report on. Phase 1 sites have only `production`; other names return `404`.
+      description: The environment to report on; `production` if omitted. An environment the site does not have returns `404`.
       schema:
         $ref: "#/components/schemas/EnvironmentName"
     Range:
@@ -3237,7 +3307,7 @@ components:
     Site:
       description: A website or app that sends events.
       type: object
-      required: [id, organization_id, name, timezone, reporting_currency, hostnames, created_at, updated_at]
+      required: [id, organization_id, name, timezone, reporting_currency, hostnames, environments, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -3256,6 +3326,16 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/HostnameValue"
+        environments:
+          description: >-
+            The names of the site's environments, sorted; `production` is always one of them. Add one with
+            `createEnvironment`; read one environment's data with the `environment` parameter of the stats endpoints.
+          type: array
+          readOnly: true
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/EnvironmentName"
         created_at:
           $ref: "#/components/schemas/Timestamp"
         updated_at:
@@ -3318,10 +3398,18 @@ components:
       examples: [EUR]
 
     EnvironmentName:
-      description: Name of an environment of a site. Phase 1 sites have one, `production`.
+      description: Name of an environment of a site. Every site has `production`; others are added per site.
       type: string
       pattern: "^[a-z][a-z0-9_-]{0,31}$"
       examples: [production]
+
+    EnvironmentCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: "#/components/schemas/EnvironmentName"
 
     TrackingKeyValue:
       description: A public tracking key. It identifies the site and environment; it is not a secret.
@@ -4239,6 +4327,7 @@ components:
         timezone: Europe/Berlin
         reporting_currency: EUR
         hostnames: [shop.example.com]
+        environments: [production]
         created_at: "2026-12-13T09:30:00Z"
         updated_at: "2026-12-13T09:30:00Z"
     SiteAfterUpdate:
@@ -4250,6 +4339,7 @@ components:
         timezone: Europe/Lisbon
         reporting_currency: EUR
         hostnames: [shop.example.com, www.shop.example.com]
+        environments: [production, staging]
         created_at: "2026-12-13T09:30:00Z"
         updated_at: "2026-12-13T10:05:00Z"
     SitePage:
@@ -4262,6 +4352,7 @@ components:
             timezone: UTC
             reporting_currency: USD
             hostnames: [blog.example.com]
+            environments: [production]
             created_at: "2026-12-13T09:35:00Z"
             updated_at: "2026-12-13T09:35:00Z"
           - id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -4270,6 +4361,7 @@ components:
             timezone: Europe/Berlin
             reporting_currency: EUR
             hostnames: [shop.example.com, www.shop.example.com]
+            environments: [production]
             created_at: "2026-12-13T09:30:00Z"
             updated_at: "2026-12-13T09:40:00Z"
         next_cursor: eyJuIjoic2hvcCIsImlkIjoiMDE5M2I5ZjAifQ

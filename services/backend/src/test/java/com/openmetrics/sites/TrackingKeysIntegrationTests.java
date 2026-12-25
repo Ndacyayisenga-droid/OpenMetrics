@@ -342,6 +342,154 @@ class TrackingKeysIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Nested
+    class CreateEnvironment {
+
+        private HttpResponse<String> create(final String token, final String name) throws IOException, InterruptedException {
+            return send("POST", "/api/v1/sites/" + site + "/environments", token,
+                    JSON.writeValueAsString(Map.of("name", name)));
+        }
+
+        @Test
+        void shouldAddAnEnvironmentWithItsOwnKey() throws IOException, InterruptedException {
+            // GIVEN
+            final String production = productionKey();
+
+            // WHEN
+            final HttpResponse<String> response = create(owner, "staging");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(201);
+            final JsonNode key = json(response);
+            assertThat(key.get("environment").asString()).as("environment").isEqualTo("staging");
+            assertThat(key.get("key").asString()).as("key").matches("om_pk_[A-Za-z0-9]{32}").isNotEqualTo(production);
+            assertThat(key.get("previous_key").isNull()).as("previous key is null").isTrue();
+            final Optional<ResolvedTrackingKey> resolved = lookup.resolve(key.get("key").asString());
+            assertThat(resolved).as("resolved key").isPresent();
+            assertThat(resolved.get().environment()).as("resolved environment").isEqualTo("staging");
+            assertThat(resolved.get().siteId()).as("resolved site").isEqualTo(UUID.fromString(site));
+            assertThat(lookup.resolve(production).orElseThrow().environment()).as("production key's environment")
+                    .isEqualTo("production");
+        }
+
+        @Test
+        void shouldListEveryEnvironmentsKey() throws IOException, InterruptedException {
+            // GIVEN
+            create(owner, "staging");
+
+            // WHEN
+            final JsonNode keys = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data");
+
+            // THEN
+            assertThat(keys).as("keys").hasSize(2);
+            assertThat(List.of(keys.get(0).get("environment").asString(), keys.get(1).get("environment").asString()))
+                    .as("environments").containsExactly("production", "staging");
+            assertThat(json(send("GET", "/api/v1/sites/" + site, owner, null)).get("environments").toString())
+                    .as("environments of the site").isEqualTo("[\"production\",\"staging\"]");
+            assertThat(json(send("GET", "/api/v1/organizations/" + organization + "/sites", owner, null)).get("data")
+                    .get(0).get("environments").toString()).as("environments in the site list")
+                    .isEqualTo("[\"production\",\"staging\"]");
+        }
+
+        @Test
+        void shouldLetTheNewEnvironmentsKeyBeRotated() throws IOException, InterruptedException {
+            // GIVEN
+            final String old = json(create(owner, "staging")).get("key").asString();
+
+            // WHEN
+            final HttpResponse<String> response = rotate(owner, "staging", "{\"previous_key_grace_hours\":0}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(200);
+            assertThat(lookup.resolve(old)).as("old key").isEmpty();
+        }
+
+        @Test
+        void shouldRefuseAnEnvironmentTheSiteAlreadyHas() throws IOException, InterruptedException {
+            // GIVEN
+            create(owner, "staging");
+
+            // WHEN
+            final HttpResponse<String> response = create(owner, "staging");
+
+            // THEN
+            assertProblem(response, 409, "conflict");
+            assertProblem(create(owner, "production"), 409, "conflict");
+        }
+
+        @Test
+        void shouldRefuseAnEleventhEnvironment() throws IOException, InterruptedException {
+            // GIVEN production and nine more
+            for (int i = 1; i <= 9; i++) {
+                assertThat(create(owner, "env" + i).statusCode()).as("status code of environment " + i).isEqualTo(201);
+            }
+
+            // WHEN
+            final HttpResponse<String> response = create(owner, "env10");
+
+            // THEN
+            assertProblem(response, 409, "conflict");
+            assertThat(json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data"))
+                    .as("keys").hasSize(10);
+        }
+
+        @Test
+        void shouldRejectAnInvalidName() throws IOException, InterruptedException {
+            // THEN
+            assertProblem(create(owner, "Staging"), 422, "validation_failed");
+            assertProblem(create(owner, "1st"), 422, "validation_failed");
+            assertProblem(create(owner, "a".repeat(33)), 422, "validation_failed");
+            assertProblem(send("POST", "/api/v1/sites/" + site + "/environments", owner, "{}"), 422,
+                    "validation_failed");
+        }
+
+        @Test
+        void shouldRecordTheEnvironmentWithoutItsKey() throws IOException, InterruptedException {
+            // WHEN
+            create(owner, "staging");
+
+            // THEN
+            final Map<String, Object> entry = jdbc.queryForMap("""
+                    SELECT target_type, target_id, details::text AS details FROM audit_log
+                    WHERE organization_id = ? AND action = 'environment.created'
+                    """, organization);
+            assertThat(entry.get("target_type")).as("target type").isEqualTo("site");
+            assertThat(entry.get("target_id")).as("target ID").isEqualTo(UUID.fromString(site));
+            assertThat(JSON.readTree((String) entry.get("details")).get("environment").asString()).as("environment")
+                    .isEqualTo("staging");
+            assertThat((String) entry.get("details")).as("details").doesNotContain("om_pk_");
+        }
+
+        @Test
+        void shouldForbidAViewerToAddAnEnvironment() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = create(member("viewer"), "staging");
+
+            // THEN
+            assertProblem(response, 403, "forbidden");
+            assertThat(json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data"))
+                    .as("keys").hasSize(1);
+        }
+
+        @Test
+        void shouldLetAnAdminAddAnEnvironment() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = create(member("admin"), "staging");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(201);
+        }
+
+        @Test
+        void shouldHideTheSiteFromStrangers() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = create(signedUp("Mallory"), "staging");
+
+            // THEN
+            assertProblem(response, 404, "not_found");
+        }
+    }
+
+    @Nested
     class Lookup {
 
         @Test

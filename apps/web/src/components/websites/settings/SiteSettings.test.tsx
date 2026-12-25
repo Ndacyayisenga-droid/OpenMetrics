@@ -10,6 +10,7 @@ const actions = vi.hoisted(() => ({
   addAllowedHostname: vi.fn(),
   removeAllowedHostname: vi.fn(),
   rotateTrackingKey: vi.fn(),
+  addEnvironment: vi.fn(),
 }));
 vi.mock("@/lib/data/site-settings-actions", () => actions);
 
@@ -179,5 +180,68 @@ describe("TrackingKeyCard", () => {
     // THEN
     expect(actions.rotateTrackingKey).toHaveBeenCalledWith("site-1", "production", 0, expect.any(String));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  async function openAddEnvironment(keys = [trackingKey]) {
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={keys} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add environment" }));
+    return screen.findByRole("dialog", { name: "Add an environment" });
+  }
+
+  it("adds an environment and closes the dialog", async () => {
+    // GIVEN
+    const dialog = await openAddEnvironment();
+
+    // WHEN
+    await userEvent.type(within(dialog).getByLabelText("Name"), "staging");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add environment" }));
+
+    // THEN
+    expect(actions.addEnvironment).toHaveBeenCalledWith("site-1", "staging", expect.stringMatching(/^[0-9a-f-]{36}$/));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ["an invalid name", [trackingKey], "Staging", /Use lowercase letters/],
+    ["a name the site has", [trackingKey], "production", /already has this environment/],
+    [
+      "an eleventh environment",
+      Array.from({ length: 10 }, (_, i) => ({ ...trackingKey, environment: i ? `env${i}` : "production" })),
+      "staging",
+      /the most it can have \(10\)/,
+    ],
+  ])("refuses %s without calling the API", async (_case, keys, name, message) => {
+    // GIVEN
+    const dialog = await openAddEnvironment(keys);
+
+    // WHEN
+    await userEvent.type(within(dialog).getByLabelText("Name"), name);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add environment" }));
+
+    // THEN
+    expect(within(dialog).getByLabelText("Name")).toHaveAccessibleDescription(message);
+    expect(within(dialog).getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+    expect(actions.addEnvironment).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's refusal in the dialog and keeps it open", async () => {
+    // GIVEN
+    actions.addEnvironment.mockResolvedValueOnce({
+      ok: false,
+      fieldErrors: {},
+      error: "siteSettings.forbidden",
+      keepKey: false,
+    });
+    const dialog = await openAddEnvironment();
+
+    // WHEN
+    await userEvent.type(within(dialog).getByLabelText("Name"), "staging");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add environment" }));
+
+    // THEN
+    await vi.waitFor(() =>
+      expect(within(dialog).getByLabelText("Name")).toHaveAccessibleDescription(/Your role does not allow this change/),
+    );
+    expect(screen.getByRole("dialog", { name: "Add an environment" })).toBeInTheDocument();
   });
 });

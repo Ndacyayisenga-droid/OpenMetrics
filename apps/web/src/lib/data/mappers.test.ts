@@ -379,6 +379,7 @@ describe("toWebsite", () => {
     timezone: "UTC",
     reporting_currency: "EUR",
     hostnames: ["shop.example.com"],
+    environments: ["production"],
     created_at: "2026-12-10T09:00:00Z",
     updated_at: "2026-12-10T09:00:00Z",
   };
@@ -394,6 +395,7 @@ describe("toWebsite", () => {
     expect(toWebsite(site, installation("receiving"), usage)).toEqual({
       id: siteId,
       label: "shop.example.com",
+      environments: ["production"],
       name: "Shop",
       addedOn: "2026-12-10",
       installation: "receiving",
@@ -408,6 +410,6 @@ describe("toWebsite", () => {
   });
 
   it("labels a site without hostnames with its name", () => {
-    expect(toSiteOption({ ...site, hostnames: [] })).toEqual({ id: siteId, label: "Shop" });
+    expect(toSiteOption({ ...site, hostnames: [] })).toEqual({ id: siteId, label: "Shop", environments: ["production"] });
   });
 });

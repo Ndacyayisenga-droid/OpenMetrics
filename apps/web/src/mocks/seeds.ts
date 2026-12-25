@@ -1,5 +1,5 @@
 import { operationExamples, type Schemas } from "@openmetrics/api-client";
-import type { SeedResolvers } from "@/mocks/handlers";
+import type { SeedRequest, SeedResolvers } from "@/mocks/handlers";
 
 /**
  * Seeds for the mock API: the prototype's data, in the shapes of contracts/openapi.yaml. They
@@ -47,6 +47,7 @@ const site: Schemas["Site"] = {
   timezone,
   reporting_currency: "EUR",
   hostnames: ["open-metrics.com"],
+  environments: ["production", "staging"],
   created_at: "2026-12-10T09:00:00Z",
   updated_at: "2026-12-10T09:00:00Z",
 };
@@ -361,7 +362,16 @@ function filterShare(query: URLSearchParams, except?: Schemas["Dimension"]): num
     }, 1);
 }
 
-const COUNT_KEYS = new Set(["visitors", "pageviews", "custom_events", "visits", "entries", "exits", "average_daily_visitors"]);
+const COUNT_KEYS = new Set([
+  "visitors",
+  "pageviews",
+  "custom_events",
+  "visits",
+  "entries",
+  "exits",
+  "average_daily_visitors",
+  "visitors_now",
+]);
 
 /** The response with every count multiplied by `factor`: a filtered response of the mock. */
 function scaleCounts<T>(response: T, factor: number): T {
@@ -385,6 +395,32 @@ function scaleCounts<T>(response: T, factor: number): T {
   return walk(response) as T;
 }
 
+/** The staging environment's share of production's counts: a few test visits. */
+const STAGING_SHARE = 0.002;
+
+/**
+ * A stats seed for the requested environment (`?environment=`, production if omitted): an environment the site does
+ * not have answers 404, as the API does; staging gets production's response with its counts scaled down.
+ */
+function inEnvironment<T extends object>(
+  resolve: (request: SeedRequest) => T | undefined,
+): (request: SeedRequest) => T | undefined {
+  return (request) => {
+    const environment = request.query.get("environment") ?? "production";
+    if (!site.environments.includes(environment)) return undefined;
+    const response = resolve(request);
+    if (!response || environment === "production") return response;
+    const scaled = scaleCounts(response, STAGING_SHARE);
+    return "environment" in scaled ? ({ ...scaled, environment } as T) : scaled;
+  };
+}
+
+const trackingKeys: Schemas["TrackingKey"][] = [
+  // The contract's example key (TrackingKeyList), which the snippet tests expect.
+  { environment: "production", key: "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd", created_at: "2026-12-13T09:30:00Z", previous_key: null },
+  { environment: "staging", key: "om_pk_K2wP8sQd4Lm7Xr9Tb3Vn6Hc5Jy1Fg0Za", created_at: "2026-12-12T10:00:00Z", previous_key: null },
+];
+
 /** Per operation, a response built from the request; see SeedResolvers. */
 export const seeds: SeedResolvers = {
   getMe: () => user,
@@ -393,8 +429,9 @@ export const seeds: SeedResolvers = {
   listSites: ({ params }) => ({ data: params.organization_id === organizationId ? [site] : [], next_cursor: null }),
   getSite: ({ params }) => (params.site_id === siteId ? site : undefined),
   getInstallation: ({ params }) => (params.site_id === siteId ? installation : undefined),
+  listTrackingKeys: ({ params }) => (params.site_id === siteId ? { data: trackingKeys } : undefined),
   // An invalid range answers 404 here, where the API answers 422; the mock does not tell them apart.
-  getStatsAggregate: ({ query }) => {
+  getStatsAggregate: inEnvironment(({ query }) => {
     const range = resolveRange(query);
     const comparison = range && resolveComparison(range, query);
     if (!range || comparison === undefined) return undefined;
@@ -403,8 +440,8 @@ export const seeds: SeedResolvers = {
     return comparison
       ? { ...result, comparison: { range: comparison, results: scaleCounts(aggregate(comparison), factor).results } }
       : result;
-  },
-  getStatsTimeseries: ({ query }) => {
+  }),
+  getStatsTimeseries: inEnvironment(({ query }) => {
     const range = resolveRange(query);
     const comparison = range && resolveComparison(range, query);
     if (!range || comparison === undefined) return undefined;
@@ -414,8 +451,8 @@ export const seeds: SeedResolvers = {
     return comparison
       ? { ...result, comparison: { range: comparison, points: scaleCounts(timeseries(comparison, interval), factor).points } }
       : result;
-  },
-  getStatsBreakdown: ({ query }) => {
+  }),
+  getStatsBreakdown: inEnvironment(({ query }) => {
     const range = resolveRange(query);
     if (!range) return undefined;
     const dimension = query.get("dimension") as Schemas["Dimension"];
@@ -426,37 +463,39 @@ export const seeds: SeedResolvers = {
       .filter((r) => own.every((filter) => matches(filter!, r.value)))
       .map((r) => row(r.value, Math.round(r.visitors * scale), Math.round(r.pageviews * scale)));
     return { site_id: siteId, environment: "production", range, dimension, rows, next_cursor: null };
-  },
-  getStatsEvents: ({ params, query }) => {
+  }),
+  getStatsEvents: inEnvironment(({ params, query }) => {
     const range = resolveRange(query);
     return params.site_id === siteId && range ? scaleCounts(events(range), filterShare(query)) : undefined;
-  },
-  getStatsPages: ({ params, query }) => {
+  }),
+  getStatsPages: inEnvironment(({ params, query }) => {
     const range = resolveRange(query);
     const sort = (query.get("sort") ?? "entries") as Schemas["PageSort"];
     return params.site_id === siteId && range ? scaleCounts(pages(range, sort), filterShare(query)) : undefined;
-  },
+  }),
   // The contract's example goals (GoalList) with their example conversions, for the requested range.
-  getStatsConversions: ({ params, query }) => {
+  getStatsConversions: inEnvironment(({ params, query }) => {
     const range = resolveRange(query);
     const example = Object.values(operationExamples.getStatsConversions.examples)[0] as Schemas["StatsConversions"];
     return params.site_id === siteId && range ? { ...example, range } : undefined;
-  },
+  }),
   // The contract's example revenue (euros and US dollars), its days repeated over the requested range.
-  getStatsRevenue: ({ params, query }) => {
+  getStatsRevenue: inEnvironment(({ params, query }) => {
     const range = resolveRange(query);
     const example = Object.values(operationExamples.getStatsRevenue.examples)[0] as Schemas["StatsRevenue"];
     if (params.site_id !== siteId || !range) return undefined;
     const days = Array.from({ length: range.days }, (_, i) => ({ ...example.days[i % example.days.length], date: addDays(range.from, i) }));
     return { ...example, range, rates: { source: "ecb", first_date: range.from, last_date: range.to }, days };
-  },
+  }),
   // The contract's example funnel (FunnelList) with its example steps, for the requested range.
-  getStatsFunnel: ({ params, query }) => {
+  getStatsFunnel: inEnvironment(({ params, query }) => {
     const range = resolveRange(query);
     const example = Object.values(operationExamples.getStatsFunnel.examples)[0] as Schemas["StatsFunnel"];
     return params.site_id === siteId && params.funnel_id === example.funnel_id && range ? { ...example, range } : undefined;
-  },
-  getStatsRealtime: ({ params }) =>
-    params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,
+  }),
+  getStatsRealtime: inEnvironment(
+    ({ params }): Schemas["StatsRealtime"] | undefined =>
+      params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,
+  ),
   getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),
 };

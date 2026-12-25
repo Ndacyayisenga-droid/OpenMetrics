@@ -33,6 +33,8 @@ export interface DataSource {
   addHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<Schemas["Hostname"]>;
   removeHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<void>;
   listTrackingKeys(siteId: string): Promise<Schemas["TrackingKey"][]>;
+  /** Adds an environment with its own tracking key. Owners and admins only. */
+  createEnvironment(siteId: string, name: string, idempotencyKey: string): Promise<Schemas["TrackingKey"]>;
   /** Issues a new key; the previous one keeps working for `previousKeyGraceHours`. */
   rotateTrackingKey(
     siteId: string,
@@ -52,7 +54,8 @@ export interface DataSource {
   getEvents(siteId: string, query: EventsQuery): Promise<Schemas["StatsEvents"]>;
   /** One page of the entry pages, exit pages and time on page of the visits in the range. */
   getPages(siteId: string, query: PagesQuery): Promise<Schemas["StatsPages"]>;
-  getRealtime(siteId: string): Promise<Schemas["StatsRealtime"]>;
+  /** Visitors now in the environment, production if omitted. */
+  getRealtime(siteId: string, environment?: string): Promise<Schemas["StatsRealtime"]>;
   /** Visitors now, and the pageviews per minute, top pages and top sources of the last 30 minutes. */
   getLive(siteId: string): Promise<Schemas["StatsLive"]>;
   /** The site's saved segments, sorted by name. */

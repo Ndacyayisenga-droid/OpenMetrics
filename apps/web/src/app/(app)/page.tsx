@@ -20,11 +20,14 @@ import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
 import {
+  forSite,
   loadCompareParams,
+  loadEnvironmentParam,
   loadFilterParams,
   loadRangeParams,
   loadSiteParam,
   toCompareQuery,
+  toEnvironmentQuery,
   toRangeQuery,
   type CompareQuery,
   type RangeQuery,
@@ -32,8 +35,9 @@ import {
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // The user's name loads alongside the sites, not after them (getCurrentUser is cached per request).
-  const [{ site }, range, { filter }, compare, sites] = await Promise.all([
+  const [{ site }, { environment }, range, { filter }, compare, sites] = await Promise.all([
     loadSiteParam(searchParams),
+    loadEnvironmentParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
     loadCompareParams(searchParams),
@@ -42,7 +46,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   ]);
   // A new organization starts with onboarding: add a website, install the script, see the first event.
   if (sites.length === 0) redirect("/onboarding");
-  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   // Another site or range reloads the data in a transition (PageTransition.tsx): the current numbers stay, dimmed,
   // until the new ones are ready. The skeleton shows only when the dashboard has nothing to show yet.
   return (
@@ -54,7 +58,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
 async function Dashboard({
   selected,
-  query,
+  query: requested,
   compare,
 }: {
   selected: string | null;
@@ -62,9 +66,10 @@ async function Dashboard({
   compare: CompareQuery;
 }) {
   const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
+  const query = forSite(requested, site);
   const [data, visitorsNow, segments, annotations] = await Promise.all([
     getDashboardForRange(site, query, compare),
-    site ? getVisitorsNow(site.id) : null,
+    site ? getVisitorsNow(site.id, query.environment) : null,
     getSegments(site?.id),
     getAnnotations(site?.id),
   ]);
@@ -79,7 +84,12 @@ async function Dashboard({
           subtitle={data.range ? rangeCaption(data.range) : t("dashboard.subtitle")}
           actions={
             <>
-              {site && <VisitorsNow key={site.id} siteId={site.id} initial={visitorsNow} />}
+              {site && <VisitorsNow
+                  key={`${site.id}:${query.environment ?? ""}`}
+                  siteId={site.id}
+                  environment={query.environment}
+                  initial={visitorsNow}
+                />}
               <StatusIndicator />
             </>
           }

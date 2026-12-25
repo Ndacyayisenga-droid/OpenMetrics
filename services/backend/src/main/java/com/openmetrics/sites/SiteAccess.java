@@ -38,6 +38,19 @@ public class SiteAccess {
     }
 
     /**
+     * Returns whether a site the user may read has an environment.
+     *
+     * @param site the site, from {@link #readable}
+     * @param environment the environment's name
+     * @return {@code true} if the site has it
+     */
+    public boolean hasEnvironment(final ReadableSite site, final String environment) {
+        Objects.requireNonNull(site, "site must not be null");
+        Objects.requireNonNull(environment, "environment must not be null");
+        return sites.hasEnvironment(site.siteId(), environment);
+    }
+
+    /**
      * Returns whether the user may manage a site they can read: change its settings, or delete what other members
      * saved for it.
      *

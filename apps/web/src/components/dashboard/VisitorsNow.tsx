@@ -9,17 +9,25 @@ import { formatNumber, t } from "@/lib/messages";
 export const REFRESH_MS = 15_000;
 
 /**
- * Visitors now: distinct visitors in the last five minutes, refreshed while the tab is visible. `initial` is the
- * server's count; null shows a dash until a refresh reads one.
+ * Visitors now: distinct visitors in the last five minutes of the environment (production if omitted), refreshed while
+ * the tab is visible. `initial` is the server's count; null shows a dash until a refresh reads one.
  */
-export function VisitorsNow({ siteId, initial }: { siteId: string; initial: number | null }) {
+export function VisitorsNow({
+  siteId,
+  environment,
+  initial,
+}: {
+  siteId: string;
+  environment?: string;
+  initial: number | null;
+}) {
   const [count, setCount] = useState(initial);
 
   useEffect(() => {
     let stopped = false;
     const refresh = async () => {
       if (document.hidden) return;
-      const next = await refreshVisitorsNow(siteId).catch(() => null);
+      const next = await refreshVisitorsNow(siteId, environment).catch(() => null);
       if (!stopped) setCount(next);
     };
     const timer = setInterval(refresh, REFRESH_MS);
@@ -29,7 +37,7 @@ export function VisitorsNow({ siteId, initial }: { siteId: string; initial: numb
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [siteId]);
+  }, [siteId, environment]);
 
   return (
     <p className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[13px] whitespace-nowrap">

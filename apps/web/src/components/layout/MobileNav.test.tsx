@@ -31,17 +31,17 @@ beforeAll(() => {
   }));
 });
 
-function renderMenu(site?: string) {
+function renderMenu(site?: string, environment?: string) {
   render(
-    <NuqsTestingAdapter searchParams={site ? { site } : {}}>
+    <NuqsTestingAdapter searchParams={{ ...(site ? { site } : {}), ...(environment ? { environment } : {}) }}>
       <MobileNav />
     </NuqsTestingAdapter>,
   );
 }
 
-async function openMenu(site?: string) {
+async function openMenu(site?: string, environment?: string) {
   const user = userEvent.setup();
-  renderMenu(site);
+  renderMenu(site, environment);
   const trigger = screen.getByRole("button", { name: "Open navigation menu" });
   await user.click(trigger);
   const dialog = await screen.findByRole("dialog", { name: "Navigation" });
@@ -74,6 +74,16 @@ describe("MobileNav", () => {
     const primary = within(dialog).getByRole("navigation", { name: "Primary" });
     expect(within(primary).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/?site=site-1");
     expect(within(primary).getByRole("link", { name: "Websites" })).toHaveAttribute("href", "/websites?site=site-1");
+  });
+
+  it("keeps the selected environment in every link, and leaves production out", async () => {
+    const { dialog } = await openMenu("site-1", "staging");
+
+    const primary = within(dialog).getByRole("navigation", { name: "Primary" });
+    expect(within(primary).getByRole("link", { name: "Events" })).toHaveAttribute(
+      "href",
+      "/events?site=site-1&environment=staging",
+    );
   });
 
   it("moves focus into the dialog", async () => {
