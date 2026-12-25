@@ -31,6 +31,8 @@ const pages: { name: string; path: string; heading: string | RegExp; status?: nu
   { name: "Event schema", path: "/schemas/signup", heading: "signup" },
   { name: "Edit event schema", path: "/schemas/signup/edit", heading: t("schemas.editor.editTitle", { name: "signup" }) },
   { name: "Unknown event schema", path: "/schemas/unknown", heading: "unknown" },
+  { name: "Data quality", path: "/quality", heading: t("quality.title") },
+  { name: "Data quality of today", path: "/quality?days=1", heading: t("quality.title") },
   { name: "Goals", path: "/goals", heading: t("goalsPage.title") },
   { name: "Funnels", path: "/funnels", heading: t("funnelsPage.title") },
   { name: "Reports", path: "/reports", heading: t("reportsPage.title") },

@@ -52,6 +52,9 @@ const phase1Files = [
   "components/schemas/SchemaDetail.tsx",
   "lib/data/schemas.ts",
   "lib/data/schema-actions.ts",
+  "app/(app)/quality/page.tsx",
+  "components/quality/QualityView.tsx",
+  "lib/data/quality.ts",
 ];
 
 describe("Phase 1 pages", () => {
@@ -62,12 +65,12 @@ describe("Phase 1 pages", () => {
 });
 
 // The Dashboard and the Events page show only data from the stats API: no samples, and no data the contract lacks.
-// So do the Event Explorer (P3-12, #119) and the Event Schemas pages (P3-13, #120), from their own endpoints.
+// So do the Event Explorer (P3-12, #119) the Event Schemas pages (P3-13, #120) and the data-quality view (P3-14, #121), from their own endpoints.
 const statsFiles = phase1Files.filter((file) =>
-  /^(app\/\(app\)\/(page|events\/page|explorer\/|schemas\/)|components\/(dashboard|events|explorer|schemas))/.test(file),
+  /^(app\/\(app\)\/(page|events\/page|explorer\/|schemas\/|quality\/)|components\/(dashboard|events|explorer|schemas|quality))/.test(file),
 );
 
-describe("Dashboard, Events page, Event Explorer and Event Schemas", () => {
+describe("Dashboard, Events page, Event Explorer, Event Schemas and Data quality", () => {
   it.each(statsFiles)("%s reads no sample data", (file) => {
     const source = readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
     expect(source).not.toMatch(/from "@\/(lib\/data\/mock-only|components\/common\/SampleData)"/);

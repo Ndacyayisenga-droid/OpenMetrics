@@ -371,5 +371,8 @@ export function createApiSource(client: ApiClient): DataSource {
           params: { path: { site_id: siteId, event_name: eventName } },
         }),
       ),
+
+    getDataQuality: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/data-quality", { params: { path: { site_id: siteId }, query } })),
   };
 }

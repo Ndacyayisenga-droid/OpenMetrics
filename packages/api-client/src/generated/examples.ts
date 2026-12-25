@@ -1764,6 +1764,104 @@ export const operationExamples = {
       } satisfies JsonBody<"getObservedEvent", 200>,
     },
   },
+  getDataQuality: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/data-quality",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "default": {
+        "environment": "production",
+        "from": "2026-12-20",
+        "to": "2026-12-26",
+        "totals": {
+          "stored": 18452,
+          "warned": 37,
+          "rejected": 112,
+          "duplicates": 64
+        },
+        "events": [
+          {
+            "event_name": "signup",
+            "stored": 812,
+            "warned": 37,
+            "rejected": 96,
+            "duplicates": 12
+          },
+          {
+            "event_name": "pageview",
+            "stored": 17240,
+            "warned": 0,
+            "rejected": 0,
+            "duplicates": 52
+          },
+          {
+            "event_name": null,
+            "stored": 0,
+            "warned": 0,
+            "rejected": 16,
+            "duplicates": 0
+          },
+          {
+            "event_name": "purchase",
+            "stored": 400,
+            "warned": 0,
+            "rejected": 0,
+            "duplicates": 0
+          }
+        ],
+        "codes": [
+          {
+            "outcome": "rejected",
+            "code": "schema_violation",
+            "count": 96
+          },
+          {
+            "outcome": "warned",
+            "code": "personal_data_suspected",
+            "count": 37
+          },
+          {
+            "outcome": "rejected",
+            "code": "invalid_event_name",
+            "count": 16
+          }
+        ],
+        "days": [
+          {
+            "day": "2026-12-20",
+            "billable": 2611,
+            "duplicates": 9,
+            "rejected": 14
+          },
+          {
+            "day": "2026-12-21",
+            "billable": 2702,
+            "duplicates": 11,
+            "rejected": 18
+          },
+          {
+            "day": "2026-12-22",
+            "billable": 2580,
+            "duplicates": 8,
+            "rejected": 15
+          },
+          {
+            "day": "2026-12-23",
+            "billable": 2655,
+            "duplicates": 10,
+            "rejected": 17
+          },
+          {
+            "day": "2026-12-24",
+            "billable": 2590,
+            "duplicates": 9,
+            "rejected": 16
+          }
+        ]
+      } satisfies JsonBody<"getDataQuality", 200>,
+    },
+  },
   getUsage: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/usage",
@@ -1982,6 +2080,7 @@ export type OperationSuccessBody = {
   getEventSchemaVersion: JsonBody<"getEventSchemaVersion", 200>;
   listObservedEvents: JsonBody<"listObservedEvents", 200>;
   getObservedEvent: JsonBody<"getObservedEvent", 200>;
+  getDataQuality: JsonBody<"getDataQuality", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   listApiKeys: JsonBody<"listApiKeys", 200>;
   createApiKey: JsonBody<"createApiKey", 201>;

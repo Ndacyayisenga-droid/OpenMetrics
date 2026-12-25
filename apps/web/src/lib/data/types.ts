@@ -481,3 +481,41 @@ export interface EnvironmentValidation {
   name: string;
   validationMode: "off" | "warn" | "enforce";
 }
+
+/** Events of a range by outcome: distinct stored (bots left out), warned, rejected, and further stored copies. */
+export interface QualityCounts {
+  stored: number;
+  warned: number;
+  rejected: number;
+  duplicates: number;
+}
+
+/** One event name's counts; `eventName` is null for rejected events whose name was not a string. */
+export interface QualityEvent extends QualityCounts {
+  eventName: string | null;
+}
+
+/** The diagnostics of one outcome and reason code. */
+export interface QualityCode {
+  outcome: "rejected" | "warned";
+  code: string;
+  count: number;
+}
+
+/** A closed UTC day as the usage ledger's metering job counted it. */
+export interface QualityDay {
+  day: string;
+  billable: number;
+  duplicates: number;
+  rejected: number;
+}
+
+/** What the data-quality view shows for one environment and range (`getDataQuality`). */
+export interface DataQuality {
+  from: string;
+  to: string;
+  totals: QualityCounts;
+  events: QualityEvent[];
+  codes: QualityCode[];
+  days: QualityDay[];
+}
