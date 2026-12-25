@@ -1700,6 +1700,70 @@ export const operationExamples = {
       } satisfies JsonBody<"getEventSchemaVersion", 200>,
     },
   },
+  listObservedEvents: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/observed-events",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "default": {
+        "data": [
+          {
+            "event_name": "pageview",
+            "first_seen_at": "2026-12-10T09:12:40Z",
+            "last_seen_at": "2026-12-26T10:15:02Z",
+            "property_count": 0
+          },
+          {
+            "event_name": "signup",
+            "first_seen_at": "2026-12-12T14:03:11Z",
+            "last_seen_at": "2026-12-26T09:58:47Z",
+            "property_count": 3
+          }
+        ]
+      } satisfies JsonBody<"listObservedEvents", 200>,
+    },
+  },
+  getObservedEvent: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/observed-events/{event_name}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "default": {
+        "event_name": "signup",
+        "first_seen_at": "2026-12-12T14:03:11Z",
+        "last_seen_at": "2026-12-26T09:58:47Z",
+        "properties": [
+          {
+            "path": "plan",
+            "types": [
+              "string"
+            ],
+            "first_seen_at": "2026-12-12T14:03:11Z",
+            "last_seen_at": "2026-12-26T09:58:47Z"
+          },
+          {
+            "path": "referral.code",
+            "types": [
+              "string",
+              "null"
+            ],
+            "first_seen_at": "2026-12-20T08:00:00Z",
+            "last_seen_at": "2026-12-26T09:58:47Z"
+          },
+          {
+            "path": "seats",
+            "types": [
+              "integer"
+            ],
+            "first_seen_at": "2026-12-12T14:03:11Z",
+            "last_seen_at": "2026-12-25T17:20:05Z"
+          }
+        ]
+      } satisfies JsonBody<"getObservedEvent", 200>,
+    },
+  },
   getUsage: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/usage",
@@ -1916,6 +1980,8 @@ export type OperationSuccessBody = {
   deleteEventSchema: never;
   listEventSchemaVersions: JsonBody<"listEventSchemaVersions", 200>;
   getEventSchemaVersion: JsonBody<"getEventSchemaVersion", 200>;
+  listObservedEvents: JsonBody<"listObservedEvents", 200>;
+  getObservedEvent: JsonBody<"getObservedEvent", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   listApiKeys: JsonBody<"listApiKeys", 200>;
   createApiKey: JsonBody<"createApiKey", 201>;

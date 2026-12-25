@@ -43,6 +43,15 @@ const phase1Files = [
   "lib/data/explorer.ts",
   "lib/data/explorer-actions.ts",
   "lib/explorer-stream.ts",
+  "app/(app)/schemas/page.tsx",
+  "app/(app)/schemas/new/page.tsx",
+  "app/(app)/schemas/[eventName]/page.tsx",
+  "app/(app)/schemas/[eventName]/edit/page.tsx",
+  "components/schemas/SchemasView.tsx",
+  "components/schemas/SchemaEditor.tsx",
+  "components/schemas/SchemaDetail.tsx",
+  "lib/data/schemas.ts",
+  "lib/data/schema-actions.ts",
 ];
 
 describe("Phase 1 pages", () => {
@@ -53,12 +62,12 @@ describe("Phase 1 pages", () => {
 });
 
 // The Dashboard and the Events page show only data from the stats API: no samples, and no data the contract lacks.
-// So does the Event Explorer (P3-12, #119), from its own endpoints.
+// So do the Event Explorer (P3-12, #119) and the Event Schemas pages (P3-13, #120), from their own endpoints.
 const statsFiles = phase1Files.filter((file) =>
-  /^(app\/\(app\)\/(page|events\/page|explorer\/)|components\/(dashboard|events|explorer))/.test(file),
+  /^(app\/\(app\)\/(page|events\/page|explorer\/|schemas\/)|components\/(dashboard|events|explorer|schemas))/.test(file),
 );
 
-describe("Dashboard, Events page and Event Explorer", () => {
+describe("Dashboard, Events page, Event Explorer and Event Schemas", () => {
   it.each(statsFiles)("%s reads no sample data", (file) => {
     const source = readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
     expect(source).not.toMatch(/from "@\/(lib\/data\/mock-only|components\/common\/SampleData)"/);

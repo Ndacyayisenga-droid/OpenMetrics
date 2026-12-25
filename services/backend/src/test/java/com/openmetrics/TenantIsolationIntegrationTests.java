@@ -185,6 +185,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("deleteEventSchema", Case.tenant()),
             Map.entry("listEventSchemaVersions", Case.tenant()),
             Map.entry("getEventSchemaVersion", Case.tenant()),
+            Map.entry("listObservedEvents", Case.tenant()),
+            Map.entry("getObservedEvent", Case.tenant()),
             Map.entry("getStatsFunnel", Case.tenant()),
             Map.entry("listFunnels", Case.tenant()),
             Map.entry("createFunnel", Case.tenant(fixture -> json(Map.of("name", "Another funnel", "steps",
@@ -429,6 +431,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                         "required", true, "allowed_values", List.of("free", "pro"))))));
         assertThat(schema.statusCode()).as("status code of creating A's event schema (%s)", schema.body())
                 .isEqualTo(201);
+        // A signup observed in A's production environment, as ingest records it.
+        jdbc.update("""
+                INSERT INTO observed_event_names (environment_id, event_name)
+                SELECT id, 'signup' FROM environments WHERE site_id = ?::uuid AND name = 'production'
+                """, site);
         final String deleted = json(send("POST", "/api/v1/organizations/" + organization + "/sites", owner,
                 json(Map.of("name", "Old shop", "timezone", "UTC", "hostnames", List.of("old-" + hostname)))))
                 .get("id").asString();
