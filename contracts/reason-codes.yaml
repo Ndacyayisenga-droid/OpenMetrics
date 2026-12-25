@@ -546,6 +546,17 @@ codes:
     title: Field is too long
     meaning: The string or list exceeds its maximum length, documented in openapi.yaml.
 
+  - code: duplicate
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 3
+    title: Value is listed twice
+    meaning: >-
+      A list has the same item more than once where each may appear only once, for example a
+      property path or an allowed value of an event schema.
+
   - code: out_of_range
     scopes: [field]
     outcome: reject_request

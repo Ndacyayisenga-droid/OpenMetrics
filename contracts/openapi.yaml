@@ -206,6 +206,22 @@ tags:
       member can list funnels; admins and owners create, change and delete them. The visits at
       each step are in `GET /api/v1/sites/{site_id}/stats/funnels/{funnel_id}`.
 
+  - name: Event schemas
+    description: |
+      The event schemas of a site: for each event name, the properties it has, their types,
+      which are required and which values are allowed. Schemas are versioned: changing one adds
+      a new version, and every version stays readable. Ingest validates events against the
+      latest version (validation modes per environment come with a later release); tools such
+      as the CLI generate types from them.
+
+      A property is named by its flattened path, as in the tracking protocol: up to 3 segments
+      joined with dots, such as `plan` or `cart.total`. Its type is one of `string`,
+      `integer`, `decimal`, `boolean`, or an array of one of them (`string[]`, ...).
+      `allowed_values` limits a string, integer or decimal property, or every element of such
+      an array, to the values listed. A schema has at most 50 properties, as an event does, and
+      a site at most 500 schemas, as it has at most 500 event names. Every member can read
+      schemas; admins and owners create, change and delete them.
+
 paths:
   /api/v1/me:
     get:
@@ -2339,6 +2355,304 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/event-schemas:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listEventSchemas
+      tags: [Event schemas]
+      summary: List a site's event schemas
+      description: The latest version of each schema, sorted by event name (byte order).
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of the site's schemas.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSchemaPage"
+              examples:
+                schemas:
+                  $ref: "#/components/examples/EventSchemaPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createEventSchema
+      tags: [Event schemas]
+      summary: Create an event schema
+      description: |
+        Creates version 1 of the schema of an event name. Returns `409 conflict` if the site
+        already has a schema for this event name, or already has 500 schemas.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventSchemaCreate"
+            examples:
+              signup:
+                $ref: "#/components/examples/EventSchemaCreate"
+      responses:
+        "201":
+          description: The schema was created as version 1.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSchema"
+              examples:
+                signup:
+                  $ref: "#/components/examples/EventSchema"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/event-schemas/{event_name}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - $ref: "#/components/parameters/EventSchemaName"
+    get:
+      operationId: getEventSchema
+      tags: [Event schemas]
+      summary: Get the latest version of an event schema
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The latest version of the schema.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSchema"
+              examples:
+                signup:
+                  $ref: "#/components/examples/EventSchemaVersion2"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    put:
+      operationId: updateEventSchema
+      tags: [Event schemas]
+      summary: Change an event schema
+      description: |
+        Adds a version with the description and properties sent, under the same rules as
+        creating the schema. Earlier versions stay readable. Returns `409 conflict` if the
+        schema has 1,000 versions already; delete it and create it again to start over.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventSchemaUpdate"
+            examples:
+              signup:
+                $ref: "#/components/examples/EventSchemaUpdate"
+      responses:
+        "200":
+          description: The new version of the schema.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSchema"
+              examples:
+                signup:
+                  $ref: "#/components/examples/EventSchemaVersion2"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteEventSchema
+      tags: [Event schemas]
+      summary: Delete an event schema
+      description: Deletes the schema with all its versions. The events stay.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The schema was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/event-schemas/{event_name}/versions:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - $ref: "#/components/parameters/EventSchemaName"
+    get:
+      operationId: listEventSchemaVersions
+      tags: [Event schemas]
+      summary: List the versions of an event schema
+      description: Every version of the schema, newest first.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of the schema's versions.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSchemaPage"
+              examples:
+                versions:
+                  $ref: "#/components/examples/EventSchemaVersions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/event-schemas/{event_name}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - $ref: "#/components/parameters/EventSchemaName"
+      - name: version
+        in: path
+        required: true
+        description: The version number, from 1.
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        example: 1
+    get:
+      operationId: getEventSchemaVersion
+      tags: [Event schemas]
+      summary: Get a version of an event schema
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The version.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSchema"
+              examples:
+                signup:
+                  $ref: "#/components/examples/EventSchema"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/usage:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -2500,6 +2814,14 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    EventSchemaName:
+      name: event_name
+      in: path
+      required: true
+      description: The event name the schema describes.
+      schema:
+        $ref: "#/components/schemas/EventSchemaEventName"
+      example: signup
     Cursor:
       name: cursor
       in: query
@@ -2785,6 +3107,147 @@ components:
           items:
             $ref: "#/components/schemas/Hostname"
 
+    EventSchemaEventName:
+      description: An event name as the tracking protocol allows it.
+      type: string
+      pattern: "^[A-Za-z0-9_.:-]{1,120}$"
+      examples: [signup]
+    EventSchemaDescription:
+      description: What the event or property means, for the people who send or read it.
+      type: string
+      minLength: 1
+      maxLength: 500
+    PropertyPath:
+      description: |
+        A property's flattened path: up to 3 segments joined with dots, each starting with a
+        letter or `_` and having up to 64 letters, digits and `_`.
+      type: string
+      pattern: "^[A-Za-z_][A-Za-z0-9_]{0,63}(\\.[A-Za-z_][A-Za-z0-9_]{0,63}){0,2}$"
+      examples: [cart.total]
+    PropertyType:
+      description: The type of a property's value; `[]` marks an array of that type.
+      type: string
+      enum: [string, integer, decimal, boolean, "string[]", "integer[]", "decimal[]", "boolean[]"]
+    AllowedValue:
+      description: |
+        A value a property may have: a string for `string` and `string[]` properties, an integer
+        for `integer` and `integer[]`, a number for `decimal` and `decimal[]`.
+      oneOf:
+        - type: string
+          maxLength: 1024
+        - type: number
+    PropertyDefinitionInput:
+      type: object
+      additionalProperties: false
+      required: [path, type]
+      properties:
+        path:
+          $ref: "#/components/schemas/PropertyPath"
+        type:
+          $ref: "#/components/schemas/PropertyType"
+        required:
+          description: Whether every event must have the property. `false` if omitted.
+          type: boolean
+          default: false
+        allowed_values:
+          description: |
+            The values the property may have; any value of its type if omitted or empty. Not for
+            `boolean` and `boolean[]` properties. Each value at most once.
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/AllowedValue"
+        description:
+          $ref: "#/components/schemas/EventSchemaDescription"
+    PropertyDefinition:
+      type: object
+      required: [path, type, required, allowed_values, description]
+      properties:
+        path:
+          $ref: "#/components/schemas/PropertyPath"
+        type:
+          $ref: "#/components/schemas/PropertyType"
+        required:
+          description: Whether every event must have the property.
+          type: boolean
+        allowed_values:
+          description: The values the property may have, in the order sent; null for any value of its type.
+          oneOf:
+            - type: array
+              minItems: 1
+              maxItems: 100
+              items:
+                $ref: "#/components/schemas/AllowedValue"
+            - type: "null"
+        description:
+          oneOf:
+            - $ref: "#/components/schemas/EventSchemaDescription"
+            - type: "null"
+    EventSchemaProperties:
+      description: |
+        The event's properties, at most 50, each path at most once; none if omitted. A path
+        cannot also be the start of another one (`cart` and `cart.total`): an object has no value
+        of its own.
+      type: array
+      maxItems: 50
+      items:
+        $ref: "#/components/schemas/PropertyDefinitionInput"
+    EventSchemaCreate:
+      type: object
+      additionalProperties: false
+      required: [event_name]
+      properties:
+        event_name:
+          $ref: "#/components/schemas/EventSchemaEventName"
+        description:
+          $ref: "#/components/schemas/EventSchemaDescription"
+        properties:
+          $ref: "#/components/schemas/EventSchemaProperties"
+    EventSchemaUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        description:
+          $ref: "#/components/schemas/EventSchemaDescription"
+        properties:
+          $ref: "#/components/schemas/EventSchemaProperties"
+    EventSchema:
+      description: One version of an event's schema.
+      type: object
+      required: [event_name, version, description, properties, created_at]
+      properties:
+        event_name:
+          $ref: "#/components/schemas/EventSchemaEventName"
+        version:
+          description: The version number, from 1; each change adds one.
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        description:
+          oneOf:
+            - $ref: "#/components/schemas/EventSchemaDescription"
+            - type: "null"
+        properties:
+          description: The properties, sorted by path.
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/PropertyDefinition"
+        created_at:
+          description: When this version was created.
+          $ref: "#/components/schemas/Timestamp"
+    EventSchemaPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/EventSchema"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
     GoalName:
       description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
       type: string
@@ -4736,6 +5199,128 @@ components:
         previous_key:
           key: om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
           expires_at: "2026-12-15T08:00:00Z"
+    EventSchemaCreate:
+      summary: A signup with its plan and an optional referral code
+      value:
+        event_name: signup
+        description: A visitor created an account.
+        properties:
+          - path: plan
+            type: string
+            required: true
+            allowed_values: [free, pro, team]
+          - path: referral_code
+            type: string
+    EventSchema:
+      summary: Version 1 of the signup schema
+      value:
+        event_name: signup
+        version: 1
+        description: A visitor created an account.
+        properties:
+          - path: plan
+            type: string
+            required: true
+            allowed_values: [free, pro, team]
+            description: null
+          - path: referral_code
+            type: string
+            required: false
+            allowed_values: null
+            description: null
+        created_at: "2026-12-25T09:00:00Z"
+    EventSchemaUpdate:
+      summary: The signup with the number of seats added
+      value:
+        description: A visitor created an account.
+        properties:
+          - path: plan
+            type: string
+            required: true
+            allowed_values: [free, pro, team]
+          - path: referral_code
+            type: string
+          - path: seats
+            type: integer
+            description: Seats bought with a team plan.
+    EventSchemaVersion2:
+      summary: Version 2 of the signup schema
+      value:
+        event_name: signup
+        version: 2
+        description: A visitor created an account.
+        properties:
+          - path: plan
+            type: string
+            required: true
+            allowed_values: [free, pro, team]
+            description: null
+          - path: referral_code
+            type: string
+            required: false
+            allowed_values: null
+            description: null
+          - path: seats
+            type: integer
+            required: false
+            allowed_values: null
+            description: Seats bought with a team plan.
+        created_at: "2026-12-26T10:00:00Z"
+    EventSchemaPage:
+      summary: The latest version of each schema
+      value:
+        data:
+          - event_name: checkout
+            version: 1
+            description: null
+            properties:
+              - path: cart.items
+                type: integer
+                required: false
+                allowed_values: null
+                description: null
+              - path: cart.total
+                type: decimal
+                required: true
+                allowed_values: null
+                description: null
+            created_at: "2026-12-25T09:05:00Z"
+          - event_name: signup
+            version: 2
+            description: A visitor created an account.
+            properties:
+              - path: plan
+                type: string
+                required: true
+                allowed_values: [free, pro, team]
+                description: null
+            created_at: "2026-12-26T10:00:00Z"
+        next_cursor: null
+    EventSchemaVersions:
+      summary: The versions of the signup schema, newest first
+      value:
+        data:
+          - event_name: signup
+            version: 2
+            description: A visitor created an account.
+            properties:
+              - path: plan
+                type: string
+                required: true
+                allowed_values: [free, pro, team]
+                description: null
+            created_at: "2026-12-26T10:00:00Z"
+          - event_name: signup
+            version: 1
+            description: A visitor created an account.
+            properties:
+              - path: plan
+                type: string
+                required: true
+                allowed_values: [free, pro, team]
+                description: null
+            created_at: "2026-12-25T09:00:00Z"
+        next_cursor: null
     AccountDeletionRequest:
       summary: Account deletion requested
       value:

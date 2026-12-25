@@ -239,7 +239,7 @@
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <!-- Error responses (problem-details.schema.json) are Spring's RFC 9457 ProblemDetail. -->
                             <inlineSchemaNameMappings>inline_object=ProblemDetails,inline_object_errors_inner=ProblemFieldError,inline_object_rejected_inner=ProblemRejectedEvent</inlineSchemaNameMappings>
-                            <schemaMappings>ProblemDetails=org.springframework.http.ProblemDetail</schemaMappings>
+                            <schemaMappings>ProblemDetails=org.springframework.http.ProblemDetail,AllowedValue=tools.jackson.databind.JsonNode</schemaMappings>
                             <configOptions>
                                 <useSpringBoot4>true</useSpringBoot4>
                                 <useJackson3>true</useJackson3>
