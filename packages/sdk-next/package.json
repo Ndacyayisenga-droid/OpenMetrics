@@ -1,0 +1,59 @@
+{
+  "name": "@openmetrics/next",
+  "version": "0.0.0",
+  "description": "Next.js integration for Open Metrics, the privacy-friendly analytics without cookies: one component for the App Router and the Pages Router.",
+  "license": "EPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ndacyayisenga-droid/OpenMetrics.git",
+    "directory": "packages/sdk-next"
+  },
+  "keywords": [
+    "analytics",
+    "privacy",
+    "nextjs",
+    "react",
+    "open-metrics"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@openmetrics/react": "workspace:^"
+  },
+  "peerDependencies": {
+    "next": ">=14",
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "30.0.0",
+    "@types/node": "26.6.12",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "jsdom": "31.3.0",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

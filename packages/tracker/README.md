@@ -10,6 +10,23 @@ The browser tracking script (docs/ARCHITECTURE.md sections 7.1, 7.2 and 7.5, fea
 
 Copy the snippet from onboarding or the site's settings, which fill in the latest release and the key.
 
+### With npm
+
+For websites that bundle their JavaScript (React and Next.js have their own packages: [`@openmetrics/react`](../sdk-react), [`@openmetrics/next`](../sdk-next)):
+
+```sh
+npm install @openmetrics/tracker
+```
+
+```js
+import { init, track } from "@openmetrics/tracker";
+
+init({ key: "om_pk_…", api: "https://…" });
+track("signup", { plan: "pro" });
+```
+
+`init` takes the script tag's settings (`key`, `api`, and the opt-ins `outbound`, `downloads` as `true` or a list, `notFound`, `scroll`) and `debug`, which prints what the debug build prints. It starts one tracker per page: later calls return `false` and change nothing. Calls of `track` before `init` are queued (up to 100) and sent after the first pageview. `pageview()` sends a pageview for a router that changes the URL without the History API, and `initialized()` tells whether `init` ran. On the server (no `window`) every function does nothing, so the module can be imported during server rendering. The package is the module `dist/lib/lib.js` (ES2017, with the debug code) and its types; `pnpm build` writes it.
+
 ## Releases
 
 `releases/` holds every build a snippet may point at, named by its content (`om.<first 16 hex digits of the SHA-256>.js`); `releases/latest.json` names the one new snippets get, with its Subresource Integrity value. Releases are never changed or removed, because installed snippets pin them. The web app serves them at `/s/` and a CDN may pull them from there (docs/production.md, "Tracker CDN").
