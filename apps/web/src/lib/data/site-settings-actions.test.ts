@@ -55,13 +55,20 @@ describe("updateWebsite", () => {
         problem(422, "validation_failed", [
           { pointer: "/timezone", code: "invalid_format", detail: "x" },
           { pointer: "/reporting_currency", code: "invalid_format", detail: "x" },
+          { pointer: "/personal_data_guard", code: "invalid_format", detail: "x" },
         ]),
       ),
     );
 
-    expect(await updateWebsite("site-1", { timezone: "Mars/Base", reporting_currency: "USD" }, "key-1")).toEqual({
+    expect(
+      await updateWebsite("site-1", { timezone: "Mars/Base", reporting_currency: "USD", personal_data_guard: "block" }, "key-1"),
+    ).toEqual({
       ok: false,
-      fieldErrors: { timezone: "websitesPage.timezoneInvalid", reportingCurrency: "siteSettings.reportingCurrencyInvalid" },
+      fieldErrors: {
+        timezone: "websitesPage.timezoneInvalid",
+        reportingCurrency: "siteSettings.reportingCurrencyInvalid",
+        personalDataGuard: "siteSettings.personalDataGuardInvalid",
+      },
       keepKey: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();

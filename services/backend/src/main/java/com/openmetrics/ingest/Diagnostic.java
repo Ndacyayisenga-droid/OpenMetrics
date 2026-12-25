@@ -5,7 +5,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 /**
  * One rejected or warned event of a tracking request, as the diagnostics store keeps it (docs/ARCHITECTURE.md feature
@@ -17,7 +19,8 @@ import tools.jackson.databind.node.ObjectNode;
  *     if it was not a string
  * @param eventName the event's {@code name} as sent, cut to {@value #MAX_NAME_LENGTH} characters; {@code null} if it
  *     was not a string
- * @param payload the event as sent, without the query and fragment of {@code url} and {@code referrer}, cut to
+ * @param payload the event as sent, without the query and fragment of {@code url} and {@code referrer}, with every
+ *     string that looks like personal data ({@link PersonalData}) replaced by {@value #REDACTED}, cut to
  *     {@value #MAX_PAYLOAD_LENGTH} characters
  */
 record Diagnostic(boolean rejected, EventIssueDTO issue, @Nullable String eventId, @Nullable String eventName,
@@ -31,6 +34,9 @@ record Diagnostic(boolean rejected, EventIssueDTO issue, @Nullable String eventI
 
     /** The longest payload kept. */
     static final int MAX_PAYLOAD_LENGTH = 1_024;
+
+    /** What replaces a string that looks like personal data. */
+    static final String REDACTED = "[redacted]";
 
     /** URL members whose query and fragment are removed, since they can hold personal data or secrets. */
     private static final Set<String> URL_MEMBERS = Set.of("url", "referrer");
@@ -64,18 +70,31 @@ record Diagnostic(boolean rejected, EventIssueDTO issue, @Nullable String eventI
     }
 
     private static String payload(final JsonNode event) {
-        JsonNode kept = event;
-        if (event instanceof ObjectNode object) {
-            final ObjectNode copy = object.deepCopy();
+        final JsonNode kept = event.deepCopy();
+        if (kept instanceof ObjectNode object) {
             for (final String member : URL_MEMBERS) {
-                final @Nullable JsonNode url = copy.get(member);
+                final @Nullable JsonNode url = object.get(member);
                 if (url != null && url.isString()) {
-                    copy.put(member, withoutQuery(url.asString()));
+                    object.put(member, withoutQuery(url.asString()));
                 }
             }
-            kept = copy;
         }
-        return cut(JSON.writeValueAsString(kept), MAX_PAYLOAD_LENGTH);
+        return cut(JSON.writeValueAsString(redacted(kept)), MAX_PAYLOAD_LENGTH);
+    }
+
+    /** The value with every string that looks like personal data replaced, at any depth. */
+    private static JsonNode redacted(final JsonNode value) {
+        if (value.isString()) {
+            return PersonalData.find(value.asString()).isPresent() ? StringNode.valueOf(REDACTED) : value;
+        }
+        if (value instanceof ObjectNode object) {
+            object.propertyNames().forEach(name -> object.set(name, redacted(object.get(name))));
+        } else if (value instanceof ArrayNode array) {
+            for (int i = 0; i < array.size(); i++) {
+                array.set(i, redacted(array.get(i)));
+            }
+        }
+        return value;
     }
 
     private static String withoutQuery(final String url) {

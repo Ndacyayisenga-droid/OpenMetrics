@@ -35,7 +35,7 @@ class DiagnosticTests {
 
     @ParameterizedTest
     @CsvSource({
-        "https://shop.example.com/signup?email=ada@example.com#step-2, https://shop.example.com/signup",
+        "https://shop.example.com/signup?coupon=WINTER26#step-2,       https://shop.example.com/signup",
         "https://shop.example.com/signup#token=abc,                    https://shop.example.com/signup",
         "https://shop.example.com/a#b?c,                               https://shop.example.com/a",
         "https://shop.example.com/plain,                               https://shop.example.com/plain"
@@ -49,6 +49,23 @@ class DiagnosticTests {
         assertThat(payload.get("url").asString()).isEqualTo(kept);
         assertThat(payload.get("referrer").asString()).isEqualTo(kept);
         assertThat(payload.get("properties").get("url").asString()).as("a property is kept as sent").isEqualTo(url);
+    }
+
+    @Test
+    void shouldRedactEveryStringThatLooksLikePersonalData() {
+        // WHEN
+        final JsonNode payload = JSON.readTree(of("{\"name\":\"signup\",\"url\":\"https://shop.example.com/users/"
+                + "ada@example.com?x=1\",\"properties\":{\"plan\":\"pro\",\"contact\":{\"phone\":\"+49 30 1234567\"},"
+                + "\"cards\":[\"none\",\"4111 1111 1111 1111\"],\"count\":4111111111111111}}").payload());
+
+        // THEN
+        assertThat(payload.get("url").asString()).isEqualTo("[redacted]");
+        assertThat(payload.get("properties").get("plan").asString()).isEqualTo("pro");
+        assertThat(payload.get("properties").get("contact").get("phone").asString()).isEqualTo("[redacted]");
+        assertThat(payload.get("properties").get("cards").get(0).asString()).isEqualTo("none");
+        assertThat(payload.get("properties").get("cards").get(1).asString()).isEqualTo("[redacted]");
+        assertThat(payload.get("properties").get("count").asLong()).as("numbers are kept").isEqualTo(4111111111111111L);
+        assertThat(payload.get("name").asString()).isEqualTo("signup");
     }
 
     @Test

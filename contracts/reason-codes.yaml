@@ -366,6 +366,20 @@ codes:
     meaning: >-
       The personal-data guard found a value that looks like an email address, phone number
       or similar. Default mode stores the event and marks it warned; the value is not echoed.
+      With the site's personal-data guard set to block, the event is rejected with
+      personal_data_blocked instead.
+
+  - code: personal_data_blocked
+    scopes: [event]
+    outcome: reject_event
+    status: 422
+    retry: false
+    phase: 3
+    title: Property looks like personal data
+    meaning: >-
+      The personal-data guard found a value that looks like an email address, phone number
+      or similar, and the site's guard is set to block. The event was not stored; the value
+      is not echoed.
 
   # ---------------------------------------------------------------------------
   # Management, Stats and Admin APIs (section 10)

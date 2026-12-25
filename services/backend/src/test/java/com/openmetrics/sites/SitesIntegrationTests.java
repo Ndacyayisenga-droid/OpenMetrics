@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
+import com.openmetrics.sites.trackingkeys.TrackingKeyLookup;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -59,6 +61,9 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private TrackingKeyLookup lookup;
 
     /** The owner of {@link #organization}. */
     private String owner;
@@ -417,6 +422,33 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("""
                     SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action = 'site.timezone_changed'
                     """, Integer.class, site)).as("timezone changes").isZero();
+        }
+
+        @Test
+        void shouldWarnAboutPersonalDataByDefaultAndChangeTheGuardToBlock() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            assertThat(json(send("GET", "/api/v1/sites/" + site, owner, null)).get("personal_data_guard").asString())
+                    .as("guard by default").isEqualTo("warn");
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", "/api/v1/sites/" + site, owner,
+                    "{\"personal_data_guard\":\"block\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            assertThat(json(response).get("personal_data_guard").asString()).isEqualTo("block");
+            assertThat(json(response).get("reporting_currency").asString()).as("currency, unchanged").isEqualTo("EUR");
+            final String key = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data")
+                    .get(0).get("key").asString();
+            assertThat(lookup.resolve(key).orElseThrow().personalDataGuard()).as("guard of the resolved key")
+                    .isEqualTo(PersonalDataGuard.BLOCK);
+            assertThat(jdbc.queryForMap("""
+                    SELECT details->>'from' AS old_guard, details->>'to' AS new_guard FROM audit_log
+                    WHERE target_type = 'site' AND target_id = ?::uuid AND action = 'site.personal_data_guard_changed'
+                    """, site)).as("audit record").containsEntry("old_guard", "warn").containsEntry("new_guard", "block");
+            assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"personal_data_guard\":\"strict\"}"), 422,
+                    "validation_failed");
         }
 
         @Test

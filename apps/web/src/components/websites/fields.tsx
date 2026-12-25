@@ -4,6 +4,9 @@ import { t, type MessageKey } from "@/lib/messages";
 
 export type ReportingCurrency = Schemas["ReportingCurrency"];
 
+/** What ingest does with property values that look like personal data (contracts/openapi.yaml, `PersonalDataGuard`). */
+export type PersonalDataGuard = Schemas["PersonalDataGuard"];
+
 /** The currencies revenue can be reported in, the euro first (contracts/openapi.yaml, `ReportingCurrency`). */
 export const REPORTING_CURRENCIES = [
   "EUR", "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "GBP", "HKD", "HUF", "IDR", "ILS", "INR", "ISK",

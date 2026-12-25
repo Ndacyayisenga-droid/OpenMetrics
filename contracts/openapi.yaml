@@ -4011,7 +4011,8 @@ components:
     Site:
       description: A website or app that sends events.
       type: object
-      required: [id, organization_id, name, timezone, reporting_currency, hostnames, environments, created_at, updated_at]
+      required: [id, organization_id, name, timezone, reporting_currency, personal_data_guard, hostnames, environments,
+        created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -4023,6 +4024,8 @@ components:
           $ref: "#/components/schemas/Timezone"
         reporting_currency:
           $ref: "#/components/schemas/ReportingCurrency"
+        personal_data_guard:
+          $ref: "#/components/schemas/PersonalDataGuard"
         hostnames:
           description: The allowed hostnames, sorted. Change them with the Hostnames endpoints.
           type: array
@@ -4090,6 +4093,19 @@ components:
           $ref: "#/components/schemas/Timezone"
         reporting_currency:
           $ref: "#/components/schemas/ReportingCurrency"
+        personal_data_guard:
+          $ref: "#/components/schemas/PersonalDataGuard"
+
+    PersonalDataGuard:
+      description: |
+        What ingest does with an event whose string property values look like personal data:
+        an email address, a phone number in international or grouped form, a payment card number
+        (Luhn check), an IBAN (checksum) or an IPv4 address. `warn` (the default) stores the event,
+        marks it warned and reports `personal_data_suspected` for each such property; `block`
+        rejects it with `personal_data_blocked`. Responses and diagnostics never contain the value.
+      type: string
+      enum: [warn, block]
+      examples: [warn]
 
     ReportingCurrency:
       description: |
@@ -5067,6 +5083,7 @@ components:
         name: Shop
         timezone: Europe/Berlin
         reporting_currency: EUR
+        personal_data_guard: warn
         hostnames: [shop.example.com]
         environments: [production]
         created_at: "2026-12-13T09:30:00Z"
@@ -5079,6 +5096,7 @@ components:
         name: Shop
         timezone: Europe/Lisbon
         reporting_currency: EUR
+        personal_data_guard: warn
         hostnames: [shop.example.com, www.shop.example.com]
         environments: [production, staging]
         created_at: "2026-12-13T09:30:00Z"
@@ -5092,6 +5110,7 @@ components:
             name: Blog
             timezone: UTC
             reporting_currency: USD
+            personal_data_guard: warn
             hostnames: [blog.example.com]
             environments: [production]
             created_at: "2026-12-13T09:35:00Z"
@@ -5101,6 +5120,7 @@ components:
             name: Shop
             timezone: Europe/Berlin
             reporting_currency: EUR
+            personal_data_guard: warn
             hostnames: [shop.example.com, www.shop.example.com]
             environments: [production]
             created_at: "2026-12-13T09:30:00Z"

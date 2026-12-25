@@ -5,6 +5,7 @@ import com.openmetrics.PageCursor;
 import com.openmetrics.Role;
 import com.openmetrics.api.SitesApi;
 import com.openmetrics.api.model.DeletionRequest;
+import com.openmetrics.api.model.PersonalDataGuard;
 import com.openmetrics.api.model.ReportingCurrency;
 import com.openmetrics.api.model.Site;
 import com.openmetrics.api.model.SiteCreate;
@@ -71,7 +72,8 @@ class SitesController implements SitesApi {
             final @Nullable String idempotencyKey) {
         return ResponseEntity.ok(site(sites.update(userProfiles.current().id(), siteId, siteUpdate.name(),
                 siteUpdate.timezone(),
-                siteUpdate.reportingCurrency() == null ? null : siteUpdate.reportingCurrency().getValue())));
+                siteUpdate.reportingCurrency() == null ? null : siteUpdate.reportingCurrency().getValue(),
+                siteUpdate.personalDataGuard() == null ? null : siteUpdate.personalDataGuard().getValue())));
     }
 
     @Override
@@ -85,7 +87,8 @@ class SitesController implements SitesApi {
 
     private static Site site(final StoredSite site) {
         return new Site(site.id(), site.organizationId(), site.name(), site.timezone(),
-                ReportingCurrency.fromValue(site.reportingCurrency()), site.hostnames(), site.environments(),
+                ReportingCurrency.fromValue(site.reportingCurrency()),
+                PersonalDataGuard.fromValue(site.personalDataGuard()), site.hostnames(), site.environments(),
                 site.createdAt().atOffset(ZoneOffset.UTC), site.updatedAt().atOffset(ZoneOffset.UTC));
     }
 }

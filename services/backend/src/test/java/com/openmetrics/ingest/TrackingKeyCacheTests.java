@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ class TrackingKeyCacheTests {
     private static final String KEY = "om_pk_0123456789abcdef";
 
     private static final ResolvedTrackingKey SITE = new ResolvedTrackingKey(UUID.randomUUID(), UUID.randomUUID(),
-            UUID.randomUUID(), "production", Set.of("shop.example.com"), "UTC", ValidationMode.OFF);
+            UUID.randomUUID(), "production", Set.of("shop.example.com"), "UTC", ValidationMode.OFF, PersonalDataGuard.WARN);
 
     /** A lookup over a map of working keys that counts its calls; a {@code null} value makes it fail. */
     private static final class Lookup {

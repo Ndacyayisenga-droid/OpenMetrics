@@ -378,6 +378,7 @@ describe("toWebsite", () => {
     name: "Shop",
     timezone: "UTC",
     reporting_currency: "EUR",
+    personal_data_guard: "warn",
     hostnames: ["shop.example.com"],
     environments: ["production"],
     created_at: "2026-12-10T09:00:00Z",
