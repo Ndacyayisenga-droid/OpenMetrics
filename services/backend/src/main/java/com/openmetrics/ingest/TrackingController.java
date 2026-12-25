@@ -53,7 +53,8 @@ import tools.jackson.databind.json.JsonMapper;
  * within the last minutes ({@link RecentEvents}) are acknowledged again without being stored; the others are enriched
  * ({@link EventEnricher}) and stored by the {@link EventWriter} with the site and environment of the key. The answer
  * is {@code 202} with {@code accepted}, the {@code rejected} events by index with their reason codes, and
- * {@code warnings}, sent only once the events are stored. If no event is valid, nothing is written and the answer is
+ * {@code warnings}, sent only once the events are stored. The rejected and warned events are also recorded for the
+ * Diagnostics API ({@link DiagnosticsWriter}, best effort). If no event is valid, nothing is written and the answer is
  * {@code 422 events_rejected} with the same list. If salts, the catalogue or ClickHouse fail, nothing is acknowledged
  * and the answer is {@code 503 service_unavailable} with {@code Retry-After}.
  *
@@ -101,6 +102,8 @@ class TrackingController {
 
     private final SchemaValidation schemas;
 
+    private final DiagnosticsWriter diagnostics;
+
     private final IngestCounts counts;
 
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
@@ -114,7 +117,8 @@ class TrackingController {
 
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
-            final ObservedProperties catalogue, final SchemaValidation schemas, final IngestCounts counts, final JsonMapper json,
+            final ObservedProperties catalogue, final SchemaValidation schemas, final DiagnosticsWriter diagnostics,
+            final IngestCounts counts, final JsonMapper json,
             final IngestProperties properties, final Clock clock) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
@@ -124,6 +128,7 @@ class TrackingController {
         this.recent = Objects.requireNonNull(recent, "recent must not be null");
         this.catalogue = Objects.requireNonNull(catalogue, "catalogue must not be null");
         this.schemas = Objects.requireNonNull(schemas, "schemas must not be null");
+        this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics must not be null");
         this.counts = Objects.requireNonNull(counts, "counts must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
@@ -260,6 +265,7 @@ class TrackingController {
         final EventSource source = EventSource.of(site);
         if (accepted.isEmpty()) {
             counts.count(source, receivedAt, new IngestCounts.Counts(0, 0, 0, rejected.size()));
+            diagnostics.write(source, receivedAt, diagnostics(events, rejected, List.of()));
             final ProblemDetail problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "events_rejected",
                     "No event was accepted", "Every event of the request was rejected; see rejected.");
             problem.setProperty("accepted", 0);
@@ -282,9 +288,19 @@ class TrackingController {
         }
         counts.count(source, receivedAt, new IngestCounts.Counts(unseen.size() - bots, bots,
                 accepted.size() - unseen.size(), rejected.size()));
+        diagnostics.write(source, receivedAt, diagnostics(events, rejected, warnings));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));
+    }
+
+    /** The diagnostics of a request's rejected and warned events, in that order. */
+    private static List<Diagnostic> diagnostics(final JsonNode events, final List<EventIssueDTO> rejected,
+            final List<EventIssueDTO> warnings) {
+        final List<Diagnostic> all = new ArrayList<>(rejected.size() + warnings.size());
+        rejected.forEach(issue -> all.add(Diagnostic.of(true, issue, events.get(issue.index()))));
+        warnings.forEach(issue -> all.add(Diagnostic.of(false, issue, events.get(issue.index()))));
+        return all;
     }
 
     /**

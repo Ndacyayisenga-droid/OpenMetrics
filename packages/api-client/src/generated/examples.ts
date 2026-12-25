@@ -1253,6 +1253,44 @@ export const operationExamples = {
     path: "/api/v1/sites/{site_id}/segments/{segment_id}",
     status: 204,
   },
+  listDiagnostics: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/diagnostics",
+    status: 200,
+    examples: {
+      "diagnostics": {
+        "data": [
+          {
+            "id": "0193f0a1-7c00-7000-8000-00000000d001",
+            "received_at": "2026-12-25T10:15:02.120Z",
+            "environment": "production",
+            "outcome": "rejected",
+            "code": "schema_violation",
+            "event_index": 0,
+            "event_id": "0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e",
+            "event_name": "signup",
+            "pointer": "/events/0/properties/plan",
+            "detail": "The property plan has a value that schema version 2 does not allow.",
+            "payload": "{\"event_id\":\"0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e\",\"name\":\"signup\",\"url\":\"https://shop.example.com/signup\",\"properties\":{\"plan\":\"enterprise\"}}"
+          },
+          {
+            "id": "0193f0a1-6a00-7000-8000-00000000d002",
+            "received_at": "2026-12-25T10:14:40.007Z",
+            "environment": "production",
+            "outcome": "warned",
+            "code": "value_truncated",
+            "event_index": 1,
+            "event_id": "0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f",
+            "event_name": "search",
+            "pointer": "/events/1/properties/query",
+            "detail": "The value was cut to 1024 characters.",
+            "payload": "{\"event_id\":\"0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f\",\"name\":\"search\",\"properties\":{\"query\":\"…"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listDiagnostics", 200>,
+    },
+  },
   listEventSchemas: {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas",
@@ -1627,6 +1665,7 @@ export type OperationSuccessBody = {
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;
+  listDiagnostics: JsonBody<"listDiagnostics", 200>;
   listEventSchemas: JsonBody<"listEventSchemas", 200>;
   createEventSchema: JsonBody<"createEventSchema", 201>;
   getEventSchema: JsonBody<"getEventSchema", 200>;

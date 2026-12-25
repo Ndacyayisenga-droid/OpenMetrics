@@ -1044,6 +1044,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List rejected and warned events
+         * @description The events of one environment that ingest rejected or stored with a warning, newest
+         *     first, for 14 days. An event appears within a few seconds of its request. Each entry
+         *     has the reason code, pointer and detail of the tracking response and the event as sent,
+         *     with the query and fragment of `url` and `referrer` removed and cut to 1,024 characters.
+         */
+        get: operations["listDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/event-schemas": {
         parameters: {
             query?: never;
@@ -1411,6 +1440,42 @@ export interface components {
             properties: components["schemas"]["PropertyDefinition"][];
             /** @description When this version was created. */
             created_at: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description `rejected`: the event was not stored. `warned`: it was stored and marked warned.
+         * @enum {string}
+         */
+        DiagnosticOutcome: "rejected" | "warned";
+        /**
+         * @description A reason code from contracts/reason-codes.yaml.
+         * @example schema_violation
+         */
+        ReasonCode: string;
+        Diagnostic: {
+            id: components["schemas"]["Id"];
+            received_at: components["schemas"]["Timestamp"];
+            environment: components["schemas"]["EnvironmentName"];
+            outcome: components["schemas"]["DiagnosticOutcome"];
+            code: components["schemas"]["ReasonCode"];
+            /**
+             * Format: int32
+             * @description The event's zero-based position in its request.
+             */
+            event_index: number;
+            /** @description The event's `event_id` as sent, if it was a string; at most 64 characters. */
+            event_id: string | null;
+            /** @description The event's `name` as sent, if it was a string; at most 120 characters. */
+            event_name: string | null;
+            /** @description JSON Pointer to the offending member of the request; names fields, never values. */
+            pointer: string | null;
+            /** @description What is wrong, without echoing values. */
+            detail: string | null;
+            /** @description The event as sent, as JSON text, with the query and fragment of `url` and `referrer` removed; cut to 1,024 characters, so it may not be valid JSON. */
+            payload: string;
+        };
+        DiagnosticPage: {
+            data: components["schemas"]["Diagnostic"][];
+            next_cursor: components["schemas"]["NextCursor"];
         };
         EventSchemaPage: {
             data: components["schemas"]["EventSchema"][];
@@ -2103,12 +2168,12 @@ export interface components {
          * @example nesting_too_deep
          * @example quota_exceeded
          */
-        ReasonCode: string;
+        "$defs-ReasonCode": string;
         /** @description One invalid field of a Management, Stats or Admin API request. */
         FieldError: {
             /** @description JSON Pointer (RFC 6901) to the field in the request body, with its JSON names (for example /hostnames/0), or #/query/<name>, #/header/<name> or #/path/<name> for parameters. */
             pointer: string;
-            code: components["schemas"]["ReasonCode"];
+            code: components["schemas"]["$defs-ReasonCode"];
             /** @description Human-readable explanation. Never echoes the submitted value. */
             detail?: string;
         };
@@ -2121,7 +2186,7 @@ export interface components {
              * @description The event_id of the event, if it was present and a valid UUID.
              */
             event_id?: string;
-            code: components["schemas"]["ReasonCode"];
+            code: components["schemas"]["$defs-ReasonCode"];
             /** @description JSON Pointer (RFC 6901) to the offending member, relative to the request body, for example /events/2/properties/cart/items. Names fields only, never values. */
             pointer?: string;
             /** @description Human-readable explanation, for example the limit that was exceeded. Never echoes property values. */
@@ -2147,7 +2212,7 @@ export interface components {
              */
             instance?: string;
             /** @description The reason code. Equals the last path segment of type; provided so clients can switch on it without parsing URIs. */
-            code: components["schemas"]["ReasonCode"];
+            code: components["schemas"]["$defs-ReasonCode"];
             /** @description Identifier of the request in server logs, for support requests. Also sent in the X-Request-Id header. */
             request_id?: string;
             /** @description Field-level errors. Present with validation_failed. */
@@ -4423,6 +4488,59 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listDiagnostics: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["Environment"];
+                /** @description Only rejected, or only warned, events. */
+                outcome?: components["schemas"]["DiagnosticOutcome"];
+                /**
+                 * @description Only events with this reason code.
+                 * @example schema_violation
+                 */
+                code?: components["schemas"]["ReasonCode"];
+                /**
+                 * @description Only events with this name.
+                 * @example signup
+                 */
+                event_name?: components["schemas"]["EventSchemaEventName"];
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of rejected and warned events. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

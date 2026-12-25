@@ -206,13 +206,18 @@ tags:
       member can list funnels; admins and owners create, change and delete them. The visits at
       each step are in `GET /api/v1/sites/{site_id}/stats/funnels/{funnel_id}`.
 
+  - name: Diagnostics
+    description: |
+      The events of a site that ingest rejected, or stored with a warning, in the last 14 days,
+      with their reason codes (contracts/reason-codes.yaml). Requests refused as a whole, such
+      as those with an unknown tracking key, are not recorded.
   - name: Event schemas
     description: |
       The event schemas of a site: for each event name, the properties it has, their types,
       which are required and which values are allowed. Schemas are versioned: changing one adds
-      a new version, and every version stays readable. Ingest validates events against the
-      latest version (validation modes per environment come with a later release); tools such
-      as the CLI generate types from them.
+      a new version, and every version stays readable. Ingest checks events against them in
+      the validation mode of each environment (`updateEnvironment`); tools such as the CLI
+      generate types from them.
 
       A property is named by its flattened path, as in the tracking protocol: up to 3 segments
       joined with dots, such as `plan` or `cart.total`. Its type is one of `string`,
@@ -2461,6 +2466,71 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/diagnostics:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listDiagnostics
+      tags: [Diagnostics]
+      summary: List rejected and warned events
+      description: |
+        The events of one environment that ingest rejected or stored with a warning, newest
+        first, for 14 days. An event appears within a few seconds of its request. Each entry
+        has the reason code, pointer and detail of the tracking response and the event as sent,
+        with the query and fragment of `url` and `referrer` removed and cut to 1,024 characters.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - name: outcome
+          in: query
+          required: false
+          description: Only rejected, or only warned, events.
+          schema:
+            $ref: "#/components/schemas/DiagnosticOutcome"
+        - name: code
+          in: query
+          required: false
+          description: Only events with this reason code.
+          schema:
+            $ref: "#/components/schemas/ReasonCode"
+          example: schema_violation
+        - name: event_name
+          in: query
+          required: false
+          description: Only events with this name.
+          schema:
+            $ref: "#/components/schemas/EventSchemaEventName"
+          example: signup
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of rejected and warned events.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiagnosticPage"
+              examples:
+                diagnostics:
+                  $ref: "#/components/examples/DiagnosticPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/event-schemas:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -3343,6 +3413,71 @@ components:
         created_at:
           description: When this version was created.
           $ref: "#/components/schemas/Timestamp"
+    DiagnosticOutcome:
+      description: "`rejected`: the event was not stored. `warned`: it was stored and marked warned."
+      type: string
+      enum: [rejected, warned]
+
+    ReasonCode:
+      description: A reason code from contracts/reason-codes.yaml.
+      type: string
+      pattern: "^[a-z][a-z0-9_]{0,63}$"
+      examples: [schema_violation]
+
+    Diagnostic:
+      type: object
+      required: [id, received_at, environment, outcome, code, event_index, event_id, event_name, pointer, detail, payload]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        received_at:
+          $ref: "#/components/schemas/Timestamp"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        outcome:
+          $ref: "#/components/schemas/DiagnosticOutcome"
+        code:
+          $ref: "#/components/schemas/ReasonCode"
+        event_index:
+          description: The event's zero-based position in its request.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 99
+        event_id:
+          description: The event's `event_id` as sent, if it was a string; at most 64 characters.
+          type: [string, "null"]
+          maxLength: 64
+        event_name:
+          description: The event's `name` as sent, if it was a string; at most 120 characters.
+          type: [string, "null"]
+          maxLength: 120
+        pointer:
+          description: JSON Pointer to the offending member of the request; names fields, never values.
+          type: [string, "null"]
+          maxLength: 300
+        detail:
+          description: What is wrong, without echoing values.
+          type: [string, "null"]
+        payload:
+          description: >-
+            The event as sent, as JSON text, with the query and fragment of `url` and `referrer` removed; cut to
+            1,024 characters, so it may not be valid JSON.
+          type: string
+          maxLength: 1024
+
+    DiagnosticPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Diagnostic"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
     EventSchemaPage:
       type: object
       required: [data, next_cursor]
@@ -5419,6 +5554,33 @@ components:
             allowed_values: null
             description: Seats bought with a team plan.
         created_at: "2026-12-26T10:00:00Z"
+    DiagnosticPage:
+      summary: A rejected and a warned event
+      value:
+        data:
+          - id: 0193f0a1-7c00-7000-8000-00000000d001
+            received_at: "2026-12-25T10:15:02.120Z"
+            environment: production
+            outcome: rejected
+            code: schema_violation
+            event_index: 0
+            event_id: 0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e
+            event_name: signup
+            pointer: /events/0/properties/plan
+            detail: The property plan has a value that schema version 2 does not allow.
+            payload: '{"event_id":"0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e","name":"signup","url":"https://shop.example.com/signup","properties":{"plan":"enterprise"}}'
+          - id: 0193f0a1-6a00-7000-8000-00000000d002
+            received_at: "2026-12-25T10:14:40.007Z"
+            environment: production
+            outcome: warned
+            code: value_truncated
+            event_index: 1
+            event_id: 0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f
+            event_name: search
+            pointer: /events/1/properties/query
+            detail: The value was cut to 1024 characters.
+            payload: '{"event_id":"0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f","name":"search","properties":{"query":"…'
+        next_cursor: null
     EventSchemaPage:
       summary: The latest version of each schema
       value:
