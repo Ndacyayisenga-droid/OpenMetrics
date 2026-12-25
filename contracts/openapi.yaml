@@ -252,6 +252,11 @@ tags:
       an array, to the values listed. A schema has at most 50 properties, as an event does, and
       a site at most 500 schemas, as it has at most 500 event names. Every member can read
       schemas; admins and owners create, change and delete them.
+  - name: Data quality
+    description: |
+      How clean a site's tracking is per event name and environment: the events stored, warned,
+      rejected and stored more than once over the last days, and per closed UTC day the counts of
+      the usage ledger's metering job. Every member can read it.
   - name: Observed events
     description: |
       The observed-properties catalogue of a site: every event name its environments sent, and
@@ -3115,6 +3120,71 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/data-quality:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getDataQuality
+      tags: [Data quality]
+      summary: Get the data quality of an environment
+      description: |
+        The events of one environment received (by receipt time) from the start of the UTC day
+        `days - 1` days ago until now, per event name:
+
+        - `stored`: distinct `event_id`s stored, bots left out (warned events included);
+        - `duplicates`: the further stored copies of those events, bots left out;
+        - `warned` and `rejected`: the entries of `listDiagnostics` (bots included). A rejected
+          event whose `name` was not a string has the name `null`.
+
+        Names are sorted by `rejected + warned + duplicates`, then by `stored`, both descending,
+        then by name; at most 500 are listed, while `totals` count every name. `codes` counts
+        the diagnostics per outcome and reason code. `days` holds the metered rows of the usage
+        ledger for the closed UTC days of the range (section 11.2): its duplicates also count the
+        retries ingest acknowledged without storing them, and its rejected events also count
+        requests refused as a whole. A day without a row has not been metered yet or had no
+        events.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - name: days
+          in: query
+          required: false
+          description: The number of UTC days, today included; diagnostics are kept for 14 days.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 14
+            default: 7
+          example: 7
+      responses:
+        "200":
+          description: The data quality of the environment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataQuality"
+              examples:
+                default:
+                  $ref: "#/components/examples/DataQuality"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/usage:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -3976,6 +4046,98 @@ components:
             $ref: "#/components/schemas/Diagnostic"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
+
+    DataQualityCount:
+      type: integer
+      format: int64
+      minimum: 0
+    DataQualityCounts:
+      type: object
+      required: [stored, warned, rejected, duplicates]
+      properties:
+        stored:
+          $ref: "#/components/schemas/DataQualityCount"
+        warned:
+          $ref: "#/components/schemas/DataQualityCount"
+        rejected:
+          $ref: "#/components/schemas/DataQualityCount"
+        duplicates:
+          $ref: "#/components/schemas/DataQualityCount"
+    DataQualityEvent:
+      type: object
+      required: [event_name, stored, warned, rejected, duplicates]
+      properties:
+        event_name:
+          description: The event name; `null` for rejected events whose `name` was not a string.
+          type: [string, "null"]
+          maxLength: 120
+        stored:
+          $ref: "#/components/schemas/DataQualityCount"
+        warned:
+          $ref: "#/components/schemas/DataQualityCount"
+        rejected:
+          $ref: "#/components/schemas/DataQualityCount"
+        duplicates:
+          $ref: "#/components/schemas/DataQualityCount"
+    DataQualityCode:
+      type: object
+      required: [outcome, code, count]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/DiagnosticOutcome"
+        code:
+          $ref: "#/components/schemas/ReasonCode"
+        count:
+          $ref: "#/components/schemas/DataQualityCount"
+    DataQualityDay:
+      type: object
+      required: [day, billable, duplicates, rejected]
+      properties:
+        day:
+          description: The UTC day.
+          type: string
+          format: date
+        billable:
+          description: Distinct accepted events, bots left out.
+          $ref: "#/components/schemas/DataQualityCount"
+        duplicates:
+          description: Further stored copies and retries acknowledged without storing.
+          $ref: "#/components/schemas/DataQualityCount"
+        rejected:
+          description: Events refused with a reason code, including requests refused as a whole.
+          $ref: "#/components/schemas/DataQualityCount"
+    DataQuality:
+      type: object
+      required: [environment, from, to, totals, events, codes, days]
+      properties:
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        from:
+          description: The first UTC day of the range.
+          type: string
+          format: date
+        to:
+          description: The last UTC day of the range (today).
+          type: string
+          format: date
+        totals:
+          $ref: "#/components/schemas/DataQualityCounts"
+        events:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/DataQualityEvent"
+        codes:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/DataQualityCode"
+        days:
+          description: The usage ledger's metered rows of the closed days, oldest first.
+          type: array
+          maxItems: 14
+          items:
+            $ref: "#/components/schemas/DataQualityDay"
 
     ObservedPropertyType:
       description: A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
@@ -6559,6 +6721,28 @@ components:
                 description: null
             created_at: "2026-12-25T09:00:00Z"
         next_cursor: null
+    DataQuality:
+      summary: The last 7 days of a shop's production
+      value:
+        environment: production
+        from: "2026-12-20"
+        to: "2026-12-26"
+        totals: { stored: 18452, warned: 37, rejected: 112, duplicates: 64 }
+        events:
+          - { event_name: signup, stored: 812, warned: 37, rejected: 96, duplicates: 12 }
+          - { event_name: pageview, stored: 17240, warned: 0, rejected: 0, duplicates: 52 }
+          - { event_name: null, stored: 0, warned: 0, rejected: 16, duplicates: 0 }
+          - { event_name: purchase, stored: 400, warned: 0, rejected: 0, duplicates: 0 }
+        codes:
+          - { outcome: rejected, code: schema_violation, count: 96 }
+          - { outcome: warned, code: personal_data_suspected, count: 37 }
+          - { outcome: rejected, code: invalid_event_name, count: 16 }
+        days:
+          - { day: "2026-12-20", billable: 2611, duplicates: 9, rejected: 14 }
+          - { day: "2026-12-21", billable: 2702, duplicates: 11, rejected: 18 }
+          - { day: "2026-12-22", billable: 2580, duplicates: 8, rejected: 15 }
+          - { day: "2026-12-23", billable: 2655, duplicates: 10, rejected: 17 }
+          - { day: "2026-12-24", billable: 2590, duplicates: 9, rejected: 16 }
     ObservedEventList:
       summary: The event names of a shop
       value:

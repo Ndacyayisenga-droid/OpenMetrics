@@ -152,6 +152,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("createEnvironment", Case.tenant(fixture -> json(Map.of("name", "staging")))),
             Map.entry("listEnvironments", Case.tenant()),
             Map.entry("listDiagnostics", Case.tenant()),
+            Map.entry("getDataQuality", Case.tenant()),
             Map.entry("listEvents", Case.tenant()),
             Map.entry("streamEvents", Case.tenant()),
             Map.entry("listApiKeys", Case.tenant()),

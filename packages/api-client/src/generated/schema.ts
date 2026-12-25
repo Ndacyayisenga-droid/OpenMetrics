@@ -1328,6 +1328,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/data-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the data quality of an environment
+         * @description The events of one environment received (by receipt time) from the start of the UTC day
+         *     `days - 1` days ago until now, per event name:
+         *
+         *     - `stored`: distinct `event_id`s stored, bots left out (warned events included);
+         *     - `duplicates`: the further stored copies of those events, bots left out;
+         *     - `warned` and `rejected`: the entries of `listDiagnostics` (bots included). A rejected
+         *       event whose `name` was not a string has the name `null`.
+         *
+         *     Names are sorted by `rejected + warned + duplicates`, then by `stored`, both descending,
+         *     then by name; at most 500 are listed, while `totals` count every name. `codes` counts
+         *     the diagnostics per outcome and reason code. `days` holds the metered rows of the usage
+         *     ledger for the closed UTC days of the range (section 11.2): its duplicates also count the
+         *     retries ingest acknowledged without storing them, and its rejected events also count
+         *     requests refused as a whole. A day without a row has not been metered yet or had no
+         *     events.
+         */
+        get: operations["getDataQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/usage": {
         parameters: {
             query?: never;
@@ -1699,6 +1739,58 @@ export interface components {
         DiagnosticPage: {
             data: components["schemas"]["Diagnostic"][];
             next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** Format: int64 */
+        DataQualityCount: number;
+        DataQualityCounts: {
+            stored: components["schemas"]["DataQualityCount"];
+            warned: components["schemas"]["DataQualityCount"];
+            rejected: components["schemas"]["DataQualityCount"];
+            duplicates: components["schemas"]["DataQualityCount"];
+        };
+        DataQualityEvent: {
+            /** @description The event name; `null` for rejected events whose `name` was not a string. */
+            event_name: string | null;
+            stored: components["schemas"]["DataQualityCount"];
+            warned: components["schemas"]["DataQualityCount"];
+            rejected: components["schemas"]["DataQualityCount"];
+            duplicates: components["schemas"]["DataQualityCount"];
+        };
+        DataQualityCode: {
+            outcome: components["schemas"]["DiagnosticOutcome"];
+            code: components["schemas"]["ReasonCode"];
+            count: components["schemas"]["DataQualityCount"];
+        };
+        DataQualityDay: {
+            /**
+             * Format: date
+             * @description The UTC day.
+             */
+            day: string;
+            /** @description Distinct accepted events, bots left out. */
+            billable: components["schemas"]["DataQualityCount"];
+            /** @description Further stored copies and retries acknowledged without storing. */
+            duplicates: components["schemas"]["DataQualityCount"];
+            /** @description Events refused with a reason code, including requests refused as a whole. */
+            rejected: components["schemas"]["DataQualityCount"];
+        };
+        DataQuality: {
+            environment: components["schemas"]["EnvironmentName"];
+            /**
+             * Format: date
+             * @description The first UTC day of the range.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last UTC day of the range (today).
+             */
+            to: string;
+            totals: components["schemas"]["DataQualityCounts"];
+            events: components["schemas"]["DataQualityEvent"][];
+            codes: components["schemas"]["DataQualityCode"][];
+            /** @description The usage ledger's metered rows of the closed days, oldest first. */
+            days: components["schemas"]["DataQualityDay"][];
         };
         /**
          * @description A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
@@ -5421,6 +5513,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObservedEvent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getDataQuality: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["Environment"];
+                /**
+                 * @description The number of UTC days, today included; diagnostics are kept for 14 days.
+                 * @example 7
+                 */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The data quality of the environment. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQuality"];
                 };
             };
             400: components["responses"]["BadRequest"];

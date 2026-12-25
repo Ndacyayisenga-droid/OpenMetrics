@@ -60,7 +60,7 @@ describe("MobileNav", () => {
     const { dialog } = await openMenu();
 
     const primary = within(dialog).getByRole("navigation", { name: "Primary" });
-    expect(within(primary).getAllByRole("link")).toHaveLength(12);
+    expect(within(primary).getAllByRole("link")).toHaveLength(13);
     expect(within(dialog).getByRole("navigation", { name: "Resources" })).toBeInTheDocument();
     expect(within(primary).getByRole("link", { name: "Events" })).toHaveAttribute(
       "aria-current",

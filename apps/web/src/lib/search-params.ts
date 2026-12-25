@@ -34,6 +34,15 @@ export const explorerEventParser = parseAsString.withOptions({ shallow: false })
 /** Reads the Event Explorer's `?event=` from its `searchParams`. */
 export const loadExplorerParams = createLoader({ event: explorerEventParser });
 
+/** The ranges of the data-quality view, in UTC days including today; diagnostics are kept for 14 days. */
+export const QUALITY_DAYS = ["1", "7", "14"] as const;
+
+/** `?days=1|7|14`: the data-quality view's range; 7 without it. */
+export const qualityDaysParser = parseAsStringLiteral(QUALITY_DAYS).withDefault("7").withOptions({ shallow: false });
+
+/** Reads the data-quality view's `?days=` from its `searchParams`. */
+export const loadQualityParams = createLoader({ days: qualityDaysParser });
+
 /** The `environment` parameter of a stats request: left out for production, which the API reads by default. */
 export function toEnvironmentQuery(environment: string | null): { environment?: string } {
   return environment && environment !== DEFAULT_ENVIRONMENT ? { environment } : {};

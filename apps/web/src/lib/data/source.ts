@@ -16,6 +16,7 @@ export type FunnelQuery = Query<"getStatsFunnel">;
 export type UsageQuery = Query<"getUsage">;
 export type ExplorerEventsQuery = Query<"listEvents">;
 export type DiagnosticsQuery = Query<"listDiagnostics">;
+export type DataQualityQuery = Query<"getDataQuality">;
 
 /**
  * Where the data functions get their data from. Every method returns contract types, so
@@ -149,6 +150,8 @@ export interface DataSource {
   listObservedEvents(siteId: string): Promise<Schemas["ObservedEventSummary"][]>;
   /** The properties seen with an event name, of every environment. */
   getObservedEvent(siteId: string, eventName: string): Promise<Schemas["ObservedEvent"]>;
+  /** An environment's stored, warned, rejected and duplicate events per event name and its metered days (Data quality tag). */
+  getDataQuality(siteId: string, query: DataQualityQuery): Promise<Schemas["DataQuality"]>;
 }
 
 let source: DataSource | undefined;
