@@ -4,10 +4,12 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { SampleDataBadge } from "@/components/common/SampleData";
+import { ApiKeysPanel } from "@/components/developers/ApiKeysPanel";
 import { CodeSnippets } from "@/components/developers/CodeSnippets";
 import { buttonVariants } from "@/components/ui/button";
-// TODO(P3-08, #115): API keys and the real endpoint list.
+// TODO(P3-10, #117): the real endpoint list, with the public Stats API.
 import { apiEndpoints } from "@/lib/app-data";
+import { getApiKeys } from "@/lib/data/api-keys";
 import { getCurrentSite, getTrackingSnippets } from "@/lib/data/sites";
 import { t, type MessageKey } from "@/lib/messages";
 import { loadSiteParam } from "@/lib/search-params";
@@ -38,7 +40,7 @@ function DocsSwitch() {
 
 export default async function DevelopersPage({ searchParams }: PageProps<"/developers">) {
   const site = await getCurrentSite((await loadSiteParam(searchParams)).site);
-  const snippets = site ? await getTrackingSnippets(site.id) : null;
+  const [snippets, apiKeys] = await Promise.all([site ? getTrackingSnippets(site.id) : null, getApiKeys()]);
   return (
     <PageShell>
       <PageHeader title={t("devPage.title")} subtitle={t("devPage.subtitle")} actions={<DocsSwitch />} />
@@ -89,6 +91,8 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/devel
           </Link>
         </Panel>
       </section>
+
+      {apiKeys && <ApiKeysPanel organizationId={apiKeys.organizationId} keys={apiKeys.keys} />}
     </PageShell>
   );
 }

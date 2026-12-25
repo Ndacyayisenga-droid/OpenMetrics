@@ -46,6 +46,9 @@ import tools.jackson.databind.json.JsonMapper;
  * The same key for a different request gets {@code 422 idempotency_key_reused}; a repeat while the first
  * request is still running gets {@code 409 idempotency_key_in_use}.
  *
+ * <p>Creating and rotating an API key are left out: their responses carry the key's secret, which must not be
+ * stored, so their {@code Idempotency-Key} header is ignored (the contract does not offer it for them).
+ *
  * <p>Runs after Spring Security, so only authenticated requests get here. Every answer below 500 is stored,
  * except {@code 429}: a server error or a rate limit releases the key, so the request can be retried with it.
  */
@@ -62,6 +65,10 @@ class IdempotencyFilter extends OncePerRequestFilter {
 
     private static final Pattern KEY = Pattern.compile("^[\\x21-\\x7E]{1,255}$");
 
+    /** The writes whose responses carry a secret: creating and rotating an API key. */
+    private static final Pattern SECRET_RESPONSES =
+            Pattern.compile("^/api/v1/organizations/[^/]+/api-keys(/[^/]+/rotate)?/?$");
+
     private final IdempotencyKeys keys;
 
     private final UserProfiles userProfiles;
@@ -77,7 +84,8 @@ class IdempotencyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(final HttpServletRequest request) {
         return !WRITES.contains(request.getMethod()) || !request.getRequestURI().startsWith("/api/v1/")
-                || request.getHeader(HEADER) == null;
+                || request.getHeader(HEADER) == null
+                || "POST".equals(request.getMethod()) && SECRET_RESPONSES.matcher(request.getRequestURI()).matches();
     }
 
     @Override

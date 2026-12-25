@@ -82,6 +82,14 @@ export interface DataSource {
   getConversions(siteId: string, query: ConversionsQuery): Promise<Schemas["StatsConversions"]>;
   /** The revenue of the range in the site's reporting currency, with totals per original currency. */
   getRevenue(siteId: string, query: RevenueQuery): Promise<Schemas["StatsRevenue"]>;
+  /** The organization's API keys that are not revoked, newest first, without their secrets (API keys tag). */
+  listApiKeys(organizationId: string): Promise<Schemas["ApiKey"][]>;
+  /** Creates an API key and returns its secret, shown only once. Owners and admins only; no Idempotency-Key. */
+  createApiKey(organizationId: string, key: Schemas["ApiKeyCreate"]): Promise<Schemas["ApiKeySecret"]>;
+  /** Replaces an API key's secret; the previous one works for `graceHours`. Owners and admins only. */
+  rotateApiKey(organizationId: string, keyId: string, graceHours: number): Promise<Schemas["ApiKeySecret"]>;
+  /** Revokes an API key at once. Owners and admins only. */
+  revokeApiKey(organizationId: string, keyId: string, idempotencyKey: string): Promise<void>;
   /** The site's goals, sorted by name. */
   listGoals(siteId: string): Promise<Schemas["Goal"][]>;
   /** Creates a goal; the same `idempotencyKey` with the same input creates it once. Owners and admins only. */

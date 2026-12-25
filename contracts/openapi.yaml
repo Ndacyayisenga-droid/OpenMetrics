@@ -50,7 +50,8 @@ info:
     - **Rate limits.** Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and
       `RateLimit-Reset`. Over the limit, the API returns `429 rate_limited` with `Retry-After`.
     - **Idempotency.** Every write (`POST`, `PATCH`, `DELETE`) accepts an `Idempotency-Key`
-      header. Repeating a request with the same key and the same body within 24 hours returns
+      header, except creating and rotating an API key, whose responses carry a secret that is
+      never stored. Repeating a request with the same key and the same body within 24 hours returns
       the first response again, marked with `Idempotency-Replayed: true`, and changes nothing.
       The same key with a different body returns `422 idempotency_key_reused`; a repeat while
       the first request is still running returns `409 idempotency_key_in_use`; send it again
@@ -206,6 +207,14 @@ tags:
       member can list funnels; admins and owners create, change and delete them. The visits at
       each step are in `GET /api/v1/sites/{site_id}/stats/funnels/{funnel_id}`.
 
+  - name: API keys
+    description: |
+      Secret API keys (`om_sk_...`) of an organization, for servers that send events
+      (`events:write`) or read statistics (`stats:read`). A key's secret is shown once, when
+      the key is created or rotated; Open Metrics stores only its SHA-256 hash and its first
+      14 characters (`prefix`), which identify it in lists. A revoked key is refused at once.
+      Every member can list the keys; admins and owners create, rotate and revoke them. An
+      organization has at most 50 keys.
   - name: Diagnostics
     description: |
       The events of a site that ingest rejected, or stored with a warning, in the last 14 days,
@@ -2895,6 +2904,193 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/organizations/{organization_id}/api-keys:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listApiKeys
+      tags: [API keys]
+      summary: List an organization's API keys
+      description: |
+        The keys that are not revoked, newest first, without their secrets. `last_used_at` is
+        updated at most once a minute.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The organization's API keys.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyList"
+              examples:
+                keys:
+                  $ref: "#/components/examples/ApiKeyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createApiKey
+      tags: [API keys]
+      summary: Create an API key
+      description: |
+        Creates a key with a name and its scopes, and returns its secret. The secret is shown
+        only in this response: store it in the server's secrets. A repeated request creates
+        another key, so this operation takes no `Idempotency-Key`. Returns `409 conflict` when
+        the organization has 50 keys.
+      x-required-role: admin
+      x-idempotency: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiKeyCreate"
+            examples:
+              server:
+                summary: A key for server-side tracking
+                value:
+                  name: Checkout service
+                  scopes: ["events:write"]
+      responses:
+        "201":
+          description: The new key and its secret.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+              examples:
+                created:
+                  $ref: "#/components/examples/ApiKeySecret"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/api-keys/{api_key_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ApiKeyId"
+    delete:
+      operationId: revokeApiKey
+      tags: [API keys]
+      summary: Revoke an API key
+      description: |
+        Revokes the key: its secret, and a previous secret still in its grace period, are
+        refused from now on. The key is no longer listed. A revoked key cannot be restored.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The key was revoked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/api-keys/{api_key_id}/rotate:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ApiKeyId"
+    post:
+      operationId: rotateApiKey
+      tags: [API keys]
+      summary: Replace an API key's secret
+      description: |
+        Issues a new secret for the key, with the same name and scopes, and returns it. The
+        previous secret keeps working for `previous_key_grace_hours` (default 24), so servers
+        can be updated without failing requests; `0` refuses it at once. Rotating again while
+        a previous secret is in its grace period refuses that older secret immediately. Like
+        creating, rotating takes no `Idempotency-Key`.
+      x-required-role: admin
+      x-idempotency: false
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiKeyRotate"
+            examples:
+              default:
+                summary: Keep the previous secret for 24 hours
+                value:
+                  previous_key_grace_hours: 24
+              immediately:
+                summary: Refuse the previous secret at once
+                value:
+                  previous_key_grace_hours: 0
+      responses:
+        "200":
+          description: The key and its new secret.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+              examples:
+                rotated:
+                  $ref: "#/components/examples/ApiKeySecretRotated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/deletion-requests/{deletion_request_id}:
     parameters:
       - name: deletion_request_id
@@ -2964,6 +3160,14 @@ components:
       schema:
         $ref: "#/components/schemas/Id"
       example: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+    ApiKeyId:
+      name: api_key_id
+      in: path
+      required: true
+      description: The API key's ID. A key of another organization, or a revoked key, returns `404`.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
     SiteId:
       name: site_id
       in: path
@@ -4207,6 +4411,93 @@ components:
           items:
             $ref: "#/components/schemas/TrackingKey"
 
+    ApiKeyScope:
+      description: |
+        What a key may do. `events:write` sends events to `POST /t/v1/events`; `stats:read`
+        reads the statistics of the organization's sites.
+      type: string
+      enum: ["events:write", "stats:read"]
+
+    ApiKey:
+      type: object
+      required: [id, name, prefix, scopes, created_at, last_used_at, previous_key_expires_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          description: What the key is for, as its creator named it.
+          type: string
+          minLength: 1
+          maxLength: 100
+        prefix:
+          description: The first 14 characters of the secret, which identify the key.
+          type: string
+          pattern: "^om_sk_[A-Za-z0-9]{8}$"
+        scopes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        last_used_at:
+          description: When the key was last accepted, to the minute, or null if never.
+          type: [string, "null"]
+          format: date-time
+        previous_key_expires_at:
+          description: When the previous secret stops working after a rotation, or null if it no longer works.
+          type: [string, "null"]
+          format: date-time
+
+    ApiKeyList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKey"
+
+    ApiKeyCreate:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name:
+          description: What the key is for; leading and trailing spaces are removed.
+          type: string
+          minLength: 1
+          maxLength: 100
+        scopes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+
+    ApiKeySecret:
+      type: object
+      required: [api_key, secret]
+      properties:
+        api_key:
+          $ref: "#/components/schemas/ApiKey"
+        secret:
+          description: "The key's secret, shown only in this response. Send it as `Authorization: Bearer <secret>`."
+          type: string
+          pattern: "^om_sk_[A-Za-z0-9]{40}$"
+
+    ApiKeyRotate:
+      type: object
+      additionalProperties: false
+      properties:
+        previous_key_grace_hours:
+          description: Hours the previous secret keeps working, from 0 (refused at once) to 168 (7 days).
+          type: integer
+          minimum: 0
+          maximum: 168
+          default: 24
+
     TrackingKeyRotate:
       type: object
       additionalProperties: false
@@ -5044,6 +5335,48 @@ components:
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
 
   examples:
+    ApiKeyList:
+      summary: Two keys
+      value:
+        data:
+          - id: 0193bb12-4e5f-7a6b-8c7d-8e9f0a1b2c3d
+            name: Reporting job
+            prefix: om_sk_Pw4xC8vN
+            scopes: ["stats:read"]
+            created_at: "2026-12-25T11:00:00Z"
+            last_used_at: null
+            previous_key_expires_at: null
+          - id: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+            name: Checkout service
+            prefix: om_sk_7Hq2LmZ9
+            scopes: ["events:write"]
+            created_at: "2026-12-25T09:30:00Z"
+            last_used_at: "2026-12-25T10:42:00Z"
+            previous_key_expires_at: null
+    ApiKeySecret:
+      summary: A new key
+      value:
+        api_key:
+          id: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+          name: Checkout service
+          prefix: om_sk_7Hq2LmZ9
+          scopes: ["events:write"]
+          created_at: "2026-12-25T09:30:00Z"
+          last_used_at: null
+          previous_key_expires_at: null
+        secret: om_sk_7Hq2LmZ9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV
+    ApiKeySecretRotated:
+      summary: A rotated key, whose previous secret works for 24 hours
+      value:
+        api_key:
+          id: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+          name: Checkout service
+          prefix: om_sk_Xe5Rt1Yu
+          scopes: ["events:write"]
+          created_at: "2026-12-25T09:30:00Z"
+          last_used_at: "2026-12-25T10:42:00Z"
+          previous_key_expires_at: "2026-12-26T12:00:00Z"
+        secret: om_sk_Xe5Rt1YuvW6xY7zA8bC9dE0fG1hI2jK3lM4nO5pQ
     User:
       summary: A signed-in user
       value:
