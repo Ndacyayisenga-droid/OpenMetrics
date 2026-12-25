@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { t } from "../src/lib/messages";
 
 // Reports → Overview, Acquisition, Engagement and Locations against the mock API, whose breakdown rows (src/mocks/seeds.ts) are
@@ -7,12 +7,21 @@ import { t } from "../src/lib/messages";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+/** Opens a Reports tab; a click before the page has hydrated does nothing, so click again until the tab is selected. */
+async function openTab(page: Page, name: string) {
+  const tab = page.getByRole("tab", { name });
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass();
+}
+
 test("shows visitors by channel, source and UTM parameter on the Acquisition tab", async ({ page }) => {
   await page.goto("/reports");
   await expect(page.getByText(t("dashboard.range", { dates: "Dec 2 – Dec 31, 2026", timezone: "Europe/Berlin" })))
     .toBeVisible();
 
-  await page.getByRole("tab", { name: t("reportsPage.tabAcquisition") }).click();
+  await openTab(page, t("reportsPage.tabAcquisition"));
 
   const channels = page.getByRole("listitem").filter({ hasText: t("acquisition.channel.organic_search") });
   await expect(channels).toHaveText(`${t("acquisition.channel.organic_search")}34.1%`);
@@ -32,7 +41,7 @@ test("shows visitors by channel, source and UTM parameter on the Acquisition tab
 
 test("shows visit metrics and the entry pages, exit pages and time on page on the Engagement tab", async ({ page }) => {
   await page.goto("/reports?range=7d");
-  await page.getByRole("tab", { name: t("reportsPage.tabEngagement") }).click();
+  await openTab(page, t("reportsPage.tabEngagement"));
 
   await expect(page.getByText("2m 34s")).toBeVisible();
   await expect(page.getByRole("row", { name: /^\/docs / }).getByRole("cell")).toHaveText(["922", "29.0%"]);
@@ -49,7 +58,7 @@ test("shows visit metrics and the entry pages, exit pages and time on page on th
 
 test("shows countries, regions and cities with their precision on the Locations tab", async ({ page }) => {
   await page.goto("/reports");
-  await page.getByRole("tab", { name: t("reportsPage.tabLocations") }).click();
+  await openTab(page, t("reportsPage.tabLocations"));
 
   await expect(page.getByRole("row", { name: /^United States/ }).getByRole("cell").nth(1)).toHaveText("3,240 (32.4%)");
   await expect(page.getByText(t("locations.precision"))).toBeVisible();
@@ -91,7 +100,7 @@ test("shows the site's visitors, traffic and channels on the Overview tab, witho
 
 test("shows the conversions and conversion rate of each goal on the Conversions tab", async ({ page }) => {
   await page.goto("/reports");
-  await page.getByRole("tab", { name: t("reportsPage.tabConversions") }).click();
+  await openTab(page, t("reportsPage.tabConversions"));
 
   // The contract's example conversions (contracts/openapi.yaml, StatsConversions).
   const pricing = page.getByRole("listitem").filter({ hasText: "Saw pricing" });
