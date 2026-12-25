@@ -1,0 +1,76 @@
+# Versions and publishes the JavaScript packages (docs/ARCHITECTURE.md sections D8 and 19.3): release-please keeps a
+# release pull request open with the next version and changelog of @openmetrics/tracker, @openmetrics/react and
+# @openmetrics/next (one version for the three, release-please-config.json), from the Conventional Commits merged to
+# main. Merging it tags the release, and the publish job puts the packages on npm with provenance.
+#
+# Needs, set up by the repository owner (issues.md entry 85):
+# - Settings → Actions → General: "Allow GitHub Actions to create and approve pull requests", for the release PR.
+# - The repository secret NPM_TOKEN: an npm automation token that may publish to the @openmetrics scope. Without it
+#   the publish job only says so; releases are tagged and can be published later by re-running it.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR and tags
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    name: Publish to npm
+    needs: release-please
+    if: needs.release-please.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # npm provenance: the packages are signed as built by this workflow.
+      id-token: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Builds the packages and checks them as CI does (the tracker's tests check every body against the protocol).
+      - name: Build and test the packages
+        run: pnpm turbo run build test --filter=@openmetrics/tracker --filter=@openmetrics/react --filter=@openmetrics/next
+
+      - name: Publish
+        if: env.NODE_AUTH_TOKEN != ''
+        # Publishes each package whose version is not on npm yet; pnpm replaces workspace:^ with the version.
+        run: pnpm -r --filter @openmetrics/tracker --filter @openmetrics/react --filter @openmetrics/next publish --no-git-checks
+
+      - name: No npm token
+        if: env.NODE_AUTH_TOKEN == ''
+        run: echo "::warning::NPM_TOKEN is not set, so the release was tagged but not published to npm (issues.md entry 85)."

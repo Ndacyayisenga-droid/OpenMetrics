@@ -1,6 +1,6 @@
-// Builds the browser script (dist/om.js, a minified IIFE) and its debug build (dist/om.debug.js, T9), and fails when
-// one is over its size budget (2 KB gzipped for the script, docs/ARCHITECTURE.md, feature T1) or the script contains
-// debug code. Prints the measured sizes, which CI shows in the web job's build step.
+// Builds the npm package's module (dist/lib/lib.js), the browser script (dist/om.js, a minified IIFE) and its debug
+// build (dist/om.debug.js, T9), and fails when the script or its debug build is over its size budget (2 KB gzipped for
+// the script, docs/ARCHITECTURE.md, feature T1) or the script contains debug code. Prints the measured sizes, which CI shows in the web job's build step.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -35,6 +35,20 @@ async function bundle(file, debug, budget) {
   console.log(`dist/${file}: ${code.length} bytes, ${gzipped} bytes gzipped (budget ${budget})`);
   return { code, report: { file: `dist/${file}`, bytes: code.length, gzipped_bytes: gzipped, budget_gzipped_bytes: budget } };
 }
+
+// The npm package's module (src/lib.ts): ES2017 for the bundlers of the websites that install it, not minified, with
+// the debug code, which init({ debug: true }) switches on. Its types come from tsconfig.lib.json.
+await build({
+  entryPoints: [join(root, "src/lib.ts")],
+  outfile: join(root, "dist/lib/lib.js"),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: ["es2017"],
+  legalComments: "none",
+  logLevel: "warning",
+  define: { DEBUG: "true" },
+});
 
 const regular = await bundle("om.js", false, BUDGET_BYTES);
 const debug = await bundle("om.debug.js", true, DEBUG_BUDGET_BYTES);

@@ -6,7 +6,7 @@ import { SnippetTabs } from "@/components/developers/CodeSnippets";
 import { CodeBlock, Prose } from "@/components/docs/Prose";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/messages";
-import { debugSnippet, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, packageApiUrl, packageSnippets, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 export const metadata: Metadata = { title: t("docs.installation.title") };
 
@@ -28,6 +28,12 @@ Open Metrics: "pageview" accepted (202)`;
 async function Snippets() {
   await connection();
   return <SnippetTabs snippets={trackingSnippets(KEY, snippetConfig())} />;
+}
+
+/** The npm packages with this deployment's ingest address, read at request time. */
+async function Packages() {
+  await connection();
+  return <SnippetTabs snippets={packageSnippets(KEY, packageApiUrl())} label="npm packages" />;
 }
 
 const STUB = `<script>
@@ -87,6 +93,22 @@ export default function InstallationPage() {
         browser runs the script only if it is exactly that file. A release never changes, so browsers keep it for a year. Keep
         both attributes as they are, together with <code>crossorigin=&quot;anonymous&quot;</code>, which the check needs. A
         new release of the script comes with a new snippet; the one you installed keeps working.
+      </p>
+
+      <h3 id="npm">Or install the npm package</h3>
+      <p>
+        Apps that bundle their JavaScript can install the tracker instead of the snippet: <code>@openmetrics/next</code> for
+        Next.js (App Router and Pages Router), <code>@openmetrics/react</code> for other React apps, and{" "}
+        <code>@openmetrics/tracker</code> for any other. They send the same events, start once per page (also in React&apos;s
+        strict mode) and do nothing while rendering on the server. Use one way, not both, or visits are counted twice.
+      </p>
+      <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+        <Packages />
+      </Suspense>
+      <p>
+        Custom events work the same: <code>track(name, properties, options)</code> from the package. Calls made before the
+        tracker has started are sent after the first pageview. The option <code>debug</code> prints what the{" "}
+        <Link href="#debug">debug build</Link> prints.
       </p>
 
       <h2 id="single-page-apps">Single-page apps</h2>

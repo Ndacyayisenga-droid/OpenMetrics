@@ -1,15 +1,39 @@
 {
   "name": "@openmetrics/tracker",
   "version": "0.0.0",
-  "private": true,
-  "description": "The browser tracking script: pageviews, single-page-app navigation and best-effort delivery.",
+  "description": "Privacy-friendly analytics tracker for Open Metrics: pageviews, single-page-app navigation and custom events, without cookies.",
+  "license": "EPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ndacyayisenga-droid/OpenMetrics.git",
+    "directory": "packages/tracker"
+  },
+  "keywords": [
+    "analytics",
+    "privacy",
+    "tracking",
+    "open-metrics"
+  ],
   "type": "module",
   "exports": {
-    ".": "./src/tracker.ts",
+    ".": {
+      "types": "./dist/lib/lib.d.ts",
+      "default": "./dist/lib/lib.js"
+    },
     "./releases/latest.json": "./releases/latest.json"
   },
+  "files": [
+    "dist/lib",
+    "releases/latest.json",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && tsc -p tsconfig.lib.json",
     "release": "node scripts/release.mjs",
     "release:check": "node scripts/release.mjs --check",
     "typecheck": "tsc --noEmit",

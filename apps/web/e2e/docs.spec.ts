@@ -40,6 +40,17 @@ test.describe("without signing in", () => {
     await expect(page.getByRole("main")).toContainText("om_pk_YOUR_KEY");
   });
 
+  test("shows how to install the npm packages", async ({ page }) => {
+    await page.goto("/docs/installation#npm");
+
+    // The second set of tabs; the first is the snippet's.
+    const packages = page.getByRole("tablist").nth(1);
+    await expect(packages.getByRole("tab")).toHaveText(["Next.js", "React", "JavaScript"]);
+    await expect(page.getByLabel("npm packages: Next.js")).toContainText('<OpenMetrics trackingKey="om_pk_YOUR_KEY"');
+    await packages.getByRole("tab", { name: "React" }).click();
+    await expect(page.getByLabel("npm packages: React")).toContainText("npm install @openmetrics/react");
+  });
+
   test("shows the debug build's snippet, which the web app serves", async ({ page }) => {
     await page.goto("/docs/installation#debug");
 

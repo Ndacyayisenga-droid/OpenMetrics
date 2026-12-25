@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { debugSnippet, productionKey, proxySetup, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, packageApiUrl, packageSnippets, productionKey, proxySetup, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 const KEY = "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd";
 const releases = join(__dirname, "..", "..", "..", "..", "packages", "tracker", "releases");
@@ -179,5 +179,29 @@ describe("proxySetup", () => {
   it("forwards the script to the CDN and events to the web app, which routes them to ingest", () => {
     const env = { NODE_ENV: "production", AUTH_URL: "https://app.example.com", TRACKER_CDN_URL: "https://cdn.example.com" };
     expect(proxySetup(KEY, env, RELEASE)).toMatchObject({ scriptOrigin: "https://cdn.example.com", ingestOrigin: "https://app.example.com" });
+  });
+});
+
+describe("packageApiUrl", () => {
+  it("is the snippet's data-api, or the script's origin when the snippet sends there", () => {
+    expect(packageApiUrl({ NODE_ENV: "production", AUTH_URL: "https://app.example.com", TRACKING_API_URL: "https://ingest.example.com/" }, RELEASE)).toBe(
+      "https://ingest.example.com",
+    );
+    expect(packageApiUrl({ NODE_ENV: "production", AUTH_URL: "https://app.example.com/" }, RELEASE)).toBe("https://app.example.com");
+    expect(packageApiUrl({ NODE_ENV: "development" }, RELEASE)).toBe("http://localhost:8080");
+  });
+});
+
+describe("packageSnippets", () => {
+  it("installs each package with the key and the api", () => {
+    // WHEN
+    const snippets = packageSnippets(KEY, "https://ingest.example.com");
+
+    // THEN
+    expect(snippets.map((snippet) => snippet.label)).toEqual(["Next.js", "React", "JavaScript"]);
+    expect(snippets[0]!.code).toContain("npm install @openmetrics/next");
+    expect(snippets[0]!.code).toContain(`<OpenMetrics trackingKey="${KEY}" api="https://ingest.example.com" />`);
+    expect(snippets[1]!.code).toContain(`<OpenMetricsProvider trackingKey="${KEY}" api="https://ingest.example.com">`);
+    expect(snippets[2]!.code).toContain(`init({ key: "${KEY}", api: "https://ingest.example.com" });`);
   });
 });

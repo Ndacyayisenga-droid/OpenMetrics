@@ -145,3 +145,59 @@ export function proxySetup(
   const snippet = trackingSnippets(key, { scriptUrl: `${PROXY_PREFIX}/s/${release.file}`, integrity, apiUrl: PROXY_PREFIX })[0]!.code;
   return { scriptOrigin, ingestOrigin: apiUrl ? new URL(apiUrl).origin : scriptOrigin, snippet };
 }
+
+/** Where the npm packages send events: the snippet's `data-api`, or the script's origin when the snippet has none. */
+export function packageApiUrl(env: Record<string, string | undefined> = process.env, release: TrackerRelease = latestRelease): string {
+  const { scriptUrl, apiUrl } = snippetConfig(env, release);
+  return apiUrl ?? new URL(scriptUrl).origin;
+}
+
+/** Installing the npm packages (D8): `@openmetrics/next`, `@openmetrics/react` and `@openmetrics/tracker`. */
+export function packageSnippets(key: string, api: string): TrackingSnippet[] {
+  return [
+    {
+      id: "npm-next",
+      label: "Next.js",
+      code: `npm install @openmetrics/next
+
+// app/layout.tsx (or pages/_app.tsx)
+import { OpenMetrics } from "@openmetrics/next";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <OpenMetrics trackingKey="${key}" api="${api}" />
+      </body>
+    </html>
+  );
+}`,
+    },
+    {
+      id: "npm-react",
+      label: "React",
+      code: `npm install @openmetrics/react
+
+import { OpenMetricsProvider, useTrack } from "@openmetrics/react";
+
+createRoot(document.getElementById("root")!).render(
+  <OpenMetricsProvider trackingKey="${key}" api="${api}">
+    <App />
+  </OpenMetricsProvider>,
+);
+
+// In a component: const track = useTrack(); track("signup", { plan: "pro" });`,
+    },
+    {
+      id: "npm-tracker",
+      label: "JavaScript",
+      code: `npm install @openmetrics/tracker
+
+import { init, track } from "@openmetrics/tracker";
+
+init({ key: "${key}", api: "${api}" });
+track("signup", { plan: "pro" });`,
+    },
+  ];
+}
