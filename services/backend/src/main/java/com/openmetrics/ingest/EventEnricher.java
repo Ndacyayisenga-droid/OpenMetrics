@@ -21,11 +21,16 @@ import org.springframework.stereotype.Component;
  * and the visitor hash of that date, or of the previous date for a visit that goes on past midnight
  * ({@link VisitorIds}).
  *
- * <p>The client address and the user agent are the same for every event of a request, so they are looked up once.
- * Neither is part of the result: only what is derived from them.
+ * <p>Browser events: the client address and the user agent are the same for every event of a request, so they are
+ * looked up once. Server events (sent with a secret API key) carry the end user's address and user agent in their
+ * {@code context}, each event its own; the event time is the event's {@code timestamp}. Neither the address nor the
+ * user agent is part of the result: only what is derived from them.
  */
 @Component
 class EventEnricher {
+
+    /** The agent of a server event without {@code context.user_agent}: unknown, and not a bot. */
+    static final UserAgents.Agent UNKNOWN_AGENT = new UserAgents.Agent("", "", "", "", "", false);
 
     private final UserAgents userAgents;
 
@@ -68,6 +73,42 @@ class EventEnricher {
             // Browser events: the receive time is the event time (tracking protocol, timestamp).
             return new EnrichedEvent(event, localDate, event.receivedAt(), visitorId, page, referrer,
                     Channels.classify(page.utm(), referrer.host(), site.hostnames()), location, agent);
+        }).toList();
+    }
+
+    /**
+     * Enriches the events of a request sent with a secret API key. Each event is enriched from its own
+     * {@code context}: the country, region and city from {@code context.ip} (unknown without it), the browser,
+     * operating system and device from {@code context.user_agent} (unknown, and not a bot, without it, since a
+     * server's request has no end user's agent). The visitor hash takes the context's address and user agent, or the
+     * connection's address for a missing one, so events without context share one visitor per server and day. The
+     * hash uses the salt of the receive date, since the salts of past dates are deleted (section 6.1); the local
+     * date is the date of the event's {@code timestamp}.
+     *
+     * @param site the site and environment of the request's tracking key
+     * @param connection the address the request came from
+     * @param events the accepted events
+     * @return the events in the same order, enriched
+     * @throws org.springframework.dao.DataAccessException if a visitor salt cannot be read or created
+     */
+    List<EnrichedEvent> enrichServer(final ResolvedTrackingKey site, final InetAddress connection,
+            final List<ValidatedEvent> events) {
+        Objects.requireNonNull(site, "site must not be null");
+        Objects.requireNonNull(connection, "connection must not be null");
+        Objects.requireNonNull(events, "events must not be null");
+        final ZoneId zone = zone(site.timezone());
+        return events.stream().map(event -> {
+            final ValidatedEvent.@Nullable Context context = event.context();
+            final @Nullable InetAddress ip = context == null ? null : context.ip();
+            final @Nullable String userAgent = context == null ? null : context.userAgent();
+            final UserAgents.Agent agent = userAgent == null ? UNKNOWN_AGENT : userAgents.parse(userAgent);
+            final Locations.Location location = ip == null ? Locations.Location.UNKNOWN : locations.of(ip);
+            final long visitorId = visitorIds.of(site.siteId(), zone, event.receivedAt(), ip == null ? connection : ip,
+                    userAgent);
+            final PageUrls.Page page = PageUrls.page(event.url());
+            final PageUrls.Referrer referrer = PageUrls.referrer(event.referrer());
+            return new EnrichedEvent(event, LocalDate.ofInstant(event.timestamp(), zone), event.timestamp(), visitorId,
+                    page, referrer, Channels.classify(page.utm(), referrer.host(), site.hostnames()), location, agent);
         }).toList();
     }
 

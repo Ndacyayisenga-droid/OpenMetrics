@@ -4,6 +4,7 @@ import java.io.Serial;
 import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -33,8 +34,11 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code property_limit_exceeded}. Strings longer than 1,024 characters are truncated and reported with the
  * warning {@code value_truncated}.
  *
- * <p>Browser keys only (Phase 1): the event's {@code timestamp} is checked but ignored, and the receive time is
- * used; {@code context} is checked but ignored. Not checked here: the URL's hostname (by
+ * <p>With a browser key, the event's {@code timestamp} is checked but ignored, and the receive time is used;
+ * {@code context} is checked but ignored. With a secret API key (a server), the {@code timestamp} is used if it lies
+ * between {@value #SERVER_TIMESTAMP_DAYS_BEFORE} days before and {@value #SERVER_TIMESTAMP_MINUTES_AFTER} minutes after
+ * the receive time ({@code timestamp_out_of_range} otherwise), and {@code context} is kept in memory for enrichment.
+ * Not checked here: the URL's hostname (by
  * {@link TrackingController}, which knows the site) and the site-wide
  * limits on event names and property paths (by {@link ObservedProperties}).
  *
@@ -54,6 +58,12 @@ final class EventValidator {
 
     /** Characters of a string value; longer ones are truncated. */
     static final int MAX_STRING_CHARS = 1024;
+
+    /** How old a server's {@code timestamp} may be (tracking protocol, {@code server_timestamp_window}). */
+    static final int SERVER_TIMESTAMP_DAYS_BEFORE = 7;
+
+    /** How far in the future a server's {@code timestamp} may be, for clocks that run ahead. */
+    static final int SERVER_TIMESTAMP_MINUTES_AFTER = 5;
 
     /** Characters of {@code context.user_agent}. */
     static final int MAX_USER_AGENT_CHARS = 1024;
@@ -114,7 +124,7 @@ final class EventValidator {
     }
 
     /**
-     * Validates one event.
+     * Validates one event sent with a browser key.
      *
      * @param event the event as sent
      * @param index its position in the request's {@code events} array
@@ -122,12 +132,26 @@ final class EventValidator {
      * @return the accepted event with its warnings, or the reason it was rejected
      */
     static Result validate(final JsonNode event, final int index, final Instant receivedAt) {
+        return validate(event, index, receivedAt, false);
+    }
+
+    /**
+     * Validates one event.
+     *
+     * @param event the event as sent
+     * @param index its position in the request's {@code events} array
+     * @param receivedAt when the request was received
+     * @param server whether the event was sent with a secret API key, whose {@code timestamp} and {@code context}
+     *     are used
+     * @return the accepted event with its warnings, or the reason it was rejected
+     */
+    static Result validate(final JsonNode event, final int index, final Instant receivedAt, final boolean server) {
         Objects.requireNonNull(event, "event must not be null");
         Objects.requireNonNull(receivedAt, "receivedAt must not be null");
         final @Nullable String eventId = eventIdOf(event);
         final List<EventIssueDTO> warnings = new ArrayList<>();
         try {
-            final ValidatedEvent validated = new Check(index, eventId, warnings).event(event, receivedAt);
+            final ValidatedEvent validated = new Check(index, eventId, warnings, server).event(event, receivedAt);
             return new Result.Accepted(validated, warnings);
         } catch (final Rejection rejection) {
             return new Result.Rejected(new EventIssueDTO(index, eventId, rejection.code, rejection.pointer,
@@ -197,10 +221,14 @@ final class EventValidator {
 
         private final Map<String, String> types = new LinkedHashMap<>();
 
-        private Check(final int index, final @Nullable String eventId, final List<EventIssueDTO> warnings) {
+        private final boolean server;
+
+        private Check(final int index, final @Nullable String eventId, final List<EventIssueDTO> warnings,
+                final boolean server) {
             this.index = index;
             this.eventId = eventId;
             this.warnings = warnings;
+            this.server = server;
         }
 
         private String pointer(final String member) {
@@ -228,14 +256,13 @@ final class EventValidator {
             }
             final @Nullable String referrer = optionalText(event.get("referrer"), "referrer", ABSOLUTE_URI,
                     "referrer must be an absolute URL.");
-            timestamp(event.get("timestamp"));
+            final Instant timestamp = timestamp(event.get("timestamp"), receivedAt);
             final @Nullable Integer schemaVersion = schemaVersion(event.get("schema_version"));
             final ValidatedEvent.@Nullable Revenue revenue = revenue(event.get("revenue"));
-            context(event.get("context"));
+            final ValidatedEvent.@Nullable Context context = context(event.get("context"));
             final ValidatedEvent.Properties properties = properties(event.get("properties"));
-            // Browser keys: the client's clock is not trusted (section 7.1).
-            return new ValidatedEvent(id, name, url, referrer, receivedAt, receivedAt, schemaVersion, revenue,
-                    properties, !warnings.isEmpty());
+            return new ValidatedEvent(id, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue,
+                    properties, !warnings.isEmpty(), false, context);
         }
 
         private UUID eventId(final @Nullable JsonNode id) {
@@ -270,19 +297,34 @@ final class EventValidator {
             return value.asString();
         }
 
-        private void timestamp(final @Nullable JsonNode timestamp) {
+        /**
+         * The event time: the receive time for browser keys, whose clocks are not trusted (section 7.1), and the
+         * {@code timestamp} of a server if it sent one within the window.
+         */
+        private Instant timestamp(final @Nullable JsonNode timestamp, final Instant receivedAt) {
             if (timestamp == null) {
-                return;
+                return receivedAt;
             }
             final String detail = "timestamp must be an RFC 3339 date and time with a time zone.";
             if (!timestamp.isString()) {
                 throw new Rejection("invalid_event", pointer("timestamp"), detail);
             }
+            final Instant time;
             try {
-                OffsetDateTime.parse(timestamp.asString().toUpperCase(Locale.ROOT));
+                time = OffsetDateTime.parse(timestamp.asString().toUpperCase(Locale.ROOT)).toInstant();
             } catch (final DateTimeParseException exception) {
                 throw new Rejection("invalid_event", pointer("timestamp"), detail);
             }
+            if (!server) {
+                return receivedAt;
+            }
+            if (time.isBefore(receivedAt.minus(Duration.ofDays(SERVER_TIMESTAMP_DAYS_BEFORE)))
+                    || time.isAfter(receivedAt.plus(Duration.ofMinutes(SERVER_TIMESTAMP_MINUTES_AFTER)))) {
+                throw new Rejection("timestamp_out_of_range", pointer("timestamp"), "timestamp must be between "
+                        + SERVER_TIMESTAMP_DAYS_BEFORE + " days before and " + SERVER_TIMESTAMP_MINUTES_AFTER
+                        + " minutes after the time the request was received.");
+            }
+            return time;
         }
 
         private @Nullable Integer schemaVersion(final @Nullable JsonNode version) {
@@ -325,9 +367,10 @@ final class EventValidator {
             return new ValidatedEvent.Revenue(value, currency.asString());
         }
 
-        private void context(final @Nullable JsonNode context) {
+        /** A server's context of the end user, or {@code null} for browser keys, which use the connection's. */
+        private ValidatedEvent.@Nullable Context context(final @Nullable JsonNode context) {
             if (context == null) {
-                return;
+                return null;
             }
             if (!context.isObject()) {
                 throw new Rejection("invalid_event", pointer("context"), "context must be an object.");
@@ -345,6 +388,13 @@ final class EventValidator {
                             "context has only ip, an IPv4 or IPv6 address, and user_agent, 1 to 1024 characters.");
                 }
             }
+            if (!server) {
+                return null;
+            }
+            final @Nullable JsonNode ip = context.get("ip");
+            final @Nullable JsonNode userAgent = context.get("user_agent");
+            return new ValidatedEvent.Context(ip == null ? null : address(ip.asString()),
+                    userAgent == null ? null : userAgent.asString());
         }
 
         private ValidatedEvent.Properties properties(final @Nullable JsonNode properties) {
@@ -463,6 +513,15 @@ final class EventValidator {
 
     private static boolean fitsInLong(final BigDecimal value) {
         return value.compareTo(LONG_MIN) >= 0 && value.compareTo(LONG_MAX) <= 0;
+    }
+
+    /** A literal that {@link #isIpAddress} accepted, as an address; never looked up. */
+    private static InetAddress address(final String literal) {
+        try {
+            return InetAddress.getByName(literal);
+        } catch (final UnknownHostException exception) {
+            throw new IllegalStateException("Not an IP address literal", exception);
+        }
     }
 
     /** An IPv4 address in dotted-quad form or an IPv6 address; never resolves a host name. */

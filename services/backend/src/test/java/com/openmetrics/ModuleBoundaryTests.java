@@ -70,7 +70,7 @@ class ModuleBoundaryTests {
 
             // THEN
             assertThat(ingest.allowedDependencies()).as("allowed dependencies of ingest")
-                    .containsExactlyInAnyOrder("sites :: tracking-keys", "privacy :: salts", "schemas :: lookup");
+                    .containsExactlyInAnyOrder("sites :: tracking-keys", "privacy :: salts", "schemas :: lookup", "keys");
             assertThat(sites.getNamedInterfaces().getByName("tracking-keys")).as("sites :: tracking-keys")
                     .isPresent();
             assertThat(privacy.getNamedInterfaces().getByName("salts")).as("privacy :: salts").isPresent();

@@ -142,4 +142,26 @@ class RateLimiterTests {
         // THEN
         assertThat(limiter.client(CLIENT).allowed()).as("client").isTrue();
     }
+
+    @Test
+    void shouldTellWhetherAClientIsExhaustedWithoutCountingIt() {
+        // GIVEN
+        assertThat(limiter.clientExhausted(CLIENT)).as("unknown client").isFalse();
+        limiter.client(CLIENT);
+        limiter.client(CLIENT);
+
+        // WHEN
+        final boolean twoOfThree = limiter.clientExhausted(CLIENT);
+        final boolean peekedAgain = limiter.clientExhausted(CLIENT);
+        final RateLimiter.Decision third = limiter.client(CLIENT);
+
+        // THEN
+        assertThat(twoOfThree).as("two of three").isFalse();
+        assertThat(peekedAgain).as("peeking does not count").isFalse();
+        assertThat(third.allowed()).as("third request").isTrue();
+        assertThat(limiter.clientExhausted(CLIENT)).as("three of three").isTrue();
+        assertThat(limiter.clientExhausted(InetAddress.ofLiteral("203.0.113.10"))).as("another client").isFalse();
+        advance(Duration.ofSeconds(10));
+        assertThat(limiter.clientExhausted(CLIENT)).as("next window").isFalse();
+    }
 }

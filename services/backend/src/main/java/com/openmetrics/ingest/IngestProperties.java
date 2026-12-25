@@ -14,6 +14,7 @@ import org.springframework.util.unit.DataSize;
  *
  * @param browserBodyMaxSize the largest request body accepted with a public tracking key; larger bodies are
  *     refused with {@code 413 payload_too_large} before they are parsed (tracking protocol, {@code x-limits})
+ * @param serverBodyMaxSize the largest request body accepted with a secret API key, from servers that send batches
  * @param maxConcurrentRequests how many tracking requests are handled at once (the bulkhead); further requests are
  *     refused at once with {@code 503 service_unavailable}, so ingestion cannot take every server thread from the
  *     dashboard
@@ -38,6 +39,7 @@ import org.springframework.util.unit.DataSize;
 @ConfigurationProperties("openmetrics.ingest")
 public record IngestProperties(
         @DefaultValue("32KB") DataSize browserBodyMaxSize,
+        @DefaultValue("512KB") DataSize serverBodyMaxSize,
         @DefaultValue("64") int maxConcurrentRequests,
         @DefaultValue("1s") Duration retryAfter,
         @DefaultValue("1d") Duration corsMaxAge,
@@ -54,6 +56,7 @@ public record IngestProperties(
      * Creates the settings.
      *
      * @param browserBodyMaxSize the largest body accepted with a public tracking key; positive
+     * @param serverBodyMaxSize the largest body accepted with a secret API key; positive
      * @param maxConcurrentRequests how many tracking requests are handled at once; positive
      * @param retryAfter the {@code Retry-After} sent with {@code 503}; at least one second
      * @param corsMaxAge how long browsers may cache a preflight answer; not negative
@@ -68,6 +71,7 @@ public record IngestProperties(
      */
     public IngestProperties {
         Objects.requireNonNull(browserBodyMaxSize, "browserBodyMaxSize must not be null");
+        Objects.requireNonNull(serverBodyMaxSize, "serverBodyMaxSize must not be null");
         Objects.requireNonNull(retryAfter, "retryAfter must not be null");
         Objects.requireNonNull(corsMaxAge, "corsMaxAge must not be null");
         Objects.requireNonNull(keyCacheTtl, "keyCacheTtl must not be null");
@@ -76,6 +80,9 @@ public record IngestProperties(
         Objects.requireNonNull(geoipDatabase, "geoipDatabase must not be null");
         if (browserBodyMaxSize.toBytes() <= 0 || browserBodyMaxSize.toBytes() > Integer.MAX_VALUE - 1) {
             throw new IllegalArgumentException("browserBodyMaxSize must be positive and below 2 GB");
+        }
+        if (serverBodyMaxSize.toBytes() <= 0 || serverBodyMaxSize.toBytes() > Integer.MAX_VALUE - 1) {
+            throw new IllegalArgumentException("serverBodyMaxSize must be positive and below 2 GB");
         }
         if (maxConcurrentRequests <= 0) {
             throw new IllegalArgumentException("maxConcurrentRequests must be positive");

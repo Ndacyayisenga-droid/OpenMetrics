@@ -12,6 +12,7 @@ import java.util.Base64;
 import java.util.Objects;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -105,6 +106,20 @@ class RateLimiter {
     Decision key(final String key) {
         Objects.requireNonNull(key, "key must not be null");
         return hit("k:" + key, perKey);
+    }
+
+    /**
+     * Whether a client has used up its limit in the current window, without counting a request. Used before work
+     * that is counted only when it fails, such as checking a secret API key.
+     *
+     * @param address the client address
+     * @return {@code true} if the client's next request would be refused
+     */
+    boolean clientExhausted(final InetAddress address) {
+        Objects.requireNonNull(address, "address must not be null");
+        final long now = ticker.read();
+        final @Nullable Window window = windows.getIfPresent("c:" + hash(address));
+        return window != null && now - window.start() < windowNanos && window.count() >= perClient;
     }
 
     private Decision hit(final String id, final int limit) {

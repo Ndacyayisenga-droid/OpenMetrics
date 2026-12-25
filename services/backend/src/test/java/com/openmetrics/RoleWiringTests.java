@@ -262,7 +262,7 @@ class RoleWiringTests {
     @CsvSource(delimiter = '|', value = {
         "all    | audit diagnostics identity ingest keys operations organizations privacy schemas sites stats usage",
         "app    | audit diagnostics identity keys operations organizations privacy schemas sites stats usage",
-        "ingest | ingest operations privacy schemas sites",
+        "ingest | ingest keys operations privacy schemas sites",
         "worker | audit operations privacy stats usage"
     })
     void shouldLoadOnlyTheModulesOfTheRole(final String role, final String modules) {

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -174,5 +175,58 @@ class EventEnricherTests {
         assertThat(Arrays.stream(EnrichedEvent.class.getRecordComponents()).map(RecordComponent::getType))
                 .doesNotContain(InetAddress.class, Object.class, String[].class);
         assertThat(event.toString()).doesNotContain("2001:218", "Mozilla", "X11");
+    }
+
+    @Nested
+    class Server {
+
+        private static ValidatedEvent serverEvent(final Instant timestamp, final Instant receivedAt,
+                final ValidatedEvent.Context context) {
+            return new ValidatedEvent(UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-000000000002"), "signup", null, null,
+                    timestamp, receivedAt, null, null, ValidatedEvent.Properties.NONE, false, false, context);
+        }
+
+        @Test
+        void shouldUseTheTimestampAndEndUserContextOfTheEvent() {
+            // GIVEN
+            final Instant received = Instant.parse("2026-12-17T10:00:00Z");
+            final Instant happened = Instant.parse("2026-12-15T23:30:00Z");
+            final ResolvedTrackingKey site = site("Europe/Berlin");
+            final InetAddress endUser = InetAddress.ofLiteral("81.2.69.142");
+
+            // WHEN
+            final EnrichedEvent event = ENRICHER.enrichServer(site, InetAddress.ofLiteral("10.0.0.9"),
+                    List.of(serverEvent(happened, received, new ValidatedEvent.Context(endUser, FIREFOX))))
+                    .getFirst();
+
+            // THEN
+            assertThat(event.timestamp()).as("timestamp").isEqualTo(happened);
+            assertThat(event.localDate()).as("local date of the event").isEqualTo(LocalDate.of(2026, 12, 16));
+            assertThat(event.location().countryCode()).as("country of the end user").isEqualTo("GB");
+            assertThat(event.agent().browser()).as("browser of the end user").isEqualTo("Firefox");
+            assertThat(event.visitorId()).as("visitor of the end user, salted with the receive date")
+                    .isEqualTo(VisitorIdsTests.visitorIds().of(site.siteId(), LocalDate.of(2026, 12, 17), endUser,
+                            FIREFOX));
+        }
+
+        @Test
+        void shouldFallBackToTheServerAndAnUnknownAgentWithoutContext() {
+            // GIVEN
+            final Instant received = Instant.parse("2026-12-17T10:00:00Z");
+            final ResolvedTrackingKey site = site("UTC");
+            final InetAddress server = InetAddress.ofLiteral("81.2.69.142");
+
+            // WHEN
+            final EnrichedEvent event = ENRICHER.enrichServer(site, server,
+                    List.of(serverEvent(received, received, null))).getFirst();
+
+            // THEN
+            assertThat(event.agent()).as("unknown agent, not a bot").isEqualTo(EventEnricher.UNKNOWN_AGENT);
+            assertThat(event.agent().bot()).as("bot").isFalse();
+            assertThat(event.location()).as("no location from the server").isEqualTo(Locations.Location.UNKNOWN);
+            assertThat(event.visitorId()).as("one visitor per server")
+                    .isEqualTo(VisitorIdsTests.visitorIds().of(site.siteId(), LocalDate.of(2026, 12, 17), server,
+                            null));
+        }
     }
 }

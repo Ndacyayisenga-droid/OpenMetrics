@@ -28,6 +28,7 @@ class IngestPropertiesTests {
 
         // THEN
         assertThat(properties.browserBodyMaxSize()).as("browser body limit").isEqualTo(DataSize.ofBytes(32_768));
+        assertThat(properties.serverBodyMaxSize()).as("server body limit").isEqualTo(DataSize.ofBytes(524_288));
         assertThat(properties.maxConcurrentRequests()).as("bulkhead").isEqualTo(64);
         assertThat(properties.retryAfter()).as("Retry-After").isEqualTo(Duration.ofSeconds(1));
         assertThat(properties.corsMaxAge()).as("preflight cache").isEqualTo(Duration.ofDays(1));
@@ -46,6 +47,7 @@ class IngestPropertiesTests {
         // WHEN
         final IngestProperties properties = bind(Map.ofEntries(
                 Map.entry("openmetrics.ingest.browser-body-max-size", "16KB"),
+                Map.entry("openmetrics.ingest.server-body-max-size", "1MB"),
                 Map.entry("openmetrics.ingest.max-concurrent-requests", "8"),
                 Map.entry("openmetrics.ingest.retry-after", "5s"),
                 Map.entry("openmetrics.ingest.cors-max-age", "10m"),
@@ -58,7 +60,7 @@ class IngestPropertiesTests {
                 Map.entry("openmetrics.ingest.geoip-database", "/app/geoip/dbip-country-lite.mmdb")));
 
         // THEN
-        assertThat(properties).isEqualTo(new IngestProperties(DataSize.ofKilobytes(16), 8, Duration.ofSeconds(5),
+        assertThat(properties).isEqualTo(new IngestProperties(DataSize.ofKilobytes(16), DataSize.ofMegabytes(1), 8, Duration.ofSeconds(5),
                 Duration.ofMinutes(10), Duration.ofSeconds(30), 500, List.of("10.0.0.0/8", "fc00::/7"),
                 Duration.ofMinutes(1), 20, 200, 100_000, "/app/geoip/dbip-country-lite.mmdb"));
     }
@@ -67,6 +69,8 @@ class IngestPropertiesTests {
     @CsvSource({
         "browser-body-max-size, 0B",
         "browser-body-max-size, 4GB",
+        "server-body-max-size, 0B",
+        "server-body-max-size, 4GB",
         "max-concurrent-requests, 0",
         "retry-after, 500ms",
         "cors-max-age, -1s",

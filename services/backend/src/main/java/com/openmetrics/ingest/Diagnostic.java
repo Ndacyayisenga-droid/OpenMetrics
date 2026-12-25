@@ -19,7 +19,8 @@ import tools.jackson.databind.node.StringNode;
  *     if it was not a string
  * @param eventName the event's {@code name} as sent, cut to {@value #MAX_NAME_LENGTH} characters; {@code null} if it
  *     was not a string
- * @param payload the event as sent, without the query and fragment of {@code url} and {@code referrer}, with every
+ * @param payload the event as sent, without its {@code context} (the end user's address and user agent from a server,
+ *     never stored) and the query and fragment of {@code url} and {@code referrer}, with every
  *     string that looks like personal data ({@link PersonalData}) replaced by {@value #REDACTED}, cut to
  *     {@value #MAX_PAYLOAD_LENGTH} characters
  */
@@ -72,6 +73,7 @@ record Diagnostic(boolean rejected, EventIssueDTO issue, @Nullable String eventI
     private static String payload(final JsonNode event) {
         final JsonNode kept = event.deepCopy();
         if (kept instanceof ObjectNode object) {
+            object.remove("context");
             for (final String member : URL_MEMBERS) {
                 final @Nullable JsonNode url = object.get(member);
                 if (url != null && url.isString()) {

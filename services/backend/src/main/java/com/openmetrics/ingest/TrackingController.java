@@ -1,6 +1,10 @@
 package com.openmetrics.ingest;
 
 import com.openmetrics.Problems;
+import com.openmetrics.keys.ApiKeyAuthenticator;
+import com.openmetrics.keys.ApiKeyRefusedException;
+import com.openmetrics.keys.ApiKeyScope;
+import com.openmetrics.keys.AuthenticatedApiKey;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import jakarta.servlet.http.HttpServletRequest;
@@ -66,6 +70,16 @@ import tools.jackson.databind.json.JsonMapper;
  * beacon from a page with {@code Referrer-Policy: no-referrer}), has nothing to compare: only its events' URLs are
  * checked. These headers stop casual misuse from other websites; scripts can forge them (section 7.7).
  *
+ * <p><b>Server requests</b> (Phase 3, T5) carry a secret API key with the scope {@code events:write} in
+ * {@code Authorization: Bearer}, checked by the {@link ApiKeyAuthenticator}, and still the site's tracking key, which
+ * chooses the site and environment and must belong to the API key's organization ({@code 401 invalid_key}
+ * otherwise; {@code 403 insufficient_scope} without the scope). The API key's rate limit replaces the limits per
+ * client and per tracking key, so a busy server is not limited like one browser; a client whose limit is used up is
+ * still refused before its API key is checked, and a refused API key counts against it. Server requests skip the
+ * {@code Origin} and hostname checks, may be up to {@link IngestProperties#serverBodyMaxSize()}, and their events
+ * keep their {@code timestamp} and are enriched from their {@code context} ({@link EventEnricher#enrichServer}).
+ * Browsers cannot send the header to another origin: CORS does not allow it.
+ *
  */
 @RestController
 class TrackingController {
@@ -115,6 +129,8 @@ class TrackingController {
 
     private final IngestProperties properties;
 
+    private final ApiKeyAuthenticator apiKeys;
+
     private final Semaphore bulkhead;
 
     private final Clock clock;
@@ -123,7 +139,7 @@ class TrackingController {
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
             final ObservedProperties catalogue, final SchemaValidation schemas, final DiagnosticsWriter diagnostics,
             final IngestCounts counts, final JsonMapper json,
-            final IngestProperties properties, final Clock clock) {
+            final IngestProperties properties, final ApiKeyAuthenticator apiKeys, final Clock clock) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
@@ -136,6 +152,7 @@ class TrackingController {
         this.counts = Objects.requireNonNull(counts, "counts must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
+        this.apiKeys = Objects.requireNonNull(apiKeys, "apiKeys must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
@@ -148,16 +165,19 @@ class TrackingController {
             final @Nullable String headerKey) throws IOException {
         // Before the bulkhead, so that one client cannot take every slot.
         final InetAddress client = clients.of(request);
-        final RateLimiter.Decision clientLimit = limits.client(client);
-        if (!clientLimit.allowed()) {
-            return rateLimited(clientLimit, "Too many tracking requests from this client.");
+        final @Nullable String bearer = bearer(request);
+        if (bearer == null || limits.clientExhausted(client)) {
+            final RateLimiter.Decision clientLimit = limits.client(client);
+            if (!clientLimit.allowed()) {
+                return rateLimited(clientLimit, "Too many tracking requests from this client.");
+            }
         }
         if (!bulkhead.tryAcquire()) {
             return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
                     "Too many tracking requests are being handled. Retry after the Retry-After header.");
         }
         try {
-            return handle(request, isBlank(queryKey) ? headerKey : queryKey, client);
+            return handle(request, isBlank(queryKey) ? headerKey : queryKey, bearer, client);
         } catch (final DataAccessException exception) {
             // Salts, the catalogue or ClickHouse: nothing of the request is acknowledged (section 7.3).
             LOG.warn("Tracking events cannot be stored", exception);
@@ -169,15 +189,30 @@ class TrackingController {
     }
 
     private ResponseEntity<?> handle(final HttpServletRequest request, final @Nullable String key,
-            final InetAddress client) throws IOException {
+            final @Nullable String bearer, final InetAddress client) throws IOException {
         final Instant receivedAt = clock.instant();
+        final boolean server = bearer != null;
         if (isBlank(key)) {
-            return problem(HttpStatus.UNAUTHORIZED, "missing_key", "Tracking key is missing",
-                    "Send the site's tracking key in the key query parameter or the X-OM-Key header.");
+            return problem(HttpStatus.UNAUTHORIZED, "missing_key", "Tracking key is missing", server
+                    ? "Send the site's tracking key in the key query parameter or the X-OM-Key header with the API "
+                            + "key: it chooses the site and environment."
+                    : "Send the site's tracking key in the key query parameter or the X-OM-Key header.");
         }
         if (!acceptedContentType(request.getContentType())) {
             return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type", "Unsupported content type",
                     "Send the body as application/json or text/plain.");
+        }
+        @Nullable AuthenticatedApiKey apiKey = null;
+        if (server) {
+            try {
+                apiKey = apiKeys.authenticate(bearer, ApiKeyScope.EVENTS_WRITE);
+            } catch (final ApiKeyRefusedException refused) {
+                return refused(refused, client);
+            } catch (final DataAccessException exception) {
+                LOG.warn("API keys cannot be checked", exception);
+                return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
+                        "The API key could not be checked. Retry after the Retry-After header.");
+            }
         }
         final Optional<ResolvedTrackingKey> resolved;
         try {
@@ -192,18 +227,26 @@ class TrackingController {
                     "The key is unknown, was rotated or belongs to a deleted site. Copy the current key from the "
                             + "site settings.");
         }
-        final RateLimiter.Decision perKey = limits.key(key);
-        if (!perKey.allowed()) {
-            return rateLimited(perKey, "Too many tracking requests for this tracking key.");
-        }
         final ResolvedTrackingKey site = resolved.get();
-        final @Nullable String origin = origin(request);
-        if (origin != null && !Hostnames.isAllowed(origin, site.hostnames())) {
-            return problem(HttpStatus.FORBIDDEN, "origin_not_allowed", "Origin is not an allowed hostname of the site",
-                    "The Origin or Referer header does not match an allowed hostname of the site. Add the hostname "
-                            + "in the site settings.");
+        if (apiKey != null) {
+            if (!apiKey.organizationId().equals(site.organizationId())) {
+                return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
+                        "The tracking key belongs to a site of another organization than the API key.");
+            }
+        } else {
+            final RateLimiter.Decision perKey = limits.key(key);
+            if (!perKey.allowed()) {
+                return rateLimited(perKey, "Too many tracking requests for this tracking key.");
+            }
+            final @Nullable String origin = origin(request);
+            if (origin != null && !Hostnames.isAllowed(origin, site.hostnames())) {
+                return problem(HttpStatus.FORBIDDEN, "origin_not_allowed",
+                        "Origin is not an allowed hostname of the site",
+                        "The Origin or Referer header does not match an allowed hostname of the site. Add the "
+                                + "hostname in the site settings.");
+            }
         }
-        final int maxBytes = (int) properties.browserBodyMaxSize().toBytes();
+        final int maxBytes = (int) (server ? properties.serverBodyMaxSize() : properties.browserBodyMaxSize()).toBytes();
         final byte @Nullable [] body = request.getContentLengthLong() > maxBytes ? null : read(request.getInputStream(), maxBytes);
         if (body == null) {
             return problem(HttpStatus.CONTENT_TOO_LARGE, "payload_too_large", "Request body is too large",
@@ -235,11 +278,11 @@ class TrackingController {
         final List<EventIssueDTO> rejected = new ArrayList<>();
         final List<EventIssueDTO> warnings = new ArrayList<>();
         for (int index = 0; index < events.size(); index++) {
-            switch (EventValidator.validate(events.get(index), index, receivedAt)) {
+            switch (EventValidator.validate(events.get(index), index, receivedAt, server)) {
                 case EventValidator.Result.Accepted valid -> {
                     // The event_id as sent (it may be in upper case), like the validator's issues.
                     final String eventId = events.get(index).get("event_id").asString();
-                    switch (checked(site, valid, index, eventId)) {
+                    switch (checked(site, valid, index, eventId, server)) {
                         case Checked.Refused refused -> rejected.add(refused.issue());
                         case Checked.Admitted admitted -> {
                             accepted.add(admitted.event());
@@ -267,8 +310,9 @@ class TrackingController {
         final List<ValidatedEvent> unseen = recent.unseen(source, accepted);
         long bots = 0;
         if (!unseen.isEmpty()) {
-            final List<EnrichedEvent> enriched =
-                    enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), unseen);
+            final List<EnrichedEvent> enriched = server
+                    ? enricher.enrichServer(site, client, unseen)
+                    : enricher.enrich(site, client, request.getHeader(HttpHeaders.USER_AGENT), unseen);
             writer.write(source, enriched);
             recent.stored(source, unseen);
             catalogue.record(source, unseen);
@@ -295,14 +339,15 @@ class TrackingController {
     }
 
     /**
-     * Checks an event that is valid by the protocol against the site, in order: the hostname of its {@code url}, the
-     * personal-data guard, its schema, and the site's limits of the observed-properties catalogue.
+     * Checks an event that is valid by the protocol against the site, in order: the hostname of its {@code url} (not
+     * for server requests), the personal-data guard, its schema, and the site's limits of the observed-properties
+     * catalogue.
      */
     private Checked checked(final ResolvedTrackingKey site, final EventValidator.Result.Accepted valid,
-            final int index, final String eventId) {
+            final int index, final String eventId, final boolean server) {
         final String at = "/events/" + index + "/";
         final @Nullable String url = valid.event().url();
-        if (url != null && !Hostnames.isAllowed(url, site.hostnames())) {
+        if (!server && url != null && !Hostnames.isAllowed(url, site.hostnames())) {
             return new Checked.Refused(new EventIssueDTO(index, eventId, "hostname_not_allowed", at + "url",
                     "The hostname of url is not an allowed hostname of the site."));
         }
@@ -380,6 +425,45 @@ class TrackingController {
         }
         final @Nullable String referer = request.getHeader(HttpHeaders.REFERER);
         return isBlank(referer) ? null : referer.strip();
+    }
+
+    /**
+     * Returns the secret API key of a server request: the token of an {@code Authorization: Bearer} header.
+     *
+     * @return the token, possibly empty, or {@code null} if the request has no bearer credentials (a browser request)
+     */
+    private static @Nullable String bearer(final HttpServletRequest request) {
+        final @Nullable String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authorization == null) {
+            return null;
+        }
+        final String value = authorization.strip();
+        final int scheme = "Bearer".length();
+        if (!value.regionMatches(true, 0, "Bearer", 0, scheme)
+                || value.length() > scheme && !Character.isWhitespace(value.charAt(scheme))) {
+            return null;
+        }
+        return value.substring(scheme).strip();
+    }
+
+    /** The answer to a refused API key; an invalid one also counts against the client's limit. */
+    private ResponseEntity<ProblemDetail> refused(final ApiKeyRefusedException refused, final InetAddress client) {
+        return switch (refused.reason()) {
+            case INVALID -> {
+                limits.client(client);
+                yield problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
+                        "The API key is unknown or was revoked, or a previous secret whose grace period ended. Use a "
+                                + "current key from the API keys page.");
+            }
+            case INSUFFICIENT_SCOPE -> problem(HttpStatus.FORBIDDEN, "insufficient_scope",
+                    "API key lacks the required scope",
+                    "The API key does not have the events:write scope. Create a key with it.");
+            case RATE_LIMITED -> {
+                final AuthenticatedApiKey.RateLimit limit = Objects.requireNonNull(refused.rateLimit());
+                yield rateLimited(new RateLimiter.Decision(false, limit.limit(), limit.remaining(),
+                        limit.resetSeconds()), "Too many tracking requests for this API key.");
+            }
+        };
     }
 
     private static boolean acceptedContentType(final @Nullable String contentType) {
