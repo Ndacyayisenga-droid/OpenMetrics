@@ -109,13 +109,15 @@ codes:
       Copy the current key from the site settings. Nothing was stored.
 
   - code: insufficient_scope
-    scopes: [request]
+    scopes: [request, api]
     outcome: reject_request
     status: 403
     retry: false
     phase: 3
     title: API key lacks the required scope
-    meaning: The secret API key does not have the events:write scope. Nothing was stored.
+    meaning: >-
+      The secret API key does not have the scope the request needs: events:write to send
+      events (nothing was stored), stats:read to read statistics.
 
   - code: origin_not_allowed
     scopes: [request]

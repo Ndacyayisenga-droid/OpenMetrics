@@ -16,7 +16,8 @@ final class ApiKeySecrets {
     /** The first characters of the secret that identify a key in lists. */
     static final int PREFIX_LENGTH = 14;
 
-    private static final String START = "om_sk_";
+    /** The start of every secret. */
+    static final String START = "om_sk_";
 
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 

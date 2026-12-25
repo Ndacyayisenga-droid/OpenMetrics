@@ -53,9 +53,13 @@ import tools.jackson.databind.json.JsonMapper;
  *       {@code request_id}, for operations on A's organization or site. For operations on the caller's own account,
  *       B gets their own data and nothing of A's.</li>
  *   <li>A's site's tracking key is sent as the bearer token: {@code 401 unauthenticated}.</li>
- *   <li>A's data is read back: unchanged by both.</li>
+ *   <li>B's secret API key with {@code stats:read} is sent: {@code 404 not_found} for the operations that accept API
+ *       keys (the contract's {@code apiKey} scheme), {@code 401 unauthenticated} for all others. So is A's own key
+ *       for the operations that do not accept keys.</li>
+ *   <li>A's data is read back: unchanged by all of them.</li>
  *   <li>A's owner sends the same request and gets the contract's success status. This shows the refusals came from
- *       authorization, not from an invalid request.</li>
+ *       authorization, not from an invalid request. For the operations that accept API keys, A's key gets the same
+ *       status.</li>
  * </ol>
  *
  * <p>{@link #CASES} must name every operation of the contract: {@link #shouldCoverEveryOperationOfTheContract()}
@@ -195,7 +199,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getDeletionRequest", Case.tenant()));
 
     /** An operation of the contract. */
-    private record Operation(String id, String method, String template, int successStatus) {
+    private record Operation(String id, String method, String template, int successStatus, boolean acceptsApiKey) {
     }
 
     @DynamicPropertySource
@@ -267,7 +271,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 fail("%s is served now: replace its pending case (%s) with a valid request", label,
                         testCase.pending());
             }
-            for (final String token : List.of(fixture.other, fixture.trackingKey, fixture.owner)) {
+            for (final String token : List.of(fixture.other, fixture.trackingKey, fixture.otherStatsKey, fixture.owner)) {
                 final HttpResponse<String> response = send(operation.method(), path, token, body);
                 assertThat(response.statusCode()).as("status code of the pending %s", label).isIn(401, 404);
             }
@@ -306,6 +310,20 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 .isEqualTo(requestId(byKey));
         assertThat(stateOf(fixture)).as("A's data after %s with a tracking key", label).isEqualTo(before);
 
+        // WHEN another organization's API key with stats:read is sent, and A's own key where keys are not accepted
+        final HttpResponse<String> byOtherApiKey = send(operation.method(), path, fixture.otherStatsKey, body);
+
+        // THEN
+        assertThat(byOtherApiKey.statusCode()).as("status code of %s with B's API key (%s)", label,
+                byOtherApiKey.body()).isEqualTo(operation.acceptsApiKey() ? 404 : 401);
+        assertThat(json(byOtherApiKey).path("code").asString()).as("reason code of %s with B's API key", label)
+                .isEqualTo(operation.acceptsApiKey() ? "not_found" : "unauthenticated");
+        if (!operation.acceptsApiKey()) {
+            final HttpResponse<String> byOwnApiKey = send(operation.method(), path, fixture.statsKey, body);
+            assertThat(byOwnApiKey.statusCode()).as("status code of %s with A's API key", label).isEqualTo(401);
+        }
+        assertThat(stateOf(fixture)).as("A's data after %s with API keys", label).isEqualTo(before);
+
         // WHEN A's owner sends the same request
         final HttpResponse<String> byOwner = send(operation.method(), path, fixture.owner, body);
 
@@ -313,6 +331,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final int expected = testCase.ownerStatus() != null ? testCase.ownerStatus() : operation.successStatus();
         assertThat(byOwner.statusCode()).as("status code of %s by A's owner (%s)", label, byOwner.body())
                 .isEqualTo(expected);
+        if (operation.acceptsApiKey()) {
+            final HttpResponse<String> byOwnApiKey = send(operation.method(), path, fixture.statsKey, body);
+            assertThat(byOwnApiKey.statusCode()).as("status code of %s with A's API key (%s)", label,
+                    byOwnApiKey.body()).isEqualTo(expected);
+        }
     }
 
     private static void assertRefused(final HttpResponse<String> response, final String label) {
@@ -363,7 +386,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
-            String deletionRequest, String apiKey, String other, String suffix) {
+            String deletionRequest, String apiKey, String statsKey, String other, String otherStatsKey,
+            String suffix) {
     }
 
     private Fixture fixture() throws IOException, InterruptedException {
@@ -406,14 +430,26 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final HttpResponse<String> apiKey = send("POST", "/api/v1/organizations/" + organization + "/api-keys", owner,
                 json(Map.of("name", "Checkout", "scopes", List.of("events:write"))));
         assertThat(apiKey.statusCode()).as("status code of creating A's API key (%s)", apiKey.body()).isEqualTo(201);
+        final String statsKey = secret(owner, organization);
         final String other = signedUp("other-" + UUID.randomUUID(), "Grace Hopper");
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
+        final String otherStatsKey = secret(other, json(send("GET", "/api/v1/organizations", other, null))
+                .get("data").get(0).get("id").asString());
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
                 json(funnel).get("id").asString(), deletionRequest, json(apiKey).get("api_key").get("id").asString(),
-                other, suffix);
+                statsKey, other, otherStatsKey, suffix);
+    }
+
+    /** Creates an API key with {@code stats:read} in the organization and returns its secret. */
+    private String secret(final String owner, final String organization) throws IOException, InterruptedException {
+        final HttpResponse<String> created = send("POST", "/api/v1/organizations/" + organization + "/api-keys",
+                owner, json(Map.of("name", "Reporting", "scopes", List.of("stats:read"))));
+        assertThat(created.statusCode()).as("status code of creating a stats:read key (%s)", created.body())
+                .isEqualTo(201);
+        return json(created).get("secret").asString();
     }
 
     private static String path(final String template, final Fixture fixture) {
@@ -457,7 +493,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 final int success = responses.keySet().stream().map(String::valueOf)
                         .filter(status -> status.startsWith("2")).mapToInt(Integer::parseInt).min()
                         .orElseThrow(() -> new IllegalStateException("no success response for " + method + " " + template));
-                operations.add(new Operation((String) operation.get("operationId"), method.toUpperCase(), template, success));
+                final List<Map<String, Object>> security = (List<Map<String, Object>>) operation.get("security");
+                final boolean acceptsApiKey = security != null
+                        && security.stream().anyMatch(requirement -> requirement.containsKey("apiKey"));
+                operations.add(new Operation((String) operation.get("operationId"), method.toUpperCase(), template,
+                        success, acceptsApiKey));
             });
         });
         return operations;

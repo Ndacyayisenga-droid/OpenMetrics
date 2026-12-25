@@ -37,6 +37,7 @@ const pages: { name: string; path: string; heading: string | RegExp; status?: nu
   { name: "Glossary docs", path: "/docs/glossary", heading: t("docs.glossary.title") },
   { name: "Privacy docs", path: "/docs/privacy", heading: t("docs.privacy.title") },
   { name: "Guarantees docs", path: "/docs/guarantees", heading: t("docs.guarantees.title") },
+  { name: "Stats API docs", path: "/docs/stats-api", heading: t("docs.statsApi.title") },
   { name: "Metric glossary", path: "/glossary", heading: t("glossary.title") },
   { name: "Community", path: "/community", heading: t("nav.community") },
   { name: "404", path: "/this-page-does-not-exist", heading: t("notFound.title"), status: 404 },

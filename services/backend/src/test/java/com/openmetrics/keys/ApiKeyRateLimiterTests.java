@@ -12,7 +12,7 @@ class ApiKeyRateLimiterTests {
     private final AtomicLong nanos = new AtomicLong();
 
     private final ApiKeyRateLimiter limiter =
-            new ApiKeyRateLimiter(new KeysProperties(Duration.ofMinutes(1), 3, 100), nanos::get);
+            new ApiKeyRateLimiter(new KeysProperties(Duration.ofMinutes(1), 3, 100, 4), nanos::get);
 
     @Test
     void shouldAllowTheLimitPerWindowAndThenRefuse() {

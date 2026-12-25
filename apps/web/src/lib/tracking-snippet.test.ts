@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { productionKey, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { productionKey, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 const KEY = "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd";
 const releases = join(__dirname, "..", "..", "..", "..", "packages", "tracker", "releases");
@@ -53,6 +53,25 @@ describe("snippetConfig", () => {
       scriptUrl: `http://localhost:3000/s/${latest.file}`,
       integrity: `sha384-${createHash("sha384").update(code).digest("base64")}`,
     });
+  });
+});
+
+describe("publicApiUrl", () => {
+  it("names the backend's own origin when it has one, without trailing slashes", () => {
+    expect(publicApiUrl({ NODE_ENV: "production", AUTH_URL: "https://app.example.com", TRACKING_API_URL: "https://api.example.com/" })).toBe(
+      "https://api.example.com",
+    );
+  });
+
+  it("names the web app's origin in production, never the internal BACKEND_URL", () => {
+    expect(publicApiUrl({ NODE_ENV: "production", AUTH_URL: "https://app.example.com/", BACKEND_URL: "http://backend:8080" })).toBe(
+      "https://app.example.com",
+    );
+  });
+
+  it("names the local backend in development", () => {
+    expect(publicApiUrl({ NODE_ENV: "development" })).toBe("http://localhost:8080");
+    expect(publicApiUrl({ BACKEND_URL: "http://127.0.0.1:9090/" })).toBe("http://127.0.0.1:9090");
   });
 });
 

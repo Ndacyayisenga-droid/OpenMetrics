@@ -38,6 +38,23 @@ public class SiteAccess {
     }
 
     /**
+     * Returns the site if it is an active site of the organization: for callers that act for a whole organization,
+     * such as a secret API key with the {@code stats:read} scope.
+     *
+     * @param organizationId the caller's organization
+     * @param siteId the site
+     * @return the site
+     * @throws RuntimeException mapped to {@code 404 not_found} if the site does not exist, is being deleted or
+     *         belongs to another organization
+     */
+    public ReadableSite readableInOrganization(final UUID organizationId, final UUID siteId) {
+        Objects.requireNonNull(organizationId, "organizationId must not be null");
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        final StoredSite site = sites.getInOrganization(organizationId, siteId);
+        return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency());
+    }
+
+    /**
      * Returns whether a site the user may read has an environment.
      *
      * @param site the site, from {@link #readable}

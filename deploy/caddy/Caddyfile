@@ -2,9 +2,10 @@
 #
 # - TLS: certificates from Let's Encrypt for {$DOMAIN}, renewed automatically; HTTP redirects to HTTPS.
 # - HSTS for a year on every response.
-# - Routing: the tracking endpoint (/t/*) goes to the backend, everything else to the web app. The backend's
-#   other paths (the API, /actuator) are not reachable from outside; the web app calls the API on the Docker
-#   network.
+# - Routing: the tracking endpoint (/t/*) goes to the backend, and so do the public Stats API's requests
+#   (/api/v1/sites/<id>/stats/... with a secret API key, `Authorization: Bearer om_sk_...`); everything else goes to
+#   the web app. The backend's other paths (the rest of the API, /actuator) are not reachable from outside; the web
+#   app calls the API on the Docker network.
 # - Colors: the web app and the backend run as blue or green (docker-compose.prod-app.yml). active.caddy, written by
 #   deploy.sh and not in Git, names the color that gets the traffic (`import routes green`); deploy.sh switches it
 #   with `caddy reload`, which keeps open connections and lets requests in progress finish.
@@ -35,6 +36,15 @@
 # The routes to one color: `import routes <color>`.
 (routes) {
 	handle /t/* {
+		reverse_proxy backend-{args[0]}:8080
+	}
+
+	@statsApi {
+		method GET
+		path_regexp ^/api/v1/sites/[^/]+/stats/.+$
+		header Authorization "Bearer om_sk_*"
+	}
+	handle @statsApi {
 		reverse_proxy backend-{args[0]}:8080
 	}
 

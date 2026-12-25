@@ -23,6 +23,16 @@ describe("API & SDKs page", () => {
     expect(keys).toHaveTextContent("om_sk_Pw4xC8vN…");
   });
 
+  it("lists the real endpoints and links to the Stats API reference", async () => {
+    await renderPage();
+
+    const endpoints = screen.getByRole("link", { name: /\/api\/v1\/sites\/\{site_id\}\/stats\/aggregate/ });
+    expect(endpoints).toHaveAttribute("href", "/docs/stats-api#endpoints");
+    expect(screen.getByRole("link", { name: /\/t\/v1\/events/ })).toHaveAttribute("href", "/docs/installation");
+    expect(screen.getByRole("link", { name: "View API Docs" })).toHaveAttribute("href", "/docs/stats-api");
+    expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
+  });
+
   it("links to adding a website when there is none", async () => {
     server.use(...createHandlers({ listSites: () => ({ data: [], next_cursor: null }) }));
 

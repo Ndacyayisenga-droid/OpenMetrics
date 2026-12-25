@@ -3,12 +3,10 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
-import { SampleDataBadge } from "@/components/common/SampleData";
 import { ApiKeysPanel } from "@/components/developers/ApiKeysPanel";
 import { CodeSnippets } from "@/components/developers/CodeSnippets";
+import { STATS_OPERATIONS } from "@/components/docs/stats-api";
 import { buttonVariants } from "@/components/ui/button";
-// TODO(P3-10, #117): the real endpoint list, with the public Stats API.
-import { apiEndpoints } from "@/lib/app-data";
 import { getApiKeys } from "@/lib/data/api-keys";
 import { getCurrentSite, getTrackingSnippets } from "@/lib/data/sites";
 import { t, type MessageKey } from "@/lib/messages";
@@ -18,6 +16,17 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: t("nav.developers") };
 
 const steps: MessageKey[] = ["devPage.qs1", "devPage.qs2", "devPage.qs3", "devPage.qs4", "devPage.qs5"];
+
+/** Sending events, and the first Stats API endpoints; the reference lists them all. */
+const endpoints = [
+  { method: "POST", path: "/t/v1/events", description: "Send events from a browser or a server", href: "/docs/installation" },
+  ...STATS_OPERATIONS.slice(0, 4).map((operation) => ({
+    method: "GET",
+    path: operation.path,
+    description: operation.description,
+    href: "/docs/stats-api#endpoints",
+  })),
+];
 
 const methodStyle: Record<string, string> = {
   GET: "bg-blue-50 text-blue-600",
@@ -30,7 +39,7 @@ function DocsSwitch() {
       <Link href="/docs" className="-mb-px border-b-2 border-violet-500 pb-2 text-violet-600">
         {t("devPage.docs")}
       </Link>
-      <Link href="/docs" className="-mb-px flex items-center gap-1 border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground">
+      <Link href="/docs/stats-api" className="-mb-px flex items-center gap-1 border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground">
         {t("devPage.apiReference")}
         <ArrowUpRight className="size-3.5" aria-hidden />
       </Link>
@@ -68,16 +77,16 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/devel
 
         <CodeSnippets snippets={snippets} />
 
-        <Panel title={t("devPage.endpoints")} action={<SampleDataBadge />} contentClassName="flex flex-1 flex-col">
+        <Panel title={t("devPage.endpoints")} contentClassName="flex flex-1 flex-col">
           <ul className="flex flex-col gap-4">
-            {apiEndpoints.map((e) => (
+            {endpoints.map((e) => (
               <li key={`${e.method} ${e.path}`}>
-                <Link href="/docs" className="group flex items-start gap-3">
+                <Link href={e.href} className="group flex items-start gap-3">
                   <span className={cn("mt-0.5 w-11 rounded px-1.5 py-0.5 text-center font-mono text-[11px]", methodStyle[e.method])}>
                     {e.method}
                   </span>
                   <span className="flex-1">
-                    <span className="block font-mono text-[13px] text-link">{e.path}</span>
+                    <span className="block font-mono text-[13px] break-all text-link">{e.path}</span>
                     <span className="block text-[13px] text-muted-foreground">{e.description}</span>
                   </span>
                   <ArrowRight className="mt-1 size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -85,7 +94,7 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/devel
               </li>
             ))}
           </ul>
-          <Link href="/docs" className="mt-auto flex items-center gap-1 pt-6 text-[13px] text-link hover:underline">
+          <Link href="/docs/stats-api" className="mt-auto flex items-center gap-1 pt-6 text-[13px] text-link hover:underline">
             {t("devPage.viewApiDocs")}
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>

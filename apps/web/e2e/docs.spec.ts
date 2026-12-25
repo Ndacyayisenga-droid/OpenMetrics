@@ -23,6 +23,7 @@ test.describe("without signing in", () => {
       ["docs.glossary.title", "/docs/glossary"],
       ["docs.privacy.title", "/docs/privacy"],
       ["docs.guarantees.title", "/docs/guarantees"],
+      ["docs.statsApi.title", "/docs/stats-api"],
     ] as const) {
       await nav.getByRole("link", { name: t(title) }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
@@ -35,6 +36,13 @@ test.describe("without signing in", () => {
     await page.goto("/docs/installation");
 
     await expect(page.getByRole("main")).toContainText("om_pk_YOUR_KEY");
+  });
+
+  test("shows the Stats API request with this deployment's address", async ({ page }) => {
+    await page.goto("/docs/stats-api");
+
+    await expect(page.getByLabel(t("docs.statsApi.request"))).toContainText("/api/v1/sites/SITE_ID/stats/aggregate?range=30d");
+    await expect(page.getByLabel(t("docs.statsApi.request"))).toContainText("Authorization: Bearer $OPEN_METRICS_API_KEY");
   });
 
   test("still protects the app", async ({ page }) => {

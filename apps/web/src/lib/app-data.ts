@@ -48,11 +48,3 @@ export const notificationSettings = [
   { id: "goals", label: "Goal completions", enabled: false },
   { id: "product", label: "Product updates", enabled: false },
 ];
-
-// ── Developers ────────────────────────────────────────────────────────────
-export const apiEndpoints = [
-  { method: "GET", path: "/api/v1/sites", description: "List your websites" },
-  { method: "GET", path: "/api/v1/stats", description: "Get website statistics" },
-  { method: "GET", path: "/api/v1/events", description: "Query events" },
-  { method: "POST", path: "/api/v1/events", description: "Send custom events" },
-] as const;

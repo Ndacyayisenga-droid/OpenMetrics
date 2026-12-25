@@ -46,6 +46,8 @@ import com.openmetrics.api.model.StatsTimeseriesComparison;
 import com.openmetrics.api.model.TimeseriesMetric;
 import com.openmetrics.api.model.TimeseriesPoint;
 import com.openmetrics.identity.UserProfiles;
+import com.openmetrics.keys.ApiKeyAuthentication;
+import com.openmetrics.keys.AuthenticatedApiKey;
 import com.openmetrics.sites.SiteAccess;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
 import java.math.BigDecimal;
@@ -62,6 +64,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -79,7 +82,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code stats/realtime} for visitors now, {@code stats/live} for the live page.
  *
  * <p>Every request is authorized first ({@link SiteAccess}): a site the user may not read is {@code 404}, and the
- * queries use the site of that answer. The environment is {@code production} unless the request names another the
+ * queries use the site of that answer. A request made with a secret API key ({@code stats:read}, checked by the API
+ * keys module before it gets here) may read the sites of the key's organization. The environment is {@code production} unless the request names another the
  * site has; an environment the site does not have is {@code 404}. Results are cached for {@value #CACHE_SECONDS} seconds per site, environment and query.
  */
 @RestController
@@ -185,6 +189,17 @@ class StatsController implements StatsApi {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
+    /**
+     * Authorizes reading the site: with a secret API key ({@code stats:read}), a site of the key's organization; with
+     * a user's access token, a site the user may read.
+     */
+    private ReadableSite readable(final UUID siteId) {
+        final Optional<AuthenticatedApiKey> apiKey = ApiKeyAuthentication.current();
+        return apiKey.isPresent()
+                ? siteAccess.readableInOrganization(apiKey.get().organizationId(), siteId)
+                : siteAccess.readable(userProfiles.current().id(), siteId);
+    }
+
     private static <K, V> Cache<K, V> cache() {
         return Caffeine.newBuilder().expireAfterWrite(Duration.ofSeconds(CACHE_SECONDS)).maximumSize(10_000).build();
     }
@@ -194,7 +209,7 @@ class StatsController implements StatsApi {
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
             final @Nullable LocalDate compareTo, final @Nullable Set<AggregateMetric> metrics) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
@@ -210,7 +225,7 @@ class StatsController implements StatsApi {
     public ResponseEntity<StatsConversions> getStatsConversions(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
@@ -232,7 +247,7 @@ class StatsController implements StatsApi {
     public ResponseEntity<StatsFunnel> getStatsFunnel(final UUID siteId, final UUID funnelId,
             final @Nullable String environment, final RangePreset range, final @Nullable LocalDate from,
             final @Nullable LocalDate to, final @Nullable List<String> filter) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final FunnelRepository.StoredFunnel funnel = funnels.find(site.siteId(), funnelId)
                 .orElseThrow(() -> new FunnelNotFoundException("No funnel with this ID."));
         final String name = environment(site, environment);
@@ -259,7 +274,7 @@ class StatsController implements StatsApi {
     public ResponseEntity<StatsRevenue> getStatsRevenue(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
@@ -324,7 +339,7 @@ class StatsController implements StatsApi {
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
             final @Nullable LocalDate compareTo, final String interval, final @Nullable Set<TimeseriesMetric> metrics) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
@@ -391,7 +406,7 @@ class StatsController implements StatsApi {
             final @Nullable String environment, final RangePreset range, final @Nullable LocalDate from,
             final @Nullable LocalDate to, final @Nullable List<String> filter, final Integer limit,
             final @Nullable String cursor) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
@@ -410,7 +425,7 @@ class StatsController implements StatsApi {
     public ResponseEntity<StatsEvents> getStatsEvents(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter, final Integer limit, final @Nullable String cursor) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
@@ -428,7 +443,7 @@ class StatsController implements StatsApi {
     public ResponseEntity<StatsPages> getStatsPages(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
             final @Nullable List<String> filter, final PageSort sort, final Integer limit, final @Nullable String cursor) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
@@ -446,7 +461,7 @@ class StatsController implements StatsApi {
 
     @Override
     public ResponseEntity<StatsRealtime> getStatsRealtime(final UUID siteId, final @Nullable String environment) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final Realtime now = realtime.get(new RealtimeKey(site.siteId(), name), key -> {
             final Instant asOf = clock.instant();
@@ -458,7 +473,7 @@ class StatsController implements StatsApi {
 
     @Override
     public ResponseEntity<StatsLive> getStatsLive(final UUID siteId, final @Nullable String environment) {
-        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final Live now = live.get(new RealtimeKey(site.siteId(), name), key -> {
             final Instant asOf = clock.instant();
