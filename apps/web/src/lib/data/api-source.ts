@@ -191,6 +191,42 @@ export function createApiSource(client: ApiClient): DataSource {
     getRevenue: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/stats/revenue", { params: { path: { site_id: siteId }, query } })),
 
+    listApiKeys: async (organizationId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/organizations/{organization_id}/api-keys", {
+            params: { path: { organization_id: organizationId } },
+          }),
+        )
+      ).data,
+
+    createApiKey: (organizationId, key) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/api-keys", {
+          params: { path: { organization_id: organizationId } },
+          body: key,
+        }),
+      ),
+
+    rotateApiKey: (organizationId, keyId, graceHours) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/api-keys/{api_key_id}/rotate", {
+          params: { path: { organization_id: organizationId, api_key_id: keyId } },
+          body: { previous_key_grace_hours: graceHours },
+        }),
+      ),
+
+    revokeApiKey: async (organizationId, keyId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/organizations/{organization_id}/api-keys/{api_key_id}", {
+          params: {
+            path: { organization_id: organizationId, api_key_id: keyId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      );
+    },
+
     listGoals: async (siteId) =>
       (await callBackend(client.GET("/api/v1/sites/{site_id}/goals", { params: { path: { site_id: siteId } } }))).data,
 

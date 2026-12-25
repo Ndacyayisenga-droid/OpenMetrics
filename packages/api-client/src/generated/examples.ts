@@ -1598,6 +1598,86 @@ export const operationExamples = {
       } satisfies JsonBody<"getUsage", 200>,
     },
   },
+  listApiKeys: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/api-keys",
+    status: 200,
+    examples: {
+      "keys": {
+        "data": [
+          {
+            "id": "0193bb12-4e5f-7a6b-8c7d-8e9f0a1b2c3d",
+            "name": "Reporting job",
+            "prefix": "om_sk_Pw4xC8vN",
+            "scopes": [
+              "stats:read"
+            ],
+            "created_at": "2026-12-25T11:00:00Z",
+            "last_used_at": null,
+            "previous_key_expires_at": null
+          },
+          {
+            "id": "0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b",
+            "name": "Checkout service",
+            "prefix": "om_sk_7Hq2LmZ9",
+            "scopes": [
+              "events:write"
+            ],
+            "created_at": "2026-12-25T09:30:00Z",
+            "last_used_at": "2026-12-25T10:42:00Z",
+            "previous_key_expires_at": null
+          }
+        ]
+      } satisfies JsonBody<"listApiKeys", 200>,
+    },
+  },
+  createApiKey: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/api-keys",
+    status: 201,
+    examples: {
+      "created": {
+        "api_key": {
+          "id": "0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b",
+          "name": "Checkout service",
+          "prefix": "om_sk_7Hq2LmZ9",
+          "scopes": [
+            "events:write"
+          ],
+          "created_at": "2026-12-25T09:30:00Z",
+          "last_used_at": null,
+          "previous_key_expires_at": null
+        },
+        "secret": "om_sk_7Hq2LmZ9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV"
+      } satisfies JsonBody<"createApiKey", 201>,
+    },
+  },
+  revokeApiKey: {
+    method: "delete",
+    path: "/api/v1/organizations/{organization_id}/api-keys/{api_key_id}",
+    status: 204,
+  },
+  rotateApiKey: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/api-keys/{api_key_id}/rotate",
+    status: 200,
+    examples: {
+      "rotated": {
+        "api_key": {
+          "id": "0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b",
+          "name": "Checkout service",
+          "prefix": "om_sk_Xe5Rt1Yu",
+          "scopes": [
+            "events:write"
+          ],
+          "created_at": "2026-12-25T09:30:00Z",
+          "last_used_at": "2026-12-25T10:42:00Z",
+          "previous_key_expires_at": "2026-12-26T12:00:00Z"
+        },
+        "secret": "om_sk_Xe5Rt1YuvW6xY7zA8bC9dE0fG1hI2jK3lM4nO5pQ"
+      } satisfies JsonBody<"rotateApiKey", 200>,
+    },
+  },
   getDeletionRequest: {
     method: "get",
     path: "/api/v1/deletion-requests/{deletion_request_id}",
@@ -1679,5 +1759,9 @@ export type OperationSuccessBody = {
   listEventSchemaVersions: JsonBody<"listEventSchemaVersions", 200>;
   getEventSchemaVersion: JsonBody<"getEventSchemaVersion", 200>;
   getUsage: JsonBody<"getUsage", 200>;
+  listApiKeys: JsonBody<"listApiKeys", 200>;
+  createApiKey: JsonBody<"createApiKey", 201>;
+  revokeApiKey: never;
+  rotateApiKey: JsonBody<"rotateApiKey", 200>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
 };

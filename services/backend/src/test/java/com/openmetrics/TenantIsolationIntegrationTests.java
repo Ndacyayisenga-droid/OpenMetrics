@@ -144,6 +144,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("createEnvironment", Case.tenant(fixture -> json(Map.of("name", "staging")))),
             Map.entry("listEnvironments", Case.tenant()),
             Map.entry("listDiagnostics", Case.tenant()),
+            Map.entry("listApiKeys", Case.tenant()),
+            Map.entry("createApiKey", Case.tenant(fixture -> json(Map.of("name", "Another key",
+                    "scopes", List.of("stats:read"))))),
+            Map.entry("rotateApiKey", Case.tenant(fixture -> json(Map.of("previous_key_grace_hours", 0)))),
+            Map.entry("revokeApiKey", Case.tenant()),
             Map.entry("updateEnvironment", Case.tenant(fixture -> json(Map.of("validation_mode", "enforce")))),
             Map.entry("getInstallation", Case.tenant()),
             Map.entry("getStatsAggregate", Case.tenant()),
@@ -338,6 +343,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         for (final String path : List.of(
                 "/api/v1/organizations/" + fixture.organization,
                 "/api/v1/organizations/" + fixture.organization + "/sites",
+                "/api/v1/organizations/" + fixture.organization + "/api-keys",
                 "/api/v1/sites/" + fixture.site + "/hostnames",
                 "/api/v1/sites/" + fixture.site + "/tracking-keys",
                 "/api/v1/sites/" + fixture.site + "/environments",
@@ -353,11 +359,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
 
     /**
      * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel
-     * and the event schema of {@code signup}, the deletion request of a second site, and an unrelated user.
+     * and the event schema of {@code signup}, the deletion request of a second site, an API key, and an unrelated user.
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
-            String deletionRequest, String other, String suffix) {
+            String deletionRequest, String apiKey, String other, String suffix) {
     }
 
     private Fixture fixture() throws IOException, InterruptedException {
@@ -397,13 +403,17 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 json(Map.of("name", "Old shop", "timezone", "UTC", "hostnames", List.of("old-" + hostname)))))
                 .get("id").asString();
         final String deletionRequest = json(send("DELETE", "/api/v1/sites/" + deleted, owner, null)).get("id").asString();
+        final HttpResponse<String> apiKey = send("POST", "/api/v1/organizations/" + organization + "/api-keys", owner,
+                json(Map.of("name", "Checkout", "scopes", List.of("events:write"))));
+        assertThat(apiKey.statusCode()).as("status code of creating A's API key (%s)", apiKey.body()).isEqualTo(201);
         final String other = signedUp("other-" + UUID.randomUUID(), "Grace Hopper");
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
-                json(funnel).get("id").asString(), deletionRequest, other, suffix);
+                json(funnel).get("id").asString(), deletionRequest, json(apiKey).get("api_key").get("id").asString(),
+                other, suffix);
     }
 
     private static String path(final String template, final Fixture fixture) {
@@ -420,6 +430,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             case "event_name" -> "signup";
             case "version" -> "1";
             case "deletion_request_id" -> fixture.deletionRequest;
+            case "api_key_id" -> fixture.apiKey;
             default -> UUID.randomUUID().toString();
         });
     }

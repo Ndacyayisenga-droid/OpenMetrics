@@ -1243,6 +1243,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List an organization's API keys
+         * @description The keys that are not revoked, newest first, without their secrets. `last_used_at` is
+         *     updated at most once a minute.
+         */
+        get: operations["listApiKeys"];
+        put?: never;
+        /**
+         * Create an API key
+         * @description Creates a key with a name and its scopes, and returns its secret. The secret is shown
+         *     only in this response: store it in the server's secrets. A repeated request creates
+         *     another key, so this operation takes no `Idempotency-Key`. Returns `409 conflict` when
+         *     the organization has 50 keys.
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/api-keys/{api_key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+                /**
+                 * @description The API key's ID. A key of another organization, or a revoked key, returns `404`.
+                 * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+                 */
+                api_key_id: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an API key
+         * @description Revokes the key: its secret, and a previous secret still in its grace period, are
+         *     refused from now on. The key is no longer listed. A revoked key cannot be restored.
+         */
+        delete: operations["revokeApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/api-keys/{api_key_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+                /**
+                 * @description The API key's ID. A key of another organization, or a revoked key, returns `404`.
+                 * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+                 */
+                api_key_id: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace an API key's secret
+         * @description Issues a new secret for the key, with the same name and scopes, and returns it. The
+         *     previous secret keeps working for `previous_key_grace_hours` (default 24), so servers
+         *     can be updated without failing requests; `0` refuses it at once. Rotating again while
+         *     a previous secret is in its grace period refuses that older secret immediately. Like
+         *     creating, rotating takes no `Idempotency-Key`.
+         */
+        post: operations["rotateApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deletion-requests/{deletion_request_id}": {
         parameters: {
             query?: never;
@@ -1866,6 +1967,51 @@ export interface components {
         TrackingKeyList: {
             data: components["schemas"]["TrackingKey"][];
         };
+        /**
+         * @description What a key may do. `events:write` sends events to `POST /t/v1/events`; `stats:read`
+         *     reads the statistics of the organization's sites.
+         * @enum {string}
+         */
+        ApiKeyScope: "events:write" | "stats:read";
+        ApiKey: {
+            id: components["schemas"]["Id"];
+            /** @description What the key is for, as its creator named it. */
+            name: string;
+            /** @description The first 14 characters of the secret, which identify the key. */
+            prefix: string;
+            scopes: components["schemas"]["ApiKeyScope"][];
+            created_at: components["schemas"]["Timestamp"];
+            /**
+             * Format: date-time
+             * @description When the key was last accepted, to the minute, or null if never.
+             */
+            last_used_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the previous secret stops working after a rotation, or null if it no longer works.
+             */
+            previous_key_expires_at: string | null;
+        };
+        ApiKeyList: {
+            data: components["schemas"]["ApiKey"][];
+        };
+        ApiKeyCreate: {
+            /** @description What the key is for; leading and trailing spaces are removed. */
+            name: string;
+            scopes: components["schemas"]["ApiKeyScope"][];
+        };
+        ApiKeySecret: {
+            api_key: components["schemas"]["ApiKey"];
+            /** @description The key's secret, shown only in this response. Send it as `Authorization: Bearer <secret>`. */
+            secret: string;
+        };
+        ApiKeyRotate: {
+            /**
+             * @description Hours the previous secret keeps working, from 0 (refused at once) to 168 (7 days).
+             * @default 24
+             */
+            previous_key_grace_hours: number;
+        };
         TrackingKeyRotate: {
             /**
              * @description Hours the previous key keeps working, from 0 (disabled at once) to 168 (7 days).
@@ -2390,6 +2536,11 @@ export interface components {
          * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
          */
         OrganizationId: components["schemas"]["Id"];
+        /**
+         * @description The API key's ID. A key of another organization, or a revoked key, returns `404`.
+         * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+         */
+        ApiKeyId: components["schemas"]["Id"];
         /**
          * @description The site's ID.
          * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -4909,6 +5060,167 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's API keys. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description The new key and its secret. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeySecret"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    revokeApiKey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+                /**
+                 * @description The API key's ID. A key of another organization, or a revoked key, returns `404`.
+                 * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+                 */
+                api_key_id: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key was revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    rotateApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+                /**
+                 * @description The API key's ID. A key of another organization, or a revoked key, returns `404`.
+                 * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+                 */
+                api_key_id: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyRotate"];
+            };
+        };
+        responses: {
+            /** @description The key and its new secret. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeySecret"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

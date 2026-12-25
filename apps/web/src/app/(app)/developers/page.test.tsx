@@ -15,6 +15,14 @@ describe("API & SDKs page", () => {
     expect(screen.getByLabelText("Tracking snippet: HTML")).toHaveTextContent('data-key="om_pk_7Hq2Lx9RtV4mNc8Ws3Jd"');
   });
 
+  it("lists the organization's API keys", async () => {
+    await renderPage();
+
+    const keys = screen.getByRole("list", { name: "API keys" });
+    expect(keys).toHaveTextContent("Checkout service");
+    expect(keys).toHaveTextContent("om_sk_Pw4xC8vN…");
+  });
+
   it("links to adding a website when there is none", async () => {
     server.use(...createHandlers({ listSites: () => ({ data: [], next_cursor: null }) }));
 

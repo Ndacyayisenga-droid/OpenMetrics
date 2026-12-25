@@ -253,7 +253,12 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
       checkExamples(`${at} parameter ${param.name}`, param, {});
     }
     const isWrite = method !== "get";
-    if (isWrite && !params.some((p) => p.in === "header" && p.name === "Idempotency-Key")) {
+    // A write whose response carries a secret opts out with x-idempotency: false, because a
+    // replay would need the response, and with it the secret, stored.
+    const acceptsKey = params.some((p) => p.in === "header" && p.name === "Idempotency-Key");
+    if (op["x-idempotency"] === false) {
+      if (!isWrite || acceptsKey) fail(`${at}: x-idempotency: false is for writes without Idempotency-Key`);
+    } else if (isWrite && !acceptsKey) {
       fail(`${at}: writes must accept Idempotency-Key`);
     }
 
