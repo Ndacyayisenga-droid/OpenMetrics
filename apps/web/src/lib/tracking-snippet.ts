@@ -117,3 +117,31 @@ export function debugSnippet(
 ): string {
   return trackingSnippets(key, snippetConfig(env, release.debug))[0]!.code;
 }
+
+/** The path prefix on the website's own domain that the first-party proxy guide uses. */
+export const PROXY_PREFIX = "/m";
+
+/** What a first-party proxy (T8, /docs/proxy) forwards to, and the snippet that loads the script through it. */
+export interface ProxySetup {
+  /** The origin that serves `/s/<file>`. */
+  scriptOrigin: string;
+  /** The origin that serves `/t/v1/events`. */
+  ingestOrigin: string;
+  /** The tracking snippet with `src` and `data-api` on the website's own domain, under {@link PROXY_PREFIX}. */
+  snippet: string;
+}
+
+/**
+ * The first-party proxy's targets: the script's origin, and ingest's (`data-api`, or the script's origin when the
+ * snippet sends to it), as {@link snippetConfig} reads them.
+ */
+export function proxySetup(
+  key: string,
+  env: Record<string, string | undefined> = process.env,
+  release: TrackerRelease = latestRelease,
+): ProxySetup {
+  const { scriptUrl, integrity, apiUrl } = snippetConfig(env, release);
+  const scriptOrigin = new URL(scriptUrl).origin;
+  const snippet = trackingSnippets(key, { scriptUrl: `${PROXY_PREFIX}/s/${release.file}`, integrity, apiUrl: PROXY_PREFIX })[0]!.code;
+  return { scriptOrigin, ingestOrigin: apiUrl ? new URL(apiUrl).origin : scriptOrigin, snippet };
+}

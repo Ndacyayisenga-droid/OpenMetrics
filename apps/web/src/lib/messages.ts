@@ -76,6 +76,8 @@ export const messages = {
   "docs.privacy.summary": "What is processed about your visitors, for how long and why.",
   "docs.guarantees.title": "Delivery and deletion guarantees",
   "docs.guarantees.summary": "When an event counts as received, what can still lose it, and how fast deleted data is gone.",
+  "docs.proxy.title": "First-party proxy",
+  "docs.proxy.summary": "Serve the script and send its events through your own domain, so fewer ad blockers stop them.",
   "docs.statsApi.title": "Stats API",
   "docs.statsApi.summary": "Read your websites' statistics from your own servers with a secret API key.",
   "docs.statsApi.request": "Example request",

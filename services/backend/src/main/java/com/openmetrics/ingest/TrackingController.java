@@ -5,6 +5,7 @@ import com.openmetrics.keys.ApiKeyAuthenticator;
 import com.openmetrics.keys.ApiKeyRefusedException;
 import com.openmetrics.keys.ApiKeyScope;
 import com.openmetrics.keys.AuthenticatedApiKey;
+import com.openmetrics.keys.IdentifiedApiKey;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -80,6 +82,17 @@ import tools.jackson.databind.json.JsonMapper;
  * keep their {@code timestamp} and are enriched from their {@code context} ({@link EventEnricher#enrichServer}).
  * Browsers cannot send the header to another origin: CORS does not allow it.
  *
+ * <p><b>First-party proxies</b> (Phase 3, T8): a site may load the script and send its events through its own
+ * domain, a proxy that forwards to ingest. Ingest then sees the proxy's address for every visitor. A proxy that sends
+ * a secret API key with the scope {@code events:write} in {@link #PROXY_KEY_HEADER} (and no bearer credentials) is
+ * trusted to name the visitor in {@code X-OM-Client-IP}: the client is then that address
+ * ({@link ClientAddresses#forwarded}), for the limit per client and enrichment. The key is checked through the
+ * {@link ProxyKeyCache}, without the API key's rate limit; an unknown key is answered {@code 401 invalid_key} and
+ * counts against the proxy's own client limit, a key without the scope {@code 403 insufficient_scope}, and a key of
+ * another organization than the tracking key's site {@code 401 invalid_key}. Otherwise the request is a browser
+ * request in every way: the limit per tracking key, the {@code Origin} and hostname checks, the browser body size.
+ * The proxy's own client limit is checked first only once invalid keys used it up. A proxy without the header still
+ * works, but its visitors share one address.
  */
 @RestController
 class TrackingController {
@@ -91,6 +104,9 @@ class TrackingController {
 
     /** Every path of the Tracking API. */
     static final String PATH_PATTERN = "/t/v1/**";
+
+    /** The header in which a first-party proxy sends its secret API key. */
+    static final String PROXY_KEY_HEADER = "X-OM-Proxy-Key";
 
     /** Requests allowed per window (contracts/openapi.yaml, {@code RateLimit-Limit}). */
     static final String RATE_LIMIT_LIMIT = "RateLimit-Limit";
@@ -131,6 +147,8 @@ class TrackingController {
 
     private final ApiKeyAuthenticator apiKeys;
 
+    private final ProxyKeyCache proxyKeys;
+
     private final Semaphore bulkhead;
 
     private final Clock clock;
@@ -139,7 +157,8 @@ class TrackingController {
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
             final ObservedProperties catalogue, final SchemaValidation schemas, final DiagnosticsWriter diagnostics,
             final IngestCounts counts, final JsonMapper json,
-            final IngestProperties properties, final ApiKeyAuthenticator apiKeys, final Clock clock) {
+            final IngestProperties properties, final ApiKeyAuthenticator apiKeys, final ProxyKeyCache proxyKeys,
+            final Clock clock) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
@@ -153,6 +172,7 @@ class TrackingController {
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.apiKeys = Objects.requireNonNull(apiKeys, "apiKeys must not be null");
+        this.proxyKeys = Objects.requireNonNull(proxyKeys, "proxyKeys must not be null");
         this.bulkhead = new Semaphore(properties.maxConcurrentRequests());
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
@@ -166,7 +186,9 @@ class TrackingController {
         // Before the bulkhead, so that one client cannot take every slot.
         final InetAddress client = clients.of(request);
         final @Nullable String bearer = bearer(request);
-        if (bearer == null || limits.clientExhausted(client)) {
+        // A proxy's own address carries every visitor of the site: its visitors are limited one by one instead.
+        final @Nullable String proxyKey = bearer == null ? request.getHeader(PROXY_KEY_HEADER) : null;
+        if (bearer == null && proxyKey == null || limits.clientExhausted(client)) {
             final RateLimiter.Decision clientLimit = limits.client(client);
             if (!clientLimit.allowed()) {
                 return rateLimited(clientLimit, "Too many tracking requests from this client.");
@@ -177,7 +199,7 @@ class TrackingController {
                     "Too many tracking requests are being handled. Retry after the Retry-After header.");
         }
         try {
-            return handle(request, isBlank(queryKey) ? headerKey : queryKey, bearer, client);
+            return handle(request, isBlank(queryKey) ? headerKey : queryKey, bearer, proxyKey, client);
         } catch (final DataAccessException exception) {
             // Salts, the catalogue or ClickHouse: nothing of the request is acknowledged (section 7.3).
             LOG.warn("Tracking events cannot be stored", exception);
@@ -189,7 +211,8 @@ class TrackingController {
     }
 
     private ResponseEntity<?> handle(final HttpServletRequest request, final @Nullable String key,
-            final @Nullable String bearer, final InetAddress client) throws IOException {
+            final @Nullable String bearer, final @Nullable String proxyKey, final InetAddress connection)
+            throws IOException {
         final Instant receivedAt = clock.instant();
         final boolean server = bearer != null;
         if (isBlank(key)) {
@@ -202,10 +225,40 @@ class TrackingController {
             return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type", "Unsupported content type",
                     "Send the body as application/json or text/plain.");
         }
+        InetAddress client = connection;
+        @Nullable UUID organizationId = null;
+        if (proxyKey != null) {
+            final Optional<IdentifiedApiKey> proxy;
+            try {
+                proxy = proxyKeys.identify(proxyKey.strip());
+            } catch (final DataAccessException exception) {
+                LOG.warn("Proxy keys cannot be checked", exception);
+                return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
+                        "The proxy key could not be checked. Retry after the Retry-After header.");
+            }
+            if (proxy.isEmpty()) {
+                limits.client(connection);
+                return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
+                        "The API key in the " + PROXY_KEY_HEADER + " header is unknown or was revoked, or a previous "
+                                + "secret whose grace period ended. Use a current key from the API keys page.");
+            }
+            if (!proxy.get().scopes().contains(ApiKeyScope.EVENTS_WRITE)) {
+                return problem(HttpStatus.FORBIDDEN, "insufficient_scope", "API key lacks the required scope",
+                        "The API key in the " + PROXY_KEY_HEADER + " header does not have the events:write scope. "
+                                + "Create a key with it.");
+            }
+            organizationId = proxy.get().organizationId();
+            client = clients.forwarded(request);
+            final RateLimiter.Decision visitorLimit = limits.client(client);
+            if (!visitorLimit.allowed()) {
+                return rateLimited(visitorLimit, "Too many tracking requests from this client.");
+            }
+        }
         @Nullable AuthenticatedApiKey apiKey = null;
         if (server) {
             try {
                 apiKey = apiKeys.authenticate(bearer, ApiKeyScope.EVENTS_WRITE);
+                organizationId = apiKey.organizationId();
             } catch (final ApiKeyRefusedException refused) {
                 return refused(refused, client);
             } catch (final DataAccessException exception) {
@@ -228,12 +281,11 @@ class TrackingController {
                             + "site settings.");
         }
         final ResolvedTrackingKey site = resolved.get();
-        if (apiKey != null) {
-            if (!apiKey.organizationId().equals(site.organizationId())) {
-                return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
-                        "The tracking key belongs to a site of another organization than the API key.");
-            }
-        } else {
+        if (organizationId != null && !organizationId.equals(site.organizationId())) {
+            return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
+                    "The tracking key belongs to a site of another organization than the API key.");
+        }
+        if (apiKey == null) {
             final RateLimiter.Decision perKey = limits.key(key);
             if (!perKey.allowed()) {
                 return rateLimited(perKey, "Too many tracking requests for this tracking key.");

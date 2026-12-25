@@ -105,8 +105,10 @@ codes:
     phase: 1
     title: Tracking key is not valid
     meaning: >-
-      The key is unknown, was rotated or revoked, or belongs to a deleted site.
-      Copy the current key from the site settings. Nothing was stored.
+      The key is unknown, was rotated or revoked, or belongs to a deleted site; or the secret
+      API key of a server request (Authorization: Bearer) or of a first-party proxy
+      (X-OM-Proxy-Key) is unknown, revoked or of another organization than the site.
+      Copy the current key from the site settings or the API keys page. Nothing was stored.
 
   - code: insufficient_scope
     scopes: [request, api]

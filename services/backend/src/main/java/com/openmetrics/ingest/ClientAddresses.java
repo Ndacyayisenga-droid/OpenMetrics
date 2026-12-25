@@ -24,6 +24,9 @@ import org.springframework.stereotype.Component;
 @Component
 class ClientAddresses {
 
+    /** The header in which a first-party proxy names the visitor's address (Phase 3, T8). */
+    static final String CLIENT_IP_HEADER = "X-OM-Client-IP";
+
     /** Used when the connection address is not an IP address (never with Tomcat over TCP). */
     private static final InetAddress UNKNOWN = Inet4Address.ofLiteral("0.0.0.0");
 
@@ -69,6 +72,21 @@ class ClientAddresses {
             }
         }
         return client;
+    }
+
+    /**
+     * Returns the visitor address that a first-party proxy forwarded (Phase 3, T8) in {@value #CLIENT_IP_HEADER}.
+     * Call it only once the proxy has proven itself with its key: the header is whatever the proxy wrote. Not
+     * {@code X-Forwarded-For}, because the reverse proxy in front of ingest replaces that header when it does not
+     * trust its sender. Falls back to {@link #of} if the header is missing or not an IP address.
+     *
+     * @param request a request sent by a first-party proxy
+     * @return the visitor's IP address, or the proxy's if it forwarded none
+     */
+    InetAddress forwarded(final HttpServletRequest request) {
+        Objects.requireNonNull(request, "request must not be null");
+        final @Nullable InetAddress visitor = literal(request.getHeader(CLIENT_IP_HEADER));
+        return visitor != null ? visitor : of(request);
     }
 
     private boolean isTrusted(final InetAddress address) {
