@@ -1,3 +1,4 @@
+import type { Debug } from "./debug";
 import { uuidv7 } from "./uuid";
 
 /** A property value the tracking protocol accepts (docs/ARCHITECTURE.md section 7.2). */
@@ -89,7 +90,11 @@ export const MAX_BODY_BYTES = 32768;
  * `event_id`; `sendBeacon` for events still waiting for a retry when the page is hidden or
  * closed. Nothing is stored on the device: no cookies, no localStorage.
  */
-export function createTracker({ key, api, win = window, outbound, downloads, notFound, scroll }: TrackerOptions): Tracker {
+export function createTracker(
+  { key, api, win = window, outbound, downloads, notFound, scroll }: TrackerOptions,
+  /** Reports sends, answers and retries; only the debug build passes it (`DEBUG`). */
+  debug?: Debug,
+): Tracker {
   const doc = win.document;
   const loc = win.location;
   const hist = win.history;
@@ -114,14 +119,25 @@ export function createTracker({ key, api, win = window, outbound, downloads, not
       beacon([event]);
       return;
     }
+    if (DEBUG && debug) debug.sending([event], attempt);
     win
       .fetch(endpoint, { method: "POST", body: body([event]), keepalive: true, credentials: "omit" })
       .then(
-        (res) => res.status == 429 || res.status == 503,
-        () => true,
+        (res) => {
+          if (DEBUG && debug) debug.answered(event, res);
+          return res.status == 429 || res.status == 503;
+        },
+        // A conditional, not a statement in the function, so the regular build keeps its parameterless form.
+        DEBUG
+          ? (error) => {
+              if (debug) debug.failed(event, error);
+              return true;
+            }
+          : () => true,
       )
       .then((retry) => {
         if (retry && attempt < MAX_RETRIES) {
+          if (DEBUG && debug) debug.retrying(event, RETRY_BASE_MS << attempt);
           waiting.set(
             event,
             setTimeout(() => {
@@ -138,7 +154,10 @@ export function createTracker({ key, api, win = window, outbound, downloads, not
   const beacon = (events: TrackedEvent[]) => {
     let batch: TrackedEvent[] = [];
     const send = () => {
-      if (batch.length) win.navigator.sendBeacon?.(endpoint, body(batch));
+      if (batch.length) {
+        if (DEBUG && debug) debug.sending(batch, null);
+        win.navigator.sendBeacon?.(endpoint, body(batch));
+      }
       batch = [];
     };
     for (const event of events) {

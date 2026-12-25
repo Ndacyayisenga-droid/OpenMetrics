@@ -1,3 +1,4 @@
+import latest from "@openmetrics/tracker/releases/latest.json";
 import { expect, test } from "@playwright/test";
 import { t } from "../src/lib/messages";
 
@@ -36,6 +37,16 @@ test.describe("without signing in", () => {
     await page.goto("/docs/installation");
 
     await expect(page.getByRole("main")).toContainText("om_pk_YOUR_KEY");
+  });
+
+  test("shows the debug build's snippet, which the web app serves", async ({ page }) => {
+    await page.goto("/docs/installation#debug");
+
+    const snippet = page.getByLabel("Debug build snippet");
+    await expect(snippet).toContainText(`/s/${latest.debug.file}`);
+    await expect(snippet).toContainText(latest.debug.integrity);
+    const script = await page.request.get(`/s/${latest.debug.file}`);
+    expect(script.status()).toBe(200);
   });
 
   test("shows the Stats API request with this deployment's address", async ({ page }) => {

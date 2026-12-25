@@ -17,6 +17,11 @@ export interface TrackerRelease {
   integrity: string;
 }
 
+/** releases/latest.json: the latest release and its debug build (T9, `om.debug.<hash>.js`). */
+export interface LatestRelease extends TrackerRelease {
+  debug: TrackerRelease;
+}
+
 export interface TrackingSnippet {
   id: string;
   label: string;
@@ -99,4 +104,16 @@ export function trackingSnippets(key: string, { scriptUrl, integrity, apiUrl }: 
       code: `// functions.php\nadd_action('wp_head', function () {\n  echo '<script defer ${attributes("crossorigin").join(" ")}></script>';\n});`,
     },
   ];
+}
+
+/**
+ * The HTML snippet of the latest release's debug build, which prints every event it sends and ingest's answer, with the
+ * reason code of a rejected one, to the browser console. Replaces the regular snippet while debugging.
+ */
+export function debugSnippet(
+  key: string,
+  env: Record<string, string | undefined> = process.env,
+  release: LatestRelease = latestRelease,
+): string {
+  return trackingSnippets(key, snippetConfig(env, release.debug))[0]!.code;
 }
