@@ -10,7 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getApiKeys } from "@/lib/data/api-keys";
 import { getCurrentSite, getTrackingSnippets } from "@/lib/data/sites";
 import { t, type MessageKey } from "@/lib/messages";
-import { loadSiteParam } from "@/lib/search-params";
+import { loadSiteParam, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: t("nav.developers") };
@@ -94,10 +94,16 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/devel
               </li>
             ))}
           </ul>
-          <Link href="/docs/stats-api" className="mt-auto flex items-center gap-1 pt-6 text-[13px] text-link hover:underline">
-            {t("devPage.viewApiDocs")}
-            <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
+          <div className="mt-auto flex flex-col gap-2 pt-6">
+            <Link href={withSite("/playground", site?.id ?? null, null)} className="flex w-fit items-center gap-1 text-[13px] text-link hover:underline">
+              {t("devPage.tryPlayground")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+            <Link href="/docs/stats-api" className="flex w-fit items-center gap-1 text-[13px] text-link hover:underline">
+              {t("devPage.viewApiDocs")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
         </Panel>
       </section>
 

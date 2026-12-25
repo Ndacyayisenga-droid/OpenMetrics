@@ -21,6 +21,8 @@ export function setMockHandlerSource(source: () => readonly RequestHandler[]): v
  */
 export async function mockFetch(request: Request): Promise<Response> {
   const response = await getResponse([...currentHandlers()], request);
+  // `HttpResponse.error()` stands for a network error, which `fetch` throws.
+  if (response?.type === "error") throw new TypeError("fetch failed");
   if (response) return response;
   const { pathname } = new URL(request.url);
   throw new Error(`API mocking: no handler for ${request.method} ${pathname}`);

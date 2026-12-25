@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { ExplorerView } from "@/components/explorer/ExplorerView";
+import { SendTestEvent } from "@/components/explorer/SendTestEvent";
 import { getExplorerEvents, getRejectedEvents } from "@/lib/data/explorer";
 import { getCurrentSite } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
@@ -48,7 +49,11 @@ async function Explorer({
     : [null, null];
   return (
     <PageShell>
-      <PageHeader title={t("explorerPage.title")} subtitle={t("explorerPage.subtitle")} />
+      <PageHeader
+        title={t("explorerPage.title")}
+        subtitle={t("explorerPage.subtitle")}
+        actions={site && <SendTestEvent key={`${site.id}/${environment ?? ""}`} siteId={site.id} environment={environment} />}
+      />
       {site && initial && rejected ? (
         // Another site, environment or name starts over with its own first page and stream.
         <ExplorerView

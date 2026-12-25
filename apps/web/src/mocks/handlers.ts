@@ -1,6 +1,7 @@
 import { operationExamples, type OperationSuccessBody, type ProblemDetails } from "@openmetrics/api-client";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { seeds } from "@/mocks/seeds";
+import { trackingHandler } from "@/mocks/tracking";
 
 type OperationId = keyof typeof operationExamples;
 
@@ -54,4 +55,5 @@ export function createHandlers(overrides: SeedResolvers = seeds): HttpHandler[] 
   });
 }
 
-export const handlers = createHandlers();
+/** The contract's operations, and the tracking endpoint, which contracts/tracking-protocol.schema.json defines (src/mocks/tracking.ts). */
+export const handlers: HttpHandler[] = [...createHandlers(), trackingHandler];

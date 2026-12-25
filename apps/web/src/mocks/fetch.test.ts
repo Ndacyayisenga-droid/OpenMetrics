@@ -1,8 +1,10 @@
 // @vitest-environment node
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "@openmetrics/api-client";
 import { createApiSource } from "@/lib/data/api-source";
 import { mockFetch } from "@/mocks/fetch";
+import { server } from "@/mocks/node";
 import { seeds } from "@/mocks/seeds";
 
 describe("mockFetch", () => {
@@ -20,6 +22,11 @@ describe("mockFetch", () => {
     await expect(source.getMe()).resolves.toEqual(seeds.getMe?.({ params: {} } as never));
     await expect(source.listOrganizations()).resolves.toHaveLength(1);
     expect(globalFetch).not.toHaveBeenCalled();
+  });
+
+  it("throws a network error for HttpResponse.error(), as fetch does", async () => {
+    server.use(http.get("*/api/v1/me", () => HttpResponse.error()));
+    await expect(mockFetch(new Request("http://localhost:8080/api/v1/me"))).rejects.toThrow(TypeError);
   });
 
   it("refuses a request no handler covers instead of reaching a real server", async () => {

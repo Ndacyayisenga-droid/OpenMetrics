@@ -30,6 +30,10 @@ describe("API & SDKs page", () => {
     expect(endpoints).toHaveAttribute("href", "/docs/stats-api#endpoints");
     expect(screen.getByRole("link", { name: /\/t\/v1\/events/ })).toHaveAttribute("href", "/docs/installation");
     expect(screen.getByRole("link", { name: "View API Docs" })).toHaveAttribute("href", "/docs/stats-api");
+    expect(screen.getByRole("link", { name: "Try events in the Playground" })).toHaveAttribute(
+      "href",
+      "/playground?site=0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+    );
     expect(screen.queryByText("Sample data")).not.toBeInTheDocument();
   });
 

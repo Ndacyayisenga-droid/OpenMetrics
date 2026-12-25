@@ -7,8 +7,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/lib/messages";
 import type { TrackingSnippet } from "@/lib/tracking-snippet";
 
-/** The tracking snippet in tabs, one per framework, each with a copy button. */
-export function SnippetTabs({ snippets }: { snippets: readonly TrackingSnippet[] }) {
+/** Code in tabs, one per framework, each with a copy button; by default the tracking snippet. */
+export function SnippetTabs({ snippets, label = t("devPage.snippetLabel") }: { snippets: readonly TrackingSnippet[]; label?: string }) {
   return (
     <Tabs defaultValue={snippets[0]?.id} className="gap-4">
       <TabsList variant="line" className="h-9 w-full justify-start gap-5 overflow-x-auto border-b border-border px-0">
@@ -26,7 +26,7 @@ export function SnippetTabs({ snippets }: { snippets: readonly TrackingSnippet[]
         <TabsContent key={s.id} value={s.id} className="relative">
           <pre
             className="min-h-40 overflow-x-auto rounded-lg bg-muted/60 p-4 pb-12 font-mono text-[12.5px] leading-relaxed text-foreground/85"
-            aria-label={`${t("devPage.snippetLabel")}: ${s.label}`}
+            aria-label={`${label}: ${s.label}`}
             // Focusable so keyboard users can scroll long lines (WCAG 2.1.1).
             tabIndex={0}
           >
