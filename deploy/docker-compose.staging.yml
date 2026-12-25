@@ -192,10 +192,12 @@ services:
       zitadel-proxy:
         condition: service_healthy
 
+  # The images CI built, tested and pushed for main (deploy/README.md, "Images"); nothing is built on the server.
+  # CI moves the `staging` tag to each new main commit and then asks Coolify to deploy (docs/staging.md,
+  # "Deploying"). IMAGE_TAG set to a commit SHA in Coolify pins that commit, for example to roll back.
   backend:
-    build:
-      context: .
-      dockerfile: services/backend/Dockerfile
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-backend:${IMAGE_TAG:-staging}
+    pull_policy: always
     restart: unless-stopped
     expose: ["8080"]
     environment:
@@ -232,9 +234,8 @@ services:
   # Signs in with Zitadel and reads the data from the backend. API_MOCKING=enabled puts the pages back on
   # the contract fixtures, for example to show the prototype's data.
   web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-web:${IMAGE_TAG:-staging}
+    pull_policy: always
     restart: unless-stopped
     expose: ["3000"]
     environment:
