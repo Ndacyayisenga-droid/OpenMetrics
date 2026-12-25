@@ -1,3 +1,4 @@
+import { consoleDebug } from "./debug";
 import { createTracker, DOWNLOADS, type Tracker } from "./tracker";
 
 /** What the page sees as `window.openmetrics`. */
@@ -27,7 +28,14 @@ const key = data?.key;
 
 if (key) {
   const downloads = data.downloads;
-  const tracker = createTracker({
+  // The debug build (om.debug.<hash>.js) reports on the console; in the regular build this is createTracker itself.
+  const create: typeof createTracker = DEBUG
+    ? (options) => {
+        console.log(`Open Metrics: debug build, key ${options.key}, events go to ${options.api}/t/v1/events`);
+        return createTracker(options, consoleDebug());
+      }
+    : createTracker;
+  const tracker = create({
     key,
     api: data.api || new URL(script!.src).origin,
     outbound: data.outbound != null,

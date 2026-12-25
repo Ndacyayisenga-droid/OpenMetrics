@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { productionKey, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, productionKey, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 const KEY = "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd";
 const releases = join(__dirname, "..", "..", "..", "..", "packages", "tracker", "releases");
@@ -114,5 +114,36 @@ describe("trackingSnippets", () => {
     for (const { code } of trackingSnippets(KEY, { scriptUrl: config.scriptUrl })) {
       expect(code).not.toMatch(/data-api|dataset\.api|integrity|crossorigin/i);
     }
+  });
+});
+
+describe("debugSnippet", () => {
+  it("is the HTML snippet with the debug build of the latest release", () => {
+    // GIVEN
+    const release = { ...RELEASE, debug: { file: "om.debug.fedcba9876543210.js", integrity: "sha384-debug" } };
+
+    // WHEN
+    const code = debugSnippet(KEY, { AUTH_URL: "https://app.example.com", NODE_ENV: "production", TRACKING_API_URL: "https://ingest.example.com" }, release);
+
+    // THEN
+    expect(code).toBe(
+      [
+        "<script defer",
+        '  src="https://app.example.com/s/om.debug.fedcba9876543210.js"',
+        '  integrity="sha384-debug"',
+        '  crossorigin="anonymous"',
+        `  data-key="${KEY}"`,
+        '  data-api="https://ingest.example.com">',
+        "</script>",
+      ].join("\n"),
+    );
+  });
+
+  it("names a debug build that is released, with its integrity hash", () => {
+    const latest = JSON.parse(readFileSync(join(releases, "latest.json"), "utf8"));
+    const file = readFileSync(join(releases, latest.debug.file));
+    expect(latest.debug.file).toMatch(/^om\.debug\.[0-9a-f]{16}\.js$/);
+    expect(`sha384-${createHash("sha384").update(file).digest("base64")}`).toBe(latest.debug.integrity);
+    expect(debugSnippet(KEY, { NODE_ENV: "development" })).toContain(`/s/${latest.debug.file}"`);
   });
 });

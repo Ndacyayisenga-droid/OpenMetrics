@@ -6,11 +6,23 @@ import { SnippetTabs } from "@/components/developers/CodeSnippets";
 import { CodeBlock, Prose } from "@/components/docs/Prose";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/messages";
-import { snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 export const metadata: Metadata = { title: t("docs.installation.title") };
 
 const KEY = "om_pk_YOUR_KEY";
+
+/** The debug build's snippet with this deployment's addresses, read at request time. */
+async function DebugSnippet() {
+  await connection();
+  return <CodeBlock label="Debug build snippet">{debugSnippet(KEY)}</CodeBlock>;
+}
+
+const DEBUG_OUTPUT = `Open Metrics: debug build, key om_pk_YOUR_KEY, events go to https://…/t/v1/events
+Open Metrics: sending "signup" [{…}]
+Open Metrics: "signup" rejected (422): schema_violation at /events/0/properties/plan: …
+Open Metrics: sending "pageview" [{…}]
+Open Metrics: "pageview" accepted (202)`;
 
 /** The snippets with this deployment's script and ingest addresses, read at request time (src/lib/tracking-snippet.ts). */
 async function Snippets() {
@@ -188,12 +200,31 @@ export default function InstallationPage() {
         Open a page of your website. The onboarding shows when the first event has arrived, and the Websites page shows
         <strong> Receiving events</strong> for a website that sent events in the last 24 hours. If nothing arrives, check that the
         page&apos;s domain is one of the website&apos;s domains, that the key in the snippet is the website&apos;s current key (it
-        changes when you rotate it), and the browser console for warnings.
+        changes when you rotate it), and the browser console for warnings. The{" "}
+        <Link href="#debug">debug build</Link> shows what ingest answers.
       </p>
       <p>
         Some visitors&apos; events never arrive, for example when an ad blocker stops the script or the tab closes too early.{" "}
         <Link href="/docs/guarantees">Delivery and deletion guarantees</Link> explains what Open Metrics promises. What the script
         sends and what is stored is described in <Link href="/docs/privacy">Privacy and data processing</Link>.
+      </p>
+
+      <h2 id="debug">Debug mode</h2>
+      <p>
+        The script has a debug build that prints to the browser console every event it sends, ingest&apos;s answer and its
+        retries. A rejected event is printed with the same reason code, field and detail as in the API&apos;s answer, which the{" "}
+        <Link href="/explorer">Event Explorer</Link> also lists under Rejected. To use it, swap the snippet for this one while
+        you debug, with your key:
+      </p>
+      <Suspense fallback={<Skeleton className="h-28 w-full" />}>
+        <DebugSnippet />
+      </Suspense>
+      <p>The console then shows lines such as:</p>
+      <CodeBlock label="Debug output">{DEBUG_OUTPUT}</CodeBlock>
+      <p>
+        The debug build is larger and talkative, so put the regular snippet back before you publish. Events sent with{" "}
+        <code>sendBeacon</code> when a page closes are printed too, but their answer cannot be read. To try events without a
+        website, use the <Link href="/playground">Playground</Link>.
       </p>
     </Prose>
   );

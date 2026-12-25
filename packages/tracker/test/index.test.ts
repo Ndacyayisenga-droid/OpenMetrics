@@ -22,6 +22,42 @@ afterEach(() => {
   delete window.openmetrics;
 });
 
+describe("debug build", () => {
+  afterEach(() => {
+    (globalThis as { DEBUG?: boolean }).DEBUG = false;
+    vi.restoreAllMocks();
+  });
+
+  it("prints its key and endpoint, every send and ingest's answer", async () => {
+    // GIVEN
+    (globalThis as { DEBUG?: boolean }).DEBUG = true;
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetch.mockResolvedValue(
+      new Response(JSON.stringify({ code: "origin_not_allowed", detail: "Add the hostname." }), { status: 403 }),
+    );
+    scriptTag({ src: "https://cdn.example.net/om.js", "data-key": "om_pk_abc", "data-api": "https://ingest.example.com" });
+
+    // WHEN
+    await import("../src/index");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // THEN
+    expect(log.mock.calls[0]).toEqual(["Open Metrics: debug build, key om_pk_abc, events go to https://ingest.example.com/t/v1/events"]);
+    expect(log.mock.calls[1]![0]).toBe('Open Metrics: sending "pageview"');
+    expect(error).toHaveBeenCalledWith('Open Metrics: "pageview" not accepted (403): origin_not_allowed: Add the hostname.');
+  });
+
+  it("prints nothing in the regular build", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    scriptTag({ src: "https://cdn.example.net/om.js", "data-key": "om_pk_abc" });
+    await import("../src/index");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+});
+
 describe("script tag", () => {
   it("sends to the script's origin with the key from data-key", async () => {
     scriptTag({ src: "https://cdn.example.net/v1/om.js", "data-key": "om_pk_abc" });

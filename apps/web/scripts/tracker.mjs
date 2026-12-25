@@ -1,5 +1,6 @@
 // Builds the tracking script (packages/tracker) and puts it where the web app serves it (issue #76):
-// - public/s/: every released build (packages/tracker/releases), at /s/om.<hash>.js. Snippets point at the latest
+// - public/s/: every released build (packages/tracker/releases), at /s/om.<hash>.js, and its debug build at
+//   /s/om.debug.<hash>.js. Snippets point at the latest
 //   release with its integrity hash (src/lib/tracking-snippet.ts), and next.config.ts lets browsers and the CDN in
 //   front of the app cache these files for a year, because a release never changes.
 // - public/om.js: the current build, for pages that load the script without a pinned release, cached briefly.
@@ -21,6 +22,6 @@ copyFileSync(join(tracker, "dist", "om.js"), join(web, "public", "om.js"));
 
 rmSync(served, { recursive: true, force: true });
 mkdirSync(served);
-for (const file of readdirSync(releases).filter((name) => /^om\.[0-9a-f]{16}\.js$/.test(name))) {
+for (const file of readdirSync(releases).filter((name) => /^om\.(debug\.)?[0-9a-f]{16}\.js$/.test(name))) {
   copyFileSync(join(releases, file), join(served, file));
 }

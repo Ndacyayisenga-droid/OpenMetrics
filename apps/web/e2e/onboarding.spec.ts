@@ -52,6 +52,15 @@ test("serves the tracking script to websites without a sign-in", async ({ page, 
   expect(`sha384-${createHash("sha384").update(await release.body()).digest("base64")}`).toBe(latest.integrity);
   expect((await page.request.get("/s/om.0000000000000000.js", { maxRedirects: 0 })).status()).toBe(404);
 
+  // Its debug build (T9), the same way.
+  const debug = await page.request.get(`/s/${latest.debug.file}`, { maxRedirects: 0 });
+  expect(debug.status()).toBe(200);
+  expect(debug.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  expect(debug.headers()["access-control-allow-origin"]).toBe("*");
+  expect(`sha384-${createHash("sha384").update(await debug.body()).digest("base64")}`).toBe(latest.debug.integrity);
+  expect(await debug.text()).toContain("Open Metrics: debug build");
+  expect((await page.request.get("/s/om.debug.0000000000000000.js", { maxRedirects: 0 })).status()).toBe(404);
+
   // Pages still need a sign-in.
   expect((await page.request.get("/developers", { maxRedirects: 0 })).status()).toBe(307);
 });

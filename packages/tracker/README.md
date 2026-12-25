@@ -14,7 +14,7 @@ Copy the snippet from onboarding or the site's settings, which fill in the lates
 
 `releases/` holds every build a snippet may point at, named by its content (`om.<first 16 hex digits of the SHA-256>.js`); `releases/latest.json` names the one new snippets get, with its Subresource Integrity value. Releases are never changed or removed, because installed snippets pin them. The web app serves them at `/s/` and a CDN may pull them from there (docs/production.md, "Tracker CDN").
 
-- `pnpm --filter @openmetrics/tracker release` builds the script and, if the build is new, adds it as a release and makes it the latest. Run it after changing the source, and commit `releases/`.
+- `pnpm --filter @openmetrics/tracker release` builds the script and its debug build and, if they are new, adds them as a release and makes them the latest. Run it after changing the source, and commit `releases/`.
 - `pnpm --filter @openmetrics/tracker release:check` fails when the build is not the latest release (CI's web job).
 
 | Attribute | Required | Meaning |
@@ -86,9 +86,25 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 - When the page is hidden or closed (`visibilitychange`, `pagehide`): events still waiting for a retry, and events created while the page is hidden, go out with `navigator.sendBeacon`. A beacon's answer cannot be read, so it is never retried.
 - There is no queue on the device, so events that cannot be delivered while the page is open are lost.
 
+## Debug build
+
+Every release has a debug build, `om.debug.<hash>.js` (`latest.json` names it under `debug`, with its integrity value), which prints to the browser console, each line starting with `Open Metrics:`:
+
+- its key and where events go, once;
+- every event it sends, with fetch (and which retry) or with sendBeacon, whose answer cannot be read;
+- ingest's answer: `accepted (202)`, each warning, each rejected event, and each refused request, with the reason code, the field (`pointer`) and the detail of ingest's answer, so the console shows the same codes as the API;
+- events that got no answer (a network error or an ad blocker) and when they are sent again.
+
+```text
+Open Metrics: sending "signup" [{…}]
+Open Metrics: "signup" rejected (422): schema_violation at /events/0/properties/plan: …
+```
+
+To debug a website, swap the snippet's `src` and `integrity` for the debug build's (the web app's installation guide, "Debug mode", shows the snippet), and put the regular snippet back afterwards. The debug code is compiled in only when `DEBUG` is true (`src/env.d.ts`): esbuild replaces it with a constant, so `dist/om.js` contains none of it, which the build checks. The debug build has its own budget of 4096 bytes gzipped.
+
 ## Size budget
 
-`pnpm build` writes `dist/om.js` (a minified IIFE) and `dist/size.json`, and **fails when the script is over 2048 bytes gzipped**. CI runs it in the web job's build step, which prints the size.
+`pnpm build` writes `dist/om.js` (a minified IIFE), `dist/om.debug.js` and `dist/size.json`, and **fails when the script is over 2048 bytes gzipped** (the debug build: 4096). CI runs it in the web job's build step, which prints the size.
 
 ## Development
 
@@ -98,4 +114,4 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 | `pnpm test` | Unit tests in jsdom: pageviews, SPA navigation, custom events and their checks, the opt-ins, retries, beacons, the script tag and `window.openmetrics`. Every body sent is checked against the tracking protocol schema |
 | `pnpm typecheck` | TypeScript |
 
-`createTracker` from `src/tracker.ts` is exported for tests and for the SDKs of later phases; `src/index.ts` is the script's entry.
+`createTracker` from `src/tracker.ts` is exported for tests and for the SDKs of later phases; `src/index.ts` is the script's entry and `src/debug.ts` the debug build's console output. The tests run the regular build's code; a test sets `globalThis.DEBUG` to run the debug build's (`test/debug.test.ts`).
