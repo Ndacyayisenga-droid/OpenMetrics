@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -45,7 +46,7 @@ class TrackingControllerTests {
             UUID.fromString("0193b9e2-0000-7000-8000-000000000001"),
             UUID.fromString("0193b9e2-0000-7000-8000-000000000002"),
             UUID.fromString("0193b9e2-0000-7000-8000-000000000003"), "production", Set.of("shop.example.com"),
-            "Europe/Berlin", ValidationMode.OFF);
+            "Europe/Berlin", ValidationMode.OFF, PersonalDataGuard.WARN);
 
     private static IngestProperties properties(final int maxConcurrentRequests, final Duration retryAfter) {
         return TestIngestProperties.of("max-concurrent-requests", Integer.toString(maxConcurrentRequests),

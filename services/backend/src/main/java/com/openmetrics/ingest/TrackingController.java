@@ -1,6 +1,7 @@
 package com.openmetrics.ingest;
 
 import com.openmetrics.Problems;
+import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
@@ -46,7 +48,9 @@ import tools.jackson.databind.json.JsonMapper;
  * or {@code Referer} that is not an allowed hostname of the key's site ({@code 403 origin_not_allowed}), the body
  * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
  * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
- * ({@link EventValidator}, the hostname of its {@code url}: {@code hostname_not_allowed}, then its schema through
+ * ({@link EventValidator}, the hostname of its {@code url}: {@code hostname_not_allowed}, then the site's
+ * personal-data guard ({@link PersonalData}: the warning {@code personal_data_suspected}, or
+ * {@code personal_data_blocked}), then its schema through
  * the {@link SchemaValidation} in the environment's validation mode: {@code schema_violation}, {@code unknown_event},
  * then the site's limits of the {@link ObservedProperties} catalogue: {@code event_name_limit},
  * {@code property_limit_site}). Events stored
@@ -235,27 +239,11 @@ class TrackingController {
                 case EventValidator.Result.Accepted valid -> {
                     // The event_id as sent (it may be in upper case), like the validator's issues.
                     final String eventId = events.get(index).get("event_id").asString();
-                    final @Nullable String url = valid.event().url();
-                    if (url != null && !Hostnames.isAllowed(url, site.hostnames())) {
-                        rejected.add(new EventIssueDTO(index, eventId, "hostname_not_allowed",
-                                "/events/" + index + "/url",
-                                "The hostname of url is not an allowed hostname of the site."));
-                    } else {
-                        switch (schemas.check(site.siteId(), site.validationMode(), valid.event(), index, eventId)) {
-                            case SchemaValidation.Rejected schemaRejected -> rejected.add(schemaRejected.issue());
-                            case SchemaValidation.Stored stored -> {
-                                if (catalogue.admit(site.siteId(), stored.event())
-                                        instanceof ObservedProperties.Limit limit) {
-                                    rejected.add(new EventIssueDTO(index, eventId, limit.code(),
-                                            "/events/" + index + "/" + limit.member(), limit.detail()));
-                                } else {
-                                    accepted.add(stored.event());
-                                    warnings.addAll(valid.warnings());
-                                    if (stored.warning() != null) {
-                                        warnings.add(stored.warning());
-                                    }
-                                }
-                            }
+                    switch (checked(site, valid, index, eventId)) {
+                        case Checked.Refused refused -> rejected.add(refused.issue());
+                        case Checked.Admitted admitted -> {
+                            accepted.add(admitted.event());
+                            warnings.addAll(admitted.warnings());
                         }
                     }
                 }
@@ -292,6 +280,71 @@ class TrackingController {
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));
+    }
+
+    /** What the checks after protocol validation decided for one event. */
+    private sealed interface Checked {
+
+        /** Not stored, for this reason. */
+        record Refused(EventIssueDTO issue) implements Checked {
+        }
+
+        /** Stored as {@code event}, with these warnings. */
+        record Admitted(ValidatedEvent event, List<EventIssueDTO> warnings) implements Checked {
+        }
+    }
+
+    /**
+     * Checks an event that is valid by the protocol against the site, in order: the hostname of its {@code url}, the
+     * personal-data guard, its schema, and the site's limits of the observed-properties catalogue.
+     */
+    private Checked checked(final ResolvedTrackingKey site, final EventValidator.Result.Accepted valid,
+            final int index, final String eventId) {
+        final String at = "/events/" + index + "/";
+        final @Nullable String url = valid.event().url();
+        if (url != null && !Hostnames.isAllowed(url, site.hostnames())) {
+            return new Checked.Refused(new EventIssueDTO(index, eventId, "hostname_not_allowed", at + "url",
+                    "The hostname of url is not an allowed hostname of the site."));
+        }
+        final List<EventIssueDTO> warnings = new ArrayList<>(valid.warnings());
+        ValidatedEvent event = valid.event();
+        final Map<String, PersonalData.Kind> personal = PersonalData.find(event.properties());
+        if (!personal.isEmpty()) {
+            if (site.personalDataGuard() == PersonalDataGuard.BLOCK) {
+                final Map.Entry<String, PersonalData.Kind> first = personal.entrySet().iterator().next();
+                return new Checked.Refused(new EventIssueDTO(index, eventId, "personal_data_blocked",
+                        propertyPointer(at, first.getKey()), personalDetail(first.getKey(), first.getValue())
+                                + " The site blocks such events."));
+            }
+            event = event.withWarning();
+            for (final Map.Entry<String, PersonalData.Kind> found : personal.entrySet()) {
+                warnings.add(new EventIssueDTO(index, eventId, "personal_data_suspected",
+                        propertyPointer(at, found.getKey()), personalDetail(found.getKey(), found.getValue())));
+            }
+        }
+        switch (schemas.check(site.siteId(), site.validationMode(), event, index, eventId)) {
+            case SchemaValidation.Rejected schemaRejected -> {
+                return new Checked.Refused(schemaRejected.issue());
+            }
+            case SchemaValidation.Stored stored -> {
+                if (catalogue.admit(site.siteId(), stored.event()) instanceof ObservedProperties.Limit limit) {
+                    return new Checked.Refused(new EventIssueDTO(index, eventId, limit.code(), at + limit.member(),
+                            limit.detail()));
+                }
+                if (stored.warning() != null) {
+                    warnings.add(stored.warning());
+                }
+                return new Checked.Admitted(stored.event(), warnings);
+            }
+        }
+    }
+
+    private static String propertyPointer(final String at, final String path) {
+        return at + "properties/" + path.replace('.', '/');
+    }
+
+    private static String personalDetail(final String path, final PersonalData.Kind kind) {
+        return "The value of " + path + " looks like " + kind.description() + ".";
     }
 
     /** The diagnostics of a request's rejected and warned events, in that order. */

@@ -12,6 +12,7 @@ import {
   REPORTING_CURRENCIES,
   selectClass,
   useTimezoneOptions,
+  type PersonalDataGuard,
   type ReportingCurrency,
 } from "@/components/websites/fields";
 import { updateWebsite, type SettingsField, type WebsiteUpdate } from "@/lib/data/site-settings-actions";
@@ -19,21 +20,24 @@ import { t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { cn } from "@/lib/utils";
 
-/** The website's name, timezone and reporting currency. Only changed values are sent. */
+/** The website's name, timezone, reporting currency and personal-data guard. Only changed values are sent. */
 export function GeneralCard({
   siteId,
   name: savedName,
   timezone: savedTimezone,
   reportingCurrency: savedCurrency,
+  personalDataGuard: savedGuard,
 }: {
   siteId: string;
   name: string;
   timezone: string;
   reportingCurrency: ReportingCurrency;
+  personalDataGuard: PersonalDataGuard;
 }) {
   const [name, setName] = useState(savedName);
   const [timezone, setTimezone] = useState(savedTimezone);
   const [currency, setCurrency] = useState<ReportingCurrency>(savedCurrency);
+  const [guard, setGuard] = useState<PersonalDataGuard>(savedGuard);
   const zones = useTimezoneOptions(savedTimezone);
   const [errors, setErrors] = useState<Partial<Record<SettingsField, MessageKey>>>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
@@ -45,6 +49,7 @@ export function GeneralCard({
   if (name.trim() !== savedName) update.name = name.trim();
   if (timezone !== savedTimezone) update.timezone = timezone;
   if (currency !== savedCurrency) update.reporting_currency = currency;
+  if (guard !== savedGuard) update.personal_data_guard = guard;
   const changed = Object.keys(update).length > 0;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -142,6 +147,25 @@ export function GeneralCard({
           </select>
           <p id="general-currency-hint" className="text-[13px] text-muted-foreground">{t("siteSettings.reportingCurrencyHint")}</p>
           <FieldError id="general-reportingCurrency-error" error={errors.reportingCurrency} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="general-guard" className="font-normal">{t("siteSettings.personalDataGuard")}</Label>
+          <select
+            id="general-guard"
+            value={guard}
+            onChange={(e) => {
+              setGuard(e.target.value as PersonalDataGuard);
+              setSaved(false);
+            }}
+            aria-invalid={errors.personalDataGuard ? true : undefined}
+            aria-describedby={described("personalDataGuard", "general-guard-hint")}
+            className={selectClass}
+          >
+            <option value="warn">{t("siteSettings.personalDataGuardWarn")}</option>
+            <option value="block">{t("siteSettings.personalDataGuardBlock")}</option>
+          </select>
+          <p id="general-guard-hint" className="text-[13px] text-muted-foreground">{t("siteSettings.personalDataGuardHint")}</p>
+          <FieldError id="general-personalDataGuard-error" error={errors.personalDataGuard} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending || !changed} className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700">

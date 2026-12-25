@@ -7,8 +7,8 @@ import { t } from "../src/lib/messages";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-async function blockingViolations(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG_TAGS).analyze();
+async function blockingViolations(page: Page, scope = '[role="dialog"]'): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).include(scope).withTags(WCAG_TAGS).analyze();
   return violations
     .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
     .map((violation) => `${violation.impact} ${violation.id}: ${violation.help} (${violation.nodes[0]?.target.join(" ")})`);
@@ -63,6 +63,7 @@ test("opens a website's settings and asks before rotating its key", async ({ pag
   await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("siteSettings.title", { name: "Open Metrics" }));
   await expect(page).toHaveURL(/\/websites\/[0-9a-f-]{36}\/settings\?site=[0-9a-f-]{36}$/);
+  await expect(page.getByLabel(t("siteSettings.personalDataGuard"))).toHaveValue("warn");
 
   await page.getByRole("button", { name: t("siteSettings.rotate") }).first().click();
   const dialog = page.getByRole("dialog", { name: t("siteSettings.rotateTitle") });
@@ -70,6 +71,7 @@ test("opens a website's settings and asks before rotating its key", async ({ pag
   expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
   await dialog.getByRole("button", { name: t("common.cancel") }).click();
   await expect(dialog).toBeHidden();
+  expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
 
   await page.getByRole("link", { name: t("siteSettings.back") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("websitesPage.title"));

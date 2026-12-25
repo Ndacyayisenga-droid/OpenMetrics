@@ -15,9 +15,10 @@ import java.util.UUID;
  * @param hostnames the hostnames browser events may come from (lowercase)
  * @param timezone the site's IANA timezone, for the events' local date
  * @param validationMode how the environment's events are checked against the site's event schemas
+ * @param personalDataGuard what happens to events whose property values look like personal data
  */
 public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environmentId, String environment,
-        Set<String> hostnames, String timezone, ValidationMode validationMode) {
+        Set<String> hostnames, String timezone, ValidationMode validationMode, PersonalDataGuard personalDataGuard) {
 
     /**
      * Creates a resolved key.
@@ -29,6 +30,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
      * @param hostnames the allowed hostnames
      * @param timezone the timezone
      * @param validationMode the environment's validation mode
+     * @param personalDataGuard the site's personal-data guard
      */
     public ResolvedTrackingKey {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
@@ -38,5 +40,6 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
         hostnames = Set.copyOf(Objects.requireNonNull(hostnames, "hostnames must not be null"));
         Objects.requireNonNull(timezone, "timezone must not be null");
         Objects.requireNonNull(validationMode, "validationMode must not be null");
+        Objects.requireNonNull(personalDataGuard, "personalDataGuard must not be null");
     }
 }

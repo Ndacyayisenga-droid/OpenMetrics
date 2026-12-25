@@ -9,6 +9,7 @@ const site: Schemas["Site"] = {
   name: "Shop",
   timezone: "Europe/Berlin",
   reporting_currency: "EUR",
+  personal_data_guard: "warn",
   hostnames: ["shop.example.com"],
   environments: ["production"],
   created_at: "2026-12-13T09:30:00Z",

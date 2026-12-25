@@ -55,6 +55,16 @@ record ValidatedEvent(
     }
 
     /**
+     * Returns this event marked warned, for example because a value looks like personal data.
+     *
+     * @return the event with {@code warned} set
+     */
+    ValidatedEvent withWarning() {
+        return new ValidatedEvent(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue,
+                properties, true, schemaChecked);
+    }
+
+    /**
      * Returns this event after its schema check.
      *
      * @param matched {@code true} if it matched its schema, {@code false} if it broke it (in warn mode)

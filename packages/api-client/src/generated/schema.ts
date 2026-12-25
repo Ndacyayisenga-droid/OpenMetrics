@@ -1778,6 +1778,7 @@ export interface components {
             name: components["schemas"]["SiteName"];
             timezone: components["schemas"]["Timezone"];
             reporting_currency: components["schemas"]["ReportingCurrency"];
+            personal_data_guard: components["schemas"]["PersonalDataGuard"];
             /** @description The allowed hostnames, sorted. Change them with the Hostnames endpoints. */
             hostnames: components["schemas"]["HostnameValue"][];
             /** @description The names of the site's environments, sorted; `production` is always one of them. Add one with `createEnvironment`; read one environment's data with the `environment` parameter of the stats endpoints. */
@@ -1802,7 +1803,18 @@ export interface components {
             name?: components["schemas"]["SiteName"];
             timezone?: components["schemas"]["Timezone"];
             reporting_currency?: components["schemas"]["ReportingCurrency"];
+            personal_data_guard?: components["schemas"]["PersonalDataGuard"];
         };
+        /**
+         * @description What ingest does with an event whose string property values look like personal data:
+         *     an email address, a phone number in international or grouped form, a payment card number
+         *     (Luhn check), an IBAN (checksum) or an IPv4 address. `warn` (the default) stores the event,
+         *     marks it warned and reports `personal_data_suspected` for each such property; `block`
+         *     rejects it with `personal_data_blocked`. Responses and diagnostics never contain the value.
+         * @example warn
+         * @enum {string}
+         */
+        PersonalDataGuard: "warn" | "block";
         /**
          * @description The currency a site's revenue is reported in (ISO 4217): the euro or one of the
          *     currencies of the European Central Bank's euro reference rates, which revenue is
