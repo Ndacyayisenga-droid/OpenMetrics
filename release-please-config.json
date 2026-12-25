@@ -2,15 +2,30 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "release-type": "node",
   "bootstrap-sha": "b3037cf1247253429e4e4e71433d844f102ac113",
+  "initial-version": "0.1.0",
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
   "separate-pull-requests": false,
   "packages": {
-    "packages/tracker": { "component": "tracker" },
-    "packages/sdk-react": { "component": "react" },
-    "packages/sdk-next": { "component": "next" }
+    "packages/tracker": {
+      "component": "tracker"
+    },
+    "packages/sdk-react": {
+      "component": "react"
+    },
+    "packages/sdk-next": {
+      "component": "next"
+    }
   },
   "plugins": [
-    { "type": "linked-versions", "groupName": "javascript-sdks", "components": ["tracker", "react", "next"] }
+    {
+      "type": "linked-versions",
+      "groupName": "javascript-sdks",
+      "components": [
+        "tracker",
+        "react",
+        "next"
+      ]
+    }
   ]
 }
