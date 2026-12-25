@@ -59,14 +59,14 @@ The maintainer keeps a copy of all staging credentials outside Git. Ask them for
 
 1. CI builds, tests and scans both images for the commit and pushes them to GHCR, tagged with its SHA ([deploy/README.md](../deploy/README.md), "Images").
 2. The CI job *Staging (promote images, deploy)* moves the images' `staging` tag to that commit, unless a newer commit is already on `main`, whose own run deploys it.
-3. The same job asks Coolify to deploy (`/api/v1/deploy?uuid=<application uuid>`, with the repository secret `COOLIFY_TOKEN`: a Coolify API token with the *deploy* permission). Coolify pulls the `staging` images (`pull_policy: always`) and restarts what changed. Without the secret the images are still promoted, and **Redeploy** in Coolify deploys them.
+3. The same job asks Coolify to deploy (`POST /api/v1/deploy?uuid=<application uuid>`, with the repository secret `COOLIFY_TOKEN`: a Coolify API token with the *deploy* permission). Coolify pulls the `staging` images (`pull_policy: always`) and restarts what changed. Without the secret the images are still promoted, and **Redeploy** in Coolify deploys them.
 
 Coolify's own auto-deploy is off, so a push no longer deploys before its images exist. To run another commit, for example to roll back, set `IMAGE_TAG` to its full SHA in Coolify and redeploy; remove it to follow `staging` again. Only `zitadel-setup`, a copy of one script, is still built on the server.
 
 To deploy by hand, for example after changing an environment variable:
 
 - **From the Coolify dashboard:** project *OpenMetrics* → environment *staging* → application *openmetrics-staging* → **Deploy**.
-- **From the API:** `GET /api/v1/deploy?uuid=<application uuid>` with a Coolify API token.
+- **From the API:** `POST /api/v1/deploy?uuid=<application uuid>` with a Coolify API token (a GET is refused with 405).
 
 If pushes stop deploying, look at the *Staging* job of the push's CI run: a notice means `COOLIFY_TOKEN` is missing, an HTTP error that the token is wrong or lacks the deploy permission.
 
