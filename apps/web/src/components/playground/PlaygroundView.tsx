@@ -148,6 +148,8 @@ export function PlaygroundView({ siteId, environment, hostname, trackingKey, api
 /** The status, the request's reason code if it was refused, and the rejected and warned events. */
 function ResponseDetails({ response, explorerHref }: { response: TrackingResponse; explorerHref: string }) {
   const accepted = response.status === 202;
+  // A request refused as a whole (invalid JSON, a bad key, a rate limit) has no events to count.
+  const counted = accepted || response.rejected.length > 0;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -159,13 +161,15 @@ function ResponseDetails({ response, explorerHref }: { response: TrackingRespons
         >
           {`HTTP ${response.status}`}
         </span>
-        <span className="text-sm">
-          {t("playground.summary", {
-            accepted: formatNumber(response.accepted),
-            rejected: formatNumber(response.rejected.length),
-            warnings: formatNumber(response.warnings.length),
-          })}
-        </span>
+        {counted && (
+          <span className="text-sm">
+            {t("playground.summary", {
+              accepted: formatNumber(response.accepted),
+              rejected: formatNumber(response.rejected.length),
+              warnings: formatNumber(response.warnings.length),
+            })}
+          </span>
+        )}
       </div>
       {response.code && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -206,8 +210,8 @@ function ResponseDetails({ response, explorerHref }: { response: TrackingRespons
 function Issues({ title, issues }: { title: string; issues: readonly EventIssue[] }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <Table>
-        <caption className="px-4 pt-3 text-left text-sm font-medium">{title}</caption>
+      <Table className="caption-top">
+        <caption className="px-4 pt-3 pb-1 text-left text-sm font-medium">{title}</caption>
         <TableHeader>
           <TableRow>
             <TableHead className={`${head} pl-4`}>{t("playground.col.event")}</TableHead>

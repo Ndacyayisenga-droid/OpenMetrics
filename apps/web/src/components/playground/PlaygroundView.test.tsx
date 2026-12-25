@@ -109,6 +109,7 @@ describe("PlaygroundView", () => {
     expect(screen.getByText("No event was accepted")).toBeInTheDocument();
     expect(screen.getByText("req-1")).toBeInTheDocument();
     const rejected = screen.getByRole("table", { name: "Rejected events" });
+    expect(rejected).toHaveClass("caption-top");
     expect(within(rejected).getAllByRole("row")[1]).toHaveTextContent("#0unknown_event/events/0/nameNo schema for signup.");
     const warnings = screen.getByRole("table", { name: "Warnings" });
     expect(within(warnings).getAllByRole("row")[1]).toHaveTextContent("#1value_truncated——");
@@ -159,6 +160,8 @@ describe("PlaygroundView", () => {
     // THEN
     expect(actions.sendPlaygroundRequest).toHaveBeenCalledWith("site-1", "staging", '{"events": [');
     expect(await screen.findByText("invalid_json")).toBeInTheDocument();
+    expect(screen.getByText("HTTP 400")).toBeInTheDocument();
+    expect(screen.queryByText(/accepted, .* rejected/)).not.toBeInTheDocument();
     expect(screen.getByText("Write a JSON body with an events array to see the code.")).toBeInTheDocument();
   });
 
