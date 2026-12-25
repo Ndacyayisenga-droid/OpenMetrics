@@ -63,6 +63,10 @@ class ApiKeySecurityConfiguration {
     /** Seconds until the window ends ({@code RateLimit-Reset}). */
     static final String RATE_LIMIT_RESET = "RateLimit-Reset";
 
+    /** The detail of the answer to a key sent outside the Stats API. */
+    private static final String OUTSIDE_STATS_API =
+            "API keys are accepted by the Stats API only. Sign in to use this endpoint.";
+
     /** Seconds a client should wait after a key could not be checked, or while its other queries run. */
     private static final String RETRY_AFTER_SECONDS = "1";
 
@@ -77,10 +81,13 @@ class ApiKeySecurityConfiguration {
                         && secret(request) != null)
                 .addFilterBefore(filter, AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
-                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((request, response, exception) ->
-                        write(response, jsonMapper, unauthenticated("The API key is not accepted here."))))
-                // A key is sent in a header that a browser never adds on its own, so there is nothing to forge.
-                .csrf(AbstractHttpConfigurer::disable)
+                // CSRF protection stays on: it checks only writes, which no key may make, so its refusal of a write
+                // with a key answers like every other request outside the Stats API.
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, exception) ->
+                                write(response, jsonMapper, unauthenticated(OUTSIDE_STATS_API)))
+                        .accessDeniedHandler((request, response, exception) ->
+                                write(response, jsonMapper, unauthenticated(OUTSIDE_STATS_API))))
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -160,8 +167,7 @@ class ApiKeySecurityConfiguration {
                 final FilterChain chain) throws ServletException, IOException {
             final String secret = Objects.requireNonNull(secret(request));
             if (!"GET".equals(request.getMethod()) || !STATS_PATH.matcher(request.getRequestURI()).matches()) {
-                write(response, jsonMapper, unauthenticated(
-                        "API keys are accepted by the Stats API only. Sign in to use this endpoint."));
+                write(response, jsonMapper, unauthenticated(OUTSIDE_STATS_API));
                 return;
             }
             final AuthenticatedApiKey key;

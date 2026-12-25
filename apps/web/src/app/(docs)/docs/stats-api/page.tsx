@@ -74,7 +74,7 @@ export default function StatsApiPage() {
         <code>filter</code> parameters such as <code>country:is:DE</code>. Metric names and definitions are those of the{" "}
         <Link href="/docs/glossary">metric glossary</Link>.
       </p>
-      <table>
+      <table className="[&_code]:[overflow-wrap:anywhere]">
         <thead>
           <tr>
             <th scope="col">Path</th>
@@ -85,7 +85,7 @@ export default function StatsApiPage() {
           {STATS_OPERATIONS.map((operation) => (
             <tr key={operation.id}>
               <td>
-                <code className="break-all">{operation.path}</code>
+                <code>{operation.path}</code>
               </td>
               <td>{operation.description}</td>
             </tr>
@@ -112,7 +112,7 @@ export default function StatsApiPage() {
         Errors are JSON problem details (<code>application/problem+json</code>) with a <code>code</code> and a{" "}
         <code>request_id</code> to quote when you contact support.
       </p>
-      <table>
+      <table className="[&_code]:[overflow-wrap:anywhere]">
         <thead>
           <tr>
             <th scope="col">Status and code</th>

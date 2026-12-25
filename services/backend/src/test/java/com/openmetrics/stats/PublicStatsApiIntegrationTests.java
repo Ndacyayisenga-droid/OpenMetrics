@@ -267,8 +267,11 @@ class PublicStatsApiIntegrationTests extends AbstractIntegrationTest {
         // WHEN
         final HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
 
-        // THEN
+        // THEN: CSRF protection refuses the write before the key is looked at, with the same answer
         assertProblem(response, 401, "unauthenticated");
+        assertThat(json(response).get("detail").asString()).as("detail").contains("Stats API");
+        assertThat(jdbc.queryForObject("SELECT last_used_at IS NULL FROM api_keys WHERE organization_id = ?",
+                Boolean.class, site.organizationId())).as("the key was not used").isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM annotations WHERE site_id = ?", Integer.class,
                 site.siteId())).as("annotations").isZero();
     }
