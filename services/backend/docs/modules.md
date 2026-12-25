@@ -9,6 +9,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | --- | --- | --- | --- | --- |
 | API contract | `api` | shared | any | none |
 | Audit | `audit` | app, worker | any | none |
+| Diagnostics | `diagnostics` | app | any | none |
 | Identity | `identity` | app | any | none |
 | Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup` | none |
 | Operations | `operations` | app, ingest, worker | any | none |
@@ -25,6 +26,7 @@ Solid arrows are dependencies in the code; dotted arrows are the only dependenci
 flowchart LR
     api["API contract"]
     audit["Audit"]
+    diagnostics["Diagnostics"]
     identity["Identity"]
     ingest["Ingest"]
     operations["Operations"]
@@ -34,6 +36,9 @@ flowchart LR
     sites["Sites"]
     stats["Stats"]
     usage["Usage"]
+    diagnostics --> api
+    diagnostics --> identity
+    diagnostics --> sites
     identity --> api
     ingest --> privacy
     ingest --> schemas

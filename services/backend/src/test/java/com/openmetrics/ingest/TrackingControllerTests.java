@@ -59,7 +59,8 @@ class TrackingControllerTests {
                 new RateLimiter(properties), new ClientAddresses(properties),
                 new EventEnricher(UserAgentsTests.USER_AGENTS, new Locations(""), new VisitorIds(salts)),
                 new RecentEvents(new SimpleMeterRegistry()), catalogue,
-                new SchemaValidation(key -> Optional.empty(), properties, Ticker.systemTicker()), new IngestCounts(new JdbcTemplate(), new SimpleMeterRegistry()),
+                new SchemaValidation(key -> Optional.empty(), properties, Ticker.systemTicker()),
+                (source, receivedAt, diagnostics) -> { }, new IngestCounts(new JdbcTemplate(), new SimpleMeterRegistry()),
                 JsonMapper.builder().build(), properties,
                 Clock.systemUTC());
     }
