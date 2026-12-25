@@ -225,6 +225,18 @@ tags:
       The events of a site that ingest rejected, or stored with a warning, in the last 14 days,
       with their reason codes (contracts/reason-codes.yaml). Requests refused as a whole, such
       as those with an unknown tracking key, are not recorded.
+  - name: Event Explorer
+    description: |
+      The raw events of a site as they were stored, newest first, with what enrichment added:
+      the page and referrer split into host and path, the channel, the country, the browser,
+      the operating system and the device type, the properties and the validation status. The
+      Explorer covers the events received in the last 7 days. Visitor hashes, IP addresses and
+      user agents are not returned.
+  - name: Event Explorer feed
+    description: |
+      New events of a site as a stream of server-sent events (`text/event-stream`), for the
+      live Event Explorer. Separate from the Event Explorer tag because the response is a
+      stream, not a JSON document.
   - name: Event schemas
     description: |
       The event schemas of a site: for each event name, the properties it has, their types,
@@ -2595,6 +2607,118 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/events:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listEvents
+      tags: [Event Explorer]
+      summary: List the latest raw events
+      description: |
+        The events of one environment received in the last 7 days, newest first by the time
+        they were received, with their enrichment. Events that ingest rejected are not stored
+        and are listed by `listDiagnostics` instead. Bots are included and marked with
+        `is_bot`. A retried event that was stored twice is listed twice.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - name: event_name
+          in: query
+          required: false
+          description: Only events with this name; `pageview` for page views.
+          schema:
+            $ref: "#/components/schemas/ExplorerEventName"
+          example: signup
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of events.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExplorerEventPage"
+              examples:
+                events:
+                  $ref: "#/components/examples/ExplorerEventPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/events/stream:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: streamEvents
+      tags: [Event Explorer feed]
+      summary: Stream new events
+      description: |
+        Server-sent events: each event that one environment of the site stores from now on,
+        within a few seconds, as an SSE message named `event` whose `id` is the `event_id` and
+        whose `data` is an `ExplorerEvent` in JSON. A comment line is sent every 15 seconds to
+        keep the connection open. The stream ends after 10 minutes, or when the server shuts
+        down; reconnect then, and fill any gap with `listEvents`. Events are not replayed:
+        `Last-Event-ID` is ignored. A user may have at most 5 streams open at a time
+        (`429 rate_limited` beyond).
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - name: event_name
+          in: query
+          required: false
+          description: Only events with this name; `pageview` for page views.
+          schema:
+            $ref: "#/components/schemas/ExplorerEventName"
+          example: signup
+      responses:
+        "200":
+          description: The stream of new events, open until the server ends it.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: "SSE messages: `event: event`, `id: <event_id>`, `data: <ExplorerEvent as JSON>`."
+              examples:
+                stream:
+                  value: |
+                    : connected
+
+                    event: event
+                    id: 0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e
+                    data: {"event_id":"0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e","name":"signup","environment":"production"}
+
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/event-schemas:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -3745,6 +3869,130 @@ components:
           maxItems: 100
           items:
             $ref: "#/components/schemas/Diagnostic"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    ExplorerEventName:
+      description: An event name as sent by the tracker or SDK (tracking protocol, `name`).
+      type: string
+      minLength: 1
+      maxLength: 120
+      pattern: "^[A-Za-z0-9_.:-]+$"
+
+    ExplorerUrlPart:
+      description: A page or referrer, split into host and path; the query and fragment are not stored. Empty strings when there is none.
+      type: object
+      required: [hostname, path]
+      properties:
+        hostname:
+          type: string
+        path:
+          type: string
+
+    ExplorerEvent:
+      type: object
+      required: [event_id, name, environment, timestamp, received_at, page, referrer, channel, utm,
+        country, region, city, browser, browser_version, os, os_version, device_type, is_bot,
+        properties, revenue, schema_version, validation_status]
+      properties:
+        event_id:
+          $ref: "#/components/schemas/Id"
+        name:
+          $ref: "#/components/schemas/ExplorerEventName"
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        timestamp:
+          description: When the event happened. The receive time for browser events; the event's own `timestamp` for server events that sent one.
+          allOf:
+            - $ref: "#/components/schemas/Timestamp"
+        received_at:
+          description: When ingest received the event.
+          allOf:
+            - $ref: "#/components/schemas/Timestamp"
+        page:
+          $ref: "#/components/schemas/ExplorerUrlPart"
+        referrer:
+          $ref: "#/components/schemas/ExplorerUrlPart"
+        channel:
+          description: The acquisition channel derived from the referrer and UTM parameters (docs/metrics.md).
+          type: string
+        utm:
+          type: object
+          required: [source, medium, campaign, term, content]
+          description: The UTM parameters of the page's URL; empty strings when absent.
+          properties:
+            source:
+              type: string
+            medium:
+              type: string
+            campaign:
+              type: string
+            term:
+              type: string
+            content:
+              type: string
+        country:
+          description: ISO 3166-1 alpha-2 country code, or an empty string when unknown.
+          type: string
+          maxLength: 2
+        region:
+          description: Region code, or an empty string when unknown or when the server has no city-level database.
+          type: string
+        city:
+          description: City name, or an empty string when unknown or when the server has no city-level database.
+          type: string
+        browser:
+          type: string
+        browser_version:
+          type: string
+        os:
+          type: string
+        os_version:
+          type: string
+        device_type:
+          description: "`desktop`, `mobile` or `tablet`, or an empty string when unknown."
+          type: string
+        is_bot:
+          description: Whether the event came from a bot; bots are excluded from metrics.
+          type: boolean
+        properties:
+          description: |
+            The event's properties as stored: nested objects flattened to dotted paths, each
+            value a string, a number, a boolean, an array of strings or null.
+          type: object
+          additionalProperties: true
+        revenue:
+          description: The revenue sent with the event, in its original currency, or null.
+          type: [object, "null"]
+          required: [amount, currency]
+          properties:
+            amount:
+              description: The amount as a decimal string with up to 4 decimal places.
+              type: string
+              pattern: "^-?[0-9]+(\\.[0-9]{1,4})?$"
+            currency:
+              description: ISO 4217 currency code.
+              type: string
+              pattern: "^[A-Z]{3}$"
+        schema_version:
+          description: The schema version the event named, or null.
+          type: [integer, "null"]
+          format: int64
+          minimum: 1
+        validation_status:
+          description: "`unvalidated`: no schema check ran; `valid`: it passed; `warned`: it was stored with a warning (see `listDiagnostics`)."
+          type: string
+          enum: [unvalidated, valid, warned]
+
+    ExplorerEventPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ExplorerEvent"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
 
@@ -6018,6 +6266,78 @@ components:
             detail: The value was cut to 1024 characters.
             payload: '{"event_id":"0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f","name":"search","properties":{"query":"…'
         next_cursor: null
+    ExplorerEventPage:
+      summary: A signup from a server and a page view from a browser
+      value:
+        data:
+          - event_id: 0193f0a1-7bf0-7c4a-9f2e-6a1d2b3c4d5e
+            name: signup
+            environment: production
+            timestamp: "2026-12-25T10:14:58.000Z"
+            received_at: "2026-12-25T10:15:02.120Z"
+            page:
+              hostname: shop.example.com
+              path: /signup
+            referrer:
+              hostname: ""
+              path: ""
+            channel: direct
+            utm:
+              source: ""
+              medium: ""
+              campaign: ""
+              term: ""
+              content: ""
+            country: DE
+            region: ""
+            city: ""
+            browser: Firefox
+            browser_version: "133"
+            os: Linux
+            os_version: ""
+            device_type: desktop
+            is_bot: false
+            properties:
+              plan: pro
+              seats: 3
+              trial: false
+            revenue:
+              amount: "49.9900"
+              currency: EUR
+            schema_version: 2
+            validation_status: valid
+          - event_id: 0193f0a1-69f0-7c4a-9f2e-6a1d2b3c4d5f
+            name: pageview
+            environment: production
+            timestamp: "2026-12-25T10:14:40.007Z"
+            received_at: "2026-12-25T10:14:40.007Z"
+            page:
+              hostname: shop.example.com
+              path: /pricing
+            referrer:
+              hostname: www.google.com
+              path: /
+            channel: organic_search
+            utm:
+              source: ""
+              medium: ""
+              campaign: ""
+              term: ""
+              content: ""
+            country: FR
+            region: ""
+            city: ""
+            browser: Chrome
+            browser_version: "131"
+            os: Android
+            os_version: "14"
+            device_type: mobile
+            is_bot: false
+            properties: {}
+            revenue: null
+            schema_version: null
+            validation_status: unvalidated
+        next_cursor: MTc2NjY1NzY4MDAwN3wwMTkzZjBhMS02OWYwLTdjNGEtOWYyZS02YTFkMmIzYzRkNWY
     EventSchemaPage:
       summary: The latest version of each schema
       value:

@@ -1073,6 +1073,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the latest raw events
+         * @description The events of one environment received in the last 7 days, newest first by the time
+         *     they were received, with their enrichment. Events that ingest rejected are not stored
+         *     and are listed by `listDiagnostics` instead. Bots are included and marked with
+         *     `is_bot`. A retried event that was stored twice is listed twice.
+         */
+        get: operations["listEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Stream new events
+         * @description Server-sent events: each event that one environment of the site stores from now on,
+         *     within a few seconds, as an SSE message named `event` whose `id` is the `event_id` and
+         *     whose `data` is an `ExplorerEvent` in JSON. A comment line is sent every 15 seconds to
+         *     keep the connection open. The stream ends after 10 minutes, or when the server shuts
+         *     down; reconnect then, and fill any gap with `listEvents`. Events are not replayed:
+         *     `Last-Event-ID` is ignored. A user may have at most 5 streams open at a time
+         *     (`429 rate_limited` beyond).
+         */
+        get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/event-schemas": {
         parameters: {
             query?: never;
@@ -1576,6 +1637,76 @@ export interface components {
         };
         DiagnosticPage: {
             data: components["schemas"]["Diagnostic"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description An event name as sent by the tracker or SDK (tracking protocol, `name`). */
+        ExplorerEventName: string;
+        /** @description A page or referrer, split into host and path; the query and fragment are not stored. Empty strings when there is none. */
+        ExplorerUrlPart: {
+            hostname: string;
+            path: string;
+        };
+        ExplorerEvent: {
+            event_id: components["schemas"]["Id"];
+            name: components["schemas"]["ExplorerEventName"];
+            environment: components["schemas"]["EnvironmentName"];
+            /** @description When the event happened. The receive time for browser events; the event's own `timestamp` for server events that sent one. */
+            timestamp: components["schemas"]["Timestamp"];
+            /** @description When ingest received the event. */
+            received_at: components["schemas"]["Timestamp"];
+            page: components["schemas"]["ExplorerUrlPart"];
+            referrer: components["schemas"]["ExplorerUrlPart"];
+            /** @description The acquisition channel derived from the referrer and UTM parameters (docs/metrics.md). */
+            channel: string;
+            /** @description The UTM parameters of the page's URL; empty strings when absent. */
+            utm: {
+                source: string;
+                medium: string;
+                campaign: string;
+                term: string;
+                content: string;
+            };
+            /** @description ISO 3166-1 alpha-2 country code, or an empty string when unknown. */
+            country: string;
+            /** @description Region code, or an empty string when unknown or when the server has no city-level database. */
+            region: string;
+            /** @description City name, or an empty string when unknown or when the server has no city-level database. */
+            city: string;
+            browser: string;
+            browser_version: string;
+            os: string;
+            os_version: string;
+            /** @description `desktop`, `mobile` or `tablet`, or an empty string when unknown. */
+            device_type: string;
+            /** @description Whether the event came from a bot; bots are excluded from metrics. */
+            is_bot: boolean;
+            /**
+             * @description The event's properties as stored: nested objects flattened to dotted paths, each
+             *     value a string, a number, a boolean, an array of strings or null.
+             */
+            properties: {
+                [key: string]: unknown;
+            };
+            /** @description The revenue sent with the event, in its original currency, or null. */
+            revenue: {
+                /** @description The amount as a decimal string with up to 4 decimal places. */
+                amount: string;
+                /** @description ISO 4217 currency code. */
+                currency: string;
+            } | null;
+            /**
+             * Format: int64
+             * @description The schema version the event named, or null.
+             */
+            schema_version: number | null;
+            /**
+             * @description `unvalidated`: no schema check ran; `valid`: it passed; `warned`: it was stored with a warning (see `listDiagnostics`).
+             * @enum {string}
+             */
+            validation_status: "unvalidated" | "valid" | "warned";
+        };
+        ExplorerEventPage: {
+            data: components["schemas"]["ExplorerEvent"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
         EventSchemaPage: {
@@ -4718,6 +4849,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiagnosticPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listEvents: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["Environment"];
+                /**
+                 * @description Only events with this name; `pageview` for page views.
+                 * @example signup
+                 */
+                event_name?: components["schemas"]["ExplorerEventName"];
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of events. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorerEventPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    streamEvents: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["Environment"];
+                /**
+                 * @description Only events with this name; `pageview` for page views.
+                 * @example signup
+                 */
+                event_name?: components["schemas"]["ExplorerEventName"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream of new events, open until the server ends it. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             400: components["responses"]["BadRequest"];
