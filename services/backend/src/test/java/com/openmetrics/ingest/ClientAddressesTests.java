@@ -2,6 +2,7 @@ package com.openmetrics.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -122,6 +123,60 @@ class ClientAddressesTests {
         @Test
         void shouldTrustAnIpv6Proxy() {
             assertThat(client(addresses, "fd12::2", "2001:db8::1")).isEqualTo("2001:db8:0:0:0:0:0:1");
+        }
+    }
+
+    /** {@link ClientAddresses#forwarded}: the visitor a first-party proxy names in {@code X-OM-Client-IP}. */
+    @Nested
+    class ForwardedByAFirstPartyProxy {
+
+        /** Ingest's reverse proxy at 10.0.3.2, which sets X-Forwarded-For to the site's proxy, 198.51.100.7. */
+        private final ClientAddresses addresses = new ClientAddresses(
+                TestIngestProperties.of("trusted-proxies", "10.0.0.0/8"));
+
+        private String forwarded(final @Nullable String clientIp, final String remote, final String... forwardedFor) {
+            final MockHttpServletRequest request = request(remote, forwardedFor);
+            if (clientIp != null) {
+                request.addHeader("X-OM-Client-IP", clientIp);
+            }
+            return addresses.forwarded(request).getHostAddress();
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "203.0.113.9, 203.0.113.9",
+            "' 203.0.113.9 ', 203.0.113.9",
+            "2001:db8::1, 2001:db8:0:0:0:0:0:1",
+            "[2001:db8::1]:4711, 2001:db8:0:0:0:0:0:1"
+        })
+        void shouldTakeTheVisitorTheProxyNamed(final String clientIp, final String expected) {
+            assertThat(forwarded(clientIp, "10.0.3.2", "198.51.100.7")).as(clientIp).isEqualTo(expected);
+        }
+
+        @Test
+        void shouldTakeTheVisitorFromAProxyThatConnectsDirectly() {
+            assertThat(forwarded("203.0.113.9", "198.51.100.7")).isEqualTo("203.0.113.9");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "unknown", "proxy.example.com", "203.0.113.9, 192.0.2.1"})
+        void shouldUseTheProxyWhenItNamesNoAddress(final String clientIp) {
+            assertThat(forwarded(clientIp, "10.0.3.2", "198.51.100.7")).as(clientIp).isEqualTo("198.51.100.7");
+        }
+
+        @Test
+        void shouldUseTheProxyWithoutTheHeader() {
+            assertThat(forwarded(null, "10.0.3.2", "198.51.100.7")).isEqualTo("198.51.100.7");
+        }
+
+        @Test
+        void shouldNotReadTheHeaderForTheClientAddress() {
+            // GIVEN: a browser cannot choose its address with the header
+            final MockHttpServletRequest request = request("10.0.3.2", "198.51.100.7");
+            request.addHeader("X-OM-Client-IP", "203.0.113.9");
+
+            // WHEN / THEN
+            assertThat(addresses.of(request).getHostAddress()).isEqualTo("198.51.100.7");
         }
     }
 }

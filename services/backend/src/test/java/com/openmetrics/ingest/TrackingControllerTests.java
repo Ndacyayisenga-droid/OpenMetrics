@@ -65,8 +65,10 @@ class TrackingControllerTests {
                 new SchemaValidation(key -> Optional.empty(), properties, Ticker.systemTicker()),
                 (source, receivedAt, diagnostics) -> { }, new IngestCounts(new JdbcTemplate(), new SimpleMeterRegistry()),
                 JsonMapper.builder().build(), properties,
-                // Browser requests only: the API key checks are covered by ServerTrackingIntegrationTests.
-                Mockito.mock(ApiKeyAuthenticator.class), Clock.systemUTC());
+                // Browser requests only: the API key checks are covered by ServerTrackingIntegrationTests and
+                // ProxyTrackingIntegrationTests.
+                Mockito.mock(ApiKeyAuthenticator.class),
+                new ProxyKeyCache(secret -> Optional.empty(), properties, Ticker.systemTicker()), Clock.systemUTC());
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,

@@ -3,6 +3,7 @@ package com.openmetrics.keys;
 import com.openmetrics.keys.ApiKeyRefusedException.Reason;
 import com.openmetrics.keys.ApiKeyRepository.Match;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
@@ -54,5 +55,36 @@ public class ApiKeyAuthenticator {
         }
         keys.touch(match.id());
         return new AuthenticatedApiKey(match.id(), match.organizationId(), match.scopes(), decision.rateLimit());
+    }
+
+    /**
+     * Finds the key a secret belongs to, without counting the request against the key's rate limit: for callers that
+     * cache the answer and limit requests themselves (a first-party proxy's key, which ingest checks at most once per
+     * cache lifetime). Records the use, as {@link #authenticate} does.
+     *
+     * @param secret the presented value
+     * @return the key, or empty if the secret is not well-formed, unknown, revoked or a previous secret whose grace
+     *     period ended
+     */
+    public Optional<IdentifiedApiKey> identify(final String secret) {
+        Objects.requireNonNull(secret, "secret must not be null");
+        if (!ApiKeySecrets.isWellFormed(secret)) {
+            return Optional.empty();
+        }
+        return keys.findByHash(ApiKeySecrets.hash(secret)).map(match -> {
+            keys.touch(match.id());
+            return new IdentifiedApiKey(match.id(), match.organizationId(), match.scopes());
+        });
+    }
+
+    /**
+     * Tells whether a value has the form of a secret API key ({@code om_sk_} and 40 letters and digits), without a
+     * lookup.
+     *
+     * @param secret the presented value
+     * @return whether it could be a key
+     */
+    public static boolean isWellFormed(final String secret) {
+        return ApiKeySecrets.isWellFormed(Objects.requireNonNull(secret, "secret must not be null"));
     }
 }

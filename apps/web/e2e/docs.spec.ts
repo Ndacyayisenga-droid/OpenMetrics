@@ -24,6 +24,7 @@ test.describe("without signing in", () => {
       ["docs.glossary.title", "/docs/glossary"],
       ["docs.privacy.title", "/docs/privacy"],
       ["docs.guarantees.title", "/docs/guarantees"],
+      ["docs.proxy.title", "/docs/proxy"],
       ["docs.statsApi.title", "/docs/stats-api"],
     ] as const) {
       await nav.getByRole("link", { name: t(title) }).click();
@@ -46,6 +47,19 @@ test.describe("without signing in", () => {
     await expect(snippet).toContainText(`/s/${latest.debug.file}`);
     await expect(snippet).toContainText(latest.debug.integrity);
     const script = await page.request.get(`/s/${latest.debug.file}`);
+    expect(script.status()).toBe(200);
+  });
+
+  test("shows the first-party proxy setups with this deployment's addresses", async ({ page }) => {
+    await page.goto("/docs/proxy");
+
+    const snippet = page.getByLabel("Snippet through your domain");
+    await expect(snippet).toContainText(`src="/m/s/${latest.file}"`);
+    await expect(snippet).toContainText('data-api="/m"');
+    await expect(page.getByLabel("Route handler")).toContainText("X-OM-Proxy-Key");
+    await expect(page.getByLabel("Nginx")).toContainText("proxy_set_header X-OM-Client-IP $remote_addr;");
+    await expect(page.getByLabel("Cloudflare Worker")).toContainText("CF-Connecting-IP");
+    const script = await page.request.get(`/s/${latest.file}`);
     expect(script.status()).toBe(200);
   });
 

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { debugSnippet, productionKey, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, productionKey, proxySetup, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 const KEY = "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd";
 const releases = join(__dirname, "..", "..", "..", "..", "packages", "tracker", "releases");
@@ -145,5 +145,39 @@ describe("debugSnippet", () => {
     expect(latest.debug.file).toMatch(/^om\.debug\.[0-9a-f]{16}\.js$/);
     expect(`sha384-${createHash("sha384").update(file).digest("base64")}`).toBe(latest.debug.integrity);
     expect(debugSnippet(KEY, { NODE_ENV: "development" })).toContain(`/s/${latest.debug.file}"`);
+  });
+});
+
+describe("proxySetup", () => {
+  it("forwards to the script's origin and ingest's, and loads the script through the website's own /m", () => {
+    // WHEN
+    const setup = proxySetup(KEY, { AUTH_URL: "https://app.example.com/", NODE_ENV: "production", TRACKING_API_URL: "https://ingest.example.com/" }, RELEASE);
+
+    // THEN
+    expect(setup.scriptOrigin).toBe("https://app.example.com");
+    expect(setup.ingestOrigin).toBe("https://ingest.example.com");
+    expect(setup.snippet).toBe(
+      [
+        "<script defer",
+        '  src="/m/s/om.0123456789abcdef.js"',
+        '  integrity="sha384-abc"',
+        '  crossorigin="anonymous"',
+        `  data-key="${KEY}"`,
+        '  data-api="/m">',
+        "</script>",
+      ].join("\n"),
+    );
+  });
+
+  it("forwards events to the script's origin when the snippet sends them there", () => {
+    expect(proxySetup(KEY, { AUTH_URL: "https://app.example.com", NODE_ENV: "production" }, RELEASE)).toMatchObject({
+      scriptOrigin: "https://app.example.com",
+      ingestOrigin: "https://app.example.com",
+    });
+  });
+
+  it("forwards the script to the CDN and events to the web app, which routes them to ingest", () => {
+    const env = { NODE_ENV: "production", AUTH_URL: "https://app.example.com", TRACKER_CDN_URL: "https://cdn.example.com" };
+    expect(proxySetup(KEY, env, RELEASE)).toMatchObject({ scriptOrigin: "https://cdn.example.com", ingestOrigin: "https://app.example.com" });
   });
 });

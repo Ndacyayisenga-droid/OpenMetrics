@@ -204,7 +204,8 @@ export default function InstallationPage() {
         <Link href="#debug">debug build</Link> shows what ingest answers.
       </p>
       <p>
-        Some visitors&apos; events never arrive, for example when an ad blocker stops the script or the tab closes too early.{" "}
+        Some visitors&apos; events never arrive, for example when an ad blocker stops the script or the tab closes too early. A{" "}
+        <Link href="/docs/proxy">first-party proxy</Link> on your own domain avoids many ad blockers.{" "}
         <Link href="/docs/guarantees">Delivery and deletion guarantees</Link> explains what Open Metrics promises. What the script
         sends and what is stored is described in <Link href="/docs/privacy">Privacy and data processing</Link>.
       </p>

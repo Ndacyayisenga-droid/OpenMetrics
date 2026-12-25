@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -383,6 +384,46 @@ class ApiKeysIntegrationTests extends AbstractIntegrationTest {
             }
             assertThat(authenticator.authenticate(json(immediately).get("secret").asString(),
                     ApiKeyScope.EVENTS_WRITE).id()).as("the newest secret").hasToString(id);
+        }
+
+        @Test
+        void shouldIdentifyAKeyWithoutItsRateLimitAndRecordWhenItWasUsed() throws IOException, InterruptedException {
+            // GIVEN
+            final JsonNode created = json(create("Proxy", List.of("events:write", "stats:read")));
+            final String secret = created.get("secret").asString();
+
+            // WHEN: more often than the rate limit allows
+            for (int i = 0; i < RATE_LIMIT; i++) {
+                authenticator.identify(secret);
+            }
+            final Optional<IdentifiedApiKey> key = authenticator.identify(secret);
+
+            // THEN
+            assertThat(key).as("key").isPresent();
+            assertThat(key.get().id()).as("id").hasToString(created.get("api_key").get("id").asString());
+            assertThat(key.get().organizationId()).as("organization").isEqualTo(organization);
+            assertThat(key.get().scopes()).as("scopes")
+                    .containsExactlyInAnyOrder(ApiKeyScope.EVENTS_WRITE, ApiKeyScope.STATS_READ);
+            assertThat(json(send("GET", keys, owner, null)).get("data").get(0).get("last_used_at").isNull())
+                    .as("last_used_at is null").isFalse();
+            assertThat(authenticator.authenticate(secret, ApiKeyScope.EVENTS_WRITE).rateLimit().remaining())
+                    .as("remaining requests of the rate limit").isEqualTo(RATE_LIMIT - 1);
+        }
+
+        @Test
+        void shouldNotIdentifyMalformedUnknownOrRevokedKeys() throws IOException, InterruptedException {
+            // GIVEN
+            final JsonNode created = json(create("Proxy", List.of("events:write")));
+            final String secret = created.get("secret").asString();
+            send("DELETE", keys + "/" + created.get("api_key").get("id").asString(), owner, null);
+
+            // WHEN / THEN
+            for (final String value : List.of("", "om_sk_short", "om_pk_" + "a".repeat(40), "om_sk_" + "a".repeat(40),
+                    secret)) {
+                assertThat(authenticator.identify(value)).as("key of %s", value).isEmpty();
+            }
+            assertThat(ApiKeyAuthenticator.isWellFormed(secret)).as("well-formed").isTrue();
+            assertThat(ApiKeyAuthenticator.isWellFormed(secret + "a")).as("one character too many").isFalse();
         }
 
         @Test
