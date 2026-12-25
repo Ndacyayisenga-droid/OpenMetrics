@@ -21,7 +21,10 @@ import org.jspecify.annotations.Nullable;
  * @param schemaVersion the version of the event's schema, or {@code null} if none was sent
  * @param revenue the revenue, or {@code null} if none was sent
  * @param properties the custom properties, flattened and split by type
- * @param warned whether the event was changed on the way in ({@code validation_status = 'warned'})
+ * @param warned whether the event was changed on the way in or broke its schema in warn mode
+ *     ({@code validation_status = 'warned'})
+ * @param schemaChecked whether the event was checked against its schema and matched it ({@code validation_status =
+ *     'valid'} unless it is also warned)
  */
 record ValidatedEvent(
         UUID eventId,
@@ -33,7 +36,8 @@ record ValidatedEvent(
         @Nullable Integer schemaVersion,
         @Nullable Revenue revenue,
         Properties properties,
-        boolean warned) {
+        boolean warned,
+        boolean schemaChecked) {
 
     ValidatedEvent {
         Objects.requireNonNull(eventId, "eventId must not be null");
@@ -41,6 +45,33 @@ record ValidatedEvent(
         Objects.requireNonNull(timestamp, "timestamp must not be null");
         Objects.requireNonNull(receivedAt, "receivedAt must not be null");
         Objects.requireNonNull(properties, "properties must not be null");
+    }
+
+    /** Creates an event that was not checked against a schema. */
+    ValidatedEvent(final UUID eventId, final String name, final @Nullable String url, final @Nullable String referrer,
+            final Instant timestamp, final Instant receivedAt, final @Nullable Integer schemaVersion,
+            final @Nullable Revenue revenue, final Properties properties, final boolean warned) {
+        this(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue, properties, warned, false);
+    }
+
+    /**
+     * Returns this event after its schema check.
+     *
+     * @param matched {@code true} if it matched its schema, {@code false} if it broke it (in warn mode)
+     * @return the event, marked {@code valid} or {@code warned}
+     */
+    ValidatedEvent checked(final boolean matched) {
+        return new ValidatedEvent(eventId, name, url, referrer, timestamp, receivedAt, schemaVersion, revenue,
+                properties, warned || !matched, matched);
+    }
+
+    /**
+     * Returns the event's {@code validation_status}.
+     *
+     * @return {@code warned}, {@code valid} or {@code unvalidated}
+     */
+    String validationStatus() {
+        return warned ? "warned" : schemaChecked ? "valid" : "unvalidated";
     }
 
     /**

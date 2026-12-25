@@ -1,5 +1,6 @@
 package com.openmetrics.sites;
 
+import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -231,6 +232,41 @@ class SiteRepository {
     }
 
     /**
+     * Returns a site's environments with their validation modes, sorted by name.
+     *
+     * @param siteId the site
+     * @return the environments; empty if the site does not exist
+     */
+    List<StoredEnvironment> environmentDetails(final UUID siteId) {
+        return jdbc.query("SELECT name, validation_mode, created_at FROM environments WHERE site_id = ? ORDER BY name",
+                SiteRepository::environment, siteId);
+    }
+
+    /**
+     * Sets an environment's validation mode. A locked site is expected ({@link #lock}).
+     *
+     * @param siteId the site
+     * @param name the environment's name
+     * @param mode the new mode
+     * @return the changed environment, or empty if the site has no environment with this name
+     */
+    Optional<StoredEnvironment> setValidationMode(final UUID siteId, final String name, final ValidationMode mode) {
+        final List<StoredEnvironment> changed = jdbc.query("""
+                UPDATE environments SET validation_mode = ? WHERE site_id = ? AND name = ?
+                RETURNING name, validation_mode, created_at
+                """, SiteRepository::environment, mode.apiName(), siteId, name);
+        if (!changed.isEmpty()) {
+            touch(siteId);
+        }
+        return changed.stream().findFirst();
+    }
+
+    private static StoredEnvironment environment(final ResultSet row, final int rowNumber) throws SQLException {
+        return new StoredEnvironment(row.getString("name"), ValidationMode.fromApiName(row.getString("validation_mode")),
+                row.getTimestamp("created_at").toInstant());
+    }
+
+    /**
      * Adds an environment with its tracking key. A locked site is expected ({@link #lock}).
      *
      * @param siteId the site
@@ -353,6 +389,22 @@ class SiteRepository {
                 row.getTimestamp("created_at").toInstant(),
                 previousKey == null ? null : new PreviousTrackingKey(previousKey,
                         row.getTimestamp("previous_expires_at").toInstant()));
+    }
+
+    /**
+     * An environment of a site.
+     *
+     * @param name the environment's name
+     * @param validationMode how its events are checked against the site's event schemas
+     * @param createdAt when it was added
+     */
+    record StoredEnvironment(String name, ValidationMode validationMode, Instant createdAt) {
+
+        StoredEnvironment {
+            Objects.requireNonNull(name, "name must not be null");
+            Objects.requireNonNull(validationMode, "validationMode must not be null");
+            Objects.requireNonNull(createdAt, "createdAt must not be null");
+        }
     }
 
     /**

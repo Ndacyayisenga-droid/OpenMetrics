@@ -66,7 +66,7 @@ class ClickHouseEventWriter implements EventWriter {
             agent.browser(), agent.browserVersion(), agent.os(), agent.osVersion(), agent.deviceType(),
             properties.strings(), properties.numbers(), properties.booleans(), properties.arrays(), properties.nulls(),
             revenue == null ? null : revenue.amount(), revenue == null ? "" : revenue.currency(),
-            event.schemaVersion(), event.warned() ? "warned" : "unvalidated", agent.bot(), VERSION
+            event.schemaVersion(), event.validationStatus(), agent.bot(), VERSION
         };
     }
 }

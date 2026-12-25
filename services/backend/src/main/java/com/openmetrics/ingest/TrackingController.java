@@ -46,8 +46,10 @@ import tools.jackson.databind.json.JsonMapper;
  * or {@code Referer} that is not an allowed hostname of the key's site ({@code 403 origin_not_allowed}), the body
  * size ({@code 413 payload_too_large}, before parsing), JSON ({@code 400 invalid_json}) and
  * the envelope ({@code 400 invalid_request}, {@code 413 batch_too_large}). Then each event is checked on its own
- * ({@link EventValidator}, the hostname of its {@code url}: {@code hostname_not_allowed}, then the site's limits of
- * the {@link ObservedProperties} catalogue: {@code event_name_limit}, {@code property_limit_site}). Events stored
+ * ({@link EventValidator}, the hostname of its {@code url}: {@code hostname_not_allowed}, then its schema through
+ * the {@link SchemaValidation} in the environment's validation mode: {@code schema_violation}, {@code unknown_event},
+ * then the site's limits of the {@link ObservedProperties} catalogue: {@code event_name_limit},
+ * {@code property_limit_site}). Events stored
  * within the last minutes ({@link RecentEvents}) are acknowledged again without being stored; the others are enriched
  * ({@link EventEnricher}) and stored by the {@link EventWriter} with the site and environment of the key. The answer
  * is {@code 202} with {@code accepted}, the {@code rejected} events by index with their reason codes, and
@@ -97,6 +99,8 @@ class TrackingController {
 
     private final ObservedProperties catalogue;
 
+    private final SchemaValidation schemas;
+
     private final IngestCounts counts;
 
     /** Reads numbers as exact decimals, so ranges and decimal places are checked on the JSON text. */
@@ -110,7 +114,7 @@ class TrackingController {
 
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
-            final ObservedProperties catalogue, final IngestCounts counts, final JsonMapper json,
+            final ObservedProperties catalogue, final SchemaValidation schemas, final IngestCounts counts, final JsonMapper json,
             final IngestProperties properties, final Clock clock) {
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
@@ -119,6 +123,7 @@ class TrackingController {
         this.enricher = Objects.requireNonNull(enricher, "enricher must not be null");
         this.recent = Objects.requireNonNull(recent, "recent must not be null");
         this.catalogue = Objects.requireNonNull(catalogue, "catalogue must not be null");
+        this.schemas = Objects.requireNonNull(schemas, "schemas must not be null");
         this.counts = Objects.requireNonNull(counts, "counts must not be null");
         this.json = EventValidator.reader(Objects.requireNonNull(json, "json must not be null"));
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
@@ -223,19 +228,30 @@ class TrackingController {
         for (int index = 0; index < events.size(); index++) {
             switch (EventValidator.validate(events.get(index), index, receivedAt)) {
                 case EventValidator.Result.Accepted valid -> {
+                    // The event_id as sent (it may be in upper case), like the validator's issues.
+                    final String eventId = events.get(index).get("event_id").asString();
                     final @Nullable String url = valid.event().url();
                     if (url != null && !Hostnames.isAllowed(url, site.hostnames())) {
-                        // The event_id as sent (it may be in upper case), like the validator's issues.
-                        rejected.add(new EventIssueDTO(index, events.get(index).get("event_id").asString(),
-                                "hostname_not_allowed", "/events/" + index + "/url",
+                        rejected.add(new EventIssueDTO(index, eventId, "hostname_not_allowed",
+                                "/events/" + index + "/url",
                                 "The hostname of url is not an allowed hostname of the site."));
-                    } else if (catalogue.admit(site.siteId(), valid.event())
-                            instanceof ObservedProperties.Limit limit) {
-                        rejected.add(new EventIssueDTO(index, events.get(index).get("event_id").asString(),
-                                limit.code(), "/events/" + index + "/" + limit.member(), limit.detail()));
                     } else {
-                        accepted.add(valid.event());
-                        warnings.addAll(valid.warnings());
+                        switch (schemas.check(site.siteId(), site.validationMode(), valid.event(), index, eventId)) {
+                            case SchemaValidation.Rejected schemaRejected -> rejected.add(schemaRejected.issue());
+                            case SchemaValidation.Stored stored -> {
+                                if (catalogue.admit(site.siteId(), stored.event())
+                                        instanceof ObservedProperties.Limit limit) {
+                                    rejected.add(new EventIssueDTO(index, eventId, limit.code(),
+                                            "/events/" + index + "/" + limit.member(), limit.detail()));
+                                } else {
+                                    accepted.add(stored.event());
+                                    warnings.addAll(valid.warnings());
+                                    if (stored.warning() != null) {
+                                        warnings.add(stored.warning());
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 case EventValidator.Result.Rejected invalid -> rejected.add(invalid.issue());

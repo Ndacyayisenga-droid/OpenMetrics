@@ -254,6 +254,27 @@ export const operationExamples = {
       } satisfies JsonBody<"listTrackingKeys", 200>,
     },
   },
+  listEnvironments: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/environments",
+    status: 200,
+    examples: {
+      "default": {
+        "data": [
+          {
+            "name": "production",
+            "validation_mode": "off",
+            "created_at": "2026-12-13T09:30:00Z"
+          },
+          {
+            "name": "staging",
+            "validation_mode": "enforce",
+            "created_at": "2026-12-25T09:00:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listEnvironments", 200>,
+    },
+  },
   createEnvironment: {
     method: "post",
     path: "/api/v1/sites/{site_id}/environments",
@@ -265,6 +286,18 @@ export const operationExamples = {
         "created_at": "2026-12-25T09:00:00Z",
         "previous_key": null
       } satisfies JsonBody<"createEnvironment", 201>,
+    },
+  },
+  updateEnvironment: {
+    method: "patch",
+    path: "/api/v1/sites/{site_id}/environments/{environment}",
+    status: 200,
+    examples: {
+      "enforce": {
+        "name": "staging",
+        "validation_mode": "enforce",
+        "created_at": "2026-12-25T09:00:00Z"
+      } satisfies JsonBody<"updateEnvironment", 200>,
     },
   },
   rotateTrackingKey: {
@@ -1564,7 +1597,9 @@ export type OperationSuccessBody = {
   addHostname: JsonBody<"addHostname", 201>;
   removeHostname: never;
   listTrackingKeys: JsonBody<"listTrackingKeys", 200>;
+  listEnvironments: JsonBody<"listEnvironments", 200>;
   createEnvironment: JsonBody<"createEnvironment", 201>;
+  updateEnvironment: JsonBody<"updateEnvironment", 200>;
   rotateTrackingKey: JsonBody<"rotateTrackingKey", 200>;
   getInstallation: JsonBody<"getInstallation", 200>;
   getStatsAggregate: JsonBody<"getStatsAggregate", 200>;

@@ -3,6 +3,7 @@ package com.openmetrics.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.lang.reflect.RecordComponent;
 import java.net.InetAddress;
 import java.time.Instant;
@@ -34,7 +35,7 @@ class EventEnricherTests {
 
     private static ResolvedTrackingKey site(final String timezone) {
         return new ResolvedTrackingKey(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "production",
-                Set.of("shop.example.com"), timezone);
+                Set.of("shop.example.com"), timezone, ValidationMode.OFF);
     }
 
     private static ValidatedEvent event(final String name, final String url, final String referrer,

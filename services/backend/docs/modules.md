@@ -10,11 +10,11 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | API contract | `api` | shared | any | none |
 | Audit | `audit` | app, worker | any | none |
 | Identity | `identity` | app | any | none |
-| Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts` | none |
+| Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup` | none |
 | Operations | `operations` | app, ingest, worker | any | none |
 | Organizations | `organizations` | app | any | none |
 | Privacy | `privacy` | app, ingest, worker | any | `salts` |
-| Schemas | `schemas` | app | any | none |
+| Schemas | `schemas` | app, ingest | any | `lookup` |
 | Sites | `sites` | app, ingest | any | `tracking-keys` |
 | Stats | `stats` | app, worker | any | none |
 | Usage | `usage` | app, worker | any | none |
@@ -36,9 +36,11 @@ flowchart LR
     usage["Usage"]
     identity --> api
     ingest --> privacy
+    ingest --> schemas
     ingest --> sites
     ingest -. tracking-keys .-> sites
     ingest -. salts .-> privacy
+    ingest -. lookup .-> schemas
     organizations --> api
     organizations --> identity
     privacy --> api

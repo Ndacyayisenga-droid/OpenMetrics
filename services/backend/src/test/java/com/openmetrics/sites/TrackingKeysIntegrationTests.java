@@ -7,6 +7,7 @@ import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import com.openmetrics.sites.trackingkeys.TrackingKeyLookup;
+import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -486,6 +487,105 @@ class TrackingKeysIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertProblem(response, 404, "not_found");
+        }
+    }
+
+    @Nested
+    class Environments {
+
+        private HttpResponse<String> update(final String token, final String environment, final String body)
+                throws IOException, InterruptedException {
+            return send("PATCH", "/api/v1/sites/" + site + "/environments/" + environment, token, body);
+        }
+
+        private HttpResponse<String> list(final String token) throws IOException, InterruptedException {
+            return send("GET", "/api/v1/sites/" + site + "/environments", token, null);
+        }
+
+        @Test
+        void shouldListEveryEnvironmentWithValidationOff() throws IOException, InterruptedException {
+            // GIVEN
+            send("POST", "/api/v1/sites/" + site + "/environments", owner, "{\"name\":\"staging\"}");
+
+            // WHEN
+            final HttpResponse<String> response = list(member("viewer"));
+
+            // THEN
+            assertThat(response.statusCode()).as("status code").isEqualTo(200);
+            final JsonNode data = json(response).get("data");
+            assertThat(data.valueStream().map(environment -> environment.get("name").asString() + " "
+                    + environment.get("validation_mode").asString())).containsExactly("production off", "staging off");
+            assertThat(OffsetDateTime.parse(data.get(0).get("created_at").asString())).as("created_at")
+                    .isBefore(OffsetDateTime.now().plusMinutes(1));
+        }
+
+        @Test
+        void shouldChangeTheValidationModeOfOneEnvironment() throws IOException, InterruptedException {
+            // GIVEN
+            final String staging = json(send("POST", "/api/v1/sites/" + site + "/environments", owner,
+                    "{\"name\":\"staging\"}")).get("key").asString();
+
+            // WHEN
+            final HttpResponse<String> response = update(owner, "staging", "{\"validation_mode\":\"enforce\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            assertThat(json(response).get("name").asString()).isEqualTo("staging");
+            assertThat(json(response).get("validation_mode").asString()).isEqualTo("enforce");
+            assertThat(json(list(owner)).get("data").valueStream()
+                    .map(environment -> environment.get("validation_mode").asString())).containsExactly("off", "enforce");
+            assertThat(lookup.resolve(staging).orElseThrow().validationMode()).as("resolved mode")
+                    .isEqualTo(ValidationMode.ENFORCE);
+            assertThat(lookup.resolve(productionKey()).orElseThrow().validationMode()).as("production's mode")
+                    .isEqualTo(ValidationMode.OFF);
+        }
+
+        @Test
+        void shouldRecordTheChange() throws IOException, InterruptedException {
+            // WHEN
+            update(owner, "production", "{\"validation_mode\":\"warn\"}");
+
+            // THEN
+            final String details = jdbc.queryForObject("""
+                    SELECT details::text FROM audit_log WHERE organization_id = ? AND action = 'environment.updated'
+                    """, String.class, organization);
+            assertThat(JSON.readTree(details).get("environment").asString()).isEqualTo("production");
+            assertThat(JSON.readTree(details).get("validation_mode").asString()).isEqualTo("warn");
+        }
+
+        @Test
+        void shouldRejectAnUnknownMode() throws IOException, InterruptedException {
+            // THEN
+            assertProblem(update(owner, "production", "{\"validation_mode\":\"strict\"}"), 422, "validation_failed");
+            assertProblem(update(owner, "production", "{}"), 422, "validation_failed");
+            assertProblem(update(owner, "production", "{\"validation_mode\":null}"), 422, "validation_failed");
+        }
+
+        @Test
+        void shouldRefuseAnUnknownEnvironment() throws IOException, InterruptedException {
+            // THEN
+            assertProblem(update(owner, "staging", "{\"validation_mode\":\"warn\"}"), 404, "not_found");
+        }
+
+        @Test
+        void shouldLetOnlyOwnersAndAdminsChangeTheMode() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> viewer = update(member("viewer"), "production", "{\"validation_mode\":\"warn\"}");
+            final HttpResponse<String> admin = update(member("admin"), "production", "{\"validation_mode\":\"enforce\"}");
+
+            // THEN
+            assertProblem(viewer, 403, "forbidden");
+            assertThat(admin.statusCode()).as(admin.body()).isEqualTo(200);
+        }
+
+        @Test
+        void shouldHideTheSiteFromStrangers() throws IOException, InterruptedException {
+            // GIVEN
+            final String stranger = signedUp("Mallory");
+
+            // THEN
+            assertProblem(list(stranger), 404, "not_found");
+            assertProblem(update(stranger, "production", "{\"validation_mode\":\"warn\"}"), 404, "not_found");
         }
     }
 
