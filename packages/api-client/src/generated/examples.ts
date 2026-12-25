@@ -1220,6 +1220,260 @@ export const operationExamples = {
     path: "/api/v1/sites/{site_id}/segments/{segment_id}",
     status: 204,
   },
+  listEventSchemas: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/event-schemas",
+    status: 200,
+    examples: {
+      "schemas": {
+        "data": [
+          {
+            "event_name": "checkout",
+            "version": 1,
+            "description": null,
+            "properties": [
+              {
+                "path": "cart.items",
+                "type": "integer",
+                "required": false,
+                "allowed_values": null,
+                "description": null
+              },
+              {
+                "path": "cart.total",
+                "type": "decimal",
+                "required": true,
+                "allowed_values": null,
+                "description": null
+              }
+            ],
+            "created_at": "2026-12-25T09:05:00Z"
+          },
+          {
+            "event_name": "signup",
+            "version": 2,
+            "description": "A visitor created an account.",
+            "properties": [
+              {
+                "path": "plan",
+                "type": "string",
+                "required": true,
+                "allowed_values": [
+                  "free",
+                  "pro",
+                  "team"
+                ],
+                "description": null
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listEventSchemas", 200>,
+    },
+  },
+  createEventSchema: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/event-schemas",
+    status: 201,
+    examples: {
+      "signup": {
+        "event_name": "signup",
+        "version": 1,
+        "description": "A visitor created an account.",
+        "properties": [
+          {
+            "path": "plan",
+            "type": "string",
+            "required": true,
+            "allowed_values": [
+              "free",
+              "pro",
+              "team"
+            ],
+            "description": null
+          },
+          {
+            "path": "referral_code",
+            "type": "string",
+            "required": false,
+            "allowed_values": null,
+            "description": null
+          }
+        ],
+        "created_at": "2026-12-25T09:00:00Z"
+      } satisfies JsonBody<"createEventSchema", 201>,
+    },
+  },
+  getEventSchema: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
+    status: 200,
+    examples: {
+      "signup": {
+        "event_name": "signup",
+        "version": 2,
+        "description": "A visitor created an account.",
+        "properties": [
+          {
+            "path": "plan",
+            "type": "string",
+            "required": true,
+            "allowed_values": [
+              "free",
+              "pro",
+              "team"
+            ],
+            "description": null
+          },
+          {
+            "path": "referral_code",
+            "type": "string",
+            "required": false,
+            "allowed_values": null,
+            "description": null
+          },
+          {
+            "path": "seats",
+            "type": "integer",
+            "required": false,
+            "allowed_values": null,
+            "description": "Seats bought with a team plan."
+          }
+        ],
+        "created_at": "2026-12-26T10:00:00Z"
+      } satisfies JsonBody<"getEventSchema", 200>,
+    },
+  },
+  updateEventSchema: {
+    method: "put",
+    path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
+    status: 200,
+    examples: {
+      "signup": {
+        "event_name": "signup",
+        "version": 2,
+        "description": "A visitor created an account.",
+        "properties": [
+          {
+            "path": "plan",
+            "type": "string",
+            "required": true,
+            "allowed_values": [
+              "free",
+              "pro",
+              "team"
+            ],
+            "description": null
+          },
+          {
+            "path": "referral_code",
+            "type": "string",
+            "required": false,
+            "allowed_values": null,
+            "description": null
+          },
+          {
+            "path": "seats",
+            "type": "integer",
+            "required": false,
+            "allowed_values": null,
+            "description": "Seats bought with a team plan."
+          }
+        ],
+        "created_at": "2026-12-26T10:00:00Z"
+      } satisfies JsonBody<"updateEventSchema", 200>,
+    },
+  },
+  deleteEventSchema: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
+    status: 204,
+  },
+  listEventSchemaVersions: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions",
+    status: 200,
+    examples: {
+      "versions": {
+        "data": [
+          {
+            "event_name": "signup",
+            "version": 2,
+            "description": "A visitor created an account.",
+            "properties": [
+              {
+                "path": "plan",
+                "type": "string",
+                "required": true,
+                "allowed_values": [
+                  "free",
+                  "pro",
+                  "team"
+                ],
+                "description": null
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "event_name": "signup",
+            "version": 1,
+            "description": "A visitor created an account.",
+            "properties": [
+              {
+                "path": "plan",
+                "type": "string",
+                "required": true,
+                "allowed_values": [
+                  "free",
+                  "pro",
+                  "team"
+                ],
+                "description": null
+              }
+            ],
+            "created_at": "2026-12-25T09:00:00Z"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listEventSchemaVersions", 200>,
+    },
+  },
+  getEventSchemaVersion: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions/{version}",
+    status: 200,
+    examples: {
+      "signup": {
+        "event_name": "signup",
+        "version": 1,
+        "description": "A visitor created an account.",
+        "properties": [
+          {
+            "path": "plan",
+            "type": "string",
+            "required": true,
+            "allowed_values": [
+              "free",
+              "pro",
+              "team"
+            ],
+            "description": null
+          },
+          {
+            "path": "referral_code",
+            "type": "string",
+            "required": false,
+            "allowed_values": null,
+            "description": null
+          }
+        ],
+        "created_at": "2026-12-25T09:00:00Z"
+      } satisfies JsonBody<"getEventSchemaVersion", 200>,
+    },
+  },
   getUsage: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/usage",
@@ -1338,6 +1592,13 @@ export type OperationSuccessBody = {
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;
+  listEventSchemas: JsonBody<"listEventSchemas", 200>;
+  createEventSchema: JsonBody<"createEventSchema", 201>;
+  getEventSchema: JsonBody<"getEventSchema", 200>;
+  updateEventSchema: JsonBody<"updateEventSchema", 200>;
+  deleteEventSchema: never;
+  listEventSchemaVersions: JsonBody<"listEventSchemaVersions", 200>;
+  getEventSchemaVersion: JsonBody<"getEventSchemaVersion", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
 };

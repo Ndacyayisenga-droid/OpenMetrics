@@ -158,6 +158,15 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("updateGoal", Case.tenant(fixture -> json(Map.of("name", "Renamed goal", "type", "pageview",
                     "path", "/renamed")))),
             Map.entry("deleteGoal", Case.tenant()),
+            Map.entry("listEventSchemas", Case.tenant()),
+            Map.entry("createEventSchema", Case.tenant(fixture -> json(Map.of("event_name", "another",
+                    "properties", List.of())))),
+            Map.entry("getEventSchema", Case.tenant()),
+            Map.entry("updateEventSchema", Case.tenant(fixture -> json(Map.of("properties",
+                    List.of(Map.of("path", "plan", "type", "string")))))),
+            Map.entry("deleteEventSchema", Case.tenant()),
+            Map.entry("listEventSchemaVersions", Case.tenant()),
+            Map.entry("getEventSchemaVersion", Case.tenant()),
             Map.entry("getStatsFunnel", Case.tenant()),
             Map.entry("listFunnels", Case.tenant()),
             Map.entry("createFunnel", Case.tenant(fixture -> json(Map.of("name", "Another funnel", "steps",
@@ -330,7 +339,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 "/api/v1/sites/" + fixture.site + "/tracking-keys",
                 "/api/v1/sites/" + fixture.site + "/segments",
                 "/api/v1/sites/" + fixture.site + "/goals",
-                "/api/v1/sites/" + fixture.site + "/funnels")) {
+                "/api/v1/sites/" + fixture.site + "/funnels",
+                "/api/v1/sites/" + fixture.site + "/event-schemas")) {
             final HttpResponse<String> response = send("GET", path, fixture.owner, null);
             state.append(path).append(' ').append(response.statusCode()).append(' ').append(response.body()).append('\n');
         }
@@ -338,8 +348,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
     }
 
     /**
-     * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal and a
-     * funnel, the deletion request of a second site, and an unrelated user.
+     * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel
+     * and the event schema of {@code signup}, the deletion request of a second site, and an unrelated user.
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
@@ -374,6 +384,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 json(Map.of("name", "Signup", "steps", List.of(Map.of("type", "pageview", "path", "/"),
                         Map.of("type", "event", "event_name", "signup")))));
         assertThat(funnel.statusCode()).as("status code of creating A's funnel (%s)", funnel.body()).isEqualTo(201);
+        final HttpResponse<String> schema = send("POST", "/api/v1/sites/" + site + "/event-schemas", owner,
+                json(Map.of("event_name", "signup", "properties", List.of(Map.of("path", "plan", "type", "string",
+                        "required", true, "allowed_values", List.of("free", "pro"))))));
+        assertThat(schema.statusCode()).as("status code of creating A's event schema (%s)", schema.body())
+                .isEqualTo(201);
         final String deleted = json(send("POST", "/api/v1/organizations/" + organization + "/sites", owner,
                 json(Map.of("name", "Old shop", "timezone", "UTC", "hostnames", List.of("old-" + hostname)))))
                 .get("id").asString();
@@ -398,6 +413,8 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             case "annotation_id" -> fixture.annotation;
             case "goal_id" -> fixture.goal;
             case "funnel_id" -> fixture.funnel;
+            case "event_name" -> "signup";
+            case "version" -> "1";
             case "deletion_request_id" -> fixture.deletionRequest;
             default -> UUID.randomUUID().toString();
         });

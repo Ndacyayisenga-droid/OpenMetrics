@@ -14,6 +14,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Operations | `operations` | app, ingest, worker | any | none |
 | Organizations | `organizations` | app | any | none |
 | Privacy | `privacy` | app, ingest, worker | any | `salts` |
+| Schemas | `schemas` | app | any | none |
 | Sites | `sites` | app, ingest | any | `tracking-keys` |
 | Stats | `stats` | app, worker | any | none |
 | Usage | `usage` | app, worker | any | none |
@@ -29,6 +30,7 @@ flowchart LR
     operations["Operations"]
     organizations["Organizations"]
     privacy["Privacy"]
+    schemas["Schemas"]
     sites["Sites"]
     stats["Stats"]
     usage["Usage"]
@@ -44,6 +46,10 @@ flowchart LR
     privacy --> identity
     privacy --> organizations
     privacy --> usage
+    schemas --> api
+    schemas --> audit
+    schemas --> identity
+    schemas --> sites
     sites --> api
     sites --> audit
     sites --> identity

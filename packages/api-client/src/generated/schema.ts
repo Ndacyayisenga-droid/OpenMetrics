@@ -999,6 +999,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/event-schemas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's event schemas
+         * @description The latest version of each schema, sorted by event name (byte order).
+         */
+        get: operations["listEventSchemas"];
+        put?: never;
+        /**
+         * Create an event schema
+         * @description Creates version 1 of the schema of an event name. Returns `409 conflict` if the site
+         *     already has a schema for this event name, or already has 500 schemas.
+         */
+        post: operations["createEventSchema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/event-schemas/{event_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+            };
+            cookie?: never;
+        };
+        /** Get the latest version of an event schema */
+        get: operations["getEventSchema"];
+        /**
+         * Change an event schema
+         * @description Adds a version with the description and properties sent, under the same rules as
+         *     creating the schema. Earlier versions stay readable. Returns `409 conflict` if the
+         *     schema has 1,000 versions already; delete it and create it again to start over.
+         */
+        put: operations["updateEventSchema"];
+        post?: never;
+        /**
+         * Delete an event schema
+         * @description Deletes the schema with all its versions. The events stay.
+         */
+        delete: operations["deleteEventSchema"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions of an event schema
+         * @description Every version of the schema, newest first.
+         */
+        get: operations["listEventSchemaVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+                /**
+                 * @description The version number, from 1.
+                 * @example 1
+                 */
+                version: number;
+            };
+            cookie?: never;
+        };
+        /** Get a version of an event schema */
+        get: operations["getEventSchemaVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/usage": {
         parameters: {
             query?: never;
@@ -1157,6 +1290,86 @@ export interface components {
         };
         HostnameList: {
             data: components["schemas"]["Hostname"][];
+        };
+        /**
+         * @description An event name as the tracking protocol allows it.
+         * @example signup
+         */
+        EventSchemaEventName: string;
+        /** @description What the event or property means, for the people who send or read it. */
+        EventSchemaDescription: string;
+        /**
+         * @description A property's flattened path: up to 3 segments joined with dots, each starting with a
+         *     letter or `_` and having up to 64 letters, digits and `_`.
+         * @example cart.total
+         */
+        PropertyPath: string;
+        /**
+         * @description The type of a property's value; `[]` marks an array of that type.
+         * @enum {string}
+         */
+        PropertyType: "string" | "integer" | "decimal" | "boolean" | "string[]" | "integer[]" | "decimal[]" | "boolean[]";
+        /**
+         * @description A value a property may have: a string for `string` and `string[]` properties, an integer
+         *     for `integer` and `integer[]`, a number for `decimal` and `decimal[]`.
+         */
+        AllowedValue: string | number;
+        PropertyDefinitionInput: {
+            path: components["schemas"]["PropertyPath"];
+            type: components["schemas"]["PropertyType"];
+            /**
+             * @description Whether every event must have the property. `false` if omitted.
+             * @default false
+             */
+            required: boolean;
+            /**
+             * @description The values the property may have; any value of its type if omitted or empty. Not for
+             *     `boolean` and `boolean[]` properties. Each value at most once.
+             */
+            allowed_values?: components["schemas"]["AllowedValue"][];
+            description?: components["schemas"]["EventSchemaDescription"];
+        };
+        PropertyDefinition: {
+            path: components["schemas"]["PropertyPath"];
+            type: components["schemas"]["PropertyType"];
+            /** @description Whether every event must have the property. */
+            required: boolean;
+            /** @description The values the property may have, in the order sent; null for any value of its type. */
+            allowed_values: components["schemas"]["AllowedValue"][] | null;
+            description: components["schemas"]["EventSchemaDescription"] | null;
+        };
+        /**
+         * @description The event's properties, at most 50, each path at most once; none if omitted. A path
+         *     cannot also be the start of another one (`cart` and `cart.total`): an object has no value
+         *     of its own.
+         */
+        EventSchemaProperties: components["schemas"]["PropertyDefinitionInput"][];
+        EventSchemaCreate: {
+            event_name: components["schemas"]["EventSchemaEventName"];
+            description?: components["schemas"]["EventSchemaDescription"];
+            properties?: components["schemas"]["EventSchemaProperties"];
+        };
+        EventSchemaUpdate: {
+            description?: components["schemas"]["EventSchemaDescription"];
+            properties?: components["schemas"]["EventSchemaProperties"];
+        };
+        /** @description One version of an event's schema. */
+        EventSchema: {
+            event_name: components["schemas"]["EventSchemaEventName"];
+            /**
+             * Format: int32
+             * @description The version number, from 1; each change adds one.
+             */
+            version: number;
+            description: components["schemas"]["EventSchemaDescription"] | null;
+            /** @description The properties, sorted by path. */
+            properties: components["schemas"]["PropertyDefinition"][];
+            /** @description When this version was created. */
+            created_at: components["schemas"]["Timestamp"];
+        };
+        EventSchemaPage: {
+            data: components["schemas"]["EventSchema"][];
+            next_cursor: components["schemas"]["NextCursor"];
         };
         /**
          * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -2051,6 +2264,11 @@ export interface components {
         FunnelId: components["schemas"]["Id"];
         /** @description Maximum number of items on the page. */
         Limit: number;
+        /**
+         * @description The event name the schema describes.
+         * @example signup
+         */
+        EventSchemaName: components["schemas"]["EventSchemaEventName"];
         /** @description The `next_cursor` of the previous page. Omit it for the first page. */
         Cursor: string;
         /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
@@ -4060,6 +4278,317 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listEventSchemas: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the site's schemas. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSchemaPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createEventSchema: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventSchemaCreate"];
+            };
+        };
+        responses: {
+            /** @description The schema was created as version 1. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSchema"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getEventSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest version of the schema. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSchema"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateEventSchema: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventSchemaUpdate"];
+            };
+        };
+        responses: {
+            /** @description The new version of the schema. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSchema"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteEventSchema: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schema was deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listEventSchemaVersions: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the schema's versions. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSchemaPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getEventSchemaVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name the schema describes.
+                 * @example signup
+                 */
+                event_name: components["parameters"]["EventSchemaName"];
+                /**
+                 * @description The version number, from 1.
+                 * @example 1
+                 */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSchema"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
