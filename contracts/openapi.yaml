@@ -252,6 +252,13 @@ tags:
       an array, to the values listed. A schema has at most 50 properties, as an event does, and
       a site at most 500 schemas, as it has at most 500 event names. Every member can read
       schemas; admins and owners create, change and delete them.
+  - name: Observed events
+    description: |
+      The observed-properties catalogue of a site: every event name its environments sent, and
+      each property path seen with that name, with the types of its values and when it was first
+      and last seen. Names and types only, never values. Ingest records them within seconds of
+      storing an event. The basis for creating an event schema from the events a site already
+      sends. Every member can read it.
 
 paths:
   /api/v1/me:
@@ -3017,6 +3024,97 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/observed-events:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listObservedEvents
+      tags: [Observed events]
+      summary: List the event names a site sent
+      description: |
+        Every event name the site's environments sent (at most 500, so in one response), sorted by
+        name (byte order), with when it was first and last seen and how many property paths were
+        seen with it. Pageviews are included.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/ObservedEnvironment"
+      responses:
+        "200":
+          description: The event names.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObservedEventList"
+              examples:
+                default:
+                  $ref: "#/components/examples/ObservedEventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/observed-events/{event_name}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: event_name
+        in: path
+        required: true
+        description: The event name. A name the site never sent returns `404`.
+        schema:
+          $ref: "#/components/schemas/EventSchemaEventName"
+        example: signup
+    get:
+      operationId: getObservedEvent
+      tags: [Observed events]
+      summary: Get the properties seen with an event name
+      description: |
+        Each property path seen with the event name, sorted by path (byte order), with the types
+        of its values (a path sent with different types has several, `null` included) and when it
+        was first and last seen.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/ObservedEnvironment"
+      responses:
+        "200":
+          description: The event name and its properties.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObservedEvent"
+              examples:
+                default:
+                  $ref: "#/components/examples/ObservedEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/usage:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -3401,6 +3499,13 @@ components:
         type: string
         minLength: 1
         maxLength: 512
+    ObservedEnvironment:
+      name: environment
+      in: query
+      required: false
+      description: Only what this environment sent; every environment if omitted. An environment the site does not have returns `404`.
+      schema:
+        $ref: "#/components/schemas/EnvironmentName"
     Environment:
       name: environment
       in: query
@@ -3871,6 +3976,67 @@ components:
             $ref: "#/components/schemas/Diagnostic"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
+
+    ObservedPropertyType:
+      description: A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
+      type: string
+      enum: [string, integer, decimal, boolean, "null", "string[]", "integer[]", "decimal[]", "boolean[]"]
+    ObservedEventSummary:
+      type: object
+      required: [event_name, first_seen_at, last_seen_at, property_count]
+      properties:
+        event_name:
+          $ref: "#/components/schemas/EventSchemaEventName"
+        first_seen_at:
+          $ref: "#/components/schemas/Timestamp"
+        last_seen_at:
+          $ref: "#/components/schemas/Timestamp"
+        property_count:
+          description: How many distinct property paths were seen with the name.
+          type: integer
+          format: int32
+          minimum: 0
+    ObservedEventList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/ObservedEventSummary"
+    ObservedProperty:
+      type: object
+      required: [path, types, first_seen_at, last_seen_at]
+      properties:
+        path:
+          $ref: "#/components/schemas/PropertyPath"
+        types:
+          description: The types seen, in the order of the enum, each once.
+          type: array
+          minItems: 1
+          maxItems: 9
+          items:
+            $ref: "#/components/schemas/ObservedPropertyType"
+        first_seen_at:
+          $ref: "#/components/schemas/Timestamp"
+        last_seen_at:
+          $ref: "#/components/schemas/Timestamp"
+    ObservedEvent:
+      type: object
+      required: [event_name, first_seen_at, last_seen_at, properties]
+      properties:
+        event_name:
+          $ref: "#/components/schemas/EventSchemaEventName"
+        first_seen_at:
+          $ref: "#/components/schemas/Timestamp"
+        last_seen_at:
+          $ref: "#/components/schemas/Timestamp"
+        properties:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: "#/components/schemas/ObservedProperty"
 
     ExplorerEventName:
       description: An event name as sent by the tracker or SDK (tracking protocol, `name`).
@@ -6393,6 +6559,37 @@ components:
                 description: null
             created_at: "2026-12-25T09:00:00Z"
         next_cursor: null
+    ObservedEventList:
+      summary: The event names of a shop
+      value:
+        data:
+          - event_name: pageview
+            first_seen_at: "2026-12-10T09:12:40Z"
+            last_seen_at: "2026-12-26T10:15:02Z"
+            property_count: 0
+          - event_name: signup
+            first_seen_at: "2026-12-12T14:03:11Z"
+            last_seen_at: "2026-12-26T09:58:47Z"
+            property_count: 3
+    ObservedEvent:
+      summary: The properties seen with signup
+      value:
+        event_name: signup
+        first_seen_at: "2026-12-12T14:03:11Z"
+        last_seen_at: "2026-12-26T09:58:47Z"
+        properties:
+          - path: plan
+            types: [string]
+            first_seen_at: "2026-12-12T14:03:11Z"
+            last_seen_at: "2026-12-26T09:58:47Z"
+          - path: referral.code
+            types: [string, "null"]
+            first_seen_at: "2026-12-20T08:00:00Z"
+            last_seen_at: "2026-12-26T09:58:47Z"
+          - path: seats
+            types: [integer]
+            first_seen_at: "2026-12-12T14:03:11Z"
+            last_seen_at: "2026-12-25T17:20:05Z"
     AccountDeletionRequest:
       summary: Account deletion requested
       value:

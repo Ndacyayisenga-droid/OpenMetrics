@@ -438,3 +438,46 @@ export interface RejectedEventPage {
   events: RejectedEvent[];
   nextCursor: string | null;
 }
+
+/** A property's type in an event schema (contracts/openapi.yaml, `PropertyType`). */
+export type PropertyType = "string" | "integer" | "decimal" | "boolean" | "string[]" | "integer[]" | "decimal[]" | "boolean[]";
+
+/** A property of an event schema version. */
+export interface SchemaProperty {
+  path: string;
+  type: PropertyType;
+  required: boolean;
+  /** The values it may have; null for any value of its type. */
+  allowedValues: (string | number)[] | null;
+  description: string | null;
+}
+
+/** One version of an event schema (contracts/openapi.yaml, `EventSchema`). */
+export interface EventSchemaVersion {
+  eventName: string;
+  version: number;
+  description: string | null;
+  properties: SchemaProperty[];
+  createdAt: string;
+}
+
+/** An event name the site sent (contracts/openapi.yaml, `ObservedEventSummary`). */
+export interface ObservedEventName {
+  eventName: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  propertyCount: number;
+}
+
+/** A property path seen with an event name, with the types of its values (`null` included). */
+export interface ObservedProperty {
+  path: string;
+  types: string[];
+  lastSeenAt: string;
+}
+
+/** An environment and how its events are checked against the schemas. */
+export interface EnvironmentValidation {
+  name: string;
+  validationMode: "off" | "warn" | "enforce";
+}

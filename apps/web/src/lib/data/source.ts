@@ -119,6 +119,36 @@ export interface DataSource {
   listExplorerEvents(siteId: string, query: ExplorerEventsQuery): Promise<Schemas["ExplorerEventPage"]>;
   /** One page of the rejected and warned events of an environment, newest first (Diagnostics tag). */
   listDiagnostics(siteId: string, query: DiagnosticsQuery): Promise<Schemas["DiagnosticPage"]>;
+  /** The latest version of every event schema of the site, by event name, every page (Event schemas tag). */
+  listEventSchemas(siteId: string): Promise<Schemas["EventSchema"][]>;
+  /** The latest version of an event schema. */
+  getEventSchema(siteId: string, eventName: string): Promise<Schemas["EventSchema"]>;
+  /** Every version of an event schema, newest first, every page. */
+  listEventSchemaVersions(siteId: string, eventName: string): Promise<Schemas["EventSchema"][]>;
+  /** Creates an event schema, version 1. Owners and admins only. */
+  createEventSchema(siteId: string, schema: Schemas["EventSchemaCreate"], idempotencyKey: string): Promise<Schemas["EventSchema"]>;
+  /** Changes an event schema, which adds a version. Owners and admins only. */
+  updateEventSchema(
+    siteId: string,
+    eventName: string,
+    update: Schemas["EventSchemaUpdate"],
+    idempotencyKey: string,
+  ): Promise<Schemas["EventSchema"]>;
+  /** Deletes an event schema with all its versions. Owners and admins only. */
+  deleteEventSchema(siteId: string, eventName: string, idempotencyKey: string): Promise<void>;
+  /** The site's environments with their validation modes, by name. */
+  listEnvironments(siteId: string): Promise<Schemas["Environment"][]>;
+  /** Sets an environment's validation mode. Owners and admins only. */
+  updateEnvironment(
+    siteId: string,
+    environment: string,
+    validationMode: Schemas["ValidationMode"],
+    idempotencyKey: string,
+  ): Promise<Schemas["Environment"]>;
+  /** The event names the site sent, of every environment (Observed events tag). */
+  listObservedEvents(siteId: string): Promise<Schemas["ObservedEventSummary"][]>;
+  /** The properties seen with an event name, of every environment. */
+  getObservedEvent(siteId: string, eventName: string): Promise<Schemas["ObservedEvent"]>;
 }
 
 let source: DataSource | undefined;

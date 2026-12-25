@@ -256,7 +256,7 @@ export function ExplorerEvents({ siteId, environment, eventName, timezone, initi
         </Panel>
 
         <Panel title={t("explorerPage.details")}>
-          <EventDetails event={selected} timezone={timezone} />
+          <EventDetails event={selected} timezone={timezone} siteId={siteId} />
         </Panel>
       </section>
     </div>

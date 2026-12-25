@@ -300,5 +300,76 @@ export function createApiSource(client: ApiClient): DataSource {
 
     listDiagnostics: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/diagnostics", { params: { path: { site_id: siteId }, query } })),
+
+    listEventSchemas: (siteId) =>
+      allPages((cursor) =>
+        callBackend(
+          client.GET("/api/v1/sites/{site_id}/event-schemas", {
+            params: { path: { site_id: siteId }, query: { cursor, limit: 100 } },
+          }),
+        ),
+      ),
+
+    getEventSchema: (siteId, eventName) =>
+      callBackend(
+        client.GET("/api/v1/sites/{site_id}/event-schemas/{event_name}", {
+          params: { path: { site_id: siteId, event_name: eventName } },
+        }),
+      ),
+
+    listEventSchemaVersions: (siteId, eventName) =>
+      allPages((cursor) =>
+        callBackend(
+          client.GET("/api/v1/sites/{site_id}/event-schemas/{event_name}/versions", {
+            params: { path: { site_id: siteId, event_name: eventName }, query: { cursor, limit: 100 } },
+          }),
+        ),
+      ),
+
+    createEventSchema: (siteId, schema, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/event-schemas", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: schema,
+        }),
+      ),
+
+    updateEventSchema: (siteId, eventName, update, idempotencyKey) =>
+      callBackend(
+        client.PUT("/api/v1/sites/{site_id}/event-schemas/{event_name}", {
+          params: { path: { site_id: siteId, event_name: eventName }, header: { "Idempotency-Key": idempotencyKey } },
+          body: update,
+        }),
+      ),
+
+    deleteEventSchema: async (siteId, eventName, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/event-schemas/{event_name}", {
+          params: { path: { site_id: siteId, event_name: eventName }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    listEnvironments: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/environments", { params: { path: { site_id: siteId } } }))).data,
+
+    updateEnvironment: (siteId, environment, validationMode, idempotencyKey) =>
+      callBackend(
+        client.PATCH("/api/v1/sites/{site_id}/environments/{environment}", {
+          params: { path: { site_id: siteId, environment }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { validation_mode: validationMode },
+        }),
+      ),
+
+    listObservedEvents: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/observed-events", { params: { path: { site_id: siteId } } })))
+        .data,
+
+    getObservedEvent: (siteId, eventName) =>
+      callBackend(
+        client.GET("/api/v1/sites/{site_id}/observed-events/{event_name}", {
+          params: { path: { site_id: siteId, event_name: eventName } },
+        }),
+      ),
   };
 }

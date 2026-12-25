@@ -122,7 +122,10 @@ describe("Event Explorer events", () => {
     expect(eventRows().map((row) => within(row).getAllByRole("cell")[1].textContent)).toEqual(["signup", "pageview"]);
     expect(eventRows()[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Valid")).toBeInTheDocument();
-    expect(screen.getByText("Checked against schema version 2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Checked against schema version 2" })).toHaveAttribute(
+      "href",
+      `/schemas/signup?site=${SITE}&version=2`,
+    );
     expect(screen.getByText("source.campaign")).toBeInTheDocument();
     expect(screen.getByText('"december-launch"')).toBeInTheDocument();
   });

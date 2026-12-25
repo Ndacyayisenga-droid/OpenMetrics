@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { MousePointerClick } from "lucide-react";
 import { CopyButton } from "@/components/common/CopyButton";
 import { EmptyState } from "@/components/common/EmptyState";
+import { schemaHref } from "@/components/schemas/links";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ExplorerEvent } from "@/lib/data/types";
@@ -58,8 +60,8 @@ function Code({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** The selected event: its validation, properties, enrichment and the whole event as JSON. */
-export function EventDetails({ event, timezone }: { event: ExplorerEvent | null; timezone: string }) {
+/** The selected event: its validation with a link to its schema version, properties, enrichment and the whole event as JSON. */
+export function EventDetails({ event, timezone, siteId }: { event: ExplorerEvent | null; timezone: string; siteId: string }) {
   if (!event) return <EmptyState icon={MousePointerClick} title={t("explorerPage.selectHint")} />;
   const properties = Object.entries(event.properties);
   return (
@@ -69,11 +71,16 @@ export function EventDetails({ event, timezone }: { event: ExplorerEvent | null;
         <Badge className={cn("font-normal", validationStyle[event.validationStatus])}>
           {t(`explorerPage.validation.${event.validationStatus}`)}
         </Badge>
-        <span className="text-[13px] text-muted-foreground">
-          {event.schemaVersion !== null
-            ? t("explorerPage.schemaVersion", { version: event.schemaVersion })
-            : t("explorerPage.noSchema")}
-        </span>
+        {event.schemaVersion !== null ? (
+          <Link
+            href={schemaHref(`/schemas/${encodeURIComponent(event.name)}`, siteId, { version: String(event.schemaVersion) })}
+            className="text-[13px] text-violet-700 underline-offset-4 hover:underline"
+          >
+            {t("explorerPage.schemaVersion", { version: event.schemaVersion })}
+          </Link>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">{t("explorerPage.noSchema")}</span>
+        )}
       </div>
       <Tabs defaultValue="properties" className="gap-4">
         <TabsList variant="line" className="h-9 w-full justify-start gap-5 border-b border-border px-0">

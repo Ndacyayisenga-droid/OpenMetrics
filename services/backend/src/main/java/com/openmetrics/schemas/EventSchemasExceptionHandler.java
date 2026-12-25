@@ -10,8 +10,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** The errors of the Event schemas API (contracts/openapi.yaml); only for {@link EventSchemasController}. */
-@RestControllerAdvice(assignableTypes = EventSchemasController.class)
+/**
+ * The errors of the Event schemas and Observed events APIs (contracts/openapi.yaml); only for
+ * {@link EventSchemasController} and {@link ObservedEventsController}.
+ */
+@RestControllerAdvice(assignableTypes = {EventSchemasController.class, ObservedEventsController.class})
 @OnlyInRoles(Role.APP)
 class EventSchemasExceptionHandler {
 

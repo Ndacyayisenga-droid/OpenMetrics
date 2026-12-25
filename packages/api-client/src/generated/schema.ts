@@ -1267,6 +1267,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/observed-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the event names a site sent
+         * @description Every event name the site's environments sent (at most 500, so in one response), sorted by
+         *     name (byte order), with when it was first and last seen and how many property paths were
+         *     seen with it. Pageviews are included.
+         */
+        get: operations["listObservedEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/observed-events/{event_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name. A name the site never sent returns `404`.
+                 * @example signup
+                 */
+                event_name: components["schemas"]["EventSchemaEventName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the properties seen with an event name
+         * @description Each property path seen with the event name, sorted by path (byte order), with the types
+         *     of its values (a path sent with different types has several, `null` included) and when it
+         *     was first and last seen.
+         */
+        get: operations["getObservedEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/usage": {
         parameters: {
             query?: never;
@@ -1638,6 +1699,37 @@ export interface components {
         DiagnosticPage: {
             data: components["schemas"]["Diagnostic"][];
             next_cursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
+         * @enum {string}
+         */
+        ObservedPropertyType: "string" | "integer" | "decimal" | "boolean" | "null" | "string[]" | "integer[]" | "decimal[]" | "boolean[]";
+        ObservedEventSummary: {
+            event_name: components["schemas"]["EventSchemaEventName"];
+            first_seen_at: components["schemas"]["Timestamp"];
+            last_seen_at: components["schemas"]["Timestamp"];
+            /**
+             * Format: int32
+             * @description How many distinct property paths were seen with the name.
+             */
+            property_count: number;
+        };
+        ObservedEventList: {
+            data: components["schemas"]["ObservedEventSummary"][];
+        };
+        ObservedProperty: {
+            path: components["schemas"]["PropertyPath"];
+            /** @description The types seen, in the order of the enum, each once. */
+            types: components["schemas"]["ObservedPropertyType"][];
+            first_seen_at: components["schemas"]["Timestamp"];
+            last_seen_at: components["schemas"]["Timestamp"];
+        };
+        ObservedEvent: {
+            event_name: components["schemas"]["EventSchemaEventName"];
+            first_seen_at: components["schemas"]["Timestamp"];
+            last_seen_at: components["schemas"]["Timestamp"];
+            properties: components["schemas"]["ObservedProperty"][];
         };
         /** @description An event name as sent by the tracker or SDK (tracking protocol, `name`). */
         ExplorerEventName: string;
@@ -2701,6 +2793,8 @@ export interface components {
         EventSchemaName: components["schemas"]["EventSchemaEventName"];
         /** @description The `next_cursor` of the previous page. Omit it for the first page. */
         Cursor: string;
+        /** @description Only what this environment sent; every environment if omitted. An environment the site does not have returns `404`. */
+        ObservedEnvironment: components["schemas"]["EnvironmentName"];
         /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
         Environment: components["schemas"]["EnvironmentName"];
         /** @description The range of local dates; see the Stats tag. With `custom`, `from` and `to` are required. */
@@ -5254,6 +5348,85 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listObservedEvents: {
+        parameters: {
+            query?: {
+                /** @description Only what this environment sent; every environment if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["ObservedEnvironment"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event names. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservedEventList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getObservedEvent: {
+        parameters: {
+            query?: {
+                /** @description Only what this environment sent; every environment if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["ObservedEnvironment"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The event name. A name the site never sent returns `404`.
+                 * @example signup
+                 */
+                event_name: components["schemas"]["EventSchemaEventName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event name and its properties. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservedEvent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
