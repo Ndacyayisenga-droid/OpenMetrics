@@ -150,6 +150,21 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         return json(response);
     }
 
+    /** Adds an environment to {@link #site} through the API and returns its tracking key. */
+    private JsonNode addEnvironment(final String name) throws IOException, InterruptedException {
+        final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/sites/"
+                        + site.siteId() + "/environments"))
+                .header("Authorization", "Bearer " + user)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("name", name))))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            final HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).as("status code of adding the environment").isEqualTo(201);
+            return json(response);
+        }
+    }
+
     private String custom(final LocalDate from, final LocalDate to) {
         return "range=custom&from=" + from + "&to=" + to;
     }
@@ -565,6 +580,53 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
         // THEN
         assertThat(response.statusCode()).as("status code").isEqualTo(404);
         assertThat(json(response).get("code").asString()).as("code").isEqualTo("not_found");
+    }
+
+    @Test
+    void shouldCountOnlyTheEventsOfTheRequestedEnvironment() throws IOException, InterruptedException {
+        // GIVEN the site gets a staging environment; the dataset has one staging pageview
+        addEnvironment("staging");
+        final String query = custom(first, second) + "&metrics=pageviews,visitors";
+
+        // WHEN
+        final JsonNode staging = ok("aggregate", query + "&environment=staging").get("results");
+        final JsonNode production = ok("aggregate", query + "&environment=production").get("results");
+        final JsonNode omitted = ok("aggregate", query).get("results");
+
+        // THEN
+        assertThat(staging.get("pageviews").get("value").asLong()).as("staging pageviews").isEqualTo(1);
+        assertThat(staging.get("visitors").get("value").asLong()).as("staging visitors").isEqualTo(1);
+        assertThat(production.get("pageviews").get("value").asLong()).as("production pageviews").isEqualTo(4);
+        assertThat(omitted).as("environment omitted").isEqualTo(production);
+        assertThat(stats("aggregate", query + "&environment=preview").statusCode()).as("environment the site lacks")
+                .isEqualTo(404);
+    }
+
+    @Test
+    void shouldShowTheEventsSentWithAStagingKeyOnlyInStaging() throws IOException, InterruptedException {
+        // GIVEN
+        final String key = addEnvironment("staging").get("key").asString();
+        final HttpRequest event = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/t/v1/events?key=" + key))
+                .header("Origin", "https://shop.example.com")
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0")
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"events":[{"event_id":"0193b9e2-6c1d-7c4a-9f2e-%012x","name":"pageview","url":"https://shop.example.com/staging"}]}"""
+                        .formatted(System.nanoTime() & 0xFFFFFFFFFFFFL)))
+                .build();
+
+        // WHEN
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(event, HttpResponse.BodyHandlers.ofString()).statusCode()).as("status code of sending")
+                    .isEqualTo(202);
+        }
+
+        // THEN
+        final String query = "range=today&metrics=pageviews";
+        assertThat(ok("aggregate", query + "&environment=staging").get("results").get("pageviews").get("value")
+                .asLong()).as("staging pageviews today").isEqualTo(1);
+        assertThat(ok("aggregate", query).get("results").get("pageviews").get("value").asLong())
+                .as("production pageviews today").isZero();
     }
 
     @Test

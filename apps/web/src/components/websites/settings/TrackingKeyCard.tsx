@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { RefreshCw } from "lucide-react";
+import { useState, useTransition, type FormEvent } from "react";
+import { Plus, RefreshCw } from "lucide-react";
 import type { Schemas } from "@openmetrics/api-client";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Panel } from "@/components/common/Panel";
@@ -16,13 +16,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { rotateTrackingKey } from "@/lib/data/site-settings-actions";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { FieldError } from "@/components/websites/fields";
+import { addEnvironment, rotateTrackingKey } from "@/lib/data/site-settings-actions";
 import { formatDateTime, formatLongDate, t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { cn } from "@/lib/utils";
 
 /** Hours the previous key keeps working by default (contract, `previous_key_grace_hours`). */
 const GRACE_HOURS = 24;
+
+/** An environment's name (contract, `EnvironmentName`). */
+const ENVIRONMENT_RE = /^[a-z][a-z0-9_-]{0,31}$/;
+
+/** The most environments of a site, production included (contract, `createEnvironment`). */
+const MAX_ENVIRONMENTS = 10;
 
 type Grace = "keep" | "stop";
 
@@ -116,7 +125,101 @@ function RotateDialog({ siteId, environment }: { siteId: string; environment: st
   );
 }
 
-/** The site's tracking keys, one per environment (Phase 1: production only), with copy and rotate. */
+function AddEnvironmentDialog({ siteId, environments }: { siteId: string; environments: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [pending, startTransition] = useTransition();
+  const idempotency = useIdempotencyKey();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const environment = name.trim();
+    const invalid: MessageKey | null = !ENVIRONMENT_RE.test(environment)
+      ? "siteSettings.environmentInvalid"
+      : environments.includes(environment) || environments.length >= MAX_ENVIRONMENTS
+        ? "siteSettings.environmentConflict"
+        : null;
+    setError(invalid);
+    if (invalid) return;
+    const key = idempotency.keyFor({ siteId, environment });
+    startTransition(async () => {
+      const result = await addEnvironment(siteId, environment, key);
+      if (!result.ok) {
+        if (!result.keepKey) idempotency.reset();
+        setError(result.fieldErrors.environment ?? result.error ?? "siteSettings.environmentAddFailed");
+        return;
+      }
+      idempotency.reset();
+      setOpen(false);
+      setName("");
+    });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (pending && !next) return;
+        setOpen(next);
+        if (!next) {
+          setError(null);
+          setName("");
+          idempotency.reset();
+        }
+      }}
+    >
+      <DialogTrigger render={<Button variant="outline" className="h-9 font-normal" />}>
+        <Plus className="size-4" aria-hidden />
+        {t("siteSettings.environmentAdd")}
+      </DialogTrigger>
+      <DialogContent className="gap-5 p-6 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-base font-medium">{t("siteSettings.environmentAddTitle")}</DialogTitle>
+          <DialogDescription>{t("siteSettings.environmentAddText")}</DialogDescription>
+        </DialogHeader>
+        <form id="environment-add" onSubmit={submit} className="flex flex-col gap-2" noValidate>
+          <Label htmlFor="environment-name" className="font-normal">
+            {t("siteSettings.environmentName")}
+          </Label>
+          <Input
+            id="environment-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="staging"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "environment-name-error" : "environment-name-hint"}
+            autoComplete="off"
+            className="h-9"
+          />
+          {error ? (
+            <FieldError id="environment-name-error" error={error} />
+          ) : (
+            <p id="environment-name-hint" className="text-[13px] text-muted-foreground">
+              {t("siteSettings.environmentNameHint")}
+            </p>
+          )}
+        </form>
+        <DialogFooter className="-mx-6 -mb-6 px-6">
+          <DialogClose disabled={pending} render={<Button variant="outline" className="h-9 font-normal" />}>
+            {t("common.cancel")}
+          </DialogClose>
+          <Button
+            type="submit"
+            form="environment-add"
+            disabled={pending}
+            className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700"
+          >
+            {pending ? t("siteSettings.environmentAdding") : t("siteSettings.environmentAddConfirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The site's tracking keys, one per environment, with copy and rotate, and a way to add an environment. */
 export function TrackingKeyCard({ siteId, trackingKeys }: { siteId: string; trackingKeys: readonly Schemas["TrackingKey"][] }) {
   return (
     <Panel title={t("siteSettings.trackingKey")}>
@@ -146,6 +249,9 @@ export function TrackingKeyCard({ siteId, trackingKeys }: { siteId: string; trac
           </li>
         ))}
       </ul>
+      <div className="mt-5 border-t border-border/70 pt-5">
+        <AddEnvironmentDialog siteId={siteId} environments={trackingKeys.map((key) => key.environment)} />
+      </div>
     </Panel>
   );
 }

@@ -11,6 +11,7 @@ vi.mock("@/lib/data/site-actions", () => actions);
 const shop: Website = {
   id: "site-1",
   label: "shop.example.com",
+  environments: ["production"],
   name: "Shop",
   addedOn: "2026-12-01",
   installation: "waiting_for_events",

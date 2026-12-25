@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REFRESH_MS, VisitorsNow } from "@/components/dashboard/VisitorsNow";
 
-const actions = vi.hoisted(() => ({ refreshVisitorsNow: vi.fn<(siteId: string) => Promise<number | null>>() }));
+const actions = vi.hoisted(() => ({ refreshVisitorsNow: vi.fn<(siteId: string, environment?: string) => Promise<number | null>>() }));
 vi.mock("@/lib/data/realtime-actions", () => actions);
 
 const count = () => screen.getByText("visitors now").previousElementSibling;
@@ -29,8 +29,21 @@ describe("VisitorsNow", () => {
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS));
 
     // THEN
-    expect(actions.refreshVisitorsNow).toHaveBeenCalledWith("s1");
+    expect(actions.refreshVisitorsNow).toHaveBeenCalledWith("s1", undefined);
     expect(count()).toHaveTextContent("1,234");
+  });
+
+  it("refreshes the count of the environment shown", async () => {
+    // GIVEN
+    actions.refreshVisitorsNow.mockResolvedValue(2);
+    render(<VisitorsNow siteId="s1" environment="staging" initial={1} />);
+
+    // WHEN
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS));
+
+    // THEN
+    expect(actions.refreshVisitorsNow).toHaveBeenCalledWith("s1", "staging");
+    expect(count()).toHaveTextContent("2");
   });
 
   it("shows a dash while the count cannot be read", async () => {

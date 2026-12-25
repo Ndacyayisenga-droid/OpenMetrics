@@ -167,6 +167,15 @@ export default function InstallationPage() {
         visitor leaves makes the visit longer.
       </p>
 
+      <h2 id="environments">Staging and development</h2>
+      <p>
+        To keep test events out of your numbers, add an environment such as <code>staging</code> in the website&apos;s settings,
+        under Tracking key. Each environment has its own key: use it in the snippet of your staging or development site, and
+        its events are stored apart from production. The dashboard and reports show production until you choose another
+        environment in the environment menu next to the date range; the choice is kept in the address, so a link shows the same
+        environment. A website can have up to 10 environments.
+      </p>
+
       <h2 id="content-security-policy">Content Security Policy</h2>
       <p>
         If your website sends a Content Security Policy, allow the address of the script in <code>script-src</code> and the

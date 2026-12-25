@@ -64,7 +64,7 @@ test("opens a website's settings and asks before rotating its key", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("siteSettings.title", { name: "Open Metrics" }));
   await expect(page).toHaveURL(/\/websites\/[0-9a-f-]{36}\/settings\?site=[0-9a-f-]{36}$/);
 
-  await page.getByRole("button", { name: t("siteSettings.rotate") }).click();
+  await page.getByRole("button", { name: t("siteSettings.rotate") }).first().click();
   const dialog = page.getByRole("dialog", { name: t("siteSettings.rotateTitle") });
   await expect(dialog).toBeVisible();
   expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);

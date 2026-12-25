@@ -162,6 +162,8 @@ export interface SiteOption {
   id: string;
   /** The first hostname, or the name for a site without one. */
   label: string;
+  /** The names of the site's environments, sorted; production is one of them. */
+  environments: string[];
 }
 
 export interface Website extends SiteOption {

@@ -45,6 +45,28 @@ describe("mock API handlers", () => {
     expect(await response.json()).toMatchObject({ code: "not_found" });
   });
 
+  it("answer stats for the site's environments and 404 for others", async () => {
+    const pageviews = async (query: string) => {
+      const response = await fetch(`http://backend.test/api/v1/sites/${siteId}/stats/aggregate?range=30d${query}`);
+      return response.ok ? ((await response.json()) as { results: { pageviews: { value: number } } }).results.pageviews.value : response.status;
+    };
+
+    const production = await pageviews("");
+    const staging = await pageviews("&environment=staging");
+
+    expect(production).toBeGreaterThan(0);
+    expect(staging).toBeGreaterThan(0);
+    expect(staging).toBeLessThan(production as number);
+    expect(await pageviews("&environment=production")).toBe(production);
+    expect(await pageviews("&environment=preview")).toBe(404);
+  });
+
+  it("name the environment in staging stats", async () => {
+    const response = await fetch(`http://backend.test/api/v1/sites/${siteId}/stats/breakdown?dimension=page&environment=staging`);
+
+    expect(((await response.json()) as { environment: string }).environment).toBe("staging");
+  });
+
   it("can be overridden per test with other seeds", async () => {
     server.use(
       ...createHandlers({

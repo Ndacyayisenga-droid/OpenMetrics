@@ -246,8 +246,8 @@ export function toPageStats(pages: Schemas["StatsPages"]): PageStats[] {
   }));
 }
 
-export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostnames">): SiteOption {
-  return { id: site.id, label: site.hostnames[0] ?? site.name };
+export function toSiteOption(site: Pick<Schemas["Site"], "id" | "name" | "hostnames" | "environments">): SiteOption {
+  return { id: site.id, label: site.hostnames[0] ?? site.name, environments: site.environments };
 }
 
 export function toWebsite(

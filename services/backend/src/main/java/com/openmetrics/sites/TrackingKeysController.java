@@ -3,6 +3,7 @@ package com.openmetrics.sites;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.api.TrackingKeysApi;
+import com.openmetrics.api.model.EnvironmentCreate;
 import com.openmetrics.api.model.TrackingKey;
 import com.openmetrics.api.model.TrackingKeyList;
 import com.openmetrics.api.model.TrackingKeyPreviousKey;
@@ -13,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,6 +42,13 @@ class TrackingKeysController implements TrackingKeysApi {
     public ResponseEntity<TrackingKeyList> listTrackingKeys(final UUID siteId) {
         return ResponseEntity.ok(new TrackingKeyList(sites.trackingKeys(userProfiles.current().id(), siteId).stream()
                 .map(TrackingKeysController::trackingKey).toList()));
+    }
+
+    @Override
+    public ResponseEntity<TrackingKey> createEnvironment(final UUID siteId, final EnvironmentCreate environmentCreate,
+            final @Nullable String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(trackingKey(
+                sites.addEnvironment(userProfiles.current().id(), siteId, environmentCreate.name())));
     }
 
     @Override

@@ -91,6 +91,9 @@ export const operationExamples = {
             "hostnames": [
               "blog.example.com"
             ],
+            "environments": [
+              "production"
+            ],
             "created_at": "2026-12-13T09:35:00Z",
             "updated_at": "2026-12-13T09:35:00Z"
           },
@@ -103,6 +106,9 @@ export const operationExamples = {
             "hostnames": [
               "shop.example.com",
               "www.shop.example.com"
+            ],
+            "environments": [
+              "production"
             ],
             "created_at": "2026-12-13T09:30:00Z",
             "updated_at": "2026-12-13T09:40:00Z"
@@ -126,6 +132,9 @@ export const operationExamples = {
         "hostnames": [
           "shop.example.com"
         ],
+        "environments": [
+          "production"
+        ],
         "created_at": "2026-12-13T09:30:00Z",
         "updated_at": "2026-12-13T09:30:00Z"
       } satisfies JsonBody<"createSite", 201>,
@@ -144,6 +153,9 @@ export const operationExamples = {
         "reporting_currency": "EUR",
         "hostnames": [
           "shop.example.com"
+        ],
+        "environments": [
+          "production"
         ],
         "created_at": "2026-12-13T09:30:00Z",
         "updated_at": "2026-12-13T09:30:00Z"
@@ -164,6 +176,10 @@ export const operationExamples = {
         "hostnames": [
           "shop.example.com",
           "www.shop.example.com"
+        ],
+        "environments": [
+          "production",
+          "staging"
         ],
         "created_at": "2026-12-13T09:30:00Z",
         "updated_at": "2026-12-13T10:05:00Z"
@@ -236,6 +252,19 @@ export const operationExamples = {
           }
         ]
       } satisfies JsonBody<"listTrackingKeys", 200>,
+    },
+  },
+  createEnvironment: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/environments",
+    status: 201,
+    examples: {
+      "staging": {
+        "environment": "staging",
+        "key": "om_pk_K2wP8sQd4Lm7Xr9Tb3Vn6Hc5Jy1Fg0Za",
+        "created_at": "2026-12-25T09:00:00Z",
+        "previous_key": null
+      } satisfies JsonBody<"createEnvironment", 201>,
     },
   },
   rotateTrackingKey: {
@@ -1281,6 +1310,7 @@ export type OperationSuccessBody = {
   addHostname: JsonBody<"addHostname", 201>;
   removeHostname: never;
   listTrackingKeys: JsonBody<"listTrackingKeys", 200>;
+  createEnvironment: JsonBody<"createEnvironment", 201>;
   rotateTrackingKey: JsonBody<"rotateTrackingKey", 200>;
   getInstallation: JsonBody<"getInstallation", 200>;
   getStatsAggregate: JsonBody<"getStatsAggregate", 200>;

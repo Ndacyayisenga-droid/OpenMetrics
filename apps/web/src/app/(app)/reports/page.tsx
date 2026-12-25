@@ -15,11 +15,14 @@ import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
 import {
+  forSite,
   loadCompareParams,
+  loadEnvironmentParam,
   loadFilterParams,
   loadRangeParams,
   loadSiteParam,
   toCompareQuery,
+  toEnvironmentQuery,
   toRangeQuery,
   type CompareQuery,
   type RangeQuery,
@@ -28,13 +31,14 @@ import {
 export const metadata: Metadata = { title: t("reportsPage.title") };
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  const [{ site }, range, { filter }, compare] = await Promise.all([
+  const [{ site }, { environment }, range, { filter }, compare] = await Promise.all([
     loadSiteParam(searchParams),
+    loadEnvironmentParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
     loadCompareParams(searchParams),
   ]);
-  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   return (
     <Suspense fallback={<PageSkeleton stats={4} />}>
       <Reports selected={site} query={query} compare={toCompareQuery(compare)} />
@@ -44,7 +48,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
 async function Reports({
   selected,
-  query,
+  query: requested,
   compare,
 }: {
   selected: string | null;
@@ -52,6 +56,7 @@ async function Reports({
   compare: CompareQuery;
 }) {
   const site = await getCurrentSite(selected);
+  const query = forSite(requested, site);
   const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations] = await Promise.all([
     getOverviewForRange(site, query, compare),
     getAcquisitionForRange(site, query),

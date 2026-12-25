@@ -11,10 +11,13 @@ import { getCurrentSite } from "@/lib/data/sites";
 import { toFilterQuery } from "@/lib/filters";
 import { t } from "@/lib/messages";
 import {
+  forSite,
+  loadEnvironmentParam,
   loadFilterParams,
   loadFunnelParam,
   loadRangeParams,
   loadSiteParam,
+  toEnvironmentQuery,
   toRangeQuery,
   type RangeQuery,
 } from "@/lib/search-params";
@@ -22,13 +25,14 @@ import {
 export const metadata: Metadata = { title: t("funnelsPage.title") };
 
 export default async function FunnelsPage({ searchParams }: PageProps<"/funnels">) {
-  const [{ site }, range, { filter }, { funnel }] = await Promise.all([
+  const [{ site }, { environment }, range, { filter }, { funnel }] = await Promise.all([
     loadSiteParam(searchParams),
+    loadEnvironmentParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
     loadFunnelParam(searchParams),
   ]);
-  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter) };
+  const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Funnels selected={site} query={query} funnel={funnel} />
@@ -36,8 +40,17 @@ export default async function FunnelsPage({ searchParams }: PageProps<"/funnels"
   );
 }
 
-async function Funnels({ selected, query, funnel }: { selected: string | null; query: RangeQuery; funnel: string | null }) {
+async function Funnels({
+  selected,
+  query: requested,
+  funnel,
+}: {
+  selected: string | null;
+  query: RangeQuery;
+  funnel: string | null;
+}) {
   const site = await getCurrentSite(selected);
+  const query = forSite(requested, site);
   const [data, segments] = await Promise.all([getFunnelsForRange(site, query, funnel), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/funnels" selected={selected} />;
 

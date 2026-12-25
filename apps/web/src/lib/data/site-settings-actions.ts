@@ -12,7 +12,7 @@ import type { MessageKey } from "@/lib/messages";
 // they run on the server with the user's session, and src/proxy.ts refuses cross-site writes before they run.
 // Every write sends the caller's Idempotency-Key, so a double click or a retry applies the change once.
 
-export type SettingsField = "name" | "timezone" | "reportingCurrency" | "hostname";
+export type SettingsField = "name" | "timezone" | "reportingCurrency" | "hostname" | "environment";
 
 export type SettingsResult =
   | { ok: true }
@@ -63,6 +63,13 @@ export async function rotateTrackingKey(
   });
 }
 
+/** Adds an environment with its own tracking key, for example `staging`. */
+export async function addEnvironment(siteId: string, name: string, idempotencyKey: string): Promise<SettingsResult> {
+  return run("siteSettings.environmentAddFailed", async (source) => {
+    await source.createEnvironment(siteId, name, idempotencyKey);
+  });
+}
+
 async function run(
   failed: MessageKey,
   write: (source: Awaited<ReturnType<typeof getDataSource>>) => Promise<void>,
@@ -89,10 +96,16 @@ const FIELD_MESSAGES: Record<SettingsField, MessageKey> = {
   timezone: "websitesPage.timezoneInvalid",
   reportingCurrency: "siteSettings.reportingCurrencyInvalid",
   hostname: "websitesPage.domainInvalid",
+  environment: "siteSettings.environmentInvalid",
 };
 
 function failure(error: unknown, failed: MessageKey): { fieldErrors: Partial<Record<SettingsField, MessageKey>>; error?: MessageKey } {
   if (!(error instanceof ApiError)) return { fieldErrors: {}, error: failed };
+  if (failed === "siteSettings.environmentAddFailed") {
+    // The only field is the name; a conflict is a name the site has, or its tenth environment.
+    if (error.code === "validation_failed") return { fieldErrors: { environment: FIELD_MESSAGES.environment } };
+    if (error.code === "conflict") return { fieldErrors: {}, error: "siteSettings.environmentConflict" };
+  }
   switch (error.code) {
     case "forbidden":
       return { fieldErrors: {}, error: "siteSettings.forbidden" };

@@ -16,9 +16,41 @@ export const funnelParser = parseAsString.withOptions({ shallow: false });
 
 export const loadFunnelParam = createLoader({ funnel: funnelParser });
 
-/** `href` with the selected site kept, so navigating does not lose it. */
-export function withSite(href: string, site: string | null): string {
-  return site ? `${href}?${new URLSearchParams({ site })}` : href;
+/** The environment every site has; the stats pages show it without `?environment=`. */
+export const DEFAULT_ENVIRONMENT = "production";
+
+/**
+ * `?environment=<name>`: the environment whose data the stats pages show (contracts/openapi.yaml, `Environment`).
+ * Changing it reloads the page's server data. Without one, or with one the site does not have, production.
+ */
+export const environmentParser = parseAsString.withOptions({ shallow: false });
+
+/** Reads `?environment=` from a page's `searchParams`. */
+export const loadEnvironmentParam = createLoader({ environment: environmentParser });
+
+/** The `environment` parameter of a stats request: left out for production, which the API reads by default. */
+export function toEnvironmentQuery(environment: string | null): { environment?: string } {
+  return environment && environment !== DEFAULT_ENVIRONMENT ? { environment } : {};
+}
+
+/**
+ * The query without an environment the site does not have, so a stale `?environment=` (another site, a link) shows
+ * production instead of failing the page.
+ */
+export function forSite<Q extends { environment?: string }>(query: Q, site: { environments: string[] } | undefined): Q {
+  if (!query.environment || site?.environments.includes(query.environment)) return query;
+  const rest = { ...query };
+  delete rest.environment;
+  return rest;
+}
+
+/** `href` with the selected site, and the environment if not production, kept, so navigating does not lose them. */
+export function withSite(href: string, site: string | null, environment?: string | null): string {
+  const params = new URLSearchParams();
+  if (site) params.set("site", site);
+  if (environment && environment !== DEFAULT_ENVIRONMENT) params.set("environment", environment);
+  const query = params.toString();
+  return query ? `${href}?${query}` : href;
 }
 
 /** The range presets of the stats API (`RangePreset` in contracts/openapi.yaml), in the picker's order. */
@@ -68,12 +100,12 @@ export const loadFilterParams = createLoader({ filter: filterParser });
 
 /**
  * The range of a stats request: a preset, or a custom range with both dates; with the filters, if any, as the stats
- * API's `filter` parameters.
+ * API's `filter` parameters, and the environment, if not production.
  */
 export type RangeQuery = (
   | { range: Exclude<RangePreset, "custom"> }
   | { range: "custom"; from: string; to: string }
-) & { filter?: string[] };
+) & { filter?: string[]; environment?: string };
 
 /**
  * The stats request for the URL's range. A custom range without both dates, or with `from` after `to`, falls back to

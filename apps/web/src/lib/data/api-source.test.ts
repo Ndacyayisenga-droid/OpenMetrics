@@ -37,6 +37,32 @@ describe("createApiSource", () => {
     expect(Object.fromEntries(urls[1].searchParams)).toEqual({ range: "30d", dimension: "country", limit: "100" });
   });
 
+  it("sends the environment of visitors now only when one is given", async () => {
+    const fetch = vi.fn<(request: Request) => Promise<Response>>(async () => json({}));
+    const source = createApiSource(createApiClient({ baseUrl: "http://backend.test", fetch }));
+
+    await source.getRealtime("site-1");
+    await source.getRealtime("site-1", "staging");
+
+    const urls = fetch.mock.calls.map(([r]) => new URL(r.url));
+    expect(urls.map((url) => url.pathname + url.search)).toEqual([
+      "/api/v1/sites/site-1/stats/realtime",
+      "/api/v1/sites/site-1/stats/realtime?environment=staging",
+    ]);
+  });
+
+  it("adds an environment with the name and the Idempotency-Key", async () => {
+    const fetch = vi.fn<(request: Request) => Promise<Response>>(async () => json({}));
+    const source = createApiSource(createApiClient({ baseUrl: "http://backend.test", fetch }));
+
+    await source.createEnvironment("site-1", "staging", "key-1");
+
+    const [request] = fetch.mock.calls[0];
+    expect([request.method, new URL(request.url).pathname]).toEqual(["POST", "/api/v1/sites/site-1/environments"]);
+    expect(request.headers.get("Idempotency-Key")).toBe("key-1");
+    expect(await request.json()).toEqual({ name: "staging" });
+  });
+
   it("throws ApiError for problem-details responses, through callBackend", async () => {
     const problem = {
       type: "https://docs.open-metrics.com/problems/forbidden",

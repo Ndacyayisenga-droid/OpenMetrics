@@ -17,13 +17,20 @@ vi.mock("@/lib/auth/actions", () => ({ logout }));
 
 const user = { fullName: "Ada Lovelace", email: "ada@example.com", initial: "A" };
 const sites = [
-  { id: "site-1", label: "example.com" },
-  { id: "site-2", label: "blog.example.com" },
+  { id: "site-1", label: "example.com", environments: ["production"] },
+  { id: "site-2", label: "blog.example.com", environments: ["production", "staging"] },
 ];
 
-function renderTopBar({ site, onUrlUpdate }: { site?: string; onUrlUpdate?: OnUrlUpdateFunction } = {}) {
+function renderTopBar({
+  site,
+  environment,
+  onUrlUpdate,
+}: { site?: string; environment?: string; onUrlUpdate?: OnUrlUpdateFunction } = {}) {
   return render(
-    <NuqsTestingAdapter searchParams={site ? { site } : {}} onUrlUpdate={onUrlUpdate}>
+    <NuqsTestingAdapter
+      searchParams={{ ...(site ? { site } : {}), ...(environment ? { environment } : {}) }}
+      onUrlUpdate={onUrlUpdate}
+    >
       <TopBar user={user} sites={sites} />
     </NuqsTestingAdapter>,
   );
@@ -74,6 +81,50 @@ describe("TopBar", () => {
     renderTopBar({ site: "unknown" });
 
     expect(screen.getByRole("button", { name: /^Select website:\s*example\.com$/ })).toBeInTheDocument();
+  });
+
+  it("shows no environment picker for a site with production only", () => {
+    renderTopBar({ site: "site-1" });
+
+    expect(screen.queryByRole("button", { name: /^Environment/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the environment of the URL and puts the chosen one into the URL", async () => {
+    // GIVEN
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderTopBar({ site: "site-2", onUrlUpdate });
+    pageTransition.mockClear();
+    expect(screen.getByRole("button", { name: /^Environment:\s*production$/ })).toBeInTheDocument();
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: /^Environment/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "staging" }));
+
+    // THEN
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("environment")).toBe("staging");
+    expect(pageTransition).toHaveBeenCalled();
+  });
+
+  it("leaves production out of the URL", async () => {
+    // GIVEN
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderTopBar({ site: "site-2", environment: "staging", onUrlUpdate });
+    expect(screen.getByRole("button", { name: /^Environment:\s*staging$/ })).toBeInTheDocument();
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: /^Environment/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "production" }));
+
+    // THEN
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.has("environment")).toBe(false);
+  });
+
+  it("shows production for an environment the site does not have", () => {
+    renderTopBar({ site: "site-2", environment: "preview" });
+
+    expect(screen.getByRole("button", { name: /^Environment:\s*production$/ })).toBeInTheDocument();
   });
 
   // Below the sm breakpoint only the calendar icon is visible.

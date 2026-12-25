@@ -62,8 +62,10 @@ test("shows countries, regions and cities with their precision on the Locations 
   await page.getByRole("tab", { name: t("locations.region") }).click();
   await expect(page.getByRole("rowheader", { name: "California, United States" })).toBeVisible();
   await page.getByRole("tab", { name: t("locations.city") }).click();
-  await expect(page.getByRole("rowheader", { name: "London, England, United Kingdom" })).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: t("locations.unknown") })).toBeVisible();
+  // Scoped to the Cities panel: the Regions panel, which also has an Unknown row, can still be leaving.
+  const cities = page.getByRole("tabpanel", { name: t("locations.city") });
+  await expect(cities.getByRole("rowheader", { name: "London, England, United Kingdom" })).toBeVisible();
+  await expect(cities.getByRole("rowheader", { name: t("locations.unknown") })).toBeVisible();
 });
 
 test("shows the site's visitors, traffic and channels on the Overview tab, without sample data", async ({ page }) => {

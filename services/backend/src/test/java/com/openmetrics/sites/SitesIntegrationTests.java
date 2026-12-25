@@ -163,6 +163,8 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
                     .isEqualTo("EUR");
             assertThat(site.get("hostnames").valueStream().map(JsonNode::asString)).as("hostnames, lowercase and sorted")
                     .containsExactly("shop.example.com", "www.shop.example.com");
+            assertThat(site.get("environments").valueStream().map(JsonNode::asString)).as("environments of the response")
+                    .containsExactly("production");
             assertThat(jdbc.queryForList("SELECT name FROM environments WHERE site_id = ?::uuid", String.class, id))
                     .as("environments").containsExactly("production");
             assertThat(jdbc.queryForList("""

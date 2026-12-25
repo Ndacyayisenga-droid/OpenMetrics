@@ -58,7 +58,7 @@ class SiteRepository {
      * @return the site, or empty
      */
     Optional<StoredSite> find(final UUID organizationId, final UUID siteId) {
-        return withHostnames(jdbc.query("""
+        return withDetails(jdbc.query("""
                 SELECT id, organization_id, name, timezone, reporting_currency, created_at, updated_at
                 FROM sites WHERE id = ? AND organization_id = ? AND status = 'active'
                 """, SiteRepository::site, siteId, organizationId)).stream().findFirst();
@@ -75,14 +75,14 @@ class SiteRepository {
      */
     List<StoredSite> list(final UUID organizationId, final @Nullable UUID afterId, final int limit) {
         if (afterId == null) {
-            return withHostnames(jdbc.query("""
+            return withDetails(jdbc.query("""
                     SELECT id, organization_id, name, timezone, reporting_currency, created_at, updated_at
                     FROM sites WHERE organization_id = ? AND status = 'active'
                     ORDER BY lower(name), id
                     LIMIT ?
                     """, SiteRepository::site, organizationId, limit));
         }
-        return withHostnames(jdbc.query("""
+        return withDetails(jdbc.query("""
                 SELECT id, organization_id, name, timezone, reporting_currency, created_at, updated_at
                 FROM sites
                 WHERE organization_id = ? AND status = 'active'
@@ -221,6 +221,33 @@ class SiteRepository {
     }
 
     /**
+     * Returns the names of a site's environments.
+     *
+     * @param siteId the site
+     * @return the names, sorted
+     */
+    List<String> environments(final UUID siteId) {
+        return jdbc.queryForList("SELECT name FROM environments WHERE site_id = ? ORDER BY name", String.class, siteId);
+    }
+
+    /**
+     * Adds an environment with its tracking key. A locked site is expected ({@link #lock}).
+     *
+     * @param siteId the site
+     * @param name the environment's name, not yet used by the site
+     * @param trackingKey the new environment's tracking key
+     * @return the new environment's key
+     * @throws org.springframework.dao.DuplicateKeyException if the site already has an environment with this name
+     */
+    StoredTrackingKey addEnvironment(final UUID siteId, final String name, final String trackingKey) {
+        final UUID environmentId = Objects.requireNonNull(jdbc.queryForObject(
+                "INSERT INTO environments (site_id, name) VALUES (?, ?) RETURNING id", UUID.class, siteId, name));
+        jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", environmentId, trackingKey);
+        touch(siteId);
+        return trackingKeys(siteId).stream().filter(key -> key.environment().equals(name)).findFirst().orElseThrow();
+    }
+
+    /**
      * Replaces an environment's current tracking key. The previous key keeps working for the grace period; a key
      * still in an earlier grace period stops working at once, so only one previous key exists. A locked site is
      * expected ({@link #lock}).
@@ -252,18 +279,30 @@ class SiteRepository {
         jdbc.update("UPDATE sites SET updated_at = now() WHERE id = ?", siteId);
     }
 
-    private List<StoredSite> withHostnames(final List<StoredSite> sites) {
+    /** Adds their hostnames and environments to the sites. */
+    private List<StoredSite> withDetails(final List<StoredSite> sites) {
         if (sites.isEmpty()) {
             return sites;
         }
         final Map<UUID, List<String>> hostnames = new LinkedHashMap<>();
-        sites.forEach(site -> hostnames.put(site.id(), new ArrayList<>()));
+        final Map<UUID, List<String>> environments = new LinkedHashMap<>();
+        sites.forEach(site -> {
+            hostnames.put(site.id(), new ArrayList<>());
+            environments.put(site.id(), new ArrayList<>());
+        });
         named.query("SELECT site_id, hostname FROM site_hostnames WHERE site_id IN (:sites) ORDER BY hostname",
                 Map.of("sites", hostnames.keySet()),
                 (ResultSet row) -> {
                     hostnames.get(row.getObject("site_id", UUID.class)).add(row.getString("hostname"));
                 });
-        return sites.stream().map(site -> site.withHostnames(hostnames.get(site.id()))).toList();
+        named.query("SELECT site_id, name FROM environments WHERE site_id IN (:sites) ORDER BY name",
+                Map.of("sites", environments.keySet()),
+                (ResultSet row) -> {
+                    environments.get(row.getObject("site_id", UUID.class)).add(row.getString("name"));
+                });
+        return sites.stream()
+                .map(site -> site.withDetails(hostnames.get(site.id()), environments.get(site.id())))
+                .toList();
     }
 
     private static StoredSite site(final ResultSet row, final int rowNumber) throws SQLException {
@@ -274,12 +313,13 @@ class SiteRepository {
                 row.getString("timezone"),
                 row.getString("reporting_currency"),
                 List.of(),
+                List.of(),
                 row.getTimestamp("created_at").toInstant(),
                 row.getTimestamp("updated_at").toInstant());
     }
 
     /**
-     * A site with its hostnames.
+     * A site with its hostnames and environments.
      *
      * @param id the site's ID
      * @param organizationId the organization
@@ -287,19 +327,21 @@ class SiteRepository {
      * @param timezone the IANA timezone
      * @param reportingCurrency the ISO 4217 code revenue is reported in
      * @param hostnames the allowed hostnames, sorted
+     * @param environments the names of the site's environments, sorted
      * @param createdAt when the site was created
      * @param updatedAt when the site or its hostnames last changed
      */
     record StoredSite(UUID id, UUID organizationId, String name, String timezone, String reportingCurrency,
-            List<String> hostnames, Instant createdAt, Instant updatedAt) {
+            List<String> hostnames, List<String> environments, Instant createdAt, Instant updatedAt) {
 
         StoredSite {
             hostnames = List.copyOf(hostnames);
+            environments = List.copyOf(environments);
         }
 
-        StoredSite withHostnames(final List<String> newHostnames) {
-            return new StoredSite(id, organizationId, name, timezone, reportingCurrency, newHostnames, createdAt,
-                    updatedAt);
+        StoredSite withDetails(final List<String> newHostnames, final List<String> newEnvironments) {
+            return new StoredSite(id, organizationId, name, timezone, reportingCurrency, newHostnames, newEnvironments,
+                    createdAt, updatedAt);
         }
     }
 
