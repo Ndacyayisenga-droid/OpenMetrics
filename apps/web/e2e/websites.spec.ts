@@ -8,6 +8,12 @@ import { t } from "../src/lib/messages";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function blockingViolations(page: Page, scope = '[role="dialog"]'): Promise<string[]> {
+  // Dialogs fade in; colour contrast measured halfway through is wrong (as in journeys/support.ts).
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page }).include(scope).withTags(WCAG_TAGS).analyze();
   return violations
     .filter((violation) => violation.impact === "serious" || violation.impact === "critical")

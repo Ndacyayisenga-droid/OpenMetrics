@@ -383,3 +383,58 @@ export interface FunnelsData {
   /** The funnel the URL selects, or the first; null without funnels. */
   selected: { funnel: FunnelDef; steps: FunnelStepResult[] } | null;
 }
+
+/** An event as the Event Explorer shows it (contracts/openapi.yaml, `ExplorerEvent`). Empty strings mean "none". */
+export interface ExplorerEvent {
+  id: string;
+  name: string;
+  environment: string;
+  /** When the event happened, as sent or as received. */
+  timestamp: string;
+  receivedAt: string;
+  page: { hostname: string; path: string };
+  referrer: { hostname: string; path: string };
+  channel: string;
+  utm: { source: string; medium: string; campaign: string; term: string; content: string };
+  country: string;
+  region: string;
+  city: string;
+  browser: string;
+  browserVersion: string;
+  os: string;
+  osVersion: string;
+  deviceType: string;
+  isBot: boolean;
+  /** The properties as stored, nested objects as dotted paths. */
+  properties: Record<string, unknown>;
+  revenue: { amount: string; currency: string } | null;
+  /** The schema version the event was checked against; null without a schema. */
+  schemaVersion: number | null;
+  validationStatus: "unvalidated" | "valid" | "warned";
+}
+
+/** One page of Explorer events and the cursor of the next, null on the last. */
+export interface ExplorerEventPage {
+  events: ExplorerEvent[];
+  nextCursor: string | null;
+}
+
+/** A rejected or warned event (contracts/openapi.yaml, `Diagnostic`). */
+export interface RejectedEvent {
+  id: string;
+  receivedAt: string;
+  outcome: "rejected" | "warned";
+  /** The reason code of the tracking response. */
+  code: string;
+  eventName: string | null;
+  pointer: string | null;
+  detail: string | null;
+  /** The event as sent, cut to 1,024 characters, so possibly not valid JSON. */
+  payload: string;
+}
+
+/** One page of rejected and warned events and the cursor of the next, null on the last. */
+export interface RejectedEventPage {
+  events: RejectedEvent[];
+  nextCursor: string | null;
+}

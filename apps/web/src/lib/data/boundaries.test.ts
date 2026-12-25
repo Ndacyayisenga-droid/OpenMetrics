@@ -33,6 +33,16 @@ const phase1Files = [
   "app/(app)/reports/page.tsx",
   "components/reports/ReportsView.tsx",
   "components/reports/AcquisitionTab.tsx",
+  "app/(app)/explorer/page.tsx",
+  "app/(app)/explorer/stream/route.ts",
+  "components/explorer/ExplorerView.tsx",
+  "components/explorer/ExplorerEvents.tsx",
+  "components/explorer/EventDetails.tsx",
+  "components/explorer/RejectedEvents.tsx",
+  "components/explorer/useExplorerStream.ts",
+  "lib/data/explorer.ts",
+  "lib/data/explorer-actions.ts",
+  "lib/explorer-stream.ts",
 ];
 
 describe("Phase 1 pages", () => {
@@ -43,9 +53,12 @@ describe("Phase 1 pages", () => {
 });
 
 // The Dashboard and the Events page show only data from the stats API: no samples, and no data the contract lacks.
-const statsFiles = phase1Files.filter((file) => /^(app\/\(app\)\/(page|events\/page)|components\/(dashboard|events))/.test(file));
+// So does the Event Explorer (P3-12, #119), from its own endpoints.
+const statsFiles = phase1Files.filter((file) =>
+  /^(app\/\(app\)\/(page|events\/page|explorer\/)|components\/(dashboard|events|explorer))/.test(file),
+);
 
-describe("Dashboard and Events page", () => {
+describe("Dashboard, Events page and Event Explorer", () => {
   it.each(statsFiles)("%s reads no sample data", (file) => {
     const source = readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
     expect(source).not.toMatch(/from "@\/(lib\/data\/mock-only|components\/common\/SampleData)"/);

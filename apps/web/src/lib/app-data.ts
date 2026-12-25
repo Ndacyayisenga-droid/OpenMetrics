@@ -3,30 +3,6 @@
  * src/lib/data; each remaining page carries a TODO naming the phase that replaces its mocks.
  */
 
-// ── Event Explorer (P3) ────────────────────────────────────────────────────────────
-export interface TrackedEvent {
-  id: string;
-  time: string;
-  name: string;
-  website: string;
-  properties: Record<string, string>;
-  referrer: string;
-}
-
-
-export const trackedEvents: TrackedEvent[] = [
-  { id: "t1", time: "2026-12-30T14:32:12Z", name: "page_view", website: "open-metrics.com", properties: { url: "/pricing" }, referrer: "https://google.com" },
-  { id: "t2", time: "2026-12-30T14:31:47Z", name: "button_click", website: "open-metrics.com", properties: { text: "Get Started" }, referrer: "https://open-metrics.com/pricing" },
-  { id: "t3", time: "2026-12-30T14:31:20Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "starter" }, referrer: "https://open-metrics.com/pricing" },
-  { id: "t4", time: "2026-12-30T14:30:55Z", name: "page_view", website: "docs.open-metrics.com", properties: { url: "/docs" }, referrer: "https://github.com" },
-  { id: "t5", time: "2026-12-30T14:30:33Z", name: "download", website: "docs.open-metrics.com", properties: { file: "guide.pdf" }, referrer: "https://docs.open-metrics.com/docs" },
-  { id: "t6", time: "2026-12-30T14:29:58Z", name: "purchase", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://open-metrics.com/pricing" },
-  { id: "t7", time: "2026-12-30T13:29:14Z", name: "page_view", website: "blog.open-metrics.com", properties: { url: "/blog" }, referrer: "https://mastodon.social" },
-  { id: "t8", time: "2026-12-30T09:28:41Z", name: "button_click", website: "open-metrics.com", properties: { text: "Book a demo" }, referrer: "https://open-metrics.com/" },
-  { id: "t9", time: "2026-12-29T18:27:09Z", name: "page_view", website: "open-metrics.com", properties: { url: "/" }, referrer: "" },
-  { id: "t10", time: "2026-12-27T11:02:44Z", name: "sign_up", website: "open-metrics.com", properties: { plan: "pro" }, referrer: "https://google.com" },
-];
-
 // ── Settings ──────────────────────────────────────────────────────────────
 
 export const teamMembers = [

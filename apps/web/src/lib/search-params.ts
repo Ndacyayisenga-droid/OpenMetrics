@@ -28,6 +28,12 @@ export const environmentParser = parseAsString.withOptions({ shallow: false });
 /** Reads `?environment=` from a page's `searchParams`. */
 export const loadEnvironmentParam = createLoader({ environment: environmentParser });
 
+/** `?event=<name>`: the only event name the Event Explorer lists and streams; all names without it. */
+export const explorerEventParser = parseAsString.withOptions({ shallow: false });
+
+/** Reads the Event Explorer's `?event=` from its `searchParams`. */
+export const loadExplorerParams = createLoader({ event: explorerEventParser });
+
 /** The `environment` parameter of a stats request: left out for production, which the API reads by default. */
 export function toEnvironmentQuery(environment: string | null): { environment?: string } {
   return environment && environment !== DEFAULT_ENVIRONMENT ? { environment } : {};
