@@ -9,7 +9,7 @@
     "test": "node scripts/validate.mjs"
   },
   "devDependencies": {
-    "@redocly/cli": "2.94.0",
+    "@redocly/cli": "2.95.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "yaml": "^2.9.1"
