@@ -57,10 +57,11 @@ class ModuleBoundaryTests {
         }
 
         @Test
-        void shouldAllowIngestOnlyTheTrackingKeyAndSaltInterfaces() throws ClassNotFoundException {
+        void shouldAllowIngestOnlyTheTrackingKeySaltAndSchemaInterfaces() throws ClassNotFoundException {
             // GIVEN
             final ApplicationModule sites = modules.getModuleByName("sites").orElseThrow();
             final ApplicationModule privacy = modules.getModuleByName("privacy").orElseThrow();
+            final ApplicationModule schemas = modules.getModuleByName("schemas").orElseThrow();
 
             // WHEN
             final org.springframework.modulith.ApplicationModule ingest =
@@ -69,10 +70,11 @@ class ModuleBoundaryTests {
 
             // THEN
             assertThat(ingest.allowedDependencies()).as("allowed dependencies of ingest")
-                    .containsExactlyInAnyOrder("sites :: tracking-keys", "privacy :: salts");
+                    .containsExactlyInAnyOrder("sites :: tracking-keys", "privacy :: salts", "schemas :: lookup");
             assertThat(sites.getNamedInterfaces().getByName("tracking-keys")).as("sites :: tracking-keys")
                     .isPresent();
             assertThat(privacy.getNamedInterfaces().getByName("salts")).as("privacy :: salts").isPresent();
+            assertThat(schemas.getNamedInterfaces().getByName("lookup")).as("schemas :: lookup").isPresent();
         }
     }
 

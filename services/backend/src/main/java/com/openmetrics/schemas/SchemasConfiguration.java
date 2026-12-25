@@ -11,6 +11,6 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 @ComponentScan
-@EnabledForRoles(Role.APP)
+@EnabledForRoles({Role.APP, Role.INGEST})
 class SchemasConfiguration {
 }

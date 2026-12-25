@@ -13,9 +13,11 @@ import com.openmetrics.organizations.OrganizationNotFoundException;
 import com.openmetrics.organizations.OrganizationRole;
 import com.openmetrics.privacy.DeletionRequest;
 import com.openmetrics.privacy.DeletionRequests;
+import com.openmetrics.sites.SiteRepository.StoredEnvironment;
 import com.openmetrics.sites.SiteRepository.StoredHostname;
 import com.openmetrics.sites.SiteRepository.StoredSite;
 import com.openmetrics.sites.SiteRepository.StoredTrackingKey;
+import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -209,6 +211,34 @@ class SiteService {
         auditLog.record(Actor.user(userId), "environment.created", Target.of(membership.organizationId(), "site", siteId),
                 Map.of("environment", name));
         return added;
+    }
+
+    /**
+     * Returns a site's environments with their validation modes.
+     *
+     * @throws SiteNotFoundException if the user may not see the site
+     */
+    List<StoredEnvironment> environments(final UUID userId, final UUID siteId) {
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canReadSite);
+        sites.find(membership.organizationId(), siteId).orElseThrow(() -> new SiteNotFoundException(SITE_NOT_FOUND));
+        return sites.environmentDetails(siteId);
+    }
+
+    /**
+     * Sets how an environment's events are checked against the site's event schemas. Recorded in the audit log.
+     *
+     * @throws SiteNotFoundException if the user may not see the site, or it has no environment with this name
+     */
+    @Transactional
+    StoredEnvironment updateEnvironment(final UUID userId, final UUID siteId, final String name,
+            final ValidationMode mode) {
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
+        locked(membership, siteId);
+        final StoredEnvironment updated = sites.setValidationMode(siteId, name, mode)
+                .orElseThrow(() -> new SiteNotFoundException("The site has no environment with this name."));
+        auditLog.record(Actor.user(userId), "environment.updated", Target.of(membership.organizationId(), "site", siteId),
+                Map.of("environment", name, "validation_mode", mode.apiName()));
+        return updated;
     }
 
     /**

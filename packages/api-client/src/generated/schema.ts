@@ -270,7 +270,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List a site's environments
+         * @description Every environment of the site with its schema validation mode, sorted by name.
+         */
+        get: operations["listEnvironments"];
         put?: never;
         /**
          * Add an environment
@@ -287,6 +291,47 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/environments/{environment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The environment to change. An environment the site does not have returns `404`.
+                 * @example production
+                 */
+                environment: components["schemas"]["EnvironmentName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an environment's validation mode
+         * @description Sets how events sent with the environment's key are checked against the site's event
+         *     schemas (see the Event schemas tag):
+         *
+         *     - `off`: events are not checked (`validation_status` `unvalidated`).
+         *     - `warn`: an event that breaks its schema is stored, marked `warned` and reported with
+         *       the warning `schema_warning`. Events without a schema are stored unchecked.
+         *     - `enforce`: an event that breaks its schema is rejected with `schema_violation`, and an
+         *       event whose name has no schema with `unknown_event`. Pageviews are never checked.
+         *
+         *     An event is checked against the schema version in its `schema_version`, or the latest
+         *     version if it has none. Ingest picks up a new mode or a changed schema within a minute.
+         */
+        patch: operations["updateEnvironment"];
         trace?: never;
     };
     "/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate": {
@@ -1710,6 +1755,22 @@ export interface components {
             name: components["schemas"]["EnvironmentName"];
         };
         /**
+         * @description How events of an environment are checked against the site's event schemas: `off` (not checked), `warn` (stored and marked warned) or `enforce` (rejected). See `updateEnvironment`.
+         * @enum {string}
+         */
+        ValidationMode: "off" | "warn" | "enforce";
+        Environment: {
+            name: components["schemas"]["EnvironmentName"];
+            validation_mode: components["schemas"]["ValidationMode"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        EnvironmentList: {
+            data: components["schemas"]["Environment"][];
+        };
+        EnvironmentUpdate: {
+            validation_mode: components["schemas"]["ValidationMode"];
+        };
+        /**
          * @description A public tracking key. It identifies the site and environment; it is not a secret.
          * @example om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
          */
@@ -2884,6 +2945,38 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    listEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's environments. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     createEnvironment: {
         parameters: {
             query?: never;
@@ -2926,6 +3019,58 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateEnvironment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The environment to change. An environment the site does not have returns `404`.
+                 * @example production
+                 */
+                environment: components["schemas"]["EnvironmentName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated environment. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Environment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

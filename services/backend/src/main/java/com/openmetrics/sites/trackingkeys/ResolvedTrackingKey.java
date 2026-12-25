@@ -14,9 +14,10 @@ import java.util.UUID;
  * @param environment the environment's name, for example {@code production}
  * @param hostnames the hostnames browser events may come from (lowercase)
  * @param timezone the site's IANA timezone, for the events' local date
+ * @param validationMode how the environment's events are checked against the site's event schemas
  */
 public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environmentId, String environment,
-        Set<String> hostnames, String timezone) {
+        Set<String> hostnames, String timezone, ValidationMode validationMode) {
 
     /**
      * Creates a resolved key.
@@ -27,6 +28,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
      * @param environment the environment's name
      * @param hostnames the allowed hostnames
      * @param timezone the timezone
+     * @param validationMode the environment's validation mode
      */
     public ResolvedTrackingKey {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
@@ -35,5 +37,6 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
         Objects.requireNonNull(environment, "environment must not be null");
         hostnames = Set.copyOf(Objects.requireNonNull(hostnames, "hostnames must not be null"));
         Objects.requireNonNull(timezone, "timezone must not be null");
+        Objects.requireNonNull(validationMode, "validationMode must not be null");
     }
 }

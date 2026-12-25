@@ -859,6 +859,36 @@ paths:
   /api/v1/sites/{site_id}/environments:
     parameters:
       - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listEnvironments
+      tags: [Tracking keys]
+      summary: List a site's environments
+      description: |
+        Every environment of the site with its schema validation mode, sorted by name.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's environments.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvironmentList"
+              examples:
+                default:
+                  $ref: "#/components/examples/EnvironmentList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     post:
       operationId: createEnvironment
       tags: [Tracking keys]
@@ -915,6 +945,82 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/environments/{environment}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: environment
+        in: path
+        required: true
+        description: The environment to change. An environment the site does not have returns `404`.
+        schema:
+          $ref: "#/components/schemas/EnvironmentName"
+        example: production
+    patch:
+      operationId: updateEnvironment
+      tags: [Tracking keys]
+      summary: Change an environment's validation mode
+      description: |
+        Sets how events sent with the environment's key are checked against the site's event
+        schemas (see the Event schemas tag):
+
+        - `off`: events are not checked (`validation_status` `unvalidated`).
+        - `warn`: an event that breaks its schema is stored, marked `warned` and reported with
+          the warning `schema_warning`. Events without a schema are stored unchecked.
+        - `enforce`: an event that breaks its schema is rejected with `schema_violation`, and an
+          event whose name has no schema with `unknown_event`. Pageviews are never checked.
+
+        An event is checked against the schema version in its `schema_version`, or the latest
+        version if it has none. Ingest picks up a new mode or a changed schema within a minute.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnvironmentUpdate"
+            examples:
+              enforce:
+                summary: Reject events that break their schema
+                value:
+                  validation_mode: enforce
+      responses:
+        "200":
+          description: The updated environment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Environment"
+              examples:
+                enforce:
+                  summary: Staging rejects events that break their schema
+                  value:
+                    name: staging
+                    validation_mode: enforce
+                    created_at: "2026-12-25T09:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/InvalidBody"
         "429":
@@ -3874,6 +3980,43 @@ components:
         name:
           $ref: "#/components/schemas/EnvironmentName"
 
+    ValidationMode:
+      description: >-
+        How events of an environment are checked against the site's event schemas: `off` (not checked),
+        `warn` (stored and marked warned) or `enforce` (rejected). See `updateEnvironment`.
+      type: string
+      enum: ["off", warn, enforce]
+
+    Environment:
+      type: object
+      required: [name, validation_mode, created_at]
+      properties:
+        name:
+          $ref: "#/components/schemas/EnvironmentName"
+        validation_mode:
+          $ref: "#/components/schemas/ValidationMode"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    EnvironmentList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/Environment"
+
+    EnvironmentUpdate:
+      type: object
+      additionalProperties: false
+      required: [validation_mode]
+      properties:
+        validation_mode:
+          $ref: "#/components/schemas/ValidationMode"
+
     TrackingKeyValue:
       description: A public tracking key. It identifies the site and environment; it is not a secret.
       type: string
@@ -5190,6 +5333,16 @@ components:
             key: om_pk_7Hq2Lx9RtV4mNc8Ws3Jd
             created_at: "2026-12-13T09:30:00Z"
             previous_key: null
+    EnvironmentList:
+      summary: Production unchecked, staging enforced
+      value:
+        data:
+          - name: production
+            validation_mode: "off"
+            created_at: "2026-12-13T09:30:00Z"
+          - name: staging
+            validation_mode: enforce
+            created_at: "2026-12-25T09:00:00Z"
     TrackingKeyRotated:
       summary: A new key, with the previous one working for 24 more hours
       value:
