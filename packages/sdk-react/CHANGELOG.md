@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/react-v0.1.0...react-v0.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **sdk:** import next/navigation by its file name so the Next.js SDK loads in the Pages Router. ([1c763c8](https://github.com/Ndacyayisenga-droid/OpenMetrics/commit/1c763c8075df141e603977a82d7abf78c04fa728))
+
 ## 0.1.0 (2026-12-26)
 
 

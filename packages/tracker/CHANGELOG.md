@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/tracker-v0.1.0...tracker-v0.1.1) (2026-12-26)
+
+
+### Miscellaneous Chores
+
+* **tracker:** Synchronize javascript-sdks versions
+
 ## 0.1.0 (2026-12-26)
 
 
