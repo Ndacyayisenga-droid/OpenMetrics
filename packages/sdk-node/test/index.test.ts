@@ -158,6 +158,19 @@ describe("sending", () => {
     expect(om.metrics()).toMatchObject({ accepted: 1, retries: 0 });
   });
 
+  it("drops any number of trailing slashes from api, quickly", async () => {
+    // GIVEN
+    const { fetch, requests } = fakeFetch(accepted());
+    const started = Date.now();
+    const { om } = client({ fetch, api: "https://ingest.example.com" + "/".repeat(100_000) });
+    // WHEN
+    om.track("a");
+    await om.flush();
+    // THEN
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(requests[0]!.url).toBe("https://ingest.example.com/t/v1/events");
+  });
+
   it("sends at most batchSize events per request, in the order they were tracked", async () => {
     // GIVEN
     const { fetch, requests } = fakeFetch(accepted(100));

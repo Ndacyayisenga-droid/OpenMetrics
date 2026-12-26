@@ -193,7 +193,10 @@ export class OpenMetrics {
     if (api.protocol != "http:" && api.protocol != "https:") {
       throw new TypeError("Open Metrics: api must be an absolute http or https URL.");
     }
-    this.#endpoint = options.api.replace(/\/+$/, "") + "/t/v1/events";
+    // Trailing slashes are cut without a regular expression, which would backtrack on a long run of them.
+    let end = options.api.length;
+    while (end > 0 && options.api[end - 1] == "/") end--;
+    this.#endpoint = options.api.slice(0, end) + "/t/v1/events";
     this.#headers = {
       authorization: `Bearer ${options.apiKey}`,
       "x-om-key": options.trackingKey,
