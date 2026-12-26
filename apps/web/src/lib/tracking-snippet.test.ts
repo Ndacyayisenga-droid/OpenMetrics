@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { debugSnippet, packageApiUrl, packageSnippets, productionKey, proxySetup, publicApiUrl, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, packageApiUrl, packageSnippets, productionKey, proxySetup, publicApiUrl, serverSnippet, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 const KEY = "om_pk_7Hq2Lx9RtV4mNc8Ws3Jd";
 const releases = join(__dirname, "..", "..", "..", "..", "packages", "tracker", "releases");
@@ -198,10 +198,27 @@ describe("packageSnippets", () => {
     const snippets = packageSnippets(KEY, "https://ingest.example.com");
 
     // THEN
-    expect(snippets.map((snippet) => snippet.label)).toEqual(["Next.js", "React", "JavaScript"]);
+    expect(snippets.map((snippet) => snippet.label)).toEqual(["Next.js", "React", "Vue", "JavaScript"]);
     expect(snippets[0]!.code).toContain("npm install @openmetrics/next");
     expect(snippets[0]!.code).toContain(`<OpenMetrics trackingKey="${KEY}" api="https://ingest.example.com" />`);
     expect(snippets[1]!.code).toContain(`<OpenMetricsProvider trackingKey="${KEY}" api="https://ingest.example.com">`);
-    expect(snippets[2]!.code).toContain(`init({ key: "${KEY}", api: "https://ingest.example.com" });`);
+    expect(snippets[2]!.code).toContain("npm install @openmetrics/vue");
+    expect(snippets[2]!.code).toContain(`.use(OpenMetrics, { trackingKey: "${KEY}", api: "https://ingest.example.com" })`);
+    expect(snippets[3]!.code).toContain(`init({ key: "${KEY}", api: "https://ingest.example.com" });`);
+  });
+});
+
+describe("serverSnippet", () => {
+  it("creates the Node.js client with the secret key from the environment, the tracking key and the api", () => {
+    // WHEN
+    const code = serverSnippet(KEY, "https://ingest.example.com");
+
+    // THEN
+    expect(code).toContain("npm install @openmetrics/node");
+    expect(code).toContain("apiKey: process.env.OPENMETRICS_API_KEY,");
+    expect(code).toContain(`trackingKey: "${KEY}",`);
+    expect(code).toContain(`api: "https://ingest.example.com",`);
+    expect(code).toContain("await openMetrics.shutdown();");
+    expect(code).not.toMatch(/om_sk_/);
   });
 });

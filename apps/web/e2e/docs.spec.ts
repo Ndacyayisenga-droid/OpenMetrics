@@ -45,10 +45,22 @@ test.describe("without signing in", () => {
 
     // The second set of tabs; the first is the snippet's.
     const packages = page.getByRole("tablist").nth(1);
-    await expect(packages.getByRole("tab")).toHaveText(["Next.js", "React", "JavaScript"]);
+    await expect(packages.getByRole("tab")).toHaveText(["Next.js", "React", "Vue", "JavaScript"]);
     await expect(page.getByLabel("npm packages: Next.js")).toContainText('<OpenMetrics trackingKey="om_pk_YOUR_KEY"');
     await packages.getByRole("tab", { name: "React" }).click();
     await expect(page.getByLabel("npm packages: React")).toContainText("npm install @openmetrics/react");
+    await packages.getByRole("tab", { name: "Vue" }).click();
+    await expect(page.getByLabel("npm packages: Vue")).toContainText('.use(OpenMetrics, { trackingKey: "om_pk_YOUR_KEY"');
+  });
+
+  test("shows how to send events from a Node.js server", async ({ page }) => {
+    await page.goto("/docs/installation#server");
+
+    const snippet = page.getByLabel("Node.js server");
+    await expect(snippet).toContainText("npm install @openmetrics/node");
+    await expect(snippet).toContainText('trackingKey: "om_pk_YOUR_KEY"');
+    await expect(snippet).toContainText("apiKey: process.env.OPENMETRICS_API_KEY");
+    await expect(page.getByRole("link", { name: "API & SDKs" }).first()).toHaveAttribute("href", "/developers");
   });
 
   test("shows the debug build's snippet, which the web app serves", async ({ page }) => {

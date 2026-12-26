@@ -152,7 +152,7 @@ export function packageApiUrl(env: Record<string, string | undefined> = process.
   return apiUrl ?? new URL(scriptUrl).origin;
 }
 
-/** Installing the npm packages (D8): `@openmetrics/next`, `@openmetrics/react` and `@openmetrics/tracker`. */
+/** Installing the npm packages for browsers (D8): `@openmetrics/next`, `@openmetrics/react`, `@openmetrics/vue` and `@openmetrics/tracker`. */
 export function packageSnippets(key: string, api: string): TrackingSnippet[] {
   return [
     {
@@ -190,6 +190,19 @@ createRoot(document.getElementById("root")!).render(
 // In a component: const track = useTrack(); track("signup", { plan: "pro" });`,
     },
     {
+      id: "npm-vue",
+      label: "Vue",
+      code: `npm install @openmetrics/vue
+
+// main.ts
+import { createApp } from "vue";
+import { OpenMetrics } from "@openmetrics/vue";
+
+createApp(App).use(router).use(OpenMetrics, { trackingKey: "${key}", api: "${api}" }).mount("#app");
+
+// In a component: const track = useTrack(); track("signup", { plan: "pro" });`,
+    },
+    {
       id: "npm-tracker",
       label: "JavaScript",
       code: `npm install @openmetrics/tracker
@@ -200,4 +213,32 @@ init({ key: "${key}", api: "${api}" });
 track("signup", { plan: "pro" });`,
     },
   ];
+}
+
+/**
+ * Sending events from a Node.js server with `@openmetrics/node` (D8, section 7.6): a secret API key with the scope
+ * events:write from the environment, the site's tracking key, and the visitor of the request.
+ */
+export function serverSnippet(key: string, api: string): string {
+  return `npm install @openmetrics/node
+
+import { OpenMetrics } from "@openmetrics/node";
+
+const openMetrics = new OpenMetrics({
+  apiKey: process.env.OPENMETRICS_API_KEY, // a secret key with events:write
+  trackingKey: "${key}",
+  api: "${api}",
+});
+
+// In a request handler, with the visitor's address and browser, so the event joins their visit:
+openMetrics.track("subscription.renewed", { plan: "pro" }, {
+  revenue: { amount: "49.99", currency: "EUR" },
+  visitor: { ip: request.ip, userAgent: request.headers["user-agent"] },
+});
+
+// Before the process stops, send what is still buffered:
+process.on("SIGTERM", async () => {
+  await openMetrics.shutdown();
+  process.exit(0);
+});`;
 }

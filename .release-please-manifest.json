@@ -1,5 +1,7 @@
 {
   "packages/tracker": "0.1.1",
   "packages/sdk-react": "0.1.1",
-  "packages/sdk-next": "0.1.1"
+  "packages/sdk-next": "0.1.1",
+  "packages/sdk-vue": "0.1.1",
+  "packages/sdk-node": "0.1.1"
 }
