@@ -1120,10 +1120,10 @@ In addition to its own criteria, a phase is done when **all** of the following a
 | **SDKs and tools** | `packages/tracker` (npm); `sdk-react`, `sdk-next`, `sdk-vue`, `sdk-node`; `openmetrics` CLI (`validate`, `send`, `pull-types`) generating TypeScript types from schemas. |
 | **Database / infrastructure** | PostgreSQL: `event_definitions`, `event_property_definitions`, `api_keys`. ClickHouse: `ingest_diagnostics` (TTL 14 days). Benchmark of the ClickHouse `JSON` type versus typed maps. |
 | **Security / privacy** | Secret keys hashed and shown once; scopes enforced; per-key limits; personal-data guard defaults to "warn"; diagnostics store only reason metadata and truncated payloads, with short retention and inclusion in the deletion lifecycle. |
-| **Testing** | Validation rule tests; SDK contract tests against the protocol schema; SDK retry and duplicate tests; CLI tests; e2e: define a schema → send an invalid event → see the same reason code in the Explorer, the tracker console and the API response. |
+| **Testing** | Validation rule tests; SDK contract tests against the protocol schema; SDK retry and duplicate tests; CLI tests; e2e: define a schema → send an invalid event → see the same reason code in the Explorer, the tracker console and the API response (the user journey `apps/web/journeys/rejection-feedback.spec.ts`, #127). |
 | **Validation** | Prototype tests of schemas, Explorer and Playground with at least 5 developers **before** building the full UI, and again before release (section 14). |
 | **Dependencies** | Phase 1. Goals on schema-defined custom events need Phase 2's goals model. |
-| **Definition of done** | Common criteria, plus: rejection feedback appears within seconds in all three places; SDKs published with documentation and examples; CLI released; developer validation results recorded. |
+| **Definition of done** | Common criteria, plus: rejection feedback appears within seconds in all three places (at most 10 seconds after ingest's answer, measured by that journey); SDKs published with documentation and examples; CLI released; developer validation results recorded. |
 | **Usable outcome** | The differentiating developer experience. |
 
 ### Phase 4 — Privacy, data management and advanced reporting

@@ -19,7 +19,7 @@ type Outcome = RejectedEvent["outcome"] | typeof ALL;
 const outcomes: Outcome[] = [ALL, "rejected", "warned"];
 
 const outcomeStyle: Record<RejectedEvent["outcome"], string> = {
-  rejected: "bg-destructive/10 text-destructive",
+  rejected: "bg-red-100 text-red-800",
   warned: "bg-amber-100 text-amber-900",
 };
 
