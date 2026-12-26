@@ -24,6 +24,8 @@ class PersonalDataTests {
             (030) 1234-5678                       | PHONE
             030 1234 5678                         | PHONE
             212.555.0198                          | PHONE
+            call 030-1234-5678 today              | PHONE
+            030-1234-5678                         | PHONE
             4111 1111 1111 1111                   | PAYMENT_CARD
             4111-1111-1111-1111                   | PAYMENT_CARD
             5500005555555559                      | PAYMENT_CARD
@@ -42,6 +44,9 @@ class PersonalDataTests {
         "pro", "", "user@", "@example.com", "ada at example dot com",
         // IDs and numbers are not phone numbers
         "1234567890", "20261225", "order-48151623", "0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e",
+        // UUIDs whose middle groups are all digits, and an ID built from digit groups
+        "01a2b46b-0574-7967-8657-cb86b4f645ce", "12345678-1234-1234-1234-123456789012", "sku-030-1234-5678",
+        "030-1234-5678-x",
         // a 16-digit ID that fails the Luhn check
         "4111111111111112",
         // an IBAN-like code with a wrong checksum

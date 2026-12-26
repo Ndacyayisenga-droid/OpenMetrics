@@ -57,9 +57,14 @@ final class PersonalData {
     private static final Pattern INTERNATIONAL_PHONE = Pattern.compile(
             "(?<![\\w+])\\+\\d(?:[ .-]?\\(?\\d\\)?){6,14}(?!\\w)");
 
-    /** A parenthesised area code, or at least three groups of digits joined by spaces, dots or dashes. */
+    /**
+     * A parenthesised area code, or at least three groups of digits joined by spaces, dots or dashes. Not when a dash
+     * joins the groups to letters or digits around them: the middle of a UUID such as
+     * {@code 01a2b46b-0574-7967-8657-cb86b4f645ce} is an ID, not a phone number.
+     */
     private static final Pattern GROUPED_PHONE = Pattern.compile(
-            "(?<![\\w.])(?:\\(\\d{2,5}\\)[ .-]?\\d{3,4}[ .-]?\\d{3,5}|\\d{2,5}[ .-]\\d{3,4}[ .-]\\d{3,5})(?![\\w.])");
+            "(?<![\\w.])(?<!\\w-)(?:\\(\\d{2,5}\\)[ .-]?\\d{3,4}[ .-]?\\d{3,5}|\\d{2,5}[ .-]\\d{3,4}[ .-]\\d{3,5})"
+                    + "(?![\\w.])(?!-\\w)");
 
     /** 13 to 19 digits, optionally in groups joined by single spaces or dashes. */
     private static final Pattern CARD = Pattern.compile("(?<![\\w-])\\d(?:[ -]?\\d){12,18}(?![\\w-])");
