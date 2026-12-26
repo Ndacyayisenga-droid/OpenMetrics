@@ -1443,7 +1443,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas",
     status: 200,
-    apiKey: false,
+    apiKey: true,
     examples: {
       "schemas": {
         "data": [
@@ -1531,7 +1531,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}",
     status: 200,
-    apiKey: false,
+    apiKey: true,
     examples: {
       "signup": {
         "event_name": "signup",
@@ -1619,7 +1619,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions",
     status: 200,
-    apiKey: false,
+    apiKey: true,
     examples: {
       "versions": {
         "data": [
@@ -1670,7 +1670,7 @@ export const operationExamples = {
     method: "get",
     path: "/api/v1/sites/{site_id}/event-schemas/{event_name}/versions/{version}",
     status: 200,
-    apiKey: false,
+    apiKey: true,
     examples: {
       "signup": {
         "event_name": "signup",

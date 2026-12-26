@@ -3,5 +3,6 @@
   "packages/sdk-react": "0.2.0",
   "packages/sdk-next": "0.2.0",
   "packages/sdk-vue": "0.2.0",
-  "packages/sdk-node": "0.2.0"
+  "packages/sdk-node": "0.2.0",
+  "packages/cli": "0.2.0"
 }

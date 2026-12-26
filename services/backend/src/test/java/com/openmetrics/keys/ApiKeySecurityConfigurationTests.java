@@ -92,6 +92,77 @@ class ApiKeySecurityConfigurationTests {
         assertThat(ApiKeySecurityConfiguration.STATS_PATH.matcher(path).matches()).isEqualTo(stats);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "/api/v1/sites/abc/event-schemas, true",
+        "/api/v1/sites/abc/event-schemas/checkout, true",
+        "/api/v1/sites/abc/event-schemas/checkout/versions, true",
+        "/api/v1/sites/abc/event-schemas/checkout/versions/2, true",
+        "/api/v1/sites/abc/event-schemas/, false",
+        "/api/v1/sites/abc/event-schemas/checkout/versions/2/x, false",
+        "/api/v1/sites/abc/event-schemas/checkout/other, false",
+        "/api/v1/sites/abc/def/event-schemas, false",
+        "/api/v1/sites/abc/observed-events, false"
+    })
+    void shouldMatchTheEventSchemaReadPaths(final String path, final boolean schemas) {
+        assertThat(ApiKeySecurityConfiguration.SCHEMAS_PATH.matcher(path).matches()).isEqualTo(schemas);
+    }
+
+    @ParameterizedTest(name = "{0} {1} -> {2}")
+    @CsvSource(nullValues = "NULL", textBlock = """
+        GET,    /api/v1/sites/abc/stats/aggregate,                   STATS_READ
+        GET,    /api/v1/sites/abc/event-schemas,                     SCHEMAS_READ
+        GET,    /api/v1/sites/abc/event-schemas/checkout/versions/1, SCHEMAS_READ
+        PUT,    /api/v1/sites/abc/event-schemas/checkout,            NULL
+        POST,   /api/v1/sites/abc/event-schemas/checkout/versions,   NULL
+        DELETE, /api/v1/sites/abc/event-schemas/checkout,            NULL
+        POST,   /api/v1/sites/abc/stats/aggregate,                   NULL
+        GET,    /api/v1/sites/abc/goals,                             NULL
+        """)
+    void shouldNeedTheScopeOfTheReadEndpoint(final String method, final String path,
+            final @Nullable ApiKeyScope scope) {
+        assertThat(ApiKeySecurityConfiguration.scope(method, path)).isEqualTo(scope);
+    }
+
+    @Test
+    void shouldReadSchemasWithASchemasKeyWithoutCountingItAsAStatsQuery() throws Exception {
+        // GIVEN: a limiter that has no room left for the key
+        final AuthenticatedApiKey key = new AuthenticatedApiKey(KEY.id(), KEY.organizationId(),
+                Set.of(ApiKeyScope.SCHEMAS_READ), KEY.rateLimit());
+        when(authenticator.authenticate(SECRET, ApiKeyScope.SCHEMAS_READ)).thenReturn(key);
+        final ApiKeyQueryLimiter limiter = new ApiKeyQueryLimiter(1);
+        assertThat(limiter.tryAcquire(key.id())).isTrue();
+        final List<Optional<AuthenticatedApiKey>> seen = new ArrayList<>();
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // WHEN
+        new ApiKeySecurityConfiguration.ApiKeyFilter(authenticator, limiter, JSON).doFilter(
+                request("GET", "/api/v1/sites/abc/event-schemas/checkout", "Bearer " + SECRET), response,
+                (request, ignored) -> seen.add(ApiKeyAuthentication.current()));
+
+        // THEN
+        assertThat(seen).as("the key in the controller").containsExactly(Optional.of(key));
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getHeader("RateLimit-Remaining")).isEqualTo("599");
+        assertThat(limiter.tracked()).as("only the earlier query").isEqualTo(1);
+    }
+
+    @Test
+    void shouldNameTheMissingScope() throws Exception {
+        // GIVEN
+        when(authenticator.authenticate(SECRET, ApiKeyScope.SCHEMAS_READ)).thenThrow(new ApiKeyRefusedException(
+                ApiKeyRefusedException.Reason.INSUFFICIENT_SCOPE, KEY.rateLimit()));
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // WHEN
+        filter(4).doFilter(request("GET", "/api/v1/sites/abc/event-schemas", "Bearer " + SECRET), response,
+                mock(FilterChain.class));
+
+        // THEN
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(body(response).get("detail").asString()).contains("schemas:read");
+    }
+
     @Test
     void shouldAuthenticateTheRequestWithTheKeyAndAddItsRateLimit() throws Exception {
         // GIVEN
@@ -112,7 +183,8 @@ class ApiKeySecurityConfigurationTests {
     }
 
     @ParameterizedTest
-    @CsvSource({"POST, " + STATS, "GET, /api/v1/organizations", "DELETE, /api/v1/sites/abc"})
+    @CsvSource({"POST, " + STATS, "GET, /api/v1/organizations", "DELETE, /api/v1/sites/abc",
+        "PUT, /api/v1/sites/abc/event-schemas/checkout"})
     void shouldRefuseKeysOutsideTheStatsApiWithoutCheckingThem(final String method, final String path)
             throws Exception {
         // GIVEN

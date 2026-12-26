@@ -10,6 +10,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -570,6 +574,110 @@ class EventSchemasIntegrationTests extends AbstractIntegrationTest {
             // THEN
             assertThat(jdbc.queryForObject("SELECT count(*) FROM event_definitions WHERE site_id = ?::uuid",
                     Integer.class, site)).as("schemas left").isZero();
+        }
+    }
+
+    /** The read endpoints with a secret API key with the {@code schemas:read} scope (the openmetrics CLI, #126). */
+    @Nested
+    class WithAnApiKey {
+
+        private static final SecureRandom RANDOM = new SecureRandom();
+
+        private String apiKey(final UUID organizationId, final String... scopes) {
+            final StringBuilder secret = new StringBuilder("om_sk_");
+            final String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+            for (int i = 0; i < 40; i++) {
+                secret.append(alphabet.charAt(RANDOM.nextInt(alphabet.length())));
+            }
+            final String value = secret.toString();
+            try {
+                jdbc.update("INSERT INTO api_keys (organization_id, name, scopes, prefix, key_hash) VALUES (?, ?, ?, ?, ?)",
+                        organizationId, "CLI", scopes, value.substring(0, 14),
+                        MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII)));
+            } catch (final NoSuchAlgorithmException exception) {
+                throw new IllegalStateException(exception);
+            }
+            return value;
+        }
+
+        @Test
+        void shouldReadTheSchemasLikeAMemberOfTheOrganization() throws IOException, InterruptedException {
+            // GIVEN
+            create("checkout", List.of(property("plan", "string")));
+            assertThat(update(owner, "checkout", Map.of("properties", List.of(property("plan", "string"),
+                    property("seats", "integer")))).statusCode()).as("second version").isEqualTo(200);
+            final String secret = apiKey(organization, "schemas:read");
+
+            // WHEN / THEN
+            for (final String path : List.of(schemas(), schemas() + "/checkout", schemas() + "/checkout/versions",
+                    schemas() + "/checkout/versions/1")) {
+                final HttpResponse<String> withKey = send("GET", path, secret, null);
+                assertThat(withKey.statusCode()).as("%s (%s)", path, withKey.body()).isEqualTo(200);
+                assertThat(json(withKey)).as("%s as for a member", path).isEqualTo(json(send("GET", path, owner, null)));
+                assertThat(withKey.headers().firstValue("RateLimit-Limit")).as("%s RateLimit-Limit", path).isPresent();
+            }
+            assertThat(json(send("GET", schemas() + "/checkout", secret, null)).get("version").asInt())
+                    .as("the latest version").isEqualTo(2);
+        }
+
+        @Test
+        void shouldNotFindTheSchemasOfAnotherOrganizationOrAMissingOne() throws IOException, InterruptedException {
+            // GIVEN
+            create("checkout", List.of(property("plan", "string")));
+            final String stranger = signedUp("Mallory");
+            final UUID other = UUID.fromString(json(send("GET", "/api/v1/organizations", stranger, null))
+                    .get("data").get(0).get("id").asString());
+            final String secret = apiKey(other, "schemas:read");
+
+            // WHEN / THEN
+            assertProblem(send("GET", schemas(), secret, null), 404, "not_found");
+            assertProblem(send("GET", schemas() + "/checkout", secret, null), 404, "not_found");
+            assertProblem(send("GET", schemas() + "/missing", apiKey(organization, "schemas:read"), null), 404,
+                    "not_found");
+        }
+
+        @Test
+        void shouldRefuseAKeyWithoutSchemasRead() throws IOException, InterruptedException {
+            // GIVEN
+            final String secret = apiKey(organization, "stats:read", "events:write");
+
+            // WHEN
+            final HttpResponse<String> response = send("GET", schemas(), secret, null);
+
+            // THEN
+            assertProblem(response, 403, "insufficient_scope");
+            assertThat(json(response).get("detail").asString()).as("detail").contains("schemas:read");
+        }
+
+        @Test
+        void shouldNotServeTheStatsToASchemasKey() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = send("GET", "/api/v1/sites/" + site + "/stats/realtime",
+                    apiKey(organization, "schemas:read"), null);
+
+            // THEN
+            assertProblem(response, 403, "insufficient_scope");
+        }
+
+        @Test
+        void shouldRefuseChangesWithAKey() throws IOException, InterruptedException {
+            // GIVEN
+            create("checkout", List.of(property("plan", "string")));
+            final String secret = apiKey(organization, "schemas:read");
+
+            // WHEN
+            final HttpResponse<String> created = create(secret, Map.of("event_name", "signup", "properties", List.of()));
+            final HttpResponse<String> updated = update(secret, "checkout", Map.of("properties", List.of()));
+            final HttpResponse<String> deleted = send("DELETE", schemas() + "/checkout", secret, null);
+
+            // THEN
+            assertProblem(created, 401, "unauthenticated");
+            assertProblem(updated, 401, "unauthenticated");
+            assertProblem(deleted, 401, "unauthenticated");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM event_definitions WHERE site_id = ?::uuid",
+                    Integer.class, site)).as("schemas").isEqualTo(1);
+            assertThat(json(send("GET", schemas() + "/checkout", owner, null)).get("version").asInt())
+                    .as("version").isEqualTo(1);
         }
     }
 }

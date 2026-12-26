@@ -12,12 +12,17 @@ import com.openmetrics.api.model.PropertyDefinition;
 import com.openmetrics.api.model.PropertyDefinitionInput;
 import com.openmetrics.api.model.PropertyType;
 import com.openmetrics.identity.UserProfiles;
+import com.openmetrics.keys.ApiKeyAuthentication;
+import com.openmetrics.keys.AuthenticatedApiKey;
+import com.openmetrics.sites.SiteAccess;
+import com.openmetrics.sites.SiteAccess.ReadableSite;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +35,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 /**
  * The Event schemas endpoints of the contract ({@link EventSchemasApi}): list, read, create, change and delete a site's
  * event schemas and read their versions. The {@code Idempotency-Key} header is handled before the request gets here
- * (identity module).
+ * (identity module). The reads also accept a secret API key with {@code schemas:read} (checked by the API keys
+ * module), for a site of the key's organization; changes need a signed-in owner or admin.
  */
 @RestController
 @OnlyInRoles(Role.APP)
@@ -38,21 +44,36 @@ class EventSchemasController implements EventSchemasApi {
 
     private final UserProfiles userProfiles;
 
+    private final SiteAccess siteAccess;
+
     private final EventSchemas schemas;
 
     private final Clock clock;
 
-    EventSchemasController(final UserProfiles userProfiles, final EventSchemas schemas, final Clock clock) {
+    EventSchemasController(final UserProfiles userProfiles, final SiteAccess siteAccess, final EventSchemas schemas,
+            final Clock clock) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
+        this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
         this.schemas = Objects.requireNonNull(schemas, "schemas must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    /**
+     * Authorizes reading the site's schemas: with a secret API key ({@code schemas:read}), a site of the key's
+     * organization; with a user's access token, a site the user may read.
+     */
+    private ReadableSite readable(final UUID siteId) {
+        final Optional<AuthenticatedApiKey> apiKey = ApiKeyAuthentication.current();
+        return apiKey.isPresent()
+                ? siteAccess.readableInOrganization(apiKey.get().organizationId(), siteId)
+                : siteAccess.readable(userProfiles.current().id(), siteId);
     }
 
     @Override
     public ResponseEntity<EventSchemaPage> listEventSchemas(final UUID siteId, final Integer limit,
             final @Nullable String cursor) {
         return ResponseEntity.ok(page(limit, cursor,
-                afterId -> schemas.list(userProfiles.current().id(), siteId, afterId, limit + 1)));
+                afterId -> schemas.list(readable(siteId), afterId, limit + 1)));
     }
 
     @Override
@@ -65,7 +86,7 @@ class EventSchemasController implements EventSchemasApi {
 
     @Override
     public ResponseEntity<EventSchema> getEventSchema(final UUID siteId, final String eventName) {
-        return ResponseEntity.ok(schema(schemas.latest(userProfiles.current().id(), siteId, eventName)));
+        return ResponseEntity.ok(schema(schemas.latest(readable(siteId), eventName)));
     }
 
     @Override
@@ -86,13 +107,13 @@ class EventSchemasController implements EventSchemasApi {
     public ResponseEntity<EventSchemaPage> listEventSchemaVersions(final UUID siteId, final String eventName,
             final Integer limit, final @Nullable String cursor) {
         return ResponseEntity.ok(page(limit, cursor,
-                afterId -> schemas.versions(userProfiles.current().id(), siteId, eventName, afterId, limit + 1)));
+                afterId -> schemas.versions(readable(siteId), eventName, afterId, limit + 1)));
     }
 
     @Override
     public ResponseEntity<EventSchema> getEventSchemaVersion(final UUID siteId, final String eventName,
             final Integer version) {
-        return ResponseEntity.ok(schema(schemas.version(userProfiles.current().id(), siteId, eventName, version)));
+        return ResponseEntity.ok(schema(schemas.version(readable(siteId), eventName, version)));
     }
 
     /** One more row than {@code limit} is loaded, to know whether another page follows. */

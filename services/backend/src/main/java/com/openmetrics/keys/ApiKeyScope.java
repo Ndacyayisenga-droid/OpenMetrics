@@ -10,7 +10,10 @@ public enum ApiKeyScope {
     EVENTS_WRITE("events:write"),
 
     /** Reads the statistics of the organization's sites. */
-    STATS_READ("stats:read");
+    STATS_READ("stats:read"),
+
+    /** Reads the event schemas of the organization's sites. */
+    SCHEMAS_READ("schemas:read");
 
     private final String value;
 

@@ -50,7 +50,8 @@ export default function StatsApiPage() {
       </ol>
       <p>
         A key reads every website of its organization. A key with only <code>events:write</code>, which servers use to send
-        events, cannot read anything. Revoke a key on the same page; it stops working with the next request. After rotating, the
+        events, cannot read statistics, and neither can one with only <code>schemas:read</code>, which the{" "}
+        <code>openmetrics</code> command line tool uses to read event schemas. Revoke a key on the same page; it stops working with the next request. After rotating, the
         previous secret keeps working for the grace period you chose.
       </p>
 

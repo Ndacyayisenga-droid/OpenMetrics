@@ -1,0 +1,56 @@
+{
+  "name": "@openmetrics/cli",
+  "version": "0.2.0",
+  "description": "Command line tool for Open Metrics, the privacy-friendly analytics without cookies: validate events against your event schemas, send events, and pull TypeScript types.",
+  "license": "EPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ndacyayisenga-droid/OpenMetrics.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "analytics",
+    "privacy",
+    "cli",
+    "event-schemas",
+    "open-metrics"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=18.3"
+  },
+  "bin": {
+    "openmetrics": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('src/tracking-protocol.schema.json', 'dist/tracking-protocol.schema.json')\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "@openmetrics/node": "workspace:*",
+    "@openmetrics/tracker": "workspace:*",
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

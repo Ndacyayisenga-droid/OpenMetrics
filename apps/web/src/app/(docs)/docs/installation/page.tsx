@@ -204,6 +204,15 @@ export default function InstallationPage() {
         </li>
       </ul>
 
+      <h2 id="cli">Check events before you ship</h2>
+      <p>
+        The <code>openmetrics</code> command line tool (<code>npm install --save-dev @openmetrics/cli</code>) checks example
+        events against your event schemas in CI with <code>openmetrics validate</code>, sends test events with{" "}
+        <code>openmetrics send</code>, and writes TypeScript types of your schemas with <code>openmetrics pull-types</code>,
+        so a wrong property is a type error. Reading schemas needs a secret API key with the scope <code>schemas:read</code>;
+        sending needs <code>events:write</code>.
+      </p>
+
       <h2 id="automatic-events">Automatic events (opt-in)</h2>
       <p>
         The script can send some events for you. Each is off until you add its attribute to the script tag; the dashboard&apos;s

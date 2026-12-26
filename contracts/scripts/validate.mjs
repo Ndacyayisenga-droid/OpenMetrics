@@ -243,11 +243,14 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
       }
     }
     if (!roles.includes(op["x-required-role"])) fail(`${at}: x-required-role must be one of ${roles.join(", ")}`);
-    // Secret API keys read statistics only (stats:read): GETs of the Stats tag, which refuse keys without the scope.
+    // Secret API keys only read: the GETs of the Stats tag (stats:read) and of the Event schemas tag (schemas:read),
+    // which refuse keys without the scope with 403 insufficient_scope.
     const acceptsApiKey = (security ?? []).some((requirement) => "apiKey" in requirement);
-    if (acceptsApiKey !== (method === "get" && (op.tags ?? []).includes("Stats"))) {
-      fail(`${at}: the apiKey scheme is for the GET operations of the Stats tag, and all of them`);
+    const keyTags = ["Stats", "Event schemas"];
+    if (acceptsApiKey !== (method === "get" && (op.tags ?? []).some((tag) => keyTags.includes(tag)))) {
+      fail(`${at}: the apiKey scheme is for the GET operations of the Stats and Event schemas tags, and all of them`);
     }
+    if (acceptsApiKey && !op.responses?.["403"]) fail(`${at}: accepts apiKey, so it documents 403 insufficient_scope`);
 
     const params = [...pathParams, ...(op.parameters ?? []).map(deref)];
     for (const name of path.match(/(?<=\{)[^}]+(?=\})/g) ?? []) {

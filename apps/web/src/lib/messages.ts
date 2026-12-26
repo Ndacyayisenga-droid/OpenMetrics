@@ -491,7 +491,7 @@ export const messages = {
   "devPage.snippetLabel": "Tracking snippet",
 
   "apiKeys.title": "API keys",
-  "apiKeys.text": "Secret keys for your servers: send events with events:write, read statistics with stats:read. Keep them out of browsers and code repositories.",
+  "apiKeys.text": "Secret keys for your servers and tools: send events with events:write, read statistics with stats:read, read event schemas with schemas:read (the openmetrics CLI). Keep them out of browsers and code repositories.",
   "apiKeys.empty": "No API keys yet.",
   "apiKeys.create": "Create key",
   "apiKeys.createTitle": "Create an API key",
@@ -501,6 +501,7 @@ export const messages = {
   "apiKeys.scopes": "Scopes",
   "apiKeys.scopeEventsWrite": "Send events",
   "apiKeys.scopeStatsRead": "Read statistics",
+  "apiKeys.scopeSchemasRead": "Read event schemas",
   "apiKeys.creating": "Creating…",
   "apiKeys.createConfirm": "Create key",
   "apiKeys.secretTitle": "Copy your new key",

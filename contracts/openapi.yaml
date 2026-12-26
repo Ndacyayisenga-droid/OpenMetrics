@@ -2740,6 +2740,9 @@ paths:
       summary: List a site's event schemas
       description: The latest version of each schema, sorted by event name (byte order).
       x-required-role: viewer
+      security:
+        - userSession: []
+        - apiKey: []
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -2760,6 +2763,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -2832,6 +2837,9 @@ paths:
       tags: [Event schemas]
       summary: Get the latest version of an event schema
       x-required-role: viewer
+      security:
+        - userSession: []
+        - apiKey: []
       responses:
         "200":
           description: The latest version of the schema.
@@ -2849,6 +2857,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -2953,6 +2963,9 @@ paths:
       summary: List the versions of an event schema
       description: Every version of the schema, newest first.
       x-required-role: viewer
+      security:
+        - userSession: []
+        - apiKey: []
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -2973,6 +2986,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -3003,6 +3018,9 @@ paths:
       tags: [Event schemas]
       summary: Get a version of an event schema
       x-required-role: viewer
+      security:
+        - userSession: []
+        - apiKey: []
       responses:
         "200":
           description: The version.
@@ -3020,6 +3038,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -3494,12 +3514,14 @@ components:
       scheme: bearer
       bearerFormat: om_sk
       description: |
-        A secret API key of the organization with the `stats:read` scope (Phase 3), for reading
-        statistics from a server. Accepted only by the operations of the Stats tag, for the
-        organization's own sites. A key without the scope gets `403 insufficient_scope`, and an
-        unknown, revoked or expired key `401 unauthenticated`. Each request counts against the
-        key's rate limit (`429 rate_limited` with `RateLimit-*` headers), and a key runs at most
-        a few queries at a time; more at once are answered with `429` too.
+        A secret API key of the organization (Phase 3), for servers and tools. Accepted by the
+        operations of the Stats tag with the `stats:read` scope, and by the reads of the Event
+        schemas tag (list, get, versions) with the `schemas:read` scope, for the organization's
+        own sites; every other operation answers a key with `401 unauthenticated`. A key without
+        the scope gets `403 insufficient_scope`, and an unknown, revoked or expired key
+        `401 unauthenticated`. Each request counts against the key's rate limit
+        (`429 rate_limited` with `RateLimit-*` headers), and a key runs at most a few Stats
+        queries at a time; more at once are answered with `429` too.
     userSession:
       type: http
       scheme: bearer
@@ -5056,9 +5078,10 @@ components:
     ApiKeyScope:
       description: |
         What a key may do. `events:write` sends events to `POST /t/v1/events`; `stats:read`
-        reads the statistics of the organization's sites.
+        reads the statistics of the organization's sites; `schemas:read` reads their event
+        schemas (the openmetrics CLI's `validate` and `pull-types`).
       type: string
-      enum: ["events:write", "stats:read"]
+      enum: ["events:write", "stats:read", "schemas:read"]
 
     ApiKey:
       type: object
