@@ -16,8 +16,10 @@ test("opens the live page from the navigation and shows the live activity", asyn
   await expect(page.getByRole("heading", { name: t("livePage.title"), level: 1 })).toBeVisible();
   const minutes = page.getByRole("table", { name: t("livePage.minutes") });
   await expect(minutes.locator("tbody tr")).toHaveCount(30);
-  // The dashboard stays mounted, hidden, after the navigation; only the visible count is the live page's.
+  // The dashboard stays mounted, hidden, after the navigation; only the visible count is the live page's. For a
+  // moment after the navigation both are visible, so wait for one before reading it (strict mode does not retry).
   const visitorsNow = page.getByText(t("visitorsNow.label"), { exact: true }).filter({ visible: true });
+  await expect(visitorsNow).toHaveCount(1);
   await expect(visitorsNow.locator("xpath=preceding-sibling::span[1]")).toHaveText("7");
   await expect(minutes.locator("tbody tr").last()).toContainText("12:02");
 
