@@ -7,7 +7,7 @@
 
 // Only through @openmetrics/react, so the tracker that pageview() reaches is the one useOpenMetrics() started.
 import { pageview, useOpenMetrics, type OpenMetricsProps } from "@openmetrics/react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation.js";
 import { Suspense, useEffect } from "react";
 
 export { initialized, track, useTrack } from "@openmetrics/react";

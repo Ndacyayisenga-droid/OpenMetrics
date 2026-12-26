@@ -13,7 +13,7 @@ async function load(url = "https://shop.example.com/") {
   const current = new URL(url);
   route.pathname = current.pathname;
   route.search = current.search.slice(1);
-  vi.doMock("next/navigation", () => ({
+  vi.doMock("next/navigation.js", () => ({
     usePathname: () => route.pathname,
     useSearchParams: () => new URLSearchParams(route.search),
   }));
@@ -40,7 +40,7 @@ let cleanups: (() => void)[] = [];
 afterEach(() => {
   cleanups.forEach((cleanup) => cleanup());
   cleanups = [];
-  vi.doUnmock("next/navigation");
+  vi.doUnmock("next/navigation.js");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
