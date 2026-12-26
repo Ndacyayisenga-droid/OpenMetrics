@@ -7,7 +7,7 @@
 # AUTH_ZITADEL_ISSUER, AUTH_ZITADEL_ID, AUTH_ZITADEL_SECRET, BACKEND_URL or API_MOCKING=enabled, and for
 # the tracking snippet TRACKING_API_URL and TRACKER_CDN_URL.
 
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /workspace
 RUN corepack enable
 
@@ -26,7 +26,7 @@ COPY apps/web apps/web
 RUN pnpm --filter @openmetrics/web build
 
 # --- Runtime: the standalone server only, running as an unprivileged user. ---
-FROM node:24-alpine
+FROM node:25-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 
