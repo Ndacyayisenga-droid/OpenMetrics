@@ -10,6 +10,8 @@ description: Privacy-friendly website analytics without cookies.
 You add one line of code to your website. From then on you see how many people visit, where they come from, which
 pages they read, and whether they sign up or buy. Nothing is stored on your visitors' devices.
 
+![The Open Metrics dashboard on a laptop. The page scrolls down and back up.](assets/dashboard.svg){ width="900" }
+
 <div class="om-cards">
   <a href="get-started/quick-start/"><strong>Quick start →</strong><span>Add Open Metrics to your website in 5 minutes.</span></a>
   <a href="get-started/how-it-works/"><strong>How it works →</strong><span>What happens between a page view and your dashboard.</span></a>
