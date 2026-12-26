@@ -1,12 +1,14 @@
 # Versions and publishes the JavaScript packages (docs/ARCHITECTURE.md sections D8 and 19.3): release-please keeps a
-# release pull request open with the next version and changelog of @openmetrics/tracker, @openmetrics/react and
-# @openmetrics/next (one version for the three, release-please-config.json), from the Conventional Commits merged to
-# main. Merging it tags the release, and the publish job stages the packages on npm with provenance.
+# release pull request open with the next version and changelog of @openmetrics/tracker, @openmetrics/react,
+# @openmetrics/next, @openmetrics/vue and @openmetrics/node (one version for all, release-please-config.json), from the
+# Conventional Commits merged to main. Merging it tags the release, and the publish job stages the packages on npm with provenance.
 #
 # Publishing uses npm trusted publishing (OIDC): each package on npmjs.com trusts this workflow file of this
 # repository, so there is no npm token in the repository. The trust allows staging only: a staged version is not
 # public until a maintainer approves it with two-factor authentication (`npm stage list`, then
 # `npm stage approve <id>`, or on npmjs.com), so neither this workflow nor a leaked CI credential can publish alone.
+# Trusted publishing needs the package on npm, so the first version of a new package is published by hand and its
+# trust set up with `npm trust github` (issues.md entry 85); until then this job skips it with a warning.
 # Also needs Settings → Actions → General: "Allow GitHub Actions to create and approve pull requests", for the
 # release PR.
 name: Release
@@ -63,7 +65,7 @@ jobs:
 
       # Builds the packages and checks them as CI does (the tracker's tests check every body against the protocol).
       - name: Build and test the packages
-        run: pnpm turbo run build test --filter=@openmetrics/tracker --filter=@openmetrics/react --filter=@openmetrics/next
+        run: pnpm turbo run build test --filter=@openmetrics/tracker --filter=@openmetrics/react --filter=@openmetrics/next --filter=@openmetrics/vue --filter=@openmetrics/node
 
       # npm stage and trusted publishing need a recent npm; this one is pinned rather than the one Node brings.
       - name: Install npm
@@ -75,11 +77,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/packs"
-          for dir in packages/tracker packages/sdk-react packages/sdk-next; do
+          for dir in packages/tracker packages/sdk-react packages/sdk-next packages/sdk-vue packages/sdk-node; do
             name=$(node -p "require('./$dir/package.json').name")
             version=$(node -p "require('./$dir/package.json').version")
             if npm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name@$version is on npm already"
+              continue
+            fi
+            if ! npm view "$name" name >/dev/null 2>&1; then
+              echo "::warning::$name is not on npm yet: publish $name@$version by hand and set up its trusted publisher (issues.md entry 85)."
               continue
             fi
             (cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/packs")

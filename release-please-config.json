@@ -15,6 +15,12 @@
     },
     "packages/sdk-next": {
       "component": "next"
+    },
+    "packages/sdk-vue": {
+      "component": "vue"
+    },
+    "packages/sdk-node": {
+      "component": "node"
     }
   },
   "plugins": [
@@ -24,7 +30,9 @@
       "components": [
         "tracker",
         "react",
-        "next"
+        "next",
+        "vue",
+        "node"
       ]
     }
   ]

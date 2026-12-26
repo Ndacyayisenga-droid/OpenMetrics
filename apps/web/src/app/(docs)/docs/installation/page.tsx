@@ -6,7 +6,7 @@ import { SnippetTabs } from "@/components/developers/CodeSnippets";
 import { CodeBlock, Prose } from "@/components/docs/Prose";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/messages";
-import { debugSnippet, packageApiUrl, packageSnippets, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
+import { debugSnippet, packageApiUrl, packageSnippets, serverSnippet, snippetConfig, trackingSnippets } from "@/lib/tracking-snippet";
 
 export const metadata: Metadata = { title: t("docs.installation.title") };
 
@@ -34,6 +34,12 @@ async function Snippets() {
 async function Packages() {
   await connection();
   return <SnippetTabs snippets={packageSnippets(KEY, packageApiUrl())} label="npm packages" />;
+}
+
+/** The Node.js SDK with this deployment's ingest address, read at request time. */
+async function ServerSnippet() {
+  await connection();
+  return <CodeBlock label="Node.js server">{serverSnippet(KEY, packageApiUrl())}</CodeBlock>;
 }
 
 const STUB = `<script>
@@ -98,9 +104,10 @@ export default function InstallationPage() {
       <h3 id="npm">Or install the npm package</h3>
       <p>
         Apps that bundle their JavaScript can install the tracker instead of the snippet: <code>@openmetrics/next</code> for
-        Next.js (App Router and Pages Router), <code>@openmetrics/react</code> for other React apps, and{" "}
-        <code>@openmetrics/tracker</code> for any other. They send the same events, start once per page (also in React&apos;s
-        strict mode) and do nothing while rendering on the server. Use one way, not both, or visits are counted twice.
+        Next.js (App Router and Pages Router), <code>@openmetrics/react</code> for other React apps,{" "}
+        <code>@openmetrics/vue</code> for Vue 3, and <code>@openmetrics/tracker</code> for any other. They send the same
+        events, start once per page (also in React&apos;s strict mode) and do nothing while rendering on the server. Use one
+        way, not both, or visits are counted twice.
       </p>
       <Suspense fallback={<Skeleton className="h-48 w-full" />}>
         <Packages />
@@ -166,6 +173,36 @@ export default function InstallationPage() {
         analytics, not accounting records.
       </p>
       <CodeBlock label="Refund">{REFUND}</CodeBlock>
+
+      <h2 id="server">From your server</h2>
+      <p>
+        Events that happen on your server, such as a renewed subscription or a finished job, can be sent from there with{" "}
+        <code>@openmetrics/node</code> (Node.js 18 or later). It needs a secret API key with the scope{" "}
+        <code>events:write</code>, which an owner or admin creates on <Link href="/developers">API &amp; SDKs</Link>, and the
+        website&apos;s tracking key. Keep the secret key in your server&apos;s environment, never in a browser or a code
+        repository.
+      </p>
+      <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+        <ServerSnippet />
+      </Suspense>
+      <ul>
+        <li>
+          Pass the visitor&apos;s IP address and <code>User-Agent</code> (not your server&apos;s or a proxy&apos;s), so the
+          event counts for the same visitor as their pageviews. Both are only used to compute that day&apos;s anonymous
+          visitor and are never stored. Without them, all of your server&apos;s events of a day count as one visitor.
+        </li>
+        <li>
+          Events are sent in batches every 5 seconds. When ingest cannot be reached, answers <code>5xx</code> or asks to slow
+          down (<code>429</code>), the batch is sent again with exponential backoff, waiting at least as long as{" "}
+          <code>Retry-After</code> says. Every event keeps its <code>event_id</code>, so an event that arrives twice is counted
+          once. Events that ingest refuses are not sent again.
+        </li>
+        <li>
+          Up to 1,000 events wait in memory. When that is full, the oldest is dropped; <code>onDrop</code> and{" "}
+          <code>metrics()</code> report every event that was not delivered and why. Call <code>shutdown()</code> before the
+          process stops, or events still in memory are lost.
+        </li>
+      </ul>
 
       <h2 id="automatic-events">Automatic events (opt-in)</h2>
       <p>
