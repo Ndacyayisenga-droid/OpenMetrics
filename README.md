@@ -3,7 +3,7 @@
 A privacy-friendly website analytics dashboard built with Next.js, React, TypeScript, Tailwind CSS and shadcn/ui.
 
 <p align="center">
-  <img src="docs/images/dashboard-laptop.svg" alt="The Open Metrics dashboard on a laptop, with sample data. The page scrolls down and back up." width="900">
+  <img src="docs/images/dashboard-laptop.svg" alt="The Open Metrics dashboard on a laptop, showing a website on the staging environment. The page scrolls down and back up." width="900">
 </p>
 
 ## Pages
