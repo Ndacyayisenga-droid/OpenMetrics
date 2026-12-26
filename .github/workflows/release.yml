@@ -1,12 +1,14 @@
 # Versions and publishes the JavaScript packages (docs/ARCHITECTURE.md sections D8 and 19.3): release-please keeps a
 # release pull request open with the next version and changelog of @openmetrics/tracker, @openmetrics/react and
 # @openmetrics/next (one version for the three, release-please-config.json), from the Conventional Commits merged to
-# main. Merging it tags the release, and the publish job puts the packages on npm with provenance.
+# main. Merging it tags the release, and the publish job stages the packages on npm with provenance.
 #
-# Needs, set up by the repository owner (issues.md entry 85):
-# - Settings → Actions → General: "Allow GitHub Actions to create and approve pull requests", for the release PR.
-# - The repository secret NPM_TOKEN: an npm automation token that may publish to the @openmetrics scope. Without it
-#   the publish job only says so; releases are tagged and can be published later by re-running it.
+# Publishing uses npm trusted publishing (OIDC): each package on npmjs.com trusts this workflow file of this
+# repository, so there is no npm token in the repository. The trust allows staging only: a staged version is not
+# public until a maintainer approves it with two-factor authentication (`npm stage list`, then
+# `npm stage approve <id>`, or on npmjs.com), so neither this workflow nor a leaked CI credential can publish alone.
+# Also needs Settings → Actions → General: "Allow GitHub Actions to create and approve pull requests", for the
+# release PR.
 name: Release
 
 on:
@@ -44,10 +46,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # npm provenance: the packages are signed as built by this workflow.
+      # Trusted publishing and provenance: npm exchanges the workflow's OIDC token for a short-lived publish token.
       id-token: write
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -57,7 +57,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-          registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -66,11 +65,25 @@ jobs:
       - name: Build and test the packages
         run: pnpm turbo run build test --filter=@openmetrics/tracker --filter=@openmetrics/react --filter=@openmetrics/next
 
-      - name: Publish
-        if: env.NODE_AUTH_TOKEN != ''
-        # Publishes each package whose version is not on npm yet; pnpm replaces workspace:^ with the version.
-        run: pnpm -r --filter @openmetrics/tracker --filter @openmetrics/react --filter @openmetrics/next publish --no-git-checks
+      # npm stage and trusted publishing need a recent npm; this one is pinned rather than the one Node brings.
+      - name: Install npm
+        run: npm install --global npm@11.16.0
 
-      - name: No npm token
-        if: env.NODE_AUTH_TOKEN == ''
-        run: echo "::warning::NPM_TOKEN is not set, so the release was tagged but not published to npm (issues.md entry 85)."
+      # pnpm packs each package with workspace:^ replaced by the version, and npm stages it. A version that is
+      # published already is skipped; one that is staged but not approved yet makes npm refuse to stage it again.
+      - name: Stage on npm
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/packs"
+          for dir in packages/tracker packages/sdk-react packages/sdk-next; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is on npm already"
+              continue
+            fi
+            (cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/packs")
+            tarball="$RUNNER_TEMP/packs/$(echo "${name#@}" | tr / -)-$version.tgz"
+            npm stage publish "$tarball" --access public
+            echo "::notice::Staged $name@$version: approve it with 'npm stage approve' or on npmjs.com to publish it."
+          done
