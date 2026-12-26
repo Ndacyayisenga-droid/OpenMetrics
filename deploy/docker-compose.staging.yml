@@ -2,7 +2,8 @@
 #
 # Coolify deploys this file from Git (build pack "Docker Compose") and routes the domains to the
 # services: web → https://staging.open-metrics.com, backend → https://api.staging.open-metrics.com,
-# zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com, each on
+# zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com,
+# docs → https://docs.open-metrics.com, each on
 # the port its `expose` names (Coolify routes to the first one). No port is published. The secrets have no defaults: set them in Coolify's environment variables (ClickHouse's password Coolify generates).
 # The services and versions match the local stack (deploy/docker-compose.yml); docs/staging.md explains the setup.
 #
@@ -254,6 +255,20 @@ services:
       backend:
         condition: service_started
     mem_limit: 512m
+
+  # The public documentation site (docs-site/, docs/docs-site.md): built here from the checked-out commit, a small
+  # static build that takes under a minute. Coolify routes https://docs.open-metrics.com to its port.
+  docs:
+    build:
+      context: docs-site
+    restart: unless-stopped
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 64m
 
   mailpit:
     image: axllent/mailpit:v1.35.1
