@@ -1,6 +1,6 @@
 {
   "name": "@openmetrics/tracker",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Privacy-friendly analytics tracker for Open Metrics: pageviews, single-page-app navigation and custom events, without cookies.",
   "license": "EPL-2.0",
   "repository": {
