@@ -31,6 +31,7 @@ jobs:
       deploy: ${{ steps.filter.outputs.deploy }}
       backup: ${{ steps.filter.outputs.backup }}
       journeys: ${{ steps.filter.outputs.journeys }}
+      docs-site: ${{ steps.filter.outputs.docs-site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -97,6 +98,10 @@ jobs:
               - 'deploy/clickhouse/**'
               - 'deploy/test-backup.sh'
               - 'db/**'
+              - '.github/workflows/ci.yml'
+            # The documentation site (docs-site/), built and served as its own image.
+            docs-site:
+              - 'docs-site/**'
               - '.github/workflows/ci.yml'
             # The user journeys run the web app, the backend and the local stack together.
             journeys:
@@ -436,6 +441,35 @@ jobs:
           docker tag openmetrics-web "$image"
           docker push "$image"
           echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # The documentation site (docs-site/, docs/docs-site.md): builds it with Zensical in strict mode (broken links fail),
+  # serves the image and checks its pages and headers, and scans it. Staging builds the same Dockerfile on the server.
+  docs-site:
+    name: Docs site (build, smoke test, scan)
+    needs: changes
+    if: needs.changes.outputs.docs-site == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: docker build -t openmetrics-docs docs-site
+
+      - name: Smoke-test image
+        run: docs-site/smoke-test.sh openmetrics-docs
+
+      # Fails on critical vulnerabilities that have a fixed version to update to.
+      - name: Scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: openmetrics-docs
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
   # Starts the local development stack (deploy/docker-compose.yml) and checks that every service
   # becomes healthy and the Zitadel and Mailpit endpoints answer.

@@ -84,6 +84,7 @@ The backend builds and tests with Maven, from `services/backend`:
 
 ## Learn more
 
+- [docs.open-metrics.com](https://docs.open-metrics.com): the user documentation: what Open Metrics is and how to add it to your website (source in [`docs-site/`](docs-site), see [docs/docs-site.md](docs/docs-site.md))
 - [apps/web/README.md](apps/web/README.md): the web app's structure, tests and data loading
 - [services/backend/README.md](services/backend/README.md): backend configuration
 - [docs/](docs): architecture, metric definitions, operations and deployment

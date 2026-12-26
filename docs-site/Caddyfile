@@ -1,0 +1,36 @@
+# Serves the built documentation (site/) on port 8080, behind Coolify's Traefik, which terminates TLS.
+{
+	admin off
+	auto_https off
+	# No access log: the proxy in front sees visitors' addresses, and nothing here needs them.
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	# The theme's small inline scripts (colour scheme, search config) need 'unsafe-inline'; the site is static and
+	# has no user input. Everything else, fonts included, comes from this site only.
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Zensical names its assets by content, so they can be cached for a long time; pages are checked every time.
+	@assets path /assets/javascripts/* /assets/stylesheets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	header ?Cache-Control "no-cache"
+
+	respond /healthz 200
+
+	file_server
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+}

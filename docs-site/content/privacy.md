@@ -1,0 +1,50 @@
+# Privacy
+
+Open Metrics is built to learn as little about your visitors as possible while still counting them.
+
+## In short
+
+- **No cookies.** Nothing is stored on the visitor's device: no local storage, no fingerprinting.
+- **No stored IP addresses.** IP address and browser are used in memory only, and never stored or logged.
+- **No tracking across days.** A visitor is recognised only within one day.
+- **Less detail in addresses.** Query strings are removed from page addresses, except the five `utm_` campaign
+  parameters.
+- **Location stops at the city.** Never coordinates, postal codes or street addresses.
+- **Data is deleted after 24 months.**
+- **Servers in the European Union.**
+
+## How visitors are counted without cookies
+
+For each event, Open Metrics computes a hash:
+
+```text
+visitor = hash(secret of the day, IP address + browser)
+```
+
+The secret is different for every website and every day, and is deleted about an hour after the day ends. After
+that, nobody, including us, can compute the same hash again. So a visitor's events of one day belong together, which
+is what daily visitor counts need, but the same person can't be followed from one day to the next.
+
+## What is stored
+
+| Data | Kept |
+| --- | --- |
+| Page address and previous website | Domain, path and `utm_` parameters: 24 months |
+| Country (and region and city, if available) | 24 months |
+| Browser, operating system, device type | 24 months, without the full browser text |
+| Daily visitor hash | 24 months |
+| Event name, properties, revenue | As you send them: 24 months |
+| IP address, full browser text | **Never stored** |
+
+## What you are responsible for
+
+Properties are stored as you send them, so **don't send personal data** such as email addresses or names.
+
+We don't claim that the data is anonymous, that using Open Metrics alone makes you "GDPR compliant", or that you never
+need consent. That depends on the laws that apply to you and how you use the service. The **Privacy and data
+processing** page in the app has the full details.
+
+## Deleting data
+
+When you remove a website or delete your account, the data disappears from the app at once, is deleted from the
+databases within 7 days, and is gone from backups within 30 days.

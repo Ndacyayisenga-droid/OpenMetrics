@@ -1,0 +1,92 @@
+# The Open Metrics documentation site, built with Zensical (https://zensical.org).
+# Preview: pip install -r requirements.txt && zensical serve   (http://localhost:8000)
+# Build:   zensical build --clean                               (writes site/)
+
+[project]
+site_name = "Open Metrics Docs"
+site_url = "https://docs.open-metrics.com/"
+site_description = "Privacy-friendly website analytics without cookies: how it works and how to add it to your website."
+copyright = "Open Metrics · Licensed under the Eclipse Public License 2.0"
+docs_dir = "content"
+site_dir = "site"
+extra_css = ["stylesheets/extra.css"]
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = [
+    "get-started/quick-start.md",
+    "get-started/how-it-works.md",
+  ] },
+  { "Add to your website" = [
+    "integrate/website.md",
+    "integrate/frameworks.md",
+    "integrate/server.md",
+    "integrate/proxy.md",
+    "integrate/environments.md",
+  ] },
+  { "Track more" = [
+    "track/custom-events.md",
+    "track/revenue.md",
+    "track/automatic-events.md",
+    "track/goals-and-funnels.md",
+  ] },
+  { "Use the dashboard" = [
+    "use/dashboard.md",
+    "use/event-quality.md",
+    "use/metrics.md",
+  ] },
+  { "Developers" = [
+    "developers/api-keys.md",
+    "developers/stats-api.md",
+    "developers/cli.md",
+    "developers/debugging.md",
+  ] },
+  { "Privacy" = "privacy.md" },
+  { "FAQ" = "faq.md" },
+]
+
+[project.theme]
+logo = "assets/logo.svg"
+# System fonts: no request to Google Fonts, so readers' addresses go nowhere else.
+font = false
+favicon = "assets/logo.svg"
+features = [
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.instant",
+  "navigation.tracking",
+  "navigation.top",
+  "navigation.footer",
+  "toc.follow",
+  "content.code.copy",
+  "content.tabs.link",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+def_list = {}
+pymdownx.details = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.highlight = {}
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+toc.permalink = true

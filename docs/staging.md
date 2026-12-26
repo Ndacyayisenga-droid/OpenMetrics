@@ -8,6 +8,7 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 | https://api.staging.open-metrics.com | `backend` | `/actuator/health`, `/api/v1/…` (needs an access token from the staging Zitadel) |
 | https://auth.staging.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
 | https://mail.staging.open-metrics.com | `mailpit` | Catches every email (verification codes, password reset) while no `SMTP_*` provider is set; browser basic auth |
+| https://docs.open-metrics.com | `docs` | The public documentation site ([docs-site.md](docs-site.md)) |
 
 ## What runs where
 
@@ -17,6 +18,7 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 | `backend` | Staging server | Built from [`services/backend/Dockerfile`](../services/backend/Dockerfile) |
 | PostgreSQL, ClickHouse, Zitadel (API, login UI, Caddy proxy), Mailpit | Staging server | The versions of the local stack ([`deploy/docker-compose.yml`](../deploy/docker-compose.yml)) |
 | `zitadel-setup` | Staging server, exits when done | Runs [`deploy/zitadel/setup.mjs`](../deploy/zitadel/setup.mjs) on every deployment (idempotent) |
+| `docs` | Staging server | Built on the server from [`docs-site/Dockerfile`](../docs-site/Dockerfile) (Zensical, served by Caddy) |
 
 **ClickHouse needs SSE4.2.** The staging server is a KVM virtual machine; its CPU type is set on the hosting provider's side. Until December 2026 it was "QEMU Virtual CPU version 2.5+", which hides SSE4.2, so ClickHouse crashed with `Illegal instruction` and staging used ClickHouse Cloud. The provider changed it to "AMD EPYC-Genoa". If the server is ever moved or rebuilt, check the CPU before deploying (see [Logs and troubleshooting](#logs-and-troubleshooting)).
 
@@ -61,7 +63,7 @@ The maintainer keeps a copy of all staging credentials outside Git. Ask them for
 2. The CI job *Staging (promote images, deploy)* moves the images' `staging` tag to that commit, unless a newer commit is already on `main`, whose own run deploys it.
 3. The same job asks Coolify to deploy (`POST /api/v1/deploy?uuid=<application uuid>`, with the repository secret `COOLIFY_TOKEN`: a Coolify API token with the *deploy* permission). Coolify pulls the `staging` images (`pull_policy: always`) and restarts what changed. Without the secret the images are still promoted, and **Redeploy** in Coolify deploys them.
 
-Coolify's own auto-deploy is off, so a push no longer deploys before its images exist. To run another commit, for example to roll back, set `IMAGE_TAG` to its full SHA in Coolify and redeploy; remove it to follow `staging` again. Only `zitadel-setup`, a copy of one script, is still built on the server.
+Coolify's own auto-deploy is off, so a push no longer deploys before its images exist. To run another commit, for example to roll back, set `IMAGE_TAG` to its full SHA in Coolify and redeploy; remove it to follow `staging` again. Only `zitadel-setup`, a copy of one script, and `docs`, a small static site, are still built on the server.
 
 To deploy by hand, for example after changing an environment variable:
 
@@ -79,7 +81,7 @@ A deployment pulls the images, then starts the services in dependency order. The
 | Auto-deploy | Off: CI deploys once the images are pushed (above) |
 | Base directory | `/`; Compose paths are relative to the repository root, where Coolify runs Compose |
 | Compose file | `/deploy/docker-compose.staging.yml` |
-| Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com` |
+| Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com`, `docs` → `https://docs.open-metrics.com` |
 
 To check the Compose file locally (it warns about the unset secrets; Coolify's own key `exclude_from_hc` fails the local schema check and can be ignored):
 

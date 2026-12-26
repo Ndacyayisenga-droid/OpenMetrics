@@ -1,0 +1,42 @@
+/* Open Metrics violet. #7c3aed keeps white header text above 4.5:1 contrast. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #7c3aed;
+  --md-primary-fg-color--light: #8b5cf6;
+  --md-primary-fg-color--dark: #6d28d9;
+  --md-accent-fg-color: #6d28d9;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #6d28d9;
+  --md-primary-fg-color--light: #8b5cf6;
+  --md-primary-fg-color--dark: #5b21b6;
+  --md-accent-fg-color: #a78bfa;
+  --md-typeset-a-color: #c4b5fd;
+}
+/* Cards on the home page. */
+.om-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.om-cards > a {
+  display: block;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.6rem;
+  color: var(--md-default-fg-color);
+  text-decoration: none;
+}
+.om-cards span {
+  color: var(--md-default-fg-color--light);
+}
+.om-cards > a:hover,
+.om-cards > a:focus-visible {
+  border-color: var(--md-accent-fg-color);
+}
+.om-cards strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--md-typeset-a-color);
+}
