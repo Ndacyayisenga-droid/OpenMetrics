@@ -57,7 +57,7 @@ import tools.jackson.databind.json.JsonMapper;
  *       {@code request_id}, for operations on A's organization or site. For operations on the caller's own account,
  *       B gets their own data and nothing of A's.</li>
  *   <li>A's site's tracking key is sent as the bearer token: {@code 401 unauthenticated}.</li>
- *   <li>B's secret API key with {@code stats:read} is sent: {@code 404 not_found} for the operations that accept API
+ *   <li>B's secret API key with {@code stats:read} and {@code schemas:read} is sent: {@code 404 not_found} for the operations that accept API
  *       keys (the contract's {@code apiKey} scheme), {@code 401 unauthenticated} for all others. So is A's own key
  *       for the operations that do not accept keys.</li>
  *   <li>A's data is read back: unchanged by all of them.</li>
@@ -319,7 +319,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 .isEqualTo(requestId(byKey));
         assertThat(stateOf(fixture)).as("A's data after %s with a tracking key", label).isEqualTo(before);
 
-        // WHEN another organization's API key with stats:read is sent, and A's own key where keys are not accepted
+        // WHEN another organization's API key with the read scopes is sent, and A's own key where keys are not accepted
         final HttpResponse<String> byOtherApiKey = send(operation.method(), path, fixture.otherStatsKey, body);
 
         // THEN
@@ -457,11 +457,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 statsKey, other, otherStatsKey, suffix);
     }
 
-    /** Creates an API key with {@code stats:read} in the organization and returns its secret. */
+    /** Creates an API key with {@code stats:read} and {@code schemas:read} in the organization and returns its secret. */
     private String secret(final String owner, final String organization) throws IOException, InterruptedException {
         final HttpResponse<String> created = send("POST", "/api/v1/organizations/" + organization + "/api-keys",
-                owner, json(Map.of("name", "Reporting", "scopes", List.of("stats:read"))));
-        assertThat(created.statusCode()).as("status code of creating a stats:read key (%s)", created.body())
+                owner, json(Map.of("name", "Reporting", "scopes", List.of("stats:read", "schemas:read"))));
+        assertThat(created.statusCode()).as("status code of creating a read key (%s)", created.body())
                 .isEqualTo(201);
         return json(created).get("secret").asString();
     }

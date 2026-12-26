@@ -1,6 +1,7 @@
 # Versions and publishes the JavaScript packages (docs/ARCHITECTURE.md sections D8 and 19.3): release-please keeps a
 # release pull request open with the next version and changelog of @openmetrics/tracker, @openmetrics/react,
-# @openmetrics/next, @openmetrics/vue and @openmetrics/node (one version for all, release-please-config.json), from the
+# @openmetrics/next, @openmetrics/vue, @openmetrics/node and @openmetrics/cli (one version for all,
+# release-please-config.json), from the
 # Conventional Commits merged to main. Merging it tags the release, and the publish job stages the packages on npm with provenance.
 #
 # Publishing uses npm trusted publishing (OIDC): each package on npmjs.com trusts this workflow file of this
@@ -65,7 +66,7 @@ jobs:
 
       # Builds the packages and checks them as CI does (the tracker's tests check every body against the protocol).
       - name: Build and test the packages
-        run: pnpm turbo run build test --filter=@openmetrics/tracker --filter=@openmetrics/react --filter=@openmetrics/next --filter=@openmetrics/vue --filter=@openmetrics/node
+        run: pnpm turbo run build test --filter=@openmetrics/tracker --filter=@openmetrics/react --filter=@openmetrics/next --filter=@openmetrics/vue --filter=@openmetrics/node --filter=@openmetrics/cli
 
       # npm stage and trusted publishing need a recent npm; this one is pinned rather than the one Node brings.
       - name: Install npm
@@ -77,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/packs"
-          for dir in packages/tracker packages/sdk-react packages/sdk-next packages/sdk-vue packages/sdk-node; do
+          for dir in packages/tracker packages/sdk-react packages/sdk-next packages/sdk-vue packages/sdk-node packages/cli; do
             name=$(node -p "require('./$dir/package.json').name")
             version=$(node -p "require('./$dir/package.json').version")
             if npm view "$name@$version" version >/dev/null 2>&1; then

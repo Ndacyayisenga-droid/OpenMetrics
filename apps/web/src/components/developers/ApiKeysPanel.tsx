@@ -38,6 +38,7 @@ const GRACE_HOURS = 24;
 const SCOPES: { scope: ApiKeyScope; label: MessageKey }[] = [
   { scope: "events:write", label: "apiKeys.scopeEventsWrite" },
   { scope: "stats:read", label: "apiKeys.scopeStatsRead" },
+  { scope: "schemas:read", label: "apiKeys.scopeSchemasRead" },
 ];
 
 const primary = "h-9 bg-violet-600 font-normal text-white hover:bg-violet-700";

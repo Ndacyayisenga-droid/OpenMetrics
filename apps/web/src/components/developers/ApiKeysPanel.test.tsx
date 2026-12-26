@@ -65,9 +65,10 @@ describe("ApiKeysPanel", () => {
     const dialog = screen.getByRole("dialog", { name: "Create an API key" });
     await user.type(within(dialog).getByLabelText("Name"), "Checkout service");
     await user.click(within(dialog).getByRole("checkbox", { name: /Read statistics/ }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /Read event schemas/ }));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
-    expect(actions.createApiKey).toHaveBeenCalledWith("org-1", "Checkout service", ["events:write", "stats:read"]);
+    expect(actions.createApiKey).toHaveBeenCalledWith("org-1", "Checkout service", ["events:write", "stats:read", "schemas:read"]);
     const shown = await screen.findByRole("dialog", { name: "Copy your new key" });
     expect(within(shown).getByLabelText("Secret key of Checkout service")).toHaveTextContent(SECRET);
 

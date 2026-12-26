@@ -2284,10 +2284,11 @@ export interface components {
         };
         /**
          * @description What a key may do. `events:write` sends events to `POST /t/v1/events`; `stats:read`
-         *     reads the statistics of the organization's sites.
+         *     reads the statistics of the organization's sites; `schemas:read` reads their event
+         *     schemas (the openmetrics CLI's `validate` and `pull-types`).
          * @enum {string}
          */
-        ApiKeyScope: "events:write" | "stats:read";
+        ApiKeyScope: "events:write" | "stats:read" | "schemas:read";
         ApiKey: {
             id: components["schemas"]["Id"];
             /** @description What the key is for, as its creator named it. */
@@ -5166,6 +5167,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["InsufficientScope"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidQuery"];
             429: components["responses"]["TooManyRequests"];
@@ -5253,6 +5255,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["InsufficientScope"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
@@ -5395,6 +5398,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["InsufficientScope"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidQuery"];
             429: components["responses"]["TooManyRequests"];
@@ -5439,6 +5443,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["InsufficientScope"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

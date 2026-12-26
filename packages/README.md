@@ -8,7 +8,7 @@ Shared JavaScript/TypeScript packages, part of the pnpm workspace (`packages/*`)
 - [`sdk-next`](sdk-next): `@openmetrics/next`, one component for the App and Pages Routers (Phase 3)
 - [`sdk-vue`](sdk-vue): `@openmetrics/vue`, a Vue 3 plugin (Phase 3)
 - [`sdk-node`](sdk-node): `@openmetrics/node`, the Node.js server SDK with retries, a bounded buffer and flush on shutdown (Phase 3)
-- `cli` (Phase 3)
+- [`cli`](cli): `@openmetrics/cli`, the `openmetrics` command: `validate` events against the event schemas, `send` events, `pull-types` (Phase 3)
 
 The npm packages are versioned and published by release-please (`release-please-config.json`, `.github/workflows/release.yml`).
 

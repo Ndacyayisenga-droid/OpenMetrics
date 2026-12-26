@@ -2,7 +2,8 @@
 # Tests the production Caddyfile against docs/ARCHITECTURE.md section 15.2, with stand-ins for the web app and the
 # backend that echo the X-Forwarded-For they receive:
 # - HTTPS with HSTS, and HTTP redirects to HTTPS;
-# - /t/* goes to the backend, everything else to the web app;
+# - /t/* goes to the backend, and so do the reads with a secret API key (Stats API, event schemas); everything else
+#   goes to the web app;
 # - a client cannot choose the address the backend sees: a forged X-Forwarded-For is replaced;
 # - no client address, port or header reaches Caddy's logs, also not from failed requests.
 # Needs Docker only; uses the Caddy image of deploy/docker-compose.prod.yml. Usage: deploy/caddy/test-privacy.sh
@@ -54,6 +55,22 @@ case "$web" in "web xff="*) ;; *) fail "/websites did not reach the web app: $we
 case "$backend$web" in *"$forged"*) fail "a forged X-Forwarded-For reached an upstream: $backend / $web" ;; esac
 seen="${backend#backend xff=}"
 [ -n "$seen" ] || fail "the backend received no X-Forwarded-For"
+
+# Requests with a secret API key: the Stats API's and the event schemas' reads go to the backend, the rest to the web app.
+site="0193b9e2-6c1d-7c4a-9f2e-6a1d2b3c4d5e"
+upstream() { curl -sk -X "$1" -H "Authorization: Bearer om_sk_test" "https://localhost:$port$2" | cut -d' ' -f1; }
+for path in "/api/v1/sites/$site/stats/aggregate?range=7d" "/api/v1/sites/$site/event-schemas?limit=100" \
+  "/api/v1/sites/$site/event-schemas/checkout.completed" "/api/v1/sites/$site/event-schemas/signup/versions" \
+  "/api/v1/sites/$site/event-schemas/signup/versions/2"; do
+  [ "$(upstream GET "$path")" = backend ] || fail "GET $path with a key did not reach the backend"
+done
+for request in "POST /api/v1/sites/$site/event-schemas" "PUT /api/v1/sites/$site/event-schemas/signup" \
+  "DELETE /api/v1/sites/$site/event-schemas/signup" "GET /api/v1/sites/$site/event-schemas/signup/other" \
+  "GET /api/v1/sites/$site/goals" "GET /api/v1/organizations"; do
+  [ "$(upstream "${request%% *}" "${request#* }")" = web ] || fail "$request with a key reached the backend"
+done
+[ "$(curl -sk "https://localhost:$port/api/v1/sites/$site/event-schemas" | cut -d' ' -f1)" = web ] \
+  || fail "the event schemas without a key reached the backend"
 
 # Failed requests: Caddy's error log carries the request.
 docker stop "$network-backend" >/dev/null

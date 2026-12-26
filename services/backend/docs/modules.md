@@ -69,6 +69,7 @@ flowchart LR
     schemas --> api
     schemas --> audit
     schemas --> identity
+    schemas --> keys
     schemas --> sites
     sites --> api
     sites --> audit

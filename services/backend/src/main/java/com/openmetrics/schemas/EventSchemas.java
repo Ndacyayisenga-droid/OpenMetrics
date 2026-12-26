@@ -59,30 +59,29 @@ class EventSchemas {
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog must not be null");
     }
 
-    /** The latest version of each schema of a site the user can read, sorted by event name; see the repository. */
-    List<StoredEventSchema> list(final UUID userId, final UUID siteId, final @Nullable UUID afterId,
-            final int limit) {
-        siteAccess.readable(userId, siteId);
-        return schemas.listLatest(siteId, afterId, limit);
+    // The reads take a site the caller was authorized to read (EventSchemasController): a member of its organization,
+    // or a secret API key of it with schemas:read.
+
+    /** The latest version of each schema of the site, sorted by event name; see the repository. */
+    List<StoredEventSchema> list(final ReadableSite site, final @Nullable UUID afterId, final int limit) {
+        return schemas.listLatest(site.siteId(), afterId, limit);
     }
 
     /** The latest version of an event's schema. */
-    StoredEventSchema latest(final UUID userId, final UUID siteId, final String eventName) {
-        siteAccess.readable(userId, siteId);
-        return schemas.latest(siteId, eventName).orElseThrow(() -> new EventSchemaNotFoundException(NOT_FOUND));
+    StoredEventSchema latest(final ReadableSite site, final String eventName) {
+        return schemas.latest(site.siteId(), eventName).orElseThrow(() -> new EventSchemaNotFoundException(NOT_FOUND));
     }
 
     /** A version of an event's schema. */
-    StoredEventSchema version(final UUID userId, final UUID siteId, final String eventName, final int version) {
-        siteAccess.readable(userId, siteId);
-        return schemas.find(siteId, eventName, version)
+    StoredEventSchema version(final ReadableSite site, final String eventName, final int version) {
+        return schemas.find(site.siteId(), eventName, version)
                 .orElseThrow(() -> new EventSchemaNotFoundException("This event's schema has no version " + version + "."));
     }
 
     /** The versions of an event's schema, newest first; see the repository. */
-    List<StoredEventSchema> versions(final UUID userId, final UUID siteId, final String eventName,
-            final @Nullable UUID afterId, final int limit) {
-        siteAccess.readable(userId, siteId);
+    List<StoredEventSchema> versions(final ReadableSite site, final String eventName, final @Nullable UUID afterId,
+            final int limit) {
+        final UUID siteId = site.siteId();
         if (schemas.latestVersion(siteId, eventName).isEmpty()) {
             throw new EventSchemaNotFoundException(NOT_FOUND);
         }
