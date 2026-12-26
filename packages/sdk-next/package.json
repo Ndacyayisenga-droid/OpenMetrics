@@ -1,6 +1,6 @@
 {
   "name": "@openmetrics/next",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Next.js integration for Open Metrics, the privacy-friendly analytics without cookies: one component for the App Router and the Pages Router.",
   "license": "EPL-2.0",
   "repository": {
