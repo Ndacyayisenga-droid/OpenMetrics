@@ -520,6 +520,14 @@ describe("properties", () => {
     expect(propertyValue("")).toBe("");
   });
 
+  it("refuses the names of the object machinery, so Object.prototype stays unchanged", () => {
+    for (const key of ["__proto__.polluted", "a.__proto__.polluted", "constructor.prototype.polluted", "a.prototype", "__proto__"]) {
+      expect(() => properties([`${key}=1`]), key).toThrow("which is not allowed");
+    }
+    expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+    expect(properties(["toString.x=1", "hasOwnProperty=2"])).toEqual({ toString: { x: 1 }, hasOwnProperty: 2 });
+  });
+
   it("nests dotted keys and keeps = in values", () => {
     expect(properties(["a.b.c=1", "a.b.d=x", "e=f=g"])).toEqual({ a: { b: { c: 1, d: "x" } }, e: "f=g" });
   });

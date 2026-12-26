@@ -158,9 +158,16 @@ export function properties(options: string[]): { [key: string]: Json } {
     const equals = option.indexOf("=");
     if (equals <= 0) throw new UsageError(`-p ${option} is not key=value.`);
     const path = option.slice(0, equals).split(".");
+    // Names of the object machinery are never property names (the protocol allows letters, digits and _ only, which
+    // __proto__ matches), and assigning them would change Object.prototype.
+    for (const segment of path) {
+      if (segment == "__proto__" || segment == "constructor" || segment == "prototype") {
+        throw new UsageError(`-p ${option} uses the name ${segment}, which is not allowed.`);
+      }
+    }
     let object = result;
     for (const segment of path.slice(0, -1)) {
-      const next = object[segment];
+      const next = Object.hasOwn(object, segment) ? object[segment] : undefined;
       if (next === undefined) object = object[segment] = {};
       else if (typeof next == "object" && next !== null && !Array.isArray(next)) object = next;
       else throw new UsageError(`-p ${option} nests below a property that has a value.`);
