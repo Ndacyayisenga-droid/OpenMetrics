@@ -26,6 +26,7 @@ export const AUDIT_GROUPS: { value: string; label: MessageKey }[] = [
   { value: "goal", label: "auditLog.groupGoal" },
   { value: "funnel", label: "auditLog.groupFunnel" },
   { value: "segment", label: "auditLog.groupSegment" },
+  { value: "report", label: "auditLog.groupReport" },
   { value: "annotation", label: "auditLog.groupAnnotation" },
 ];
 

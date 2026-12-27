@@ -83,6 +83,10 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
 
     private static final Pattern PATH_PARAMETER = Pattern.compile("\\{([a-z_]+)}");
 
+    /** A custom report's definition: visitors over the last 30 days. */
+    private static final Map<String, Object> REPORT = Map.of("type", "totals", "metrics", List.of("visitors"),
+            "range", Map.of("preset", "30d"), "chart", "number");
+
     /** What an operation acts on, which decides how another user must be answered. */
     private enum Scope {
         /** An organization or site in the path: another user is refused. */
@@ -203,6 +207,15 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("updateFunnel", Case.tenant(fixture -> json(Map.of("name", "Renamed funnel", "steps",
                     List.of(Map.of("type", "pageview", "path", "/r"), Map.of("type", "pageview", "path", "/s")))))),
             Map.entry("deleteFunnel", Case.tenant()),
+            Map.entry("listReports", Case.tenant()),
+            Map.entry("createReport", Case.tenant(fixture -> json(Map.of("name", "Another report",
+                    "definition", REPORT)))),
+            Map.entry("getReport", Case.tenant()),
+            Map.entry("updateReport", Case.tenant(fixture -> json(Map.of("name", "Renamed report",
+                    "definition", REPORT)))),
+            Map.entry("deleteReport", Case.tenant()),
+            Map.entry("getReportResults", Case.tenant()),
+            Map.entry("previewReport", Case.tenant(fixture -> json(REPORT))),
             Map.entry("listAnnotations", Case.tenant()),
             Map.entry("createAnnotation", Case.tenant(fixture -> json(Map.of("date", "2026-12-10",
                     "text", "Another annotation")))),
@@ -414,6 +427,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 "/api/v1/sites/" + fixture.site + "/segments",
                 "/api/v1/sites/" + fixture.site + "/goals",
                 "/api/v1/sites/" + fixture.site + "/funnels",
+                "/api/v1/sites/" + fixture.site + "/reports",
                 "/api/v1/sites/" + fixture.site + "/event-schemas")) {
             final HttpResponse<String> response = send("GET", path, fixture.owner, null);
             state.append(path).append(' ').append(response.statusCode()).append(' ').append(response.body()).append('\n');
@@ -422,12 +436,12 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
     }
 
     /**
-     * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel
-     * and the event schema of {@code signup}, the deletion request of a second site, an API key, and an unrelated user.
+     * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel,
+     * a custom report and the event schema of {@code signup}, the deletion request of a second site, an API key, and an unrelated user.
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
-            String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
+            String report, String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
             String suffix) {
     }
 
@@ -459,6 +473,9 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 json(Map.of("name", "Signup", "steps", List.of(Map.of("type", "pageview", "path", "/"),
                         Map.of("type", "event", "event_name", "signup")))));
         assertThat(funnel.statusCode()).as("status code of creating A's funnel (%s)", funnel.body()).isEqualTo(201);
+        final HttpResponse<String> report = send("POST", "/api/v1/sites/" + site + "/reports", owner,
+                json(Map.of("name", "Visitors", "definition", REPORT)));
+        assertThat(report.statusCode()).as("status code of saving A's report (%s)", report.body()).isEqualTo(201);
         final HttpResponse<String> schema = send("POST", "/api/v1/sites/" + site + "/event-schemas", owner,
                 json(Map.of("event_name", "signup", "properties", List.of(Map.of("path", "plan", "type", "string",
                         "required", true, "allowed_values", List.of("free", "pro"))))));
@@ -499,7 +516,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
-                json(funnel).get("id").asString(), deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
+                json(funnel).get("id").asString(), json(report).get("id").asString(), deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
                 statsKey, other, otherStatsKey, suffix);
     }
 
@@ -523,6 +540,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             case "annotation_id" -> fixture.annotation;
             case "goal_id" -> fixture.goal;
             case "funnel_id" -> fixture.funnel;
+            case "report_id" -> fixture.report;
             case "event_name" -> "signup";
             case "version" -> "1";
             case "deletion_request_id" -> fixture.deletionRequest;

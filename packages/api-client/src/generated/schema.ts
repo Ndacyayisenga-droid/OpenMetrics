@@ -808,6 +808,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/stats/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The custom report's ID.
+                 * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+                 */
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the numbers of a custom report
+         * @description Runs the saved report (see the Reports tag) as the matching Stats API operation, with the
+         *     same queries, cache and cost limits, so its numbers are the ones that operation gives for
+         *     the same parameters: `totals` fills `aggregate` like `getStatsAggregate`, `timeseries`
+         *     fills `timeseries` like `getStatsTimeseries`, and `breakdown` fills `breakdown` like the
+         *     first page of `getStatsBreakdown`. The range rule is resolved on today's date in the
+         *     site's timezone. A custom range that no longer lies in the site's retention period, or an
+         *     environment the site no longer has, answers `422 validation_failed` with a pointer under
+         *     `/definition`.
+         */
+        get: operations["getReportResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/stats/report-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the numbers of an unsaved report
+         * @description Like `getReportResults`, for a definition that is not saved yet, such as one being built:
+         *     it is checked under the same rules as saving a report, with pointers relative to the
+         *     body, and nothing is stored. Only with a user's session; API keys do not send bodies.
+         */
+        post: operations["previewReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}": {
         parameters: {
             query?: never;
@@ -1057,6 +1123,82 @@ export interface paths {
          *     owners change any. A viewer changing another member's annotation gets `403 forbidden`.
          */
         patch: operations["updateAnnotation"];
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's custom reports
+         * @description Sorted by name, regardless of case. A site has at most 100, so the list is not paged.
+         */
+        get: operations["listReports"];
+        put?: never;
+        /**
+         * Save a custom report
+         * @description The definition is checked against the allow-lists of `ReportDefinition`: a metric,
+         *     dimension, filter, interval or chart the report type does not allow is refused with
+         *     `422 validation_failed` and a field error under `/definition`. Returns `409 conflict` if
+         *     the site already has a report with this name, regardless of case, or already has 100.
+         */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The custom report's ID.
+                 * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+                 */
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a custom report
+         * @description The report's name and definition; its numbers come from `getReportResults`.
+         */
+        get: operations["getReport"];
+        /**
+         * Change a custom report
+         * @description Replaces the report's name and definition with the ones sent, under the same rules as
+         *     saving it; renaming sends the same definition with the new name. Members change the
+         *     reports they saved, admins and owners any (`403 forbidden` otherwise). Returns
+         *     `409 conflict` if another report of the site has this name, regardless of case.
+         */
+        put: operations["updateReport"];
+        post?: never;
+        /**
+         * Delete a custom report
+         * @description Deletes the report; the events stay. Members delete the reports they saved, admins and
+         *     owners any (`403 forbidden` otherwise).
+         */
+        delete: operations["deleteReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/sites/{site_id}/segments": {
@@ -2702,6 +2844,100 @@ export interface components {
         };
         /**
          * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
+         * @example Visitors by country
+         */
+        ReportName: string;
+        /**
+         * @description What a report shows: `totals`, metrics over the range (like `getStatsAggregate`);
+         *     `timeseries`, metrics per day or hour (like `getStatsTimeseries`); or `breakdown`, the
+         *     top values of a dimension (like `getStatsBreakdown`).
+         * @enum {string}
+         */
+        ReportType: "totals" | "timeseries" | "breakdown";
+        /**
+         * @description How a report is drawn: `totals` allow `number` and `table`; `timeseries` allow `line`,
+         *     `bar` and `table`; `breakdown` allow `bar` and `table`.
+         * @enum {string}
+         */
+        ReportChart: "number" | "line" | "bar" | "table";
+        /**
+         * @description The date range rule, resolved on the day the report is run: a preset such as `30d`, or
+         *     `custom` with fixed dates, which must lie in the site's retention period.
+         */
+        ReportRange: {
+            preset: components["schemas"]["RangePreset"];
+            /**
+             * Format: date
+             * @description First local date; required with `custom` and allowed only with it.
+             */
+            from?: string;
+            /**
+             * Format: date
+             * @description Last local date, not before `from`; required with `custom` and allowed only with it.
+             */
+            to?: string;
+        };
+        /**
+         * @description What a custom report shows. Every member is checked against an allow-list for the type:
+         *
+         *     | `type` | `metrics` | `dimension` | `interval` | `limit` | `chart` |
+         *     | --- | --- | --- | --- | --- | --- |
+         *     | `totals` | any `AggregateMetric` | not allowed | not allowed | not allowed | `number`, `table` |
+         *     | `timeseries` | any `TimeseriesMetric` | not allowed | `day` (default) or `hour` | not allowed | `line`, `bar`, `table` |
+         *     | `breakdown` | `visitors`, `pageviews` | required | not allowed | 1 to 100, default 10 | `bar`, `table` |
+         *
+         *     `interval: hour` needs a range of at most 7 days: `today`, `yesterday`, `7d`, or a
+         *     `custom` range that short. `filters` are the Stats API `filter` values, checked like them.
+         *     `environment` must be one of the site's; it defaults to `production`. In responses the
+         *     defaults are filled in.
+         */
+        ReportDefinition: {
+            type: components["schemas"]["ReportType"];
+            dimension?: components["schemas"]["Dimension"];
+            /** @enum {string} */
+            interval?: "day" | "hour";
+            metrics: components["schemas"]["AggregateMetric"][];
+            /** @description The Stats API `filter` values, `dimension:operator:value`, all of which must match. */
+            filters?: string[];
+            range: components["schemas"]["ReportRange"];
+            environment?: components["schemas"]["EnvironmentName"];
+            limit?: number;
+            chart: components["schemas"]["ReportChart"];
+        };
+        ReportInput: {
+            name: components["schemas"]["ReportName"];
+            definition: components["schemas"]["ReportDefinition"];
+        };
+        /** @description A custom report of a site. */
+        Report: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["ReportName"];
+            definition: components["schemas"]["ReportDefinition"];
+            /** @description Whether the caller may change and delete the report. */
+            editable: boolean;
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        ReportList: {
+            data: components["schemas"]["Report"][];
+        };
+        /**
+         * @description A report's numbers: exactly one of `aggregate` (type `totals`), `timeseries` (type
+         *     `timeseries`) and `breakdown` (type `breakdown`), each as the matching Stats API
+         *     operation returns it.
+         */
+        ReportResults: {
+            /** @description The saved report; absent in a preview. */
+            report_id?: components["schemas"]["Id"];
+            /** @description The saved report's name; absent in a preview. */
+            name?: components["schemas"]["ReportName"];
+            definition: components["schemas"]["ReportDefinition"];
+            aggregate?: components["schemas"]["StatsAggregate"];
+            timeseries?: components["schemas"]["StatsTimeseries"];
+            breakdown?: components["schemas"]["StatsBreakdown"];
+        };
+        /**
+         * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
          * @example German docs readers
          */
         SegmentName: string;
@@ -3690,6 +3926,21 @@ export interface components {
             };
         };
         /**
+         * @description `validation_failed`: the report definition is not allowed, for example a metric its type
+         *     does not allow, or its range no longer fits the site's retention period; `errors` lists
+         *     each problem with a pointer into the definition. Or `query_too_expensive`: the query would
+         *     read too much data. Or `idempotency_key_reused` (`previewReport`).
+         */
+        InvalidReport: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /**
          * @description `validation_failed`: a query parameter is invalid, for example `from` without
          *     `range=custom`, a date outside retention, a comparison before the retention period, or
          *     `interval=hour` on a range longer than 7 days. Or `query_too_expensive`: the query would read too much data.
@@ -3770,6 +4021,11 @@ export interface components {
          * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
          */
         SiteId: components["schemas"]["Id"];
+        /**
+         * @description The custom report's ID.
+         * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+         */
+        ReportId: components["schemas"]["Id"];
         /**
          * @description The funnel's ID.
          * @example 0193ba30-7a8b-7c9d-8e0f-3a4b5c6d7e8f
@@ -5302,6 +5558,91 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    getReportResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The custom report's ID.
+                 * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+                 */
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's numbers. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResults"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["InsufficientScope"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidReport"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    previewReport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDefinition"];
+            };
+        };
+        responses: {
+            /** @description The definition's numbers. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResults"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidReport"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getStatsFunnel: {
         parameters: {
             query?: {
@@ -5893,6 +6234,220 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's reports. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description The report was saved. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The custom report's ID.
+                 * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+                 */
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateReport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The custom report's ID.
+                 * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+                 */
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description The changed report. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteReport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The custom report's ID.
+                 * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+                 */
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report was deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
