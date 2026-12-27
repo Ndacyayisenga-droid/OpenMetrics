@@ -12,8 +12,8 @@ Open Metrics is built to learn as little about your visitors as possible while s
   parameters.
 - **Location stops at the city.** Never coordinates, postal codes or street addresses. Each website can store less:
   the country and region only, or the country only.
-- **Data is deleted after 24 months,** or sooner if you choose a shorter retention period for a website (1, 3, 6
-  or 12 months). Older data disappears from reports at once and is deleted within a day.
+- **Data is deleted after 24 months,** or sooner if you choose a shorter [retention period](data/retention.md) for a
+  website (1, 3, 6 or 12 months). Older data disappears from reports at once and is deleted within a day.
 - **Servers in the European Union.**
 
 ## How visitors are counted without cookies
@@ -125,19 +125,11 @@ Your visitor numbers then drop by the share of visitors with a signal on.
 ## Deleting data
 
 When you remove a website or delete your account, the data disappears from the app at once, is deleted from the
-databases within 7 days, and is gone from backups within 30 days.
-
-You can also delete part of a website's data, for example spoofed traffic on some days, an environment, or events
-that carried an email address by mistake: choose an environment, a range of dates, an event name or a property value,
-or a combination. Deleting an environment (other than production) removes it, its tracking key and its events
-in the same way. The matching events disappear from reports within a few minutes, with the same 7 and 30 days as
-above. Only events received before you asked are deleted, and a deletion cannot be undone. Owners and admins can do
-this in **Settings → Data**, which shows what will be deleted before asking for confirmation and lists each deletion
-with its state and when it was completed, or with the Management API
-(`POST /api/v1/sites/{site_id}/deletion-requests`).
-
-**Settings → Data** also exports a website's raw events or sessions as CSV or Parquet, once or every day, week or
-month, and [imports](use/import-data.md) data from Google Analytics 4 or CSV files.
+databases within 7 days, and is gone from backups within 30 days. You can also
+[delete part of a website's data](data/delete-data.md), such as events that carried an email address by mistake, and
+[export](data/export-data.md) or [import](use/import-data.md) data in **Settings → Data**.
+[Data guarantees](data/guarantees.md) states every promise, and what deletion doesn't cover: backups until they expire,
+downloaded exports, and the usage counts for invoices.
 
 ## Audit log
 

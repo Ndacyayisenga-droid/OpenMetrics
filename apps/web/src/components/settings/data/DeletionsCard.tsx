@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Schemas } from "@openmetrics/api-client";
 import { useState, useTransition, type FormEvent } from "react";
 import { Panel } from "@/components/common/Panel";
@@ -74,7 +75,12 @@ export function DeletionsCard({
   return (
     <Panel title={t("dataDeletions.title")}>
       <div className="flex flex-col gap-5 text-[13px]">
-        <p className="text-muted-foreground">{t("dataDeletions.text")}</p>
+        <p className="text-muted-foreground">
+          {t("dataDeletions.text")}{" "}
+          <Link href="/docs/guarantees#deletion" className="text-link underline underline-offset-2">
+            {t("dataDeletions.docs")}
+          </Link>
+        </p>
         {canManage && <DeletionForm siteId={siteId} today={today} environments={environments} />}
         <DeletionList deletions={deletions} />
       </div>

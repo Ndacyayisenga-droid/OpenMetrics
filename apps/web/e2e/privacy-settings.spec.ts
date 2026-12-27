@@ -27,6 +27,7 @@ test.beforeEach(async ({ page }) => {
 test("shows every privacy setting of the current website without serious axe violations", async ({ page }) => {
   await expect(page.getByText(t("privacySettings.site", { name: "Open Metrics" }))).toBeVisible();
   await expect(page.getByLabel(t("retention.label"))).toBeVisible();
+  await expect(page.getByRole("link", { name: t("retention.docs") })).toHaveAttribute("href", "/docs/guarantees#retention");
   await expect(page.getByRole("group", { name: t("locationPrecision.title") })).toBeVisible();
   await expect(page.getByRole("switch", { name: t("dnt.label") })).toBeVisible();
   await expect(page.getByLabel(t("exclusions.paths"))).toBeVisible();
