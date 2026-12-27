@@ -17,10 +17,11 @@ import java.util.UUID;
  * @param validationMode how the environment's events are checked against the site's event schemas
  * @param personalDataGuard what happens to events whose property values look like personal data
  * @param exclusions the site's excluded paths and IP ranges, compiled
+ * @param respectDnt whether the site drops requests with the {@code DNT: 1} or {@code Sec-GPC: 1} header
  */
 public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environmentId, String environment,
         Set<String> hostnames, String timezone, ValidationMode validationMode, PersonalDataGuard personalDataGuard,
-        Exclusions.Matcher exclusions) {
+        Exclusions.Matcher exclusions, boolean respectDnt) {
 
     /**
      * Creates a resolved key.
@@ -34,6 +35,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
      * @param validationMode the environment's validation mode
      * @param personalDataGuard the site's personal-data guard
      * @param exclusions the site's exclusions
+     * @param respectDnt whether the site honours Do-Not-Track and Global Privacy Control
      */
     public ResolvedTrackingKey {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
@@ -48,7 +50,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
     }
 
     /**
-     * Creates a resolved key of a site without exclusions.
+     * Creates a resolved key of a site without exclusions that does not honour Do-Not-Track.
      *
      * @param organizationId the organization
      * @param siteId the site
@@ -63,6 +65,6 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
             final String environment, final Set<String> hostnames, final String timezone,
             final ValidationMode validationMode, final PersonalDataGuard personalDataGuard) {
         this(organizationId, siteId, environmentId, environment, hostnames, timezone, validationMode,
-                personalDataGuard, Exclusions.NONE.matcher());
+                personalDataGuard, Exclusions.NONE.matcher(), false);
     }
 }

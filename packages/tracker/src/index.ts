@@ -40,9 +40,10 @@ if (key) {
     key,
     api: data.api || new URL(script!.src).origin,
     outbound: data.outbound != null,
-    downloads: downloads == null ? undefined : downloads ? downloads.toLowerCase().split(/[\s,]+/) : DOWNLOADS,
+    downloads: downloads == null ? downloads : downloads ? downloads.toLowerCase().split(/[\s,]+/) : DOWNLOADS,
     notFound: data["404"] != null,
     scroll: data.scroll != null,
+    dnt: data.dnt != null,
   });
   tracker.pageview();
   const stub = window.openmetrics;

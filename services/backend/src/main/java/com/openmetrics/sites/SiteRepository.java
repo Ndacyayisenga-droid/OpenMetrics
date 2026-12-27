@@ -140,46 +140,50 @@ class SiteRepository {
     }
 
     /**
-     * The exclusions of an active site, as stored.
+     * The privacy settings of an active site, as stored.
      *
      * @param siteId the site
-     * @return the path patterns and the IP ranges in canonical notation, in the order they were sent
+     * @return the path patterns and the IP ranges in canonical notation, in the order they were sent, and whether the
+     *     site honours Do-Not-Track
      */
-    StoredExclusions exclusions(final UUID siteId) {
+    StoredPrivacy privacy(final UUID siteId) {
         return jdbc.queryForObject("""
-                SELECT excluded_paths, excluded_ip_ranges FROM sites WHERE id = ?
-                """, (row, number) -> new StoredExclusions(
+                SELECT excluded_paths, excluded_ip_ranges, respect_dnt FROM sites WHERE id = ?
+                """, (row, number) -> new StoredPrivacy(
                         List.of((String[]) row.getArray("excluded_paths").getArray()),
-                        List.of((String[]) row.getArray("excluded_ip_ranges").getArray())), siteId);
+                        List.of((String[]) row.getArray("excluded_ip_ranges").getArray()),
+                        row.getBoolean("respect_dnt")), siteId);
     }
 
     /**
-     * Replaces the exclusions of a site. A locked site is expected ({@link #lock}).
+     * Replaces the privacy settings of a site. A locked site is expected ({@link #lock}).
      *
      * @param siteId the site
-     * @param exclusions the new exclusions
+     * @param privacy the new settings
      */
-    void updateExclusions(final UUID siteId, final StoredExclusions exclusions) {
+    void updatePrivacy(final UUID siteId, final StoredPrivacy privacy) {
         jdbc.update(connection -> {
             final PreparedStatement statement = connection.prepareStatement("""
-                    UPDATE sites SET excluded_paths = ?, excluded_ip_ranges = ? WHERE id = ?
+                    UPDATE sites SET excluded_paths = ?, excluded_ip_ranges = ?, respect_dnt = ? WHERE id = ?
                     """);
-            statement.setArray(1, connection.createArrayOf("text", exclusions.paths().toArray()));
-            statement.setArray(2, connection.createArrayOf("text", exclusions.ranges().toArray()));
-            statement.setObject(3, siteId);
+            statement.setArray(1, connection.createArrayOf("text", privacy.paths().toArray()));
+            statement.setArray(2, connection.createArrayOf("text", privacy.ranges().toArray()));
+            statement.setBoolean(3, privacy.respectDnt());
+            statement.setObject(4, siteId);
             return statement;
         });
     }
 
     /**
-     * A site's exclusions as stored.
+     * A site's privacy settings as stored.
      *
-     * @param paths the path patterns as written
-     * @param ranges the IP ranges in canonical CIDR notation
+     * @param paths the excluded path patterns as written
+     * @param ranges the excluded IP ranges in canonical CIDR notation
+     * @param respectDnt whether ingest drops requests with Do-Not-Track or Global Privacy Control
      */
-    record StoredExclusions(List<String> paths, List<String> ranges) {
+    record StoredPrivacy(List<String> paths, List<String> ranges, boolean respectDnt) {
 
-        StoredExclusions {
+        StoredPrivacy {
             paths = List.copyOf(paths);
             ranges = List.copyOf(ranges);
         }

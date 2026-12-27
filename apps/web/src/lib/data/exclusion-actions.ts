@@ -7,7 +7,7 @@ import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
 
-// Server action of the Exclusions card on a website's settings page. Like src/lib/data/site-settings-actions.ts it
+// Server actions of the Exclusions and Do-Not-Track cards on a website's settings page. Like src/lib/data/site-settings-actions.ts it
 // runs on the server with the user's session, src/proxy.ts refuses cross-site writes before it runs, and it sends the
 // caller's Idempotency-Key, so a double click or a retry applies the change once.
 
@@ -40,6 +40,23 @@ export async function updateExclusions(
   } catch (error) {
     unstable_rethrow(error);
     return { ok: false, ...failure(error), keepKey: keepsIdempotencyKey(error) };
+  }
+}
+
+export type RespectDntResult = { ok: true; respectDnt: boolean } | { ok: false; error: MessageKey; keepKey: boolean };
+
+/** Turns honouring Do-Not-Track and Global Privacy Control (feature T11) on or off; returns the setting as stored. */
+export async function updateRespectDnt(siteId: string, respectDnt: boolean, idempotencyKey: string): Promise<RespectDntResult> {
+  try {
+    const privacy = await (await getDataSource()).updateSitePrivacy(siteId, { respect_dnt: respectDnt }, idempotencyKey);
+    revalidatePath("/", "layout");
+    return { ok: true, respectDnt: privacy.respect_dnt };
+  } catch (error) {
+    unstable_rethrow(error);
+    // The refusals that are not about the exclusions keep their message; the rest read as this setting's failure.
+    const { error: message } = failure(error);
+    const general = message === undefined || message.startsWith("exclusions.");
+    return { ok: false, error: general ? "dnt.saveFailed" : message, keepKey: keepsIdempotencyKey(error) };
   }
 }
 

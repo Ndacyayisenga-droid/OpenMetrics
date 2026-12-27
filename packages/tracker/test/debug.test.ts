@@ -134,7 +134,7 @@ describe("the tracker's debug hooks", () => {
       answered: (e, response) => void calls.push(`answered ${e.name} ${response.status}`),
       failed: (e, error) => void calls.push(`failed ${e.name} ${(error as Error).message}`),
       retrying: (e, ms) => void calls.push(`retrying ${e.name} ${ms}`),
-      ignored: (e) => void calls.push(`ignored ${e.name}`),
+      ignored: (e, signal) => void calls.push(`ignored ${e.name}${signal ? " signal" : ""}`),
     };
   }
 
@@ -226,16 +226,34 @@ describe("the tracker's debug hooks", () => {
     expect(b.fetch).not.toHaveBeenCalled();
   });
 
+  it("reports events a browser with Do-Not-Track does not send, with the reason", async () => {
+    // GIVEN
+    global.DEBUG = true;
+    const b = browser();
+    Object.defineProperty(b.win.navigator, "doNotTrack", { value: "1", configurable: true });
+    const debug = spy();
+
+    // WHEN
+    createTracker({ key: "om_pk_test", api: "https://ingest.example.com", win: b.win, dnt: true }, debug).pageview();
+    await vi.runAllTimersAsync();
+
+    // THEN
+    expect(debug.calls).toEqual(["ignored pageview signal"]);
+  });
+
   it("explains on the console why nothing is sent", () => {
     // GIVEN
     const log = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const event = { event_id: "x", name: "pageview", url: "https://shop.example.com/" };
 
     // WHEN
-    consoleDebug(log).ignored({ event_id: "x", name: "pageview", url: "https://shop.example.com/" });
+    consoleDebug(log).ignored(event, false);
+    consoleDebug(log).ignored(event, true);
 
     // THEN
-    expect(log.log).toHaveBeenCalledWith(
-      'Open Metrics: "pageview" not sent: this browser is excluded (localStorage openmetrics_ignore)',
-    );
+    expect(log.log.mock.calls).toEqual([
+      ['Open Metrics: "pageview" not sent: this browser is excluded (localStorage openmetrics_ignore)'],
+      ['Open Metrics: "pageview" not sent: this browser sends Do-Not-Track or Global Privacy Control, which the site honours (data-dnt)'],
+    ]);
   });
 });

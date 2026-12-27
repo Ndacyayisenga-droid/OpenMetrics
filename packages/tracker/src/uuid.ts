@@ -13,7 +13,8 @@ export function uuidv7(now: number = Date.now()): string {
   b[8] = (b[8]! & 63) | 128;
   let s = "";
   for (let i = 0; i < 16; i++) {
-    s += (b[i]! + 256).toString(16).slice(1) + (i == 3 || i == 5 || i == 7 || i == 9 ? "-" : "");
+    // A dash after bytes 3, 5, 7 and 9: the bits of 680 (0b1010101000), shorter than four comparisons (size budget).
+    s += (b[i]! + 256).toString(16).slice(1) + ((680 >> i) & 1 ? "-" : "");
   }
   return s;
 }

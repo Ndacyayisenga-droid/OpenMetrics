@@ -34,9 +34,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Exclusions over HTTP (docs/ARCHITECTURE.md feature T10): events on a site's excluded paths and from its excluded IP
- * ranges are acknowledged, never stored, counted as excluded in {@code ingest_daily_counts} and not metered. Loopback
- * is a trusted proxy here, so {@code X-Forwarded-For} stands for the visitor's address.
+ * Exclusions over HTTP (docs/ARCHITECTURE.md features T10 and T11): events on a site's excluded paths, from its
+ * excluded IP ranges and, when it honours them, from browsers sending Do-Not-Track or Global Privacy Control are
+ * acknowledged, never stored, counted as excluded in {@code ingest_daily_counts} and not metered. Loopback is a trusted
+ * proxy here, so {@code X-Forwarded-For} stands for the visitor's address.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
     "openmetrics.ingest.rate-limit-per-client=1000000", "openmetrics.ingest.rate-limit-per-key=1000000",
@@ -167,6 +168,51 @@ class ExclusionsIntegrationTests extends AbstractIntegrationTest {
         assertThat(storedIds()).as("stored events").containsExactly(before.toString());
     }
 
+    @Test
+    void shouldDropRequestsWithDoNotTrackOrGpcWhenTheSiteHonoursThem() throws IOException, InterruptedException {
+        // GIVEN
+        jdbc.update("UPDATE sites SET respect_dnt = true WHERE id = ?", site.site());
+        final UUID noSignal = eventId();
+        final UUID signalOff = eventId();
+
+        // WHEN
+        final HttpResponse<String> dnt = browser("198.51.100.10", Map.of("DNT", "1"), pageview(eventId(), "/"),
+                pageview(eventId(), "/pricing"));
+        final HttpResponse<String> gpc = browser("198.51.100.11", Map.of("Sec-GPC", "1"), pageview(eventId(), "/"));
+        browser("198.51.100.12", Map.of(), pageview(noSignal, "/"));
+        browser("198.51.100.13", Map.of("DNT", "0"), pageview(signalOff, "/"));
+        counts.flush();
+        metering.closeOpenDays(site.site());
+
+        // THEN the signalled events are acknowledged, not stored, counted as excluded and not billed
+        assertThat(dnt.statusCode()).as("status code of %s", dnt.body()).isEqualTo(202);
+        assertThat(accepted(dnt)).as("acknowledged events with DNT").isEqualTo(2);
+        assertThat(gpc.statusCode()).as("status code of %s", gpc.body()).isEqualTo(202);
+        assertThat(accepted(gpc)).as("acknowledged events with Sec-GPC").isEqualTo(1);
+        assertThat(storedIds()).as("stored events").containsExactlyInAnyOrder(noSignal.toString(),
+                signalOff.toString());
+        final LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        assertThat(jdbc.queryForObject("SELECT excluded_events FROM ingest_daily_counts WHERE site_id = ?", Long.class,
+                site.site())).as("excluded events").isEqualTo(3L);
+        assertThat(jdbc.queryForObject("""
+                SELECT billable_events FROM usage_daily WHERE site_id = ? AND day = ?
+                """, Long.class, site.site(), Date.valueOf(today))).as("billable events").isEqualTo(2L);
+    }
+
+    @Test
+    void shouldStoreEventsWithDoNotTrackOrGpcWhenTheSiteDoesNotHonourThem() throws IOException, InterruptedException {
+        // GIVEN a site with the default setting
+        final UUID dnt = eventId();
+        final UUID gpc = eventId();
+
+        // WHEN
+        browser("198.51.100.14", Map.of("DNT", "1"), pageview(dnt, "/"));
+        browser("198.51.100.15", Map.of("Sec-GPC", "1"), pageview(gpc, "/"));
+
+        // THEN
+        assertThat(storedIds()).as("stored events").containsExactlyInAnyOrder(dnt.toString(), gpc.toString());
+    }
+
     private void exclude(final String[] paths, final String[] ranges) {
         jdbc.update("UPDATE sites SET excluded_paths = ?, excluded_ip_ranges = ? WHERE id = ?", paths, ranges,
                 site.site());
@@ -198,12 +244,19 @@ class ExclusionsIntegrationTests extends AbstractIntegrationTest {
 
     private HttpResponse<String> browser(final String visitor, final String... events)
             throws IOException, InterruptedException {
-        return HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/t/v1/events?key=" + site.key()))
+        return browser(visitor, Map.of(), events);
+    }
+
+    private HttpResponse<String> browser(final String visitor, final Map<String, String> headers,
+            final String... events) throws IOException, InterruptedException {
+        final HttpRequest.Builder request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/t/v1/events?key=" + site.key()))
                 .header("Origin", "https://shop.example.com")
                 .header("Content-Type", "text/plain")
                 .header("User-Agent", CHROME)
-                .header("X-Forwarded-For", visitor)
-                .POST(BodyPublishers.ofString("{\"events\":[" + String.join(",", events) + "]}"))
+                .header("X-Forwarded-For", visitor);
+        headers.forEach(request::header);
+        return HTTP.send(request.POST(BodyPublishers.ofString("{\"events\":[" + String.join(",", events) + "]}"))
                 .build(), BodyHandlers.ofString());
     }
 

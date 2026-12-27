@@ -13,8 +13,8 @@ export interface Debug {
   failed(event: TrackedEvent, error: unknown): void;
   /** `event` is sent again after `ms` milliseconds. */
   retrying(event: TrackedEvent, ms: number): void;
-  /** `event` is not sent: this browser holds the opt-out flag (`IGNORE`). */
-  ignored(event: TrackedEvent): void;
+  /** `event` is not sent: the browser sends Do-Not-Track or Global Privacy Control (`signal`) to a site that honours them, or holds the opt-out flag (`IGNORE`). */
+  ignored(event: TrackedEvent, signal: boolean): void;
 }
 
 /** An entry of `rejected` or `warnings` in ingest's answer (contracts/problem-details.schema.json, EventIssue). */
@@ -40,8 +40,11 @@ const describe = (issue: Issue) =>
 /** The debug output on the browser console, each line starting with "Open Metrics:". */
 export function consoleDebug(log: Pick<Console, "log" | "warn" | "error"> = console): Debug {
   return {
-    ignored(event) {
-      log.log(`${PREFIX} "${event.name}" not sent: this browser is excluded (localStorage openmetrics_ignore)`);
+    ignored(event, signal) {
+      const reason = signal
+        ? "this browser sends Do-Not-Track or Global Privacy Control, which the site honours (data-dnt)"
+        : "this browser is excluded (localStorage openmetrics_ignore)";
+      log.log(`${PREFIX} "${event.name}" not sent: ${reason}`);
     },
     sending(events, attempt) {
       const names = events.map((event) => `"${event.name}"`).join(", ");

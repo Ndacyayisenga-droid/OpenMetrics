@@ -65,14 +65,25 @@ export function productionKey(keys: readonly Schemas["TrackingKey"][]): string |
   return keys.find((key) => key.environment === "production")?.key;
 }
 
+/** What a site's settings add to its snippet. */
+export interface SnippetOptions {
+  /** The site honours Do-Not-Track and Global Privacy Control (`respect_dnt`): the script gets `data-dnt`. */
+  dnt?: boolean;
+}
+
 /** The tracking snippet with the site's key, for plain HTML and the common frameworks. */
-export function trackingSnippets(key: string, { scriptUrl, integrity, apiUrl }: SnippetConfig): TrackingSnippet[] {
+export function trackingSnippets(
+  key: string,
+  { scriptUrl, integrity, apiUrl }: SnippetConfig,
+  { dnt }: SnippetOptions = {},
+): TrackingSnippet[] {
   // HTML attribute names; JSX (Next.js) spells crossorigin as crossOrigin.
   const attributes = (crossorigin: string) => [
     `src="${scriptUrl}"`,
     ...(integrity ? [`integrity="${integrity}"`, `${crossorigin}="anonymous"`] : []),
     `data-key="${key}"`,
     ...(apiUrl ? [`data-api="${apiUrl}"`] : []),
+    ...(dnt ? ['data-dnt=""'] : []),
   ];
   // The script finds its settings on its own element (document.currentScript), also when it is added later.
   const insert = [
@@ -82,6 +93,7 @@ export function trackingSnippets(key: string, { scriptUrl, integrity, apiUrl }: 
     ...(integrity ? [`s.integrity = "${integrity}";`, 's.crossOrigin = "anonymous";'] : []),
     `s.dataset.key = "${key}";`,
     ...(apiUrl ? [`s.dataset.api = "${apiUrl}";`] : []),
+    ...(dnt ? ['s.dataset.dnt = "";'] : []),
     "document.head.appendChild(s);",
   ];
   const indent = (lines: string[], by: string) => lines.map((line) => by + line).join("\n");

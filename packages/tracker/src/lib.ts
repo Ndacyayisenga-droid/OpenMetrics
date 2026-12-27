@@ -21,6 +21,8 @@ export interface InitOptions {
   notFound?: boolean;
   /** Sends `scroll_depth` when the visitor leaves a page they scrolled. */
   scroll?: boolean;
+  /** Sends nothing from a browser with Do-Not-Track or Global Privacy Control on, for a site that honours them. */
+  dnt?: boolean;
   /** Prints every send, ingest's answer with its reason codes, and retries to the console, like the debug build. */
   debug?: boolean;
 }
@@ -42,7 +44,7 @@ const inBrowser = () => typeof window != "undefined" && typeof document != "unde
  */
 export function init(options: InitOptions): boolean {
   if (tracker || !inBrowser()) return false;
-  const { key, api, outbound, downloads, notFound, scroll, debug } = options;
+  const { key, api, outbound, downloads, notFound, scroll, dnt, debug } = options;
   if (!key || !api) {
     console.warn("Open Metrics: init needs a key and an api.");
     return false;
@@ -53,7 +55,7 @@ export function init(options: InitOptions): boolean {
     console.warn("Open Metrics: the tracking script is on this page too; use one of them, or visits are counted twice.");
   }
   tracker = createTracker(
-    { key, api, outbound, downloads: downloads === true ? DOWNLOADS : downloads || undefined, notFound, scroll },
+    { key, api, outbound, downloads: downloads === true ? DOWNLOADS : downloads || undefined, notFound, scroll, dnt },
     debug ? consoleDebug() : undefined,
   );
   if (debug) console.log(`Open Metrics: debug mode, key ${key}, events go to ${api}`);
