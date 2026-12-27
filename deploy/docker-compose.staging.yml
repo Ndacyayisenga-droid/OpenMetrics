@@ -265,6 +265,8 @@ services:
       # Where the tracking snippet shown in the app sends events.
       TRACKING_API_URL: https://${API_DOMAIN:-api.staging.open-metrics.com}
       API_MOCKING: ${API_MOCKING:-}
+      # Where the browser uploads files to import (Settings → Data), allowed by the Content Security Policy.
+      OBJECT_STORAGE_URL: ${EXPORTS_S3_ENDPOINT:-}
     # The identity provider settings and AUTH_SECRET come from zitadel-setup (bootstrap volume).
     command: ["sh", "-c", "set -a && . /zitadel/bootstrap/web.env && set +a && exec node apps/web/server.js"]
     volumes:

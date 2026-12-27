@@ -36,7 +36,8 @@ export default defineConfig({
     command: `pnpm exec next start --port ${port}`,
     url: `http://localhost:${port}`,
     // Fixture sign-in even where apps/web/.env.local configures the identity provider.
-    env: { API_MOCKING: "enabled", AUTH_MOCKING: "enabled", TZ: "UTC" },
+    // The object storage of the contract's examples, where Settings → Data uploads files to import (e2e/data-settings.spec.ts).
+    env: { API_MOCKING: "enabled", AUTH_MOCKING: "enabled", TZ: "UTC", OBJECT_STORAGE_URL: "https://storage.example.com" },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

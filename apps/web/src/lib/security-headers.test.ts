@@ -27,6 +27,16 @@ describe("contentSecurityPolicy", () => {
     expect(directives(contentSecurityPolicy({ development: false, issuer: "not a url" }))["form-action"]).toBe("form-action 'self'");
   });
 
+  it("lets the browser upload files to import to the object storage's origin only", () => {
+    const policy = directives(
+      contentSecurityPolicy({ development: false, objectStorage: "https://fsn1.your-objectstorage.com/bucket" }),
+    );
+    expect(policy["connect-src"]).toBe("connect-src 'self' https://fsn1.your-objectstorage.com");
+    expect(directives(contentSecurityPolicy({ development: false, objectStorage: "not a url" }))["connect-src"]).toBe(
+      "connect-src 'self'",
+    );
+  });
+
   it("allows eval and plain HTTP only on the development server", () => {
     const policy = directives(contentSecurityPolicy({ development: true }));
     expect(policy["script-src"]).toBe("script-src 'self' 'unsafe-inline' 'unsafe-eval'");

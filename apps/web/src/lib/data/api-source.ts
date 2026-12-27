@@ -396,5 +396,87 @@ export function createApiSource(client: ApiClient): DataSource {
           body: criteria,
         }),
       ),
+
+    listDeletionRequests: async (siteId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/sites/{site_id}/deletion-requests", {
+            params: { path: { site_id: siteId }, query: { limit: 100 } },
+          }),
+        )
+      ).data,
+
+    listExports: async (siteId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/sites/{site_id}/exports", { params: { path: { site_id: siteId }, query: { limit: 100 } } }),
+        )
+      ).data,
+
+    createExport: (siteId, body, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/exports", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body,
+        }),
+      ),
+
+    deleteExport: async (exportId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/exports/{export_id}", {
+          params: { path: { export_id: exportId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    listExportSchedules: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/export-schedules", { params: { path: { site_id: siteId } } })))
+        .data,
+
+    createExportSchedule: (siteId, body, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/export-schedules", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body,
+        }),
+      ),
+
+    deleteExportSchedule: async (scheduleId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/export-schedules/{export_schedule_id}", {
+          params: { path: { export_schedule_id: scheduleId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    listImports: async (siteId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/sites/{site_id}/imports", { params: { path: { site_id: siteId }, query: { limit: 100 } } }),
+        )
+      ).data,
+
+    createImport: (siteId, body, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/imports", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body,
+        }),
+      ),
+
+    startImport: (importId, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/imports/{import_id}/start", {
+          params: { path: { import_id: importId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      ),
+
+    deleteImport: async (importId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/imports/{import_id}", {
+          params: { path: { import_id: importId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
   };
 }

@@ -9,8 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DataSettings } from "@/components/settings/data/DataSettings";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import type { SettingsTab } from "@/components/settings/tabs";
+import type { DataManagement } from "@/lib/data/data-management";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
@@ -21,6 +23,7 @@ const { teamMembers, integrations, notificationSettings } = settingsMocks;
 const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
   { value: "privacy", labelKey: "settingsPage.tabPrivacy" },
+  { value: "data", labelKey: "settingsPage.tabData" },
   { value: "team", labelKey: "settingsPage.tabTeam" },
   { value: "integrations", labelKey: "settingsPage.tabIntegrations" },
   { value: "notifications", labelKey: "settingsPage.tabNotifications" },
@@ -150,11 +153,14 @@ function NotificationsCard() {
 export function SettingsView({
   account,
   privacy,
+  data,
   tab = "general",
 }: {
   account: AccountProfile;
   /** The current website's privacy settings, or undefined without a website. */
   privacy?: SitePrivacySettings;
+  /** The current website's exports, imports and deletions, or undefined without a website. */
+  data?: DataManagement;
   tab?: SettingsTab;
 }) {
   return (
@@ -178,6 +184,9 @@ export function SettingsView({
       </TabsContent>
       <TabsContent value="privacy">
         <PrivacySettings settings={privacy} />
+      </TabsContent>
+      <TabsContent value="data">
+        <DataSettings data={data} siteName={privacy?.name} canManage={privacy?.canManage ?? false} />
       </TabsContent>
       <TabsContent value="team">
         <TeamCard />

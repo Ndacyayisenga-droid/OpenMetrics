@@ -3,7 +3,15 @@
 Bring your history with you: Open Metrics imports events from **Google Analytics 4** and from **CSV files**. Every
 row is checked first, and nothing is added unless the whole file is valid.
 
-## How an import runs
+## In the app
+
+Open **Settings → Data** and choose the website in the site selector. Under **Imports**, pick the file format, the
+environment and the file. The app previews the first rows and shows how each column is imported, so a missing or
+misspelt column is caught before the upload. **Upload and import** sends the file and starts the import; the list
+below shows its progress, and the rows that cannot be imported if it fails. Owners and admins can import; other
+members see the imports.
+
+## With the API
 
 1. **Create** the import: `POST /api/v1/sites/{site_id}/imports` with the source (`ga4` or `csv`), the file's name
    and its exact size in bytes. You get an `upload_url`, valid for one hour.

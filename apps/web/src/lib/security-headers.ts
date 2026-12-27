@@ -14,21 +14,24 @@
  *   and Next.js streams the rest of the page as inline scripts (ADR 020). Development adds `'unsafe-eval'`, which
  *   React uses there for error stacks.
  * - Styles: inline styles are allowed. Charts and popovers position themselves with style attributes.
- * - Requests (fetch, server actions) only to this site; the browser never calls the backend directly.
+ * - Requests (fetch, server actions) only to this site; the browser never calls the backend directly. The one exception
+ *   is the object storage, where Settings → Data uploads files to import with presigned links (`OBJECT_STORAGE_URL`).
  * - Forms may only be sent to this site and to the identity provider, where sign-in and sign-out redirect.
  * - No plugins, no `<base>` from elsewhere, and no framing by other sites.
  *
- * @param options whether this is the development server, and the identity provider's issuer URL
+ * @param options whether this is the development server, the identity provider's issuer URL, and the object storage's
+ *     URL, where files to import are uploaded
  */
-export function contentSecurityPolicy(options: { development: boolean; issuer?: string }): string {
+export function contentSecurityPolicy(options: { development: boolean; issuer?: string; objectStorage?: string }): string {
   const formTargets = ["'self'", origin(options.issuer)].filter(Boolean).join(" ");
+  const requestTargets = ["'self'", origin(options.objectStorage)].filter(Boolean).join(" ");
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${options.development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src ${requestTargets}`,
     "object-src 'none'",
     "base-uri 'self'",
     `form-action ${formTargets}`,
