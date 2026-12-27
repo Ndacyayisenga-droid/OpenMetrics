@@ -87,6 +87,15 @@ git rebase origin/main
 - CI must be green before merging.
 - Pull requests are **squash-merged**, so the pull request title becomes the commit message on `main`. Write the title as a Conventional Commit.
 
+A ruleset on `main` enforces this, with no bypass:
+
+- Changes reach `main` only through a pull request. Direct pushes, force pushes and deleting the branch are refused.
+- The history stays linear: squash merge is the only merge method. The commit message is the pull request title, with no body.
+- Every CI job and both CodeQL analyses must pass. A job that the change does not need is skipped, and a skipped job counts as passed. If you rename a job in `.github/workflows/ci.yml` or `codeql.yml`, rename it in the ruleset too (Settings → Rules → Rulesets → `main`). Otherwise every pull request waits for a check that never comes.
+- A pull request opened by a workflow with `GITHUB_TOKEN`, such as the release PR or the GeoIP update, does not start CI. Close and reopen it to run the checks.
+
+Secret scanning with push protection is on. A push that contains a recognised secret is refused before it reaches GitHub.
+
 ## Definition of done
 
 A change is done when it meets the checks in the pull request template. They come from the phase definition of done in [`docs/ARCHITECTURE.md`, section 13.3](docs/ARCHITECTURE.md#133-definition-of-done-for-every-phase). In short:
