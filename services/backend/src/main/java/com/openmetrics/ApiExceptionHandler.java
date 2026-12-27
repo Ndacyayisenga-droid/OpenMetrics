@@ -17,6 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.exc.ValueInstantiationException;
 
 /**
@@ -91,12 +92,17 @@ class ApiExceptionHandler {
     }
 
     /**
-     * A body that is not JSON is {@code 400 bad_request}; a member with a value outside its enumeration (for example
-     * an unknown currency) is {@code 422 validation_failed} with the member's pointer, as the contract says of invalid
-     * members.
+     * A body that is not JSON is {@code 400 bad_request}. A member with a value outside its enumeration (for example
+     * an unknown currency) is {@code 422 validation_failed} with the member's pointer and {@code invalid_format}, as
+     * the contract says of invalid members; a member the API does not know is the same with {@code unknown_member}
+     * (contracts/openapi.yaml, "Request bodies"). The value is never repeated.
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ProblemDetail> badRequest(final HttpMessageNotReadableException exception) {
+        if (exception.getCause() instanceof final UnrecognizedPropertyException unknown) {
+            return fieldsInvalid(new ValidationFailedException(new FieldError(pointer(unknown),
+                    FieldError.UNKNOWN_MEMBER, "Is not a member of this request body.")));
+        }
         final boolean enumeration = switch (exception.getCause()) {
             // An enumeration Jackson reads itself, or one with a @JsonCreator that refuses the value (generated models).
             case final InvalidFormatException invalid -> invalid.getTargetType() != null
@@ -106,17 +112,23 @@ class ApiExceptionHandler {
             case null, default -> false;
         };
         if (enumeration && !((JacksonException) exception.getCause()).getPath().isEmpty()) {
-            final StringBuilder pointer = new StringBuilder();
-            for (final JacksonException.Reference reference : ((JacksonException) exception.getCause()).getPath()) {
-                pointer.append('/').append(reference.getPropertyName() != null
-                        ? reference.getPropertyName().replace("~", "~0").replace("/", "~1")
-                        : String.valueOf(reference.getIndex()));
-            }
-            return fieldsInvalid(new ValidationFailedException(new FieldError(pointer.toString(),
-                    FieldError.INVALID_FORMAT, "Has a value that is not allowed.")));
+            return fieldsInvalid(new ValidationFailedException(new FieldError(
+                    pointer((JacksonException) exception.getCause()), FieldError.INVALID_FORMAT,
+                    "Has a value that is not allowed.")));
         }
         return problem(HttpStatus.BAD_REQUEST, "bad_request", "Request is malformed",
                 "The request body could not be parsed.");
+    }
+
+    /** The JSON pointer of the member a Jackson error is about, for example {@code /steps/1/name}. */
+    private static String pointer(final JacksonException exception) {
+        final StringBuilder pointer = new StringBuilder();
+        for (final JacksonException.Reference reference : exception.getPath()) {
+            pointer.append('/').append(reference.getPropertyName() != null
+                    ? reference.getPropertyName().replace("~", "~0").replace("/", "~1")
+                    : String.valueOf(reference.getIndex()));
+        }
+        return pointer.toString();
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

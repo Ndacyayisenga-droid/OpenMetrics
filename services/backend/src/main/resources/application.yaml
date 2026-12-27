@@ -15,6 +15,12 @@ spring:
   # (zero-downtime deploys, docs/production.md); the container's stop_grace_period is longer.
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  # Request bodies with a member the API does not know are refused with 422 validation_failed
+  # (contracts/openapi.yaml, "Request bodies"), so that a typing mistake does not pass silently. The tracking
+  # endpoint reads a JSON tree and checks members itself; the userinfo client has its own mapper.
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
 
 server:
   port: 8080

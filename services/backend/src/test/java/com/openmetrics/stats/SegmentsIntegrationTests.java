@@ -202,6 +202,25 @@ class SegmentsIntegrationTests extends AbstractIntegrationTest {
         }
 
         @Test
+        void shouldRefuseAMemberTheBodyDoesNotHave() throws IOException, InterruptedException {
+            // GIVEN a typing mistake the contract rejects instead of ignoring (contracts/openapi.yaml, "Request bodies")
+            final String body = JSON.writeValueAsString(Map.of("name", "Germany", "filters", List.of("country:is:DE"),
+                    "shared", true));
+
+            // WHEN
+            final HttpResponse<String> response = send("POST", segments(), owner, body);
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(422);
+            final JsonNode errors = assertValidationFailed(response.body());
+            assertThat(errors.size()).as("errors").isEqualTo(1);
+            assertThat(errors.get(0).get("pointer").asString()).as("pointer").isEqualTo("/shared");
+            assertThat(errors.get(0).get("code").asString()).as("code").isEqualTo("unknown_member");
+            assertThat(response.body()).as("the value is not repeated").doesNotContain("true");
+            assertThat(json(send("GET", segments(), owner, null)).get("data").size()).as("segments").isZero();
+        }
+
+        @Test
         void shouldRefuseASegmentWithoutFilters() throws IOException, InterruptedException {
             // WHEN
             final HttpResponse<String> response = save(owner, "Nothing", List.of());

@@ -66,7 +66,8 @@ info:
       page; it is `null` on the last page. Cursors are opaque and expire after 24 hours. Short,
       bounded lists (hostnames, tracking keys) return `{ "data": [...] }` without paging.
     - **Request bodies** are JSON objects. Unknown members are rejected with
-      `422 validation_failed`, so typing mistakes do not pass silently. Clients must ignore
+      `422 validation_failed` (field code `unknown_member`, with the member's pointer), so
+      typing mistakes do not pass silently. Clients must ignore
       unknown members in responses, because new members can be added in a minor version.
     - **Timestamps** are RFC 3339 in UTC. **IDs** are UUIDs.
     - **Local development:** the backend started with `deploy/docker-compose.yml` serves
