@@ -1,5 +1,5 @@
-import type { Debug } from "./debug";
-import { uuidv7 } from "./uuid";
+import type { Debug } from "./debug.js";
+import { uuidv7 } from "./uuid.js";
 
 /** A property value the tracking protocol accepts (docs/ARCHITECTURE.md section 7.2). */
 export type Scalar = string | number | boolean | null;
