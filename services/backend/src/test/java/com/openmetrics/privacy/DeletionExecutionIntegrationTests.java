@@ -3,6 +3,8 @@ package com.openmetrics.privacy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
+import com.openmetrics.storage.ObjectStorage;
+import com.openmetrics.storage.TestObjectStorage;
 import com.openmetrics.ClickHouse;
 import com.openmetrics.Jobs;
 import com.openmetrics.audit.Actor;
@@ -13,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +25,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,6 +38,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest
 class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
+
+    @DynamicPropertySource
+    static void objectStorage(final DynamicPropertyRegistry registry) {
+        TestObjectStorage.register(registry);
+    }
 
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
             .withZone(ZoneOffset.UTC);
@@ -51,6 +61,12 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
 
     @Autowired
     private ClickHouseSiteData clickHouseData;
+
+    @Autowired
+    private ObjectStorageSiteData objectStorageData;
+
+    @Autowired
+    private ObjectStorage storage;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -121,6 +137,15 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                     duplicate_events, rejected_events, reason)
                 VALUES (?, ?, 'production', current_date, 'adjustment', 1, 0, 0, 'Deletion test')
                 """, organization, site);
+        final UUID export = jdbc.queryForObject("""
+                INSERT INTO export_jobs (organization_id, site_id, dataset, format, from_date, to_date, status, rows,
+                    size_bytes, finished_at, expires_at)
+                VALUES (?, ?, 'events', 'csv', current_date, current_date, 'succeeded', 1, 2, now(), now() + interval '7 days')
+                RETURNING id""", UUID.class, organization, site);
+        final ObjectStorage.Target file = storage.clickHouseTarget(ObjectStorage.sitePrefix(site) + "exports/" + export
+                + ".csv");
+        clickHouse.execute("INSERT INTO FUNCTION s3('" + file.url() + "', '" + file.accessKeyId() + "', '"
+                + file.secretAccessKey() + "', 'CSV') SELECT 1 SETTINGS s3_truncate_on_insert = 1");
         final Instant now = Instant.now();
         clickHouse.update("""
                 INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name, is_bot,
@@ -157,8 +182,13 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
         });
     }
 
+    /** The execution with these stores; without an object storage store, one that holds no files. */
     private DeletionExecution execution(final SiteDataStore... stores) {
-        return new DeletionExecution(requests, tasks, List.of(stores), transactionManager, jobs, meters);
+        final List<SiteDataStore> all = new ArrayList<>(List.of(stores));
+        if (all.stream().noneMatch(store -> "object_storage".equals(store.name()))) {
+            all.add(new FakeStore("object_storage"));
+        }
+        return new DeletionExecution(requests, tasks, all, transactionManager, jobs, meters);
     }
 
     private DeletionStatus status(final DeletionRequest request) {
@@ -193,13 +223,16 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                        (SELECT count(*) FROM funnel_steps s JOIN funnels f ON f.id = s.funnel_id
                         WHERE f.site_id = ?) AS funnel_steps,
                        (SELECT count(*) FROM ingest_daily_counts WHERE site_id = ?) AS ingest_daily_counts,
-                       (SELECT count(*) FROM usage_daily WHERE site_id = ?) AS usage_daily
-                """, site, site, site, site, site, site, site, site, site, site, site, site, site, site).entrySet().stream()
+                       (SELECT count(*) FROM usage_daily WHERE site_id = ?) AS usage_daily,
+                       (SELECT count(*) FROM export_jobs WHERE site_id = ?) AS export_jobs
+                """, site, site, site, site, site, site, site, site, site, site, site, site, site, site, site).entrySet()
+                .stream()
                 .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> ((Number) e.getValue()).longValue())));
         for (final String table : ClickHouseSiteData.TABLES) {
             rows.put(table, clickHouse.queryForObject("SELECT count() FROM " + table + " WHERE site_id = toUUID(?)",
                     Long.class, site.toString()));
         }
+        rows.put("object storage files", (long) storage.list(ObjectStorage.sitePrefix(site)).size());
         return rows;
     }
 
@@ -220,9 +253,12 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
         final UUID kept = siteWithData("kept.example.com");
         final Map<String, Long> keptBefore = rows(kept);
         final DeletionRequest request = scheduled(deleted);
-        final DeletionExecution execution = execution(postgres, clickHouseData, new QueryCacheSiteData(LATER));
+        final DeletionExecution execution = execution(postgres, clickHouseData, new QueryCacheSiteData(LATER),
+                objectStorageData);
         assertThat(postgres.holdsData(request)).as("PostgreSQL verification before the deletion").isTrue();
         assertThat(clickHouseData.holdsData(request)).as("ClickHouse verification before the deletion").isTrue();
+        assertThat(objectStorageData.holdsData(request)).as("object storage verification before the deletion")
+                .isTrue();
 
         // WHEN
         final int started = execution.execute();
@@ -238,7 +274,8 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
         assertThat(completed.status()).as("status").isEqualTo(DeletionStatus.COMPLETED);
         assertThat(completed.completedAt()).as("completed at").isNotNull();
         assertThat(taskStates(request)).as("tasks")
-                .containsExactly("clickhouse completed 1", "postgresql completed 1", "query_cache completed 1");
+                .containsExactly("clickhouse completed 1", "object_storage completed 1", "postgresql completed 1",
+                        "query_cache completed 1");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM deletion_tasks WHERE request_id = ? AND verified_at IS NULL",
                 Integer.class, request.id())).as("unverified tasks").isZero();
         final Map<String, Long> left = rows(deleted);
@@ -268,7 +305,7 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
             assertThat(status(request)).as("status after run %d", attempt).isEqualTo(DeletionStatus.FAILED);
             assertThat(taskStates(request)).as("tasks after run %d", attempt).containsExactly(
                     "clickhouse failed " + attempt + " IllegalStateException: ClickHouse is unavailable",
-                    "postgresql verifying " + attempt, "query_cache verifying " + attempt);
+                    "object_storage verifying " + attempt, "postgresql verifying " + attempt, "query_cache verifying " + attempt);
         }
         assertThat(meters.counter(DeletionExecution.ESCALATED_METRIC).count()).as("escalated").isEqualTo(1.0);
         assertThat(execution.execute()).as("requests started after the last attempt").isZero();
@@ -290,10 +327,12 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
         assertThat(completed).as("completed requests").isZero();
         assertThat(status(request)).as("status").isEqualTo(DeletionStatus.FAILED);
         assertThat(taskStates(request)).as("tasks").containsExactly(
-                "clickhouse failed 1 Data remains after the deletion", "postgresql completed 1", "query_cache completed 1");
+                "clickhouse failed 1 Data remains after the deletion", "object_storage completed 1",
+                "postgresql completed 1", "query_cache completed 1");
         assertThat(execution.execute()).as("retried").isEqualTo(1);
         assertThat(taskStates(request)).as("tasks after the retry")
-                .containsExactly("clickhouse verifying 2", "postgresql completed 1", "query_cache completed 1");
+                .containsExactly("clickhouse verifying 2", "object_storage completed 1", "postgresql completed 1",
+                        "query_cache completed 1");
     }
 
     @Test
@@ -314,12 +353,12 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
 
     @Test
     void shouldFailATaskOfAStoreWithoutDeletion() {
-        // GIVEN: a task for a store that has no deletion yet
+        // GIVEN: an object storage task, and an execution without the object storage store
         final DeletionRequest request = scheduled(siteWithData("shop.example.com"));
-        jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, 'object_storage')", request.id());
 
         // WHEN
-        execution(postgres, clickHouseData, new QueryCacheSiteData(LATER)).execute();
+        new DeletionExecution(requests, tasks, List.of(postgres, clickHouseData, new QueryCacheSiteData(LATER)),
+                transactionManager, jobs, meters).execute();
 
         // THEN
         assertThat(status(request)).as("status").isEqualTo(DeletionStatus.FAILED);

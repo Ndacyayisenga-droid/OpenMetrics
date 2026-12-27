@@ -1,0 +1,8 @@
+Hello,
+
+the export you asked for is ready: the {{dataset}} of {{site_name}} from {{period}}, {{rows}} rows as {{format}}.
+
+Download it here:
+{{download_url}}
+
+The link works until {{link_expires}}. The file is deleted on {{file_expires}}; until then, open the export in Open Metrics for a new link. Anyone with the link can download the file, so do not forward this email.

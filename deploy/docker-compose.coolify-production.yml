@@ -251,6 +251,12 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OPENMETRICS_MAIL_FROM: Open Metrics <${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}>
+      # Data exports (docs/production.md, "Object storage"); off until EXPORTS_S3_* are set.
+      OPENMETRICS_STORAGE_ENDPOINT: ${EXPORTS_S3_ENDPOINT:-}
+      OPENMETRICS_STORAGE_REGION: ${EXPORTS_S3_REGION:-us-east-1}
+      OPENMETRICS_STORAGE_BUCKET: ${EXPORTS_S3_BUCKET:-}
+      OPENMETRICS_STORAGE_ACCESS_KEY_ID: ${EXPORTS_S3_ACCESS_KEY_ID:-}
+      OPENMETRICS_STORAGE_SECRET_ACCESS_KEY: ${EXPORTS_S3_SECRET_ACCESS_KEY:-}
     # The API audience is the Zitadel project ID, which zitadel-setup writes to the bootstrap volume.
     entrypoint:
       - sh

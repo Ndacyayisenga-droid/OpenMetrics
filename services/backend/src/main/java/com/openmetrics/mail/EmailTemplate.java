@@ -12,7 +12,11 @@ import java.util.Set;
 public enum EmailTemplate {
 
     /** Checks the SMTP settings ({@code openmetrics.mail.test-to}). */
-    TEST("Open Metrics can send email", Set.of());
+    TEST("Open Metrics can send email", Set.of()),
+
+    /** An export the recipient asked for is ready (Exports module). */
+    EXPORT_READY("Your export of {{site_name}} is ready", Set.of("site_name", "dataset", "format", "period", "rows",
+            "download_url", "link_expires", "file_expires"));
 
     private final String subject;
 

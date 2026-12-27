@@ -45,7 +45,7 @@ public class DeletionRequests {
      * The stores that hold a site's data in Phase 1, one task each. Object storage gets a task once it holds site
      * data (exports, Phase 4); the usage ledger is kept (ADR 016) and backups are not edited (ADR 015).
      */
-    static final List<String> SITE_STORES = List.of("postgresql", "clickhouse", "query_cache");
+    static final List<String> SITE_STORES = List.of("postgresql", "clickhouse", "query_cache", "object_storage");
 
     /**
      * The stores that hold an account's own data: its profile and memberships, and the organizations it is the only

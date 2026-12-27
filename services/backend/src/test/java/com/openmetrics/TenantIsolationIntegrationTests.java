@@ -214,7 +214,13 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("getUsage", Case.tenant()),
             Map.entry("getDeletionRequest", Case.tenant()),
             Map.entry("createDeletionRequest", Case.tenant(fixture -> json(Map.of("environment", "staging")))),
-            Map.entry("listDeletionRequests", Case.tenant()));
+            Map.entry("listDeletionRequests", Case.tenant()),
+            // This context has no object storage, so A's owner gets 409; ExportsIntegrationTests creates exports.
+            Map.entry("createExport", Case.tenant(fixture -> json(Map.of("dataset", "events", "format", "csv",
+                    "from", "2026-12-01", "to", "2026-12-02"))).withOwnerStatus(409)),
+            Map.entry("listExports", Case.tenant()),
+            Map.entry("getExport", Case.tenant()),
+            Map.entry("deleteExport", Case.tenant()));
 
     /** An operation of the contract. */
     private record Operation(String id, String method, String template, int successStatus, boolean acceptsApiKey) {
@@ -410,7 +416,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
-            String deletionRequest, String apiKey, String statsKey, String other, String otherStatsKey,
+            String deletionRequest, String export, String apiKey, String statsKey, String other, String otherStatsKey,
             String suffix) {
     }
 
@@ -456,6 +462,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 json(Map.of("name", "Old shop", "timezone", "UTC", "hostnames", List.of("old-" + hostname)))))
                 .get("id").asString();
         final String deletionRequest = json(send("DELETE", "/api/v1/sites/" + deleted, owner, null)).get("id").asString();
+        // A queued export of A's site, as the API stores it.
+        final String export = jdbc.queryForObject("""
+                INSERT INTO export_jobs (organization_id, site_id, dataset, format, from_date, to_date)
+                VALUES (?::uuid, ?::uuid, 'events', 'csv', '2026-12-01', '2026-12-02') RETURNING id::text""",
+                String.class, organization, site);
         final HttpResponse<String> apiKey = send("POST", "/api/v1/organizations/" + organization + "/api-keys", owner,
                 json(Map.of("name", "Checkout", "scopes", List.of("events:write"))));
         assertThat(apiKey.statusCode()).as("status code of creating A's API key (%s)", apiKey.body()).isEqualTo(201);
@@ -468,7 +479,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
-                json(funnel).get("id").asString(), deletionRequest, json(apiKey).get("api_key").get("id").asString(),
+                json(funnel).get("id").asString(), deletionRequest, export, json(apiKey).get("api_key").get("id").asString(),
                 statsKey, other, otherStatsKey, suffix);
     }
 
@@ -495,6 +506,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             case "event_name" -> "signup";
             case "version" -> "1";
             case "deletion_request_id" -> fixture.deletionRequest;
+            case "export_id" -> fixture.export;
             case "api_key_id" -> fixture.apiKey;
             default -> UUID.randomUUID().toString();
         });

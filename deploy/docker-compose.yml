@@ -179,8 +179,37 @@ services:
       timeout: 5s
       retries: 20
 
+  # S3-compatible object storage for data exports (http://localhost:9000, console http://localhost:9001). The
+  # credentials are for local development only. The container creates the exports bucket with the safety net of
+  # docs/production.md "Object storage" (objects older than 8 days are deleted) and is healthy once it exists.
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: openmetrics
+      MINIO_ROOT_PASSWORD: openmetrics-dev-secret
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        minio server /data --console-address :9001 & server=$$!;
+        until mc alias set local http://127.0.0.1:9000 openmetrics openmetrics-dev-secret >/dev/null 2>&1; do sleep 1; done;
+        mc mb --ignore-existing local/openmetrics-exports;
+        case "$$(mc ilm rule ls local/openmetrics-exports 2>/dev/null)" in *Expir*) ;; *) mc ilm rule add --expire-days 8 local/openmetrics-exports;; esac;
+        wait $$server
+    ports:
+      - 127.0.0.1:${MINIO_PORT:-9000}:9000
+      - 127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ls", "local/openmetrics-exports"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   postgres-data:
   clickhouse-data:
   zitadel-bootstrap:
   mailpit-data:
+  minio-data:

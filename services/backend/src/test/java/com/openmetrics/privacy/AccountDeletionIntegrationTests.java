@@ -86,6 +86,10 @@ class AccountDeletionIntegrationTests extends AbstractIntegrationTest {
     @Autowired
     private ClickHouseSiteData clickHouseData;
 
+    /** Without object storage in this context: nothing to delete. */
+    @Autowired
+    private ObjectStorageSiteData objectStorageData;
+
     @Autowired
     private UsageMetering usage;
 
@@ -181,7 +185,8 @@ class AccountDeletionIntegrationTests extends AbstractIntegrationTest {
     }
 
     private DeletionExecution execution() {
-        return new DeletionExecution(requests, tasks, List.of(postgres, clickHouseData, new QueryCacheSiteData(AFTER_GRACE)),
+        return new DeletionExecution(requests, tasks, List.of(postgres, clickHouseData, new QueryCacheSiteData(AFTER_GRACE),
+                objectStorageData),
                 transactionManager, jobs, new SimpleMeterRegistry());
     }
 

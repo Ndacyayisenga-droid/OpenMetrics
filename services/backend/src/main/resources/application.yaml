@@ -137,6 +137,18 @@ openmetrics:
   usage:
     # Time between two runs of the usage metering job (UsageMetering, worker role).
     metering-interval: 1h
+  # Object storage (StorageProperties, docs/production.md "Object storage"): an S3-compatible bucket for exports.
+  # Off until OPENMETRICS_STORAGE_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY are set;
+  # OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT when ClickHouse reaches the store under another address.
+  storage:
+    region: us-east-1
+  # Data exports (ExportsProperties): how long download links work and files are kept, and the limits.
+  exports:
+    link-validity: 24h
+    retention: 7d
+    max-rows: 50000000
+    max-open-per-organization: 2
+    cleanup-interval: 1h
   # Transactional email (MailProperties): the sender and how often a delivery is tried (with the job runner's
   # backoff). Override with OPENMETRICS_MAIL_FROM, ...; OPENMETRICS_MAIL_TEST_TO sends a test email at startup.
   mail:

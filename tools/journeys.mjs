@@ -25,7 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const web = join(root, "apps", "web");
 const logs = join(web, "test-results-journeys");
 
-const PORTS = { web: 3200, backend: 18080, postgres: 15432, clickhouseHttp: 18123, clickhouseNative: 19000, zitadel: 18081, mailpitUi: 18025, mailpitSmtp: 11025 };
+const PORTS = { web: 3200, backend: 18080, postgres: 15432, clickhouseHttp: 18123, clickhouseNative: 19000, zitadel: 18081, mailpitUi: 18025, mailpitSmtp: 11025, minio: 19100, minioConsole: 19101 };
 const webUrl = `http://localhost:${PORTS.web}`;
 const backendUrl = `http://localhost:${PORTS.backend}`;
 const zitadelUrl = `http://localhost:${PORTS.zitadel}`;
@@ -40,6 +40,8 @@ const stackEnv = {
   ZITADEL_PORT: String(PORTS.zitadel),
   MAILPIT_UI_PORT: String(PORTS.mailpitUi),
   MAILPIT_SMTP_PORT: String(PORTS.mailpitSmtp),
+  MINIO_PORT: String(PORTS.minio),
+  MINIO_CONSOLE_PORT: String(PORTS.minioConsole),
 };
 const compose = ["compose", "-f", join(root, "deploy", "docker-compose.yml")];
 
@@ -136,6 +138,12 @@ try {
       SPRING_MAIL_PORT: String(PORTS.mailpitSmtp),
       OPENMETRICS_MAIL_FROM: "Open Metrics <no-reply@journeys.test>",
       OPENMETRICS_MAIL_TEST_TO: "operator@journeys.test",
+      // Exports go to the journeys' MinIO; ClickHouse reaches it inside the Compose project.
+      OPENMETRICS_STORAGE_ENDPOINT: `http://localhost:${PORTS.minio}`,
+      OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://minio:9000",
+      OPENMETRICS_STORAGE_BUCKET: "openmetrics-exports",
+      OPENMETRICS_STORAGE_ACCESS_KEY_ID: "openmetrics",
+      OPENMETRICS_STORAGE_SECRET_ACCESS_KEY: "openmetrics-dev-secret",
     },
   });
   const nextServer = start("web", "pnpm", ["exec", "next", "start", "--port", String(PORTS.web)], {
