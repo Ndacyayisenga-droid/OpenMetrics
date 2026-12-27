@@ -3,6 +3,7 @@ package com.openmetrics.sites;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.api.TrackingKeysApi;
+import com.openmetrics.api.model.DeletionRequest;
 import com.openmetrics.api.model.Environment;
 import com.openmetrics.api.model.EnvironmentCreate;
 import com.openmetrics.api.model.EnvironmentList;
@@ -15,6 +16,7 @@ import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.sites.SiteRepository.StoredEnvironment;
 import com.openmetrics.sites.SiteRepository.StoredTrackingKey;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
+import java.net.URI;
 import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.UUID;
@@ -67,6 +69,16 @@ class TrackingKeysController implements TrackingKeysApi {
             final EnvironmentUpdate environmentUpdate, final @Nullable String idempotencyKey) {
         return ResponseEntity.ok(environment(sites.updateEnvironment(userProfiles.current().id(), siteId, environment,
                 ValidationMode.fromApiName(environmentUpdate.validationMode().getValue()))));
+    }
+
+    @Override
+    public ResponseEntity<DeletionRequest> deleteEnvironment(final UUID siteId, final String environment,
+            final @Nullable String idempotencyKey) {
+        final com.openmetrics.privacy.DeletionRequest request =
+                sites.deleteEnvironment(userProfiles.current().id(), siteId, environment);
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .location(URI.create("/api/v1/deletion-requests/" + request.id()))
+                .body(request.toApi());
     }
 
     @Override

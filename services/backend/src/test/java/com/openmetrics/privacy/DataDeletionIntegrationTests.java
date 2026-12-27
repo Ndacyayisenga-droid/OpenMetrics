@@ -178,6 +178,32 @@ class DataDeletionIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldDeleteTheEventsADeletedEnvironmentReceivesUntilTheCutoff() {
+        // GIVEN a deleted environment, and its events from before, from a cached key a minute later, and after the
+        // cutoff (from an environment created again)
+        final UUID site = site();
+        final DeletionRequest request = new TransactionTemplate(transactionManager).execute(status ->
+                requests.requestEnvironmentDeletion(user, organization, site, "staging"));
+        final Instant requested = request.requestedAt();
+        event(site, "staging", first, "pageview", requested.minusSeconds(3600), null, null);
+        event(site, "staging", first, "pageview", requested.plusSeconds(60), null, null);
+        event(site, "staging", first, "pageview", requested.plusSeconds(600), null, null);
+        event(site, "production", first, "pageview", requested.plusSeconds(60), null, null);
+
+        // WHEN its hiding job runs (the job runner waits until the cutoff; the test does not)
+        assertThat(request.dataCutoff()).isEqualTo(requested.plus(Duration.ofMinutes(5)));
+        assertThat(request.deletesEnvironment()).isTrue();
+        hiding.hide(request);
+
+        // THEN
+        assertThat(count("events", site, "environment = 'staging'")).as("staging events left").isOne();
+        assertThat(count("events", site, "environment = 'staging' AND received_at > "
+                + ClickHouseLiterals.timestamp(request.dataCutoff()))).as("the one after the cutoff").isOne();
+        assertThat(count("events", site, "environment = 'production'")).as("production").isOne();
+        assertThat(requests.environmentBeingDeleted(site, "staging")).as("being deleted").isFalse();
+    }
+
+    @Test
     void shouldRebuildTheFirstAffectedDaysWhenTheHidingIsRetried() {
         // GIVEN a hidden deletion whose rebuild job was lost, as if the hiding job stopped before enqueueing it
         final UUID site = site();

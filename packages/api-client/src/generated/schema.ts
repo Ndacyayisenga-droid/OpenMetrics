@@ -286,8 +286,9 @@ export interface paths {
          *     `production`; choose it with the `environment` parameter of the Stats API. The site's
          *     allowed hostnames apply to every environment.
          *
-         *     Returns `409 conflict` if the site already has an environment with this name, or
-         *     already has 10 environments.
+         *     Returns `409 conflict` if the site already has an environment with this name, already
+         *     has 10 environments, or the data of a deleted environment with this name is still being
+         *     hidden (a few minutes after `deleteEnvironment`).
          */
         post: operations["createEnvironment"];
         delete?: never;
@@ -307,7 +308,7 @@ export interface paths {
                  */
                 site_id: components["parameters"]["SiteId"];
                 /**
-                 * @description The environment to change. An environment the site does not have returns `404`.
+                 * @description The environment to change or delete. An environment the site does not have returns `404`.
                  * @example production
                  */
                 environment: components["schemas"]["EnvironmentName"];
@@ -317,7 +318,21 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an environment and its data
+         * @description Deletes the environment through a data deletion request (see the Deletion requests tag).
+         *
+         *     - Immediately: the environment and its tracking key are removed. Ingest stops accepting
+         *       the key within a minute; events it still accepts are deleted with the rest.
+         *     - Within a few minutes: the environment's events are hidden everywhere. Until then an
+         *       environment with the same name cannot be created (`409 conflict`).
+         *     - Within 7 days: its events and diagnostics are deleted from live systems, and gone from
+         *       backups when the backup retention period ends.
+         *
+         *     `production` cannot be deleted (`409 conflict`); delete the site instead. This cannot be
+         *     undone.
+         */
+        delete: operations["deleteEnvironment"];
         options?: never;
         head?: never;
         /**
@@ -3729,6 +3744,56 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    deleteEnvironment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The environment to change or delete. An environment the site does not have returns `404`.
+                 * @example production
+                 */
+                environment: components["schemas"]["EnvironmentName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The environment was deleted and the deletion of its data requested. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Path of the deletion request, to follow its progress. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     updateEnvironment: {
         parameters: {
             query?: never;
@@ -3747,7 +3812,7 @@ export interface operations {
                  */
                 site_id: components["parameters"]["SiteId"];
                 /**
-                 * @description The environment to change. An environment the site does not have returns `404`.
+                 * @description The environment to change or delete. An environment the site does not have returns `404`.
                  * @example production
                  */
                 environment: components["schemas"]["EnvironmentName"];

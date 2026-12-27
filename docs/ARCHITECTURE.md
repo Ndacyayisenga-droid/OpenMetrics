@@ -879,6 +879,7 @@ Every deletion goes through a **deletion request** (from Phase 1 for site and ac
 - **Deleted within 7 days:** the daily run deletes the rows that were not hidden with a mutation on the same predicate, then rewrites the parts that hold hidden rows (`APPLY DELETED MASK`).
 - **Verified:** no matching row is left on disk (`apply_deleted_mask = 0`), and the rollup rebuild succeeded.
 - **Not cancellable:** the data is hidden as soon as the request is accepted, so there is nothing to cancel.
+- **Deleting an environment** (`DELETE /api/v1/sites/{site_id}/environments/{environment}`, not `production`) removes it and its tracking keys at once and records a data deletion of the environment. Ingest may accept a cached key for up to `openmetrics.ingest.key-cache-ttl`, so this request deletes events received up to `received_before`, 5 minutes after it (`openmetrics.privacy.environment-deletion-cutoff`), and its hiding job runs then. Until its events are hidden, an environment with the same name cannot be created again. A restore removes the environment again (`deletes_environment` in the journal).
 - **Personal data in the request:** the property value may itself be personal data. It is not written to the audit log, and it is cleared 35 days after completion (`openmetrics.privacy.deletion-criteria-retention`), once no backup holds the deleted data.
 
 **Audit:** every request records who requested it, the scope, each task's result, the verification result and the completion time.

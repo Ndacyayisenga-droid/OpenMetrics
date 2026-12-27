@@ -26,7 +26,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 class SiteRepository {
 
-    private static final String PRODUCTION = "production";
+    static final String PRODUCTION = "production";
 
     private static final RowMapper<StoredHostname> HOSTNAME = (row, rowNumber) ->
             new StoredHostname(row.getString("hostname"), row.getTimestamp("created_at").toInstant());
@@ -267,6 +267,22 @@ class SiteRepository {
             touch(siteId);
         }
         return changed.stream().findFirst();
+    }
+
+    /**
+     * Deletes an environment with its tracking keys and observed names and properties (foreign keys with
+     * {@code ON DELETE CASCADE}). A locked site is expected ({@link #lock}).
+     *
+     * @param siteId the site
+     * @param name the environment's name
+     * @return whether the site had the environment
+     */
+    boolean deleteEnvironment(final UUID siteId, final String name) {
+        final boolean deleted = jdbc.update("DELETE FROM environments WHERE site_id = ? AND name = ?", siteId, name) > 0;
+        if (deleted) {
+            touch(siteId);
+        }
+        return deleted;
     }
 
     private static StoredEnvironment environment(final ResultSet row, final int rowNumber) throws SQLException {

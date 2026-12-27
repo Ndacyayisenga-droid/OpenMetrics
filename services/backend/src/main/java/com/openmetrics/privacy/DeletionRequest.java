@@ -20,10 +20,14 @@ import org.jspecify.annotations.Nullable;
  * @param completedAt when deletion from live systems was verified, or {@code null}
  * @param cancelledAt when the request was cancelled, or {@code null}
  * @param criteria what a {@code data} deletion deletes; {@code null} for the other scopes
+ * @param receivedBefore the latest receipt of an event a {@code data} deletion deletes, or {@code null} for up to
+ *     {@code requestedAt}
+ * @param deletesEnvironment whether a {@code data} deletion also deleted its environment
  */
 public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable UUID organizationId,
         @Nullable UUID siteId, DeletionStatus status, Instant requestedAt, Instant deleteBy, @Nullable Instant completedAt,
-        @Nullable Instant cancelledAt, @Nullable DataCriteria criteria) {
+        @Nullable Instant cancelledAt, @Nullable DataCriteria criteria, @Nullable Instant receivedBefore,
+        boolean deletesEnvironment) {
 
     /** The scope of a deletion of part of a site's data. */
     public static final String DATA = "data";
@@ -41,6 +45,44 @@ public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable
         if (DATA.equals(scope) != (criteria != null)) {
             throw new IllegalArgumentException("A data deletion, and only a data deletion, has criteria");
         }
+        if (receivedBefore != null && (criteria == null || receivedBefore.isBefore(requestedAt))) {
+            throw new IllegalArgumentException("Only a data deletion has a cutoff, not before its request");
+        }
+        if (deletesEnvironment && (criteria == null || criteria.environment() == null)) {
+            throw new IllegalArgumentException("Only a data deletion of an environment deletes it");
+        }
+    }
+
+    /**
+     * Creates a request that deletes the events received up to its request.
+     *
+     * @param id the request's ID
+     * @param scope the scope
+     * @param requestedBy the user who asked
+     * @param organizationId the site's organization, or {@code null}
+     * @param siteId the site, or {@code null}
+     * @param status the request's state
+     * @param requestedAt when the request was made
+     * @param deleteBy the promised deadline
+     * @param completedAt when deletion was verified, or {@code null}
+     * @param cancelledAt when the request was cancelled, or {@code null}
+     * @param criteria what a data deletion deletes, or {@code null}
+     */
+    public DeletionRequest(final UUID id, final String scope, final UUID requestedBy, final @Nullable UUID organizationId,
+            final @Nullable UUID siteId, final DeletionStatus status, final Instant requestedAt, final Instant deleteBy,
+            final @Nullable Instant completedAt, final @Nullable Instant cancelledAt,
+            final @Nullable DataCriteria criteria) {
+        this(id, scope, requestedBy, organizationId, siteId, status, requestedAt, deleteBy, completedAt, cancelledAt,
+                criteria, null, false);
+    }
+
+    /**
+     * Returns the latest receipt of an event this data deletion deletes.
+     *
+     * @return {@code receivedBefore}, or {@code requestedAt} without it
+     */
+    public Instant dataCutoff() {
+        return receivedBefore != null ? receivedBefore : requestedAt;
     }
 
     /**
@@ -61,7 +103,7 @@ public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable
             final @Nullable UUID siteId, final DeletionStatus status, final Instant requestedAt, final Instant deleteBy,
             final @Nullable Instant completedAt, final @Nullable Instant cancelledAt) {
         this(id, scope, requestedBy, organizationId, siteId, status, requestedAt, deleteBy, completedAt, cancelledAt,
-                null);
+                null, null, false);
     }
 
     /**

@@ -55,6 +55,7 @@ databases within 7 days, and is gone from backups within 30 days.
 
 You can also delete part of a website's data, for example spoofed traffic on some days, an environment, or events
 that carried an email address by mistake: choose an environment, a range of dates, an event name or a property value,
-or a combination. The matching events disappear from reports within about a minute, with the same 7 and 30 days as
+or a combination. Deleting an environment (other than production) removes it, its tracking key and its events
+in the same way. The matching events disappear from reports within a few minutes, with the same 7 and 30 days as
 above. Only events received before you asked are deleted, and a deletion cannot be undone. Owners and admins can do
 this with the Management API (`POST /api/v1/sites/{site_id}/deletion-requests`); a page in the app follows.
