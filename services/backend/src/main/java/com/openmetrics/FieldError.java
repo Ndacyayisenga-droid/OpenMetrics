@@ -15,6 +15,9 @@ public record FieldError(String pointer, String code, String detail) {
     /** The field has an invalid format. */
     public static final String INVALID_FORMAT = "invalid_format";
 
+    /** The request body has a member the API does not know, for example a misspelt name. */
+    public static final String UNKNOWN_MEMBER = "unknown_member";
+
     /**
      * Creates a field error.
      *

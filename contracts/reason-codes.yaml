@@ -575,6 +575,17 @@ codes:
       A list has the same item more than once where each may appear only once, for example a
       property path or an allowed value of an event schema.
 
+  - code: unknown_member
+    scopes: [field]
+    outcome: reject_request
+    status: 422
+    retry: false
+    phase: 3
+    title: Member is not part of the request body
+    meaning: >-
+      The request body has a member the endpoint does not define, often a misspelt name. Remove
+      it or correct its name; the pointer names the member.
+
   - code: out_of_range
     scopes: [field]
     outcome: reject_request
