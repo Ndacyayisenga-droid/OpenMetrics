@@ -2,10 +2,10 @@
 // @openmetrics/react and @openmetrics/next. One tracker per page, created by init(); calls before it are queued.
 // Safe to import during server rendering: nothing runs without a window.
 
-import { consoleDebug } from "./debug";
-import { createTracker, DOWNLOADS, type Properties, type Tracker, type TrackOptions } from "./tracker";
+import { consoleDebug } from "./debug.js";
+import { createTracker, DOWNLOADS, type Properties, type Tracker, type TrackOptions } from "./tracker.js";
 
-export type { ArrayValue, Properties, PropertiesLevel2, PropertiesLevel3, Revenue, Scalar, TrackOptions } from "./tracker";
+export type { ArrayValue, Properties, PropertiesLevel2, PropertiesLevel3, Revenue, Scalar, TrackOptions } from "./tracker.js";
 
 /** The settings of {@link init}: the script tag's `data-` attributes. */
 export interface InitOptions {

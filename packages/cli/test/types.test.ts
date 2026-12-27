@@ -178,9 +178,8 @@ export { id, names };
     expect(errors).toBe("");
   });
 
-  it("compiles with strict settings and types track of the browser tracker", () => {
-    const errors = compile(
-      `import { track } from "@openmetrics/tracker";
+  // The tracker's declarations must import each other with file extensions, or NodeNext projects lose its types.
+  const BROWSER_SAMPLE = `import { track } from "@openmetrics/tracker";
 import { typedTrack, type OpenMetricsEvents } from "./events.js";
 
 const browserTrack = typedTrack(track);
@@ -199,12 +198,14 @@ browserTrack("checkout.completed", { plan: "gold", cart: { total: 1 } });
 browserTrack("signup", {}, { visitor: { ip: "203.0.113.7" } });
 
 export { sent };
-`,
-      SCHEMAS,
-      "Bundler",
-    );
-    expect(errors).toBe("");
-  });
+`;
+
+  it.each(["Bundler", "NodeNext"] as const)(
+    "compiles with strict settings and types track of the browser tracker (%s resolution)",
+    (resolution) => {
+      expect(compile(BROWSER_SAMPLE, SCHEMAS, resolution)).toBe("");
+    },
+  );
 
   it("compiles for a site without schemas", () => {
     expect(

@@ -1,4 +1,4 @@
-import type { TrackedEvent } from "./tracker";
+import type { TrackedEvent } from "./tracker.js";
 
 /**
  * What the debug build reports (docs/ARCHITECTURE.md, T9): every request the tracker sends, ingest's answer with the

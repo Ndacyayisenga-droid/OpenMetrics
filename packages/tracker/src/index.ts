@@ -1,5 +1,5 @@
-import { consoleDebug } from "./debug";
-import { createTracker, DOWNLOADS, type Tracker } from "./tracker";
+import { consoleDebug } from "./debug.js";
+import { createTracker, DOWNLOADS, type Tracker } from "./tracker.js";
 
 /** What the page sees as `window.openmetrics`. */
 export interface OpenMetrics {
