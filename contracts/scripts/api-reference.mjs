@@ -30,7 +30,8 @@ const forReaders = (text) =>
     .replace(/docs\/metrics\.md/g, "[Metrics](../use/metrics.md)")
     .replace(/the\s+Stats\s+tag/gi, "[Stats](#stats)");
 const oneLine = (text) => forReaders(text).trim().replace(/\s+/g, " ");
-const cell = (text) => oneLine(text).replace(/\|/g, "\\|");
+/** Text for a table cell: backslashes and pipes escaped, so that neither ends the cell nor escapes what follows. */
+const cell = (text) => oneLine(text).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 
 /** Resolves a local `$ref` (`#/components/...`); references to other files are left as they are. */
 function resolver(api) {
