@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/cli-v0.3.0...cli-v0.3.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **tracker:** import the type declarations with file extensions so that NodeNext projects keep the tracker's types ([01e4e8d](https://github.com/Ndacyayisenga-droid/OpenMetrics/commit/01e4e8d16d756dee644d0c33dfe98a4a303627ef))
+* **tracker:** import the type declarations with file extensions so that NodeNext projects keep the tracker's types. ([d2b76e2](https://github.com/Ndacyayisenga-droid/OpenMetrics/commit/d2b76e2b6c6a2ebe71db602eba7e0c750cc6479e))
+
 ## [0.3.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/cli-v0.2.0...cli-v0.3.0) (2026-12-26)
 
 

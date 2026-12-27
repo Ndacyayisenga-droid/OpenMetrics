@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/vue-v0.3.0...vue-v0.3.1) (2026-12-27)
+
+
+### Miscellaneous Chores
+
+* **vue:** Synchronize javascript-sdks versions
+
 ## [0.3.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/vue-v0.2.0...vue-v0.3.0) (2026-12-26)
 
 
