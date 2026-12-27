@@ -84,7 +84,7 @@ class DataDeletionHiding implements JobHandler {
     int hide(final DeletionRequest request) {
         final DataCriteria criteria = Objects.requireNonNull(request.criteria(), "a data deletion has criteria");
         final UUID siteId = Objects.requireNonNull(request.siteId(), "a data deletion has a site");
-        final String events = criteria.eventsCondition(siteId, request.requestedAt());
+        final String events = criteria.eventsCondition(siteId, request.dataCutoff());
         final List<LocalDate> days = requests.hiddenDays(request.id()).orElseGet(() -> {
             final List<LocalDate> found = clickHouse.queryForList(
                     "SELECT DISTINCT local_date FROM events WHERE " + events + " ORDER BY local_date", LocalDate.class);
@@ -94,7 +94,7 @@ class DataDeletionHiding implements JobHandler {
         // Literals, not parameters: built by DataCriteria from escaped values (ClickHouseLiterals).
         clickHouse.execute("DELETE FROM events WHERE " + events);
         clickHouse.execute("DELETE FROM ingest_diagnostics WHERE "
-                + criteria.diagnosticsCondition(siteId, request.requestedAt()));
+                + criteria.diagnosticsCondition(siteId, request.dataCutoff()));
         if (!days.isEmpty()) {
             jobQueue.enqueue(JobRequest.of(REBUILD_JOB, Map.of("days", days.stream().map(LocalDate::toString).toList()))
                     .withKey(REBUILD_JOB + ":" + request.id())

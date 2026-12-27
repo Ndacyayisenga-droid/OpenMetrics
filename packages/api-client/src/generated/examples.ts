@@ -329,6 +329,26 @@ export const operationExamples = {
       } satisfies JsonBody<"updateEnvironment", 200>,
     },
   },
+  deleteEnvironment: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/environments/{environment}",
+    status: 202,
+    apiKey: false,
+    examples: {
+      "staging": {
+        "id": "0193ba15-3d4e-7f50-8b6c-7d8e9f0a1b23",
+        "scope": "data",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "criteria": {
+          "environment": "staging"
+        },
+        "status": "requested",
+        "requested_at": "2026-12-27T09:00:00Z",
+        "delete_by": "2027-01-03T09:00:00Z",
+        "completed_at": null
+      } satisfies JsonBody<"deleteEnvironment", 202>,
+    },
+  },
   rotateTrackingKey: {
     method: "post",
     path: "/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate",
@@ -2099,6 +2119,7 @@ export type OperationSuccessBody = {
   listEnvironments: JsonBody<"listEnvironments", 200>;
   createEnvironment: JsonBody<"createEnvironment", 201>;
   updateEnvironment: JsonBody<"updateEnvironment", 200>;
+  deleteEnvironment: JsonBody<"deleteEnvironment", 202>;
   rotateTrackingKey: JsonBody<"rotateTrackingKey", 200>;
   getInstallation: JsonBody<"getInstallation", 200>;
   getStatsAggregate: JsonBody<"getStatsAggregate", 200>;

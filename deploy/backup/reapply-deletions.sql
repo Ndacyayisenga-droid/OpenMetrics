@@ -3,8 +3,8 @@
 -- The restored database lacks the deletion requests made after its backup. The journal (journal/*.csv.age, written
 -- by every backup run) lists every request that was not cancelled. Each one the restored database does not have is
 -- recorded again with its original ID and time, as requested, with the same effects as when it was made: a site is
--- hidden at once (status deleting, hostnames freed, tracking keys expired), an account is blocked, and a data
--- deletion gets its hiding job again, which hides the matching events received before the original request. The
+-- hidden at once (status deleting, hostnames freed, tracking keys expired), an account is blocked, a deleted
+-- environment is removed again with its tracking keys, and a data deletion gets its hiding job again, which hides the matching events received before the original request. The
 -- deletion scheduler and executor then carry it out again.
 --
 -- A data deletion the restored database already has, completed before the restore, is not hidden again by this
@@ -24,14 +24,16 @@ DELETE FROM site_hostnames WHERE site_id IN (SELECT site_id FROM missing WHERE s
 UPDATE tracking_keys SET expires_at = now()
 WHERE environment_id IN (SELECT e.id FROM environments e JOIN missing m ON m.scope = 'site' AND e.site_id = m.site_id)
   AND (expires_at IS NULL OR expires_at > now());
+DELETE FROM environments e USING missing m
+WHERE m.scope = 'data' AND m.deletes_environment AND e.site_id = m.site_id AND e.name = m.environment;
 UPDATE users SET disabled_at = now()
 WHERE id IN (SELECT requested_by FROM missing WHERE scope = 'account') AND disabled_at IS NULL;
 
 -- delete_by stays 7 days after the original request; it may already have passed, and the request is then late.
 INSERT INTO deletion_requests (id, scope, requested_by, organization_id, site_id, requested_at, delete_by,
-    environment, from_date, to_date, event_name, property_path, property_value)
+    environment, from_date, to_date, event_name, property_path, property_value, received_before, deletes_environment)
 SELECT id, scope, requested_by, organization_id, site_id, requested_at, requested_at + interval '7 days',
-       environment, from_date, to_date, event_name, property_path, property_value
+       environment, from_date, to_date, event_name, property_path, property_value, received_before, deletes_environment
 FROM missing;
 
 -- The stores of DeletionRequests.SITE_STORES, ACCOUNT_STORES and DATA_STORES.

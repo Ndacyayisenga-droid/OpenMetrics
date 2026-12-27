@@ -953,8 +953,9 @@ paths:
         `production`; choose it with the `environment` parameter of the Stats API. The site's
         allowed hostnames apply to every environment.
 
-        Returns `409 conflict` if the site already has an environment with this name, or
-        already has 10 environments.
+        Returns `409 conflict` if the site already has an environment with this name, already
+        has 10 environments, or the data of a deleted environment with this name is still being
+        hidden (a few minutes after `deleteEnvironment`).
       x-required-role: admin
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
@@ -1014,7 +1015,7 @@ paths:
       - name: environment
         in: path
         required: true
-        description: The environment to change. An environment the site does not have returns `404`.
+        description: The environment to change or delete. An environment the site does not have returns `404`.
         schema:
           $ref: "#/components/schemas/EnvironmentName"
         example: production
@@ -1083,7 +1084,71 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteEnvironment
+      tags: [Tracking keys]
+      summary: Delete an environment and its data
+      description: |
+        Deletes the environment through a data deletion request (see the Deletion requests tag).
 
+        - Immediately: the environment and its tracking key are removed. Ingest stops accepting
+          the key within a minute; events it still accepts are deleted with the rest.
+        - Within a few minutes: the environment's events are hidden everywhere. Until then an
+          environment with the same name cannot be created (`409 conflict`).
+        - Within 7 days: its events and diagnostics are deleted from live systems, and gone from
+          backups when the backup retention period ends.
+
+        `production` cannot be deleted (`409 conflict`); delete the site instead. This cannot be
+        undone.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "202":
+          description: The environment was deleted and the deletion of its data requested.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Location:
+              description: Path of the deletion request, to follow its progress.
+              schema:
+                type: string
+                examples: ["/api/v1/deletion-requests/0193ba15-3d4e-7f50-8b6c-7d8e9f0a1b23"]
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionRequest"
+              examples:
+                staging:
+                  summary: The staging environment is deleted
+                  value:
+                    id: 0193ba15-3d4e-7f50-8b6c-7d8e9f0a1b23
+                    scope: data
+                    site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                    criteria:
+                      environment: staging
+                    status: requested
+                    requested_at: "2026-12-27T09:00:00Z"
+                    delete_by: "2027-01-03T09:00:00Z"
+                    completed_at: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/sites/{site_id}/tracking-keys/{environment}/rotate:
     parameters:
       - $ref: "#/components/parameters/SiteId"

@@ -45,7 +45,7 @@ log "PostgreSQL: postgres/$stamp.dump.age"
 
 # The criteria of data deletions come last, so restore.sh also reads journals written before they existed.
 journal="SELECT id, scope, requested_by, organization_id, site_id, status, requested_at, completed_at,
-  environment, from_date, to_date, event_name, property_path, property_value
+  environment, from_date, to_date, event_name, property_path, property_value, received_before, deletes_environment
   FROM deletion_requests WHERE status <> 'cancelled' ORDER BY requested_at"
 psql -v ON_ERROR_STOP=1 -q -c "COPY ($journal) TO STDOUT WITH (FORMAT csv, HEADER)" \
   | encrypt | s3 cp --only-show-errors - "$bucket/journal/$stamp.csv.age" || fail "deletion journal"

@@ -225,6 +225,10 @@ class SiteService {
         if (environments.contains(name)) {
             throw new SiteConflictException("The site already has an environment named " + name + ".");
         }
+        if (deletionRequests.environmentBeingDeleted(siteId, name)) {
+            throw new SiteConflictException("The data of the deleted environment " + name
+                    + " is still being deleted. Try again in a few minutes.");
+        }
         if (environments.size() >= MAX_ENVIRONMENTS) {
             throw new SiteConflictException("A site can have at most " + MAX_ENVIRONMENTS + " environments.");
         }
@@ -237,6 +241,29 @@ class SiteService {
         auditLog.record(Actor.user(userId), "environment.created", Target.of(membership.organizationId(), "site", siteId),
                 Map.of("environment", name));
         return added;
+    }
+
+    /**
+     * Deletes an environment with its tracking keys at once, and requests the deletion of its events (section 9.2):
+     * they are hidden within minutes and deleted from live systems within 7 days. Production cannot be deleted.
+     * Recorded in the audit log.
+     *
+     * @throws SiteNotFoundException if the user may not see the site, or it has no environment with this name
+     * @throws SiteConflictException for the production environment
+     */
+    @Transactional
+    DeletionRequest deleteEnvironment(final UUID userId, final UUID siteId, final String name) {
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
+        locked(membership, siteId);
+        if (SiteRepository.PRODUCTION.equals(name)) {
+            throw new SiteConflictException("The production environment cannot be deleted. Delete the site instead.");
+        }
+        if (!sites.deleteEnvironment(siteId, name)) {
+            throw new SiteNotFoundException("The site has no environment with this name.");
+        }
+        auditLog.record(Actor.user(userId), "environment.deleted", Target.of(membership.organizationId(), "site", siteId),
+                Map.of("environment", name));
+        return deletionRequests.requestEnvironmentDeletion(userId, membership.organizationId(), siteId, name);
     }
 
     /**

@@ -194,6 +194,75 @@ class DataDeletionsApiIntegrationTests extends AbstractIntegrationTest {
         assertProblem(send("GET", "/api/v1/sites/" + site + "/deletion-requests", owner, null), 404, "not_found");
     }
 
+    @Test
+    void shouldDeleteAnEnvironmentWithItsKeyAndRequestTheDeletionOfItsData() throws IOException, InterruptedException {
+        // GIVEN a staging environment
+        assertThat(addEnvironment("staging").statusCode()).as("environment created").isEqualTo(201);
+
+        // WHEN
+        final HttpResponse<String> response = send("DELETE", "/api/v1/sites/" + site + "/environments/staging", owner,
+                null);
+
+        // THEN the environment and its key are gone, and its data deletion is requested
+        assertThat(response.statusCode()).as("status code of %s", response.body()).isEqualTo(202);
+        final JsonNode body = json(response);
+        final String id = body.get("id").asString();
+        assertThat(response.headers().firstValue("Location")).hasValue("/api/v1/deletion-requests/" + id);
+        assertThat(body.get("scope").asString()).isEqualTo("data");
+        assertThat(body.get("criteria")).isEqualTo(JSON.readTree("{\"environment\": \"staging\"}"));
+        final JsonNode environments = json(send("GET", "/api/v1/sites/" + site + "/environments", owner, null));
+        final List<String> names = new ArrayList<>();
+        environments.get("data").forEach(environment -> names.add(environment.get("name").asString()));
+        assertThat(names).containsExactly("production");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM tracking_keys k JOIN environments e ON e.id = k.environment_id
+                WHERE e.site_id = ?::uuid AND e.name = 'staging'
+                """, Integer.class, site)).as("staging's keys").isZero();
+        // AND events received in the next minutes, with a key ingest still has in memory, are deleted too
+        assertThat(jdbc.queryForObject("""
+                SELECT received_before - requested_at FROM deletion_requests WHERE id = ?::uuid AND deletes_environment
+                """, String.class, id)).isEqualTo("00:05:00");
+        assertThat(jdbc.queryForObject("""
+                SELECT j.run_at = r.received_before FROM jobs j JOIN deletion_requests r ON r.id = ?::uuid
+                WHERE j.key = 'data-deletion-hide:' || r.id
+                """, Boolean.class, id)).as("hiding job runs at the cutoff").isTrue();
+        assertThat(jdbc.queryForList("SELECT action FROM audit_log WHERE target_id = ?::uuid ORDER BY id",
+                String.class, site)).contains("environment.deleted");
+
+        // WHEN staging is created again before its data is hidden
+        // THEN
+        assertProblem(addEnvironment("staging"), 409, "conflict");
+
+        // WHEN its data is hidden
+        jdbc.update("UPDATE deletion_requests SET hidden_at = now() WHERE id = ?::uuid", id);
+
+        // THEN
+        assertThat(addEnvironment("staging").statusCode()).as("created again").isEqualTo(201);
+    }
+
+    @Test
+    void shouldKeepProductionAndUnknownEnvironmentsAndRefuseViewers() throws IOException, InterruptedException {
+        // GIVEN
+        assertThat(addEnvironment("staging").statusCode()).isEqualTo(201);
+        final String viewer = member("viewer");
+
+        // THEN
+        assertProblem(send("DELETE", "/api/v1/sites/" + site + "/environments/production", owner, null), 409,
+                "conflict");
+        assertProblem(send("DELETE", "/api/v1/sites/" + site + "/environments/qa", owner, null), 404, "not_found");
+        assertProblem(send("DELETE", "/api/v1/sites/" + site + "/environments/staging", viewer, null), 403,
+                "forbidden");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM deletion_requests WHERE site_id = ?::uuid",
+                Integer.class, site)).as("requests recorded").isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM environments WHERE site_id = ?::uuid", Integer.class,
+                site)).as("environments").isEqualTo(2);
+    }
+
+    private HttpResponse<String> addEnvironment(final String name) throws IOException, InterruptedException {
+        return send("POST", "/api/v1/sites/" + site + "/environments", owner, JSON.writeValueAsString(
+                Map.of("name", name)));
+    }
+
     private HttpResponse<String> create(final String token, final Map<String, ?> body)
             throws IOException, InterruptedException {
         return create(token, body, site);

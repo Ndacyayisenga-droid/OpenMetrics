@@ -13,6 +13,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -63,7 +64,7 @@ public class DeletionRequests {
 
     private static final String COLUMNS = "id, scope, requested_by, organization_id, site_id, status, requested_at, "
             + "delete_by, completed_at, cancelled_at, environment, from_date, to_date, event_name, property_path, "
-            + "property_value";
+            + "property_value, received_before, deletes_environment";
 
     private final JdbcTemplate jdbc;
 
@@ -71,10 +72,15 @@ public class DeletionRequests {
 
     private final JobQueue jobQueue;
 
-    DeletionRequests(final JdbcTemplate jdbc, final AuditLog auditLog, final JobQueue jobQueue) {
+    private final Duration environmentCutoff;
+
+    DeletionRequests(final JdbcTemplate jdbc, final AuditLog auditLog, final JobQueue jobQueue,
+            final PrivacyProperties properties) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog must not be null");
         this.jobQueue = Objects.requireNonNull(jobQueue, "jobQueue must not be null");
+        this.environmentCutoff = Objects.requireNonNull(properties, "properties must not be null")
+                .environmentDeletionCutoff();
     }
 
     /**
@@ -141,6 +147,49 @@ public class DeletionRequests {
     @Transactional(propagation = Propagation.MANDATORY)
     public DeletionRequest requestDataDeletion(final UUID requestedBy, final UUID organizationId, final UUID siteId,
             final DataCriteria criteria) {
+        return requestDataDeletion(requestedBy, organizationId, siteId, criteria, false);
+    }
+
+    /**
+     * Records the deletion of an environment's events, as {@link #requestDataDeletion} does, when the caller has
+     * deleted the environment and its tracking keys in the same transaction. Ingest may still accept a cached key
+     * for a while, so the request deletes the events received up to {@code openmetrics.privacy.environment-deletion-cutoff}
+     * after it, and its hiding job runs then.
+     *
+     * @param requestedBy the user who asked
+     * @param organizationId the site's organization
+     * @param siteId the site
+     * @param environment the deleted environment's name
+     * @return the request
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DeletionRequest requestEnvironmentDeletion(final UUID requestedBy, final UUID organizationId,
+            final UUID siteId, final String environment) {
+        Objects.requireNonNull(environment, "environment must not be null");
+        return requestDataDeletion(requestedBy, organizationId, siteId,
+                new DataCriteria(environment, null, null, null, null, null), true);
+    }
+
+    /**
+     * Returns whether a data deletion of an environment of the site has not hidden its events yet: until then an
+     * environment with that name must not be created again, or its new events could be deleted too.
+     *
+     * @param siteId the site
+     * @param environment the environment's name
+     * @return whether such a deletion is pending
+     */
+    public boolean environmentBeingDeleted(final UUID siteId, final String environment) {
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        Objects.requireNonNull(environment, "environment must not be null");
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM deletion_requests
+                               WHERE scope = 'data' AND site_id = ? AND environment = ? AND hidden_at IS NULL
+                                 AND status NOT IN ('completed', 'cancelled'))
+                """, Boolean.class, siteId, environment));
+    }
+
+    private DeletionRequest requestDataDeletion(final UUID requestedBy, final UUID organizationId, final UUID siteId,
+            final DataCriteria criteria, final boolean deletesEnvironment) {
         Objects.requireNonNull(requestedBy, "requestedBy must not be null");
         Objects.requireNonNull(organizationId, "organizationId must not be null");
         Objects.requireNonNull(siteId, "siteId must not be null");
@@ -150,11 +199,13 @@ public class DeletionRequests {
         }
         final DeletionRequest request = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, environment, from_date,
-                    to_date, event_name, property_path, property_value)
-                VALUES ('data', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    to_date, event_name, property_path, property_value, deletes_environment, received_before)
+                VALUES ('data', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                        CASE WHEN ? THEN now() + make_interval(secs => ?) END)
                 RETURNING\s""" + COLUMNS, DeletionRequests::deletionRequest, requestedBy, organizationId, siteId,
                 criteria.environment(), date(criteria.from()), date(criteria.to()), criteria.eventName(),
-                criteria.propertyPath(), criteria.propertyValue()));
+                criteria.propertyPath(), criteria.propertyValue(), deletesEnvironment, deletesEnvironment,
+                (double) environmentCutoff.toMillis() / 1000));
         final Map<String, String> details = new LinkedHashMap<>();
         details.put("scope", request.scope());
         details.put("site_id", siteId.toString());
@@ -164,9 +215,13 @@ public class DeletionRequests {
         putIfPresent(details, "to", criteria.to() == null ? null : criteria.to().toString());
         putIfPresent(details, "event_name", criteria.eventName());
         putIfPresent(details, "property_path", criteria.propertyPath());
+        if (deletesEnvironment) {
+            details.put("received_before", request.dataCutoff().toString());
+        }
         created(request, DATA_STORES, details);
         jobQueue.enqueue(JobRequest.of(HIDING_JOB, Map.of("request_id", request.id().toString()))
-                .withKey(HIDING_JOB + ":" + request.id()));
+                .withKey(HIDING_JOB + ":" + request.id())
+                .withRunAt(request.dataCutoff()));
         return request;
     }
 
@@ -413,7 +468,9 @@ public class DeletionRequests {
                         row.getObject("to_date", LocalDate.class),
                         row.getString("event_name"),
                         row.getString("property_path"),
-                        row.getString("property_value")) : null);
+                        row.getString("property_value")) : null,
+                instant(row.getTimestamp("received_before")),
+                row.getBoolean("deletes_environment"));
     }
 
     private static @Nullable Date date(final @Nullable LocalDate date) {

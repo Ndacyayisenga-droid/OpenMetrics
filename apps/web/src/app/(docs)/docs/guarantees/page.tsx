@@ -89,6 +89,11 @@ export default function GuaranteesPage() {
         deleted from the databases within 7 days, and a check confirms that none is left. Only events received before the
         request are deleted, and the request cannot be cancelled.
       </p>
+      <p>
+        Deleting an environment other than production removes it and its tracking key at once, and deletes its events the
+        same way within a few minutes, including any sent with the old key in the minute before every server stops
+        accepting it.
+      </p>
 
       <h3>What is kept, and why</h3>
       <ul>

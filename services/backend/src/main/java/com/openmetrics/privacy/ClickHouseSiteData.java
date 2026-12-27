@@ -124,12 +124,12 @@ class ClickHouseSiteData implements SiteDataStore {
     private static String eventsCondition(final DeletionRequest request) {
         return Objects.requireNonNull(request.criteria(), "a data deletion has criteria")
                 .eventsCondition(Objects.requireNonNull(request.siteId(), "a data deletion has a site"),
-                        request.requestedAt());
+                        request.dataCutoff());
     }
 
     private static String diagnosticsCondition(final DeletionRequest request) {
         return Objects.requireNonNull(request.criteria(), "a data deletion has criteria")
                 .diagnosticsCondition(Objects.requireNonNull(request.siteId(), "a data deletion has a site"),
-                        request.requestedAt());
+                        request.dataCutoff());
     }
 }

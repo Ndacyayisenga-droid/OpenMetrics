@@ -81,6 +81,9 @@ openmetrics:
     # backup retention (BACKUP_RETENTION_DAYS, 30 days), so a restore can apply the deletion again. Then the value,
     # which may be personal data, is cleared.
     deletion-criteria-retention: 35d
+    # How long after an environment is deleted its events are still deleted: longer than ingest keeps a tracking key in
+    # memory (openmetrics.ingest.key-cache-ttl), so events sent with a cached key are deleted too.
+    environment-deletion-cutoff: 5m
     # When the worker deletes the data of scheduled deletion requests (DeletionExecution): once a day, so the ClickHouse
     # DELETE mutations of all requests run as one batch. Spring cron, in UTC.
     deletion-execution-cron: "0 0 3 * * *"

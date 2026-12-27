@@ -161,6 +161,9 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             Map.entry("rotateApiKey", Case.tenant(fixture -> json(Map.of("previous_key_grace_hours", 0)))),
             Map.entry("revokeApiKey", Case.tenant()),
             Map.entry("updateEnvironment", Case.tenant(fixture -> json(Map.of("validation_mode", "enforce")))),
+            // The path's environment is production, which cannot be deleted; DataDeletionsApiIntegrationTests
+            // deletes another one.
+            Map.entry("deleteEnvironment", Case.tenant().withOwnerStatus(409)),
             Map.entry("getInstallation", Case.tenant()),
             Map.entry("getStatsAggregate", Case.tenant()),
             Map.entry("getStatsTimeseries", Case.tenant()),
