@@ -45,6 +45,20 @@ production to **Enforce**.
 The **Data quality** page shows, per event name, how many events were refused, warned about, or sent twice, in the
 selected environment. Click through to the Event Explorer to see them.
 
+## Unusual traffic
+
+The dashboard and the **Data quality** page flag the days of the last 30 on which an environment received far more
+events than usual: at least three times its usual events, and at least 100 more. Bots are not counted. The usual
+events of a day are the higher of two medians: the median of the 28 days before it, and the median of the same weekday
+in the 4 weeks before it. So steady growth and a busy day of the week, such as Saturdays for a shop, do not raise
+flags. A day is only judged once 7 of the 28 days before it have events.
+
+Each flag shows the day's events, its usual events and the hour (in the website's timezone) that most of them arrived
+in. If they were not real visits, for example a load test or a bot that was not recognized, choose
+**Delete this day's events**. After you confirm, every event the environment received that day disappears from your
+reports within a minute and is deleted for good by the daily deletion run. This cannot be undone. Only owners and
+admins can delete data.
+
 ## Duplicates
 
 Every event carries an ID. If the same event arrives twice, for example after a network retry, it is counted once.

@@ -374,5 +374,16 @@ export function createApiSource(client: ApiClient): DataSource {
 
     getDataQuality: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/data-quality", { params: { path: { site_id: siteId }, query } })),
+
+    listTrafficSpikes: (siteId, query) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/traffic-spikes", { params: { path: { site_id: siteId }, query } })),
+
+    createDeletionRequest: (siteId, criteria, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/deletion-requests", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: criteria,
+        }),
+      ),
   };
 }

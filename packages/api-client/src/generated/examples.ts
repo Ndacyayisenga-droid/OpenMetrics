@@ -1889,6 +1889,30 @@ export const operationExamples = {
       } satisfies JsonBody<"getDataQuality", 200>,
     },
   },
+  listTrafficSpikes: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/traffic-spikes",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "default": {
+        "environment": "production",
+        "timezone": "Europe/Berlin",
+        "from": "2026-11-27",
+        "to": "2026-12-26",
+        "spikes": [
+          {
+            "date": "2026-12-19",
+            "events": 14820,
+            "expected": 2640,
+            "ratio": 5.6,
+            "peak_hour": 3,
+            "peak_hour_events": 11904
+          }
+        ]
+      } satisfies JsonBody<"listTrafficSpikes", 200>,
+    },
+  },
   getUsage: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/usage",
@@ -2160,6 +2184,7 @@ export type OperationSuccessBody = {
   listObservedEvents: JsonBody<"listObservedEvents", 200>;
   getObservedEvent: JsonBody<"getObservedEvent", 200>;
   getDataQuality: JsonBody<"getDataQuality", 200>;
+  listTrafficSpikes: JsonBody<"listTrafficSpikes", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   listApiKeys: JsonBody<"listApiKeys", 200>;
   createApiKey: JsonBody<"createApiKey", 201>;

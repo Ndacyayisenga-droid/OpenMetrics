@@ -3281,6 +3281,68 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/traffic-spikes:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listTrafficSpikes
+      tags: [Data quality]
+      summary: List the days of an environment with far more traffic than normal
+      description: |
+        The local dates (the site's timezone) of the last `days` days, today included, on which
+        an environment stored far more events than normal, oldest first. Bots are left out.
+
+        A day is flagged when its events are at least 3 times the expected events and at least
+        100 more. The expected events are the larger of two medians, both over days that have
+        events: the median of the 28 days before it, and the median of the same weekday in the
+        4 weeks before it. Days with events on fewer than 7 of the 28 days before them are not
+        judged. Steady growth and weekly patterns therefore do not raise flags, and an earlier
+        spike barely moves the medians.
+
+        `peak_hour` is the local hour with the most events of the day. A flagged day can be
+        removed with `createDeletionRequest`, using its date as `from` and `to`.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Environment"
+        - name: days
+          in: query
+          required: false
+          description: The number of local dates to check, today included.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 90
+            default: 30
+          example: 30
+      responses:
+        "200":
+          description: The flagged days of the environment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrafficSpikes"
+              examples:
+                default:
+                  $ref: "#/components/examples/TrafficSpikes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/usage:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -4380,6 +4442,63 @@ components:
           maxItems: 14
           items:
             $ref: "#/components/schemas/DataQualityDay"
+
+    TrafficSpike:
+      type: object
+      required: [date, events, expected, ratio, peak_hour, peak_hour_events]
+      properties:
+        date:
+          description: The local date (the site's timezone).
+          type: string
+          format: date
+        events:
+          description: The events stored on the date, bots left out.
+          type: integer
+          format: int64
+          minimum: 0
+        expected:
+          description: The events expected on the date (see `listTrafficSpikes`).
+          type: integer
+          format: int64
+          minimum: 1
+        ratio:
+          description: "`events` divided by `expected`, rounded to one decimal."
+          type: number
+          format: double
+        peak_hour:
+          description: The local hour with the most events, 0 to 23.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 23
+        peak_hour_events:
+          description: The events of that hour.
+          type: integer
+          format: int64
+          minimum: 0
+    TrafficSpikes:
+      type: object
+      required: [environment, timezone, from, to, spikes]
+      properties:
+        environment:
+          $ref: "#/components/schemas/EnvironmentName"
+        timezone:
+          description: The site's timezone (an IANA name), in which the dates and hours are given.
+          type: string
+        from:
+          description: The first local date checked.
+          type: string
+          format: date
+        to:
+          description: The last local date checked (today).
+          type: string
+          format: date
+        spikes:
+          description: The flagged dates, oldest first.
+          type: array
+          maxItems: 90
+          items:
+            $ref: "#/components/schemas/TrafficSpike"
 
     ObservedPropertyType:
       description: A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
@@ -7087,6 +7206,15 @@ components:
           - { day: "2026-12-22", billable: 2580, duplicates: 8, rejected: 15 }
           - { day: "2026-12-23", billable: 2655, duplicates: 10, rejected: 17 }
           - { day: "2026-12-24", billable: 2590, duplicates: 9, rejected: 16 }
+    TrafficSpikes:
+      summary: A bot burst on one day of a shop's production
+      value:
+        environment: production
+        timezone: Europe/Berlin
+        from: "2026-11-27"
+        to: "2026-12-26"
+        spikes:
+          - { date: "2026-12-19", events: 14820, expected: 2640, ratio: 5.6, peak_hour: 3, peak_hour_events: 11904 }
     ObservedEventList:
       summary: The event names of a shop
       value:

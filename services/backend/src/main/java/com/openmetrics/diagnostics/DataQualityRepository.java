@@ -95,6 +95,26 @@ class DataQualityRepository {
                 row.getLong(4)), siteId, environment, Date.valueOf(from), Date.valueOf(through));
     }
 
+    /**
+     * The events of one environment per local date and local hour of receipt, bots left out.
+     *
+     * @param siteId the site
+     * @param environment the environment
+     * @param timezone the site's timezone, a valid IANA name
+     * @param from the first local date
+     * @return the counts of the hours that have events
+     */
+    List<Hourly> hourly(final UUID siteId, final String environment, final String timezone, final LocalDate from) {
+        return clickHouse.query("""
+                SELECT local_date, toHour(received_at, ?) AS local_hour, count() AS hour_events
+                FROM events
+                WHERE site_id = toUUID(?) AND environment = ? AND NOT is_bot AND local_date >= toDate(?)
+                GROUP BY local_date, local_hour
+                """, (row, number) -> new Hourly(row.getObject("local_date", LocalDate.class),
+                row.getInt("local_hour"), row.getLong("hour_events")), timezone, siteId.toString(), environment,
+                from.toString());
+    }
+
     /** The start of a UTC day. */
     static Instant startOf(final LocalDate day) {
         return day.atStartOfDay(ZoneOffset.UTC).toInstant();
@@ -119,6 +139,16 @@ class DataQualityRepository {
      * @param count the diagnostics
      */
     record Diagnosed(@Nullable String eventName, String outcome, String code, long count) {
+    }
+
+    /**
+     * The events of one local hour.
+     *
+     * @param day the local date
+     * @param hour the local hour of receipt, 0 to 23
+     * @param events the events
+     */
+    record Hourly(LocalDate day, int hour, long events) {
     }
 
     /**
