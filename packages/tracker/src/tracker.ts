@@ -172,7 +172,7 @@ export function createTracker(
     const send = () => {
       if (batch.length) {
         if (DEBUG && debug) debug.sending(batch, null);
-        win.navigator.sendBeacon?.(endpoint, body(batch));
+        win.navigator.sendBeacon(endpoint, body(batch));
       }
       batch = [];
     };
