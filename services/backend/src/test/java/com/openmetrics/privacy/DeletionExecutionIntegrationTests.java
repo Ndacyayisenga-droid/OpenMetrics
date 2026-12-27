@@ -153,6 +153,17 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                 VALUES (?, 'production', ?, ?, ?, ?, 'pageview', false, 'valid', 'test')
                 """, site.toString(), LocalDate.now(ZoneOffset.UTC).toString(), TIMESTAMP.format(now), TIMESTAMP.format(now),
                 UUID.randomUUID().toString());
+        final UUID importJob = jdbc.queryForObject("""
+                INSERT INTO import_jobs (organization_id, site_id, source, environment, file_name, size_bytes, status,
+                    upload_expires_at)
+                VALUES (?, ?, 'csv', 'production', 'history.csv', 10, 'running', now()) RETURNING id""", UUID.class,
+                organization, site);
+        clickHouse.update("""
+                INSERT INTO import_staging (site_id, environment, local_date, timestamp, received_at, event_id, name,
+                    is_bot, validation_status, ingest_version, import_id)
+                VALUES (?, 'production', ?, ?, ?, ?, 'pageview', false, 'valid', 'import-csv', ?)
+                """, site.toString(), LocalDate.now(ZoneOffset.UTC).toString(), TIMESTAMP.format(now), TIMESTAMP.format(now),
+                UUID.randomUUID().toString(), importJob.toString());
         for (final String table : List.of("events_daily", "events_daily_staging")) {
             clickHouse.update("INSERT INTO " + table
                     + " SELECT today(), toUUID(?), 'production', 'pageview', 1, uniqExactState(toUInt64(1))", site.toString());
@@ -224,8 +235,10 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                         WHERE f.site_id = ?) AS funnel_steps,
                        (SELECT count(*) FROM ingest_daily_counts WHERE site_id = ?) AS ingest_daily_counts,
                        (SELECT count(*) FROM usage_daily WHERE site_id = ?) AS usage_daily,
-                       (SELECT count(*) FROM export_jobs WHERE site_id = ?) AS export_jobs
-                """, site, site, site, site, site, site, site, site, site, site, site, site, site, site, site).entrySet()
+                       (SELECT count(*) FROM export_jobs WHERE site_id = ?) AS export_jobs,
+                       (SELECT count(*) FROM import_jobs WHERE site_id = ?) AS import_jobs
+                """, site, site, site, site, site, site, site, site, site, site, site, site, site, site, site, site)
+                .entrySet()
                 .stream()
                 .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> ((Number) e.getValue()).longValue())));
         for (final String table : ClickHouseSiteData.TABLES) {

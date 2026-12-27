@@ -312,6 +312,15 @@ Owners and admins export a site's raw events or sessions of a date range as CSV 
 - **Schedules:** `/api/v1/sites/{site_id}/export-schedules`, at most 5 per site (`409 conflict`). `ExportScheduling` runs every `schedule-interval` (5 minutes) in the worker role and turns each due schedule into an export of the last whole day, week (Monday to Sunday) or calendar month before the run day, in the site's timezone (`ExportPeriods`). The next run is at 06:00 local time on the day after the current period ends. A schedule waits while its organization has the most open exports. The export email goes to the schedule's creator.
 - **Locally:** `pnpm dev:all` uses the stack's S3 gateway (`object-storage`, <http://localhost:9100>, access key `openmetrics`, secret `openmetrics-dev-secret`, bucket `openmetrics-exports`). Tests run the same gateway in a container (`TestObjectStorage`).
 
+## Imports
+
+Owners and admins import a site's history from a Google Analytics 4 BigQuery export (JSON lines) or a CSV file (`/api/v1/sites/{site_id}/imports`, contract tag *Imports*; the CSV format is in docs-site, "Import data").
+
+- **Upload:** creating an import returns a presigned `PUT` link (`ObjectStorage.uploadLink`, valid for `openmetrics.imports.upload-validity`, 1 hour) whose signature covers the announced size. `start` checks that the file is there with that size and enqueues an `import` job. `ImportCleanup` cancels imports whose link expired before they were started.
+- **Running (`ImportRun`):** streams the file, maps each row (`CsvRows`, `Ga4Rows`, then `ingest.EventImports`), checks its date (within retention, not after today, before the first tracked day of the environment, outside earlier imports) and stages valid rows in ClickHouse `import_staging` (`ImportStaging`). Only if no row is bad are they copied into `events` with `import_id`; then the imported days' rollups are rebuilt. A failed import keeps its first 100 bad rows (`row_errors`) and adds nothing. The job exists only where object storage is configured.
+- **Limits:** `max-file-bytes` (512 MiB), `max-rows` (10 million), `max-open-per-organization` (1).
+- **Deletion:** `import_jobs` rows go with the site; `import_staging` is in `ClickHouseSiteData.TABLES` and `RetentionEnforcement.TABLES`; files lie under `sites/<site id>/`.
+
 ## Audit records
 
 A module records an action with the audit module's published interface:
@@ -340,6 +349,10 @@ auditLog.record(Actor.user(userId), "site.created", Target.of(organizationId, "s
 | `export.deleted` | `site` | `export_id` | `exports` (a ready file deleted through the API before it expired) |
 | `export_schedule.created` | `site` | `schedule_id`, `frequency` | `exports` |
 | `export_schedule.deleted` | `site` | `schedule_id` | `exports` |
+| `import.created` | `site` | `import_id`, `source`, `environment` | `imports` |
+| `import.started` | `site` | `import_id` | `imports` |
+| `import.cancelled` | `site` | `import_id` | `imports` |
+| `import.succeeded` | `site` | `import_id`, `imported_rows` (actor: the system) | `imports` |
 
 `DeletionRequests` loads only in the `app` and `worker` roles, the roles where the audit module runs. The ingest role never requests deletions.
 

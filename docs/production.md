@@ -101,14 +101,15 @@ To check the settings, set `OPENMETRICS_MAIL_TEST_TO=<your address>` for one sta
 
 ## Object storage
 
-Data exports are written to an S3-compatible bucket in the EU, for example Hetzner Object Storage, and downloaded through links that expire. Without the `EXPORTS_S3_*` settings, exports are off: creating one answers `409 conflict`.
+Data exports are written to an S3-compatible bucket in the EU, for example Hetzner Object Storage, and downloaded through links that expire. Files to import are uploaded to the same bucket through links that expire, and deleted when the import ends. Without the `EXPORTS_S3_*` settings, exports and imports are off: creating one answers `409 conflict`.
 
 1. Create a bucket for exports only, not the backup bucket, with private access.
 2. Add a lifecycle rule that deletes objects 8 days after creation. The backend deletes each file 7 days after it is ready; the rule removes anything it missed.
 3. Create an access key that can read, write, list and delete in this bucket only.
-4. Set `EXPORTS_S3_ENDPOINT` (for example `https://fsn1.your-objectstorage.com`), `EXPORTS_S3_REGION` (`fsn1`), `EXPORTS_S3_BUCKET`, `EXPORTS_S3_ACCESS_KEY_ID` and `EXPORTS_S3_SECRET_ACCESS_KEY`.
+4. For uploads from the browser (imports), add a CORS rule that allows `PUT` from the app's origin (`https://<DOMAIN>`) with the `Content-Type` header.
+5. Set `EXPORTS_S3_ENDPOINT` (for example `https://fsn1.your-objectstorage.com`), `EXPORTS_S3_REGION` (`fsn1`), `EXPORTS_S3_BUCKET`, `EXPORTS_S3_ACCESS_KEY_ID` and `EXPORTS_S3_SECRET_ACCESS_KEY`.
 
-ClickHouse writes the files itself with its `s3` function, so it must reach the endpoint too; ClickHouse masks the key in its query log. The backend addresses the bucket path-style (`<endpoint>/<bucket>/<key>`). People download straight from the endpoint, so it must be reachable from the internet.
+ClickHouse writes the files itself with its `s3` function, so it must reach the endpoint too; ClickHouse masks the key in its query log. The backend addresses the bucket path-style (`<endpoint>/<bucket>/<key>`). People download and upload straight from and to the endpoint, so it must be reachable from the internet.
 
 ## Secrets
 

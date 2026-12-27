@@ -42,7 +42,7 @@ class RetentionEnforcement implements JobHandler {
 
     /** Every ClickHouse table with site data by local date; the diagnostics keep only 14 days, less than any period. */
     static final List<String> TABLES = List.of("events", "events_daily", "events_daily_staging", "sessions",
-            "sessions_staging", "breakdowns_daily", "breakdowns_daily_staging");
+            "sessions_staging", "breakdowns_daily", "breakdowns_daily_staging", "import_staging");
 
     /** How long data is kept at most, and by default. */
     static final int DEFAULT_MONTHS = 24;

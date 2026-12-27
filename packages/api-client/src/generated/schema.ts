@@ -1854,6 +1854,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's imports
+         * @description The site's imports, newest first.
+         */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Start an import into a site
+         * @description Creates an import and returns `upload_url`, a link to upload the file to with one HTTP
+         *     `PUT` of exactly `size_bytes` bytes, until `upload_expires_at` (1 hour). Then start it
+         *     with `POST /api/v1/imports/{import_id}/start`.
+         *
+         *     - `ga4`: a Google Analytics 4 BigQuery export as newline-delimited JSON (one event per
+         *       line, as `bq extract --destination_format NEWLINE_DELIMITED_JSON` writes it).
+         *     - `csv`: the documented CSV format (`docs-site`, "Import data"): a header row with
+         *       `timestamp`, `name` and `visitor_id`, and optional columns for the page, referrer,
+         *       location, device, revenue and properties.
+         *
+         *     Rows must lie within the site's retention, not after today, before the first day the
+         *     site has tracked data in the environment, and outside the dates of earlier imports into
+         *     it, so nothing is counted twice. Imported events are marked as imported, and retention
+         *     and deletion requests apply to them like to tracked events.
+         *
+         *     Limits: files of at most 512 MiB and 10 million rows, and an organization has at most
+         *     one open import (`409 conflict`). `409 conflict` too when this server has no object
+         *     storage for imports.
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The import's ID.
+                 * @example 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                import_id: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an import
+         * @description The import's status: `awaiting_upload` → `queued` → `running` → `succeeded`, or `failed`
+         *     with an `error`, or `cancelled`.
+         *
+         *     Errors: `file_missing` (the upload is gone), `too_large` (the file is larger than
+         *     announced or than 512 MiB), `unreadable` (not CSV or JSON lines, or a missing or unknown
+         *     CSV column; `error_detail` says which), `too_many_rows` (more than 10 million),
+         *     `invalid_rows` (`row_errors` lists the first 100 bad rows, `row_error_count` counts
+         *     them all) or `internal`. A failed import has imported nothing.
+         */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an import
+         * @description Cancels an import that is awaiting its upload or queued, and deletes the uploaded file.
+         *     A running import cannot be cancelled (`409 conflict`). A finished import is left as it
+         *     is: remove imported data with a deletion request. Repeating the call changes nothing.
+         */
+        delete: operations["deleteImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The import's ID.
+                 * @example 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                import_id: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an uploaded import
+         * @description Queues the import once its file is uploaded. It runs in the background: every row is
+         *     read and checked into a staging area first, and only when all rows are valid are they
+         *     added to the site's data. Starting a queued or later import again returns it unchanged.
+         *     `409 conflict` if the file is not uploaded, its size differs from `size_bytes`, or the
+         *     import was cancelled.
+         */
+        post: operations["startImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2905,6 +3021,99 @@ export interface components {
             data: components["schemas"]["Export"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description The file to import. */
+        ImportCreate: {
+            source: components["schemas"]["ImportSource"];
+            /** @description The environment the events go into; `production` without it. */
+            environment?: components["schemas"]["EnvironmentName"];
+            /** @description The file's name, shown in the list. */
+            file_name: string;
+            /**
+             * Format: int64
+             * @description The file's exact size; the upload must have it.
+             */
+            size_bytes: number;
+        };
+        /**
+         * @description `ga4`: a Google Analytics 4 BigQuery export as JSON lines. `csv`: the documented CSV format.
+         * @enum {string}
+         */
+        ImportSource: "ga4" | "csv";
+        /** @description Why one row cannot be imported. */
+        ImportRowError: {
+            /**
+             * Format: int64
+             * @description The row's number in the file, counting from 1; a CSV file's header row is not counted.
+             */
+            row: number;
+            /** @description The column or JSON member at fault, or null for the row as a whole. */
+            field: string | null;
+            message: string;
+        };
+        Import: {
+            id: components["schemas"]["Id"];
+            site_id: components["schemas"]["Id"];
+            source: components["schemas"]["ImportSource"];
+            environment: string;
+            file_name: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** @enum {string} */
+            status: "awaiting_upload" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /**
+             * @description Why it failed (see `getImport`); null otherwise.
+             * @enum {string|null}
+             */
+            error: "file_missing" | "too_large" | "unreadable" | "too_many_rows" | "invalid_rows" | "internal" | null;
+            /** @description A sentence on the error, for people. */
+            error_detail: string | null;
+            /**
+             * Format: int64
+             * @description Rows read from the file, once it has been read.
+             */
+            rows: number | null;
+            /**
+             * Format: int64
+             * @description Events added to the site, once it has succeeded. GA4 events that have no counterpart (such as `session_start`) are skipped.
+             */
+            imported_rows: number | null;
+            /** @description The first 100 rows that cannot be imported. */
+            row_errors: components["schemas"]["ImportRowError"][];
+            /**
+             * Format: int64
+             * @description All rows that cannot be imported.
+             */
+            row_error_count: number;
+            /**
+             * Format: date
+             * @description The first local date of the imported events, once it has succeeded.
+             */
+            first_date: string | null;
+            /**
+             * Format: date
+             * @description The last local date of the imported events, once it has succeeded.
+             */
+            last_date: string | null;
+            /**
+             * Format: uri
+             * @description Where to upload the file with one `PUT` of exactly `size_bytes` bytes, while the
+             *     import is awaiting its upload. Do not share it.
+             */
+            upload_url: string | null;
+            /** Format: date-time */
+            upload_expires_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When it succeeded, failed or was cancelled.
+             */
+            finished_at: string | null;
+        };
+        ImportPage: {
+            data: components["schemas"]["Import"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
         /** @description What to export, and how often. */
         ExportScheduleCreate: {
             dataset: components["schemas"]["ExportDataset"];
@@ -3473,6 +3682,11 @@ export interface components {
          * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
          */
         ApiKeyId: components["schemas"]["Id"];
+        /**
+         * @description The import's ID.
+         * @example 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+         */
+        ImportId: components["schemas"]["Id"];
         /**
          * @description The site's ID.
          * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -6954,6 +7168,213 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of imports. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreate"];
+            };
+        };
+        responses: {
+            /** @description The import was created; upload the file to `upload_url`. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Path of the import. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The import's ID.
+                 * @example 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                import_id: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The import's ID.
+                 * @example 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                import_id: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import is cancelled, or had already ended. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    startImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The import's ID.
+                 * @example 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                 */
+                import_id: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import is queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

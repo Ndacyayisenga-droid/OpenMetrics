@@ -2322,6 +2322,165 @@ export const operationExamples = {
     status: 204,
     apiKey: false,
   },
+  listImports: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/imports",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "data": {
+        "data": [
+          {
+            "id": "0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "source": "csv",
+            "environment": "production",
+            "file_name": "history.csv",
+            "size_bytes": 1048576,
+            "status": "failed",
+            "error": "invalid_rows",
+            "error_detail": "2 rows are invalid. Nothing was imported.",
+            "rows": 12000,
+            "imported_rows": null,
+            "row_errors": [
+              {
+                "row": 17,
+                "field": "timestamp",
+                "message": "Not a date and time with an offset, such as 2026-03-01T12:00:00Z."
+              },
+              {
+                "row": 4211,
+                "field": "name",
+                "message": "Required."
+              }
+            ],
+            "row_error_count": 2,
+            "first_date": null,
+            "last_date": null,
+            "upload_url": null,
+            "upload_expires_at": null,
+            "created_at": "2027-01-02T09:00:00Z",
+            "finished_at": "2027-01-02T09:00:41Z"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listImports", 200>,
+    },
+  },
+  createImport: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/imports",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "awaitingUpload": {
+        "id": "0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "source": "ga4",
+        "environment": "production",
+        "file_name": "events_2026.json",
+        "size_bytes": 73400320,
+        "status": "awaiting_upload",
+        "error": null,
+        "error_detail": null,
+        "rows": null,
+        "imported_rows": null,
+        "row_errors": [],
+        "row_error_count": 0,
+        "first_date": null,
+        "last_date": null,
+        "upload_url": "https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/imports/0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-SignedHeaders=content-length%3Bhost&X-Amz-Signature=9a8b",
+        "upload_expires_at": "2027-01-02T10:00:00Z",
+        "created_at": "2027-01-02T09:00:00Z",
+        "finished_at": null
+      } satisfies JsonBody<"createImport", 201>,
+    },
+  },
+  getImport: {
+    method: "get",
+    path: "/api/v1/imports/{import_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "awaitingUpload": {
+        "id": "0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "source": "ga4",
+        "environment": "production",
+        "file_name": "events_2026.json",
+        "size_bytes": 73400320,
+        "status": "awaiting_upload",
+        "error": null,
+        "error_detail": null,
+        "rows": null,
+        "imported_rows": null,
+        "row_errors": [],
+        "row_error_count": 0,
+        "first_date": null,
+        "last_date": null,
+        "upload_url": "https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/imports/0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-SignedHeaders=content-length%3Bhost&X-Amz-Signature=9a8b",
+        "upload_expires_at": "2027-01-02T10:00:00Z",
+        "created_at": "2027-01-02T09:00:00Z",
+        "finished_at": null
+      } satisfies JsonBody<"getImport", 200>,
+      "succeeded": {
+        "id": "0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "source": "ga4",
+        "environment": "production",
+        "file_name": "events_2026.json",
+        "size_bytes": 73400320,
+        "status": "succeeded",
+        "error": null,
+        "error_detail": null,
+        "rows": 412933,
+        "imported_rows": 301120,
+        "row_errors": [],
+        "row_error_count": 0,
+        "first_date": "2026-01-01",
+        "last_date": "2026-11-30",
+        "upload_url": null,
+        "upload_expires_at": null,
+        "created_at": "2027-01-02T09:00:00Z",
+        "finished_at": "2027-01-02T09:03:10Z"
+      } satisfies JsonBody<"getImport", 200>,
+    },
+  },
+  deleteImport: {
+    method: "delete",
+    path: "/api/v1/imports/{import_id}",
+    status: 204,
+    apiKey: false,
+  },
+  startImport: {
+    method: "post",
+    path: "/api/v1/imports/{import_id}/start",
+    status: 202,
+    apiKey: false,
+    examples: {
+      "succeeded": {
+        "id": "0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "source": "ga4",
+        "environment": "production",
+        "file_name": "events_2026.json",
+        "size_bytes": 73400320,
+        "status": "succeeded",
+        "error": null,
+        "error_detail": null,
+        "rows": 412933,
+        "imported_rows": 301120,
+        "row_errors": [],
+        "row_error_count": 0,
+        "first_date": "2026-01-01",
+        "last_date": "2026-11-30",
+        "upload_url": null,
+        "upload_expires_at": null,
+        "created_at": "2027-01-02T09:00:00Z",
+        "finished_at": "2027-01-02T09:03:10Z"
+      } satisfies JsonBody<"startImport", 202>,
+    },
+  },
 } as const;
 
 /** The success body of every operation; `never` for operations without a body. */
@@ -2401,4 +2560,9 @@ export type OperationSuccessBody = {
   listExportSchedules: JsonBody<"listExportSchedules", 200>;
   createExportSchedule: JsonBody<"createExportSchedule", 201>;
   deleteExportSchedule: never;
+  listImports: JsonBody<"listImports", 200>;
+  createImport: JsonBody<"createImport", 201>;
+  getImport: JsonBody<"getImport", 200>;
+  deleteImport: never;
+  startImport: JsonBody<"startImport", 202>;
 };

@@ -13,6 +13,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Event Explorer | `explorer` | app | any | none |
 | Exports | `exports` | app, worker | any | none |
 | Identity | `identity` | app | any | none |
+| Imports | `imports` | app, worker | any | none |
 | Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup`, `keys` | none |
 | Jobs | `jobs` | app, worker | any | none |
 | API keys | `keys` | app, ingest | any | none |
@@ -36,6 +37,7 @@ flowchart LR
     explorer["Event Explorer"]
     exports["Exports"]
     identity["Identity"]
+    imports["Imports"]
     ingest["Ingest"]
     jobs["Jobs"]
     keys["API keys"]
@@ -63,6 +65,14 @@ flowchart LR
     exports --> sites
     exports --> storage
     identity --> api
+    imports --> api
+    imports --> audit
+    imports --> identity
+    imports --> ingest
+    imports --> jobs
+    imports --> organizations
+    imports --> sites
+    imports --> storage
     ingest --> keys
     ingest --> privacy
     ingest --> schemas

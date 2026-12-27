@@ -151,6 +151,14 @@ openmetrics:
     cleanup-interval: 1h
     # How often due export schedules are turned into exports (ExportScheduling).
     schedule-interval: 5m
+  # Imports (ImportsProperties): GA4 and CSV files uploaded to the object storage above, read by the import job.
+  imports:
+    upload-validity: 1h
+    max-file-bytes: 536870912
+    max-rows: 10000000
+    max-open-per-organization: 1
+    batch-rows: 10000
+    cleanup-interval: 1h
   # Transactional email (MailProperties): the sender and how often a delivery is tried (with the job runner's
   # backoff). Override with OPENMETRICS_MAIL_FROM, ...; OPENMETRICS_MAIL_TEST_TO sends a test email at startup.
   mail:
