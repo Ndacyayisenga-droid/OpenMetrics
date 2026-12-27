@@ -10,6 +10,8 @@ import com.openmetrics.api.model.DataQualityCounts;
 import com.openmetrics.api.model.DataQualityDay;
 import com.openmetrics.api.model.DataQualityEvent;
 import com.openmetrics.api.model.DiagnosticOutcome;
+import com.openmetrics.api.model.TrafficSpike;
+import com.openmetrics.api.model.TrafficSpikes;
 import com.openmetrics.diagnostics.DiagnosticsController.EnvironmentNotFoundException;
 import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.sites.SiteAccess;
@@ -17,8 +19,14 @@ import com.openmetrics.sites.SiteAccess.ReadableSite;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -29,9 +37,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The Data quality endpoint of the contract ({@link DataQualityApi}): an environment's stored, warned, rejected and
- * duplicate events per event name over the last UTC days, and the usage ledger's metered rows of those days. A site
- * the user may not read, or an environment it does not have, is {@code 404}.
+ * The Data quality endpoints of the contract ({@link DataQualityApi}): an environment's stored, warned, rejected and
+ * duplicate events per event name over the last UTC days, and the usage ledger's metered rows of those days; and the
+ * local dates with far more traffic than normal ({@link TrafficSpikeRule}). A site the user may not read, or an
+ * environment it does not have, is {@code 404}.
  *
  * <p>Diagnostics count from the start of the range, but never from more than {@link DiagnosticsRepository#RETENTION}
  * ago, like {@code listDiagnostics}: on the first day of a 14-day range only part of the day's diagnostics remain.
@@ -81,6 +90,38 @@ class DataQualityController implements DataQualityApi {
                         code.code(), code.count())).toList(),
                 repository.metered(siteId, name, from, today).stream().map(row -> new DataQualityDay(row.day(),
                         row.billable(), row.duplicates(), row.rejected())).toList()));
+    }
+
+    @Override
+    public ResponseEntity<TrafficSpikes> listTrafficSpikes(final UUID siteId, final @Nullable String environment,
+            final Integer days) {
+        final ReadableSite site = siteAccess.readable(userProfiles.current().id(), siteId);
+        final String name = environment == null ? DEFAULT_ENVIRONMENT : environment;
+        if (!DEFAULT_ENVIRONMENT.equals(name) && !siteAccess.hasEnvironment(site, name)) {
+            throw new EnvironmentNotFoundException();
+        }
+        final ZoneId zone = ZoneId.of(site.timezone());
+        final LocalDate today = clock.instant().atZone(zone).toLocalDate();
+        final LocalDate from = today.minusDays(days - 1L);
+        final Map<LocalDate, Long> events = new HashMap<>();
+        final Map<LocalDate, DataQualityRepository.Hourly> peaks = new HashMap<>();
+        for (final DataQualityRepository.Hourly hour : repository.hourly(siteId, name, zone.getId(),
+                from.minusDays(TrafficSpikeRule.BASELINE_DAYS))) {
+            events.merge(hour.day(), hour.events(), Long::sum);
+            peaks.merge(hour.day(), hour, (peak, other) -> other.events() > peak.events()
+                    || other.events() == peak.events() && other.hour() < peak.hour() ? other : peak);
+        }
+        final List<TrafficSpike> spikes = new ArrayList<>();
+        for (LocalDate day = from; !day.isAfter(today); day = day.plusDays(1)) {
+            final long count = events.getOrDefault(day, 0L);
+            final Optional<Long> expected = TrafficSpikeRule.expected(day, events);
+            if (expected.isPresent() && TrafficSpikeRule.isSpike(count, expected.get())) {
+                final DataQualityRepository.Hourly peak = peaks.get(day);
+                spikes.add(new TrafficSpike(day, count, expected.get(),
+                        Math.round(count * 10.0 / expected.get()) / 10.0, peak.hour(), peak.events()));
+            }
+        }
+        return ResponseEntity.ok(new TrafficSpikes(name, zone.getId(), from, today, spikes));
     }
 
     @ExceptionHandler(EnvironmentNotFoundException.class)

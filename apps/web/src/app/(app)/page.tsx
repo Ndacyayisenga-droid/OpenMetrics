@@ -15,6 +15,8 @@ import { getCurrentSite, getSites } from "@/lib/data/sites";
 import { getAnnotations } from "@/lib/data/annotations";
 import { getSegments } from "@/lib/data/segments";
 import { getDashboardForRange, getVisitorsNow } from "@/lib/data/stats";
+import { getTrafficSpikes } from "@/lib/data/traffic-spikes";
+import { TrafficSpikeFlags } from "@/components/quality/TrafficSpikeFlags";
 import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
@@ -66,11 +68,12 @@ async function Dashboard({
 }) {
   const [user, site] = await Promise.all([getCurrentUser(), getCurrentSite(selected)]);
   const query = forSite(requested, site);
-  const [data, visitorsNow, segments, annotations] = await Promise.all([
+  const [data, visitorsNow, segments, annotations, spikes] = await Promise.all([
     getDashboardForRange(site, query, compare),
     site ? getVisitorsNow(site.id, query.environment) : null,
     getSegments(site?.id),
     getAnnotations(site?.id),
+    site ? getTrafficSpikes(site.id, query.environment ?? null) : [],
   ]);
   if (!data) return <InvalidRange path="/" selected={selected} />;
 
@@ -91,6 +94,7 @@ async function Dashboard({
           }
         />
         <FilterBar siteId={site?.id} segments={segments} />
+        {site && <TrafficSpikeFlags siteId={site.id} environment={query.environment ?? null} spikes={spikes} />}
       </div>
 
       <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 compact:gap-4">

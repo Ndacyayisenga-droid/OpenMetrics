@@ -5,7 +5,9 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { QualityView } from "@/components/quality/QualityView";
+import { TrafficSpikeFlags } from "@/components/quality/TrafficSpikeFlags";
 import { getDataQuality } from "@/lib/data/quality";
+import { getTrafficSpikes } from "@/lib/data/traffic-spikes";
 import { getCurrentSite } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
 import { DEFAULT_ENVIRONMENT, loadEnvironmentParam, loadQualityParams, loadSiteParam } from "@/lib/search-params";
@@ -29,12 +31,17 @@ async function Quality({ selected, environment: requested, days }: { selected: s
   const site = await getCurrentSite(selected);
   // A stale `?environment=` (another site, a link) shows production, like the stats pages.
   const environment = requested && requested !== DEFAULT_ENVIRONMENT && site?.environments.includes(requested) ? requested : null;
-  const quality = site ? await getDataQuality(site.id, environment, days) : null;
+  const [quality, spikes] = site
+    ? await Promise.all([getDataQuality(site.id, environment, days), getTrafficSpikes(site.id, environment)])
+    : [null, []];
   return (
     <PageShell>
       <PageHeader title={t("quality.title")} subtitle={t("quality.subtitle")} />
       {site && quality ? (
-        <QualityView siteId={site.id} environment={environment} days={days} quality={quality} />
+        <div className="flex flex-col gap-5">
+          <TrafficSpikeFlags siteId={site.id} environment={environment} spikes={spikes} showEmpty />
+          <QualityView siteId={site.id} environment={environment} days={days} quality={quality} />
+        </div>
       ) : (
         <EmptyState icon={ShieldCheck} title={t("quality.title")} description={t("quality.noSite")} className="min-h-64" />
       )}

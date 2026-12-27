@@ -1386,6 +1386,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/traffic-spikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the days of an environment with far more traffic than normal
+         * @description The local dates (the site's timezone) of the last `days` days, today included, on which
+         *     an environment stored far more events than normal, oldest first. Bots are left out.
+         *
+         *     A day is flagged when its events are at least 3 times the expected events and at least
+         *     100 more. The expected events are the larger of two medians, both over days that have
+         *     events: the median of the 28 days before it, and the median of the same weekday in the
+         *     4 weeks before it. Days with events on fewer than 7 of the 28 days before them are not
+         *     judged. Steady growth and weekly patterns therefore do not raise flags, and an earlier
+         *     spike barely moves the medians.
+         *
+         *     `peak_hour` is the local hour with the most events of the day. A flagged day can be
+         *     removed with `createDeletionRequest`, using its date as `from` and `to`.
+         */
+        get: operations["listTrafficSpikes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/usage": {
         parameters: {
             query?: never;
@@ -1861,6 +1898,55 @@ export interface components {
             codes: components["schemas"]["DataQualityCode"][];
             /** @description The usage ledger's metered rows of the closed days, oldest first. */
             days: components["schemas"]["DataQualityDay"][];
+        };
+        TrafficSpike: {
+            /**
+             * Format: date
+             * @description The local date (the site's timezone).
+             */
+            date: string;
+            /**
+             * Format: int64
+             * @description The events stored on the date, bots left out.
+             */
+            events: number;
+            /**
+             * Format: int64
+             * @description The events expected on the date (see `listTrafficSpikes`).
+             */
+            expected: number;
+            /**
+             * Format: double
+             * @description `events` divided by `expected`, rounded to one decimal.
+             */
+            ratio: number;
+            /**
+             * Format: int32
+             * @description The local hour with the most events, 0 to 23.
+             */
+            peak_hour: number;
+            /**
+             * Format: int64
+             * @description The events of that hour.
+             */
+            peak_hour_events: number;
+        };
+        TrafficSpikes: {
+            environment: components["schemas"]["EnvironmentName"];
+            /** @description The site's timezone (an IANA name), in which the dates and hours are given. */
+            timezone: string;
+            /**
+             * Format: date
+             * @description The first local date checked.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last local date checked (today).
+             */
+            to: string;
+            /** @description The flagged dates, oldest first. */
+            spikes: components["schemas"]["TrafficSpike"][];
         };
         /**
          * @description A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
@@ -5773,6 +5859,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataQuality"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listTrafficSpikes: {
+        parameters: {
+            query?: {
+                /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
+                environment?: components["parameters"]["Environment"];
+                /**
+                 * @description The number of local dates to check, today included.
+                 * @example 30
+                 */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flagged days of the environment. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficSpikes"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -511,6 +511,19 @@ export interface QualityDay {
 }
 
 /** What the data-quality view shows for one environment and range (`getDataQuality`). */
+/** A local date on which an environment stored far more events than normal (`listTrafficSpikes`). */
+export interface TrafficSpike {
+  /** The local date (the site's timezone). */
+  date: string;
+  events: number;
+  expected: number;
+  /** `events / expected`, rounded to one decimal. */
+  ratio: number;
+  /** The local hour with the most events, 0 to 23. */
+  peakHour: number;
+  peakHourEvents: number;
+}
+
 export interface DataQuality {
   from: string;
   to: string;

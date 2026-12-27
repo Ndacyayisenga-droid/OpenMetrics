@@ -17,6 +17,7 @@ export type UsageQuery = Query<"getUsage">;
 export type ExplorerEventsQuery = Query<"listEvents">;
 export type DiagnosticsQuery = Query<"listDiagnostics">;
 export type DataQualityQuery = Query<"getDataQuality">;
+export type TrafficSpikesQuery = Query<"listTrafficSpikes">;
 
 /**
  * Where the data functions get their data from. Every method returns contract types, so
@@ -152,6 +153,14 @@ export interface DataSource {
   getObservedEvent(siteId: string, eventName: string): Promise<Schemas["ObservedEvent"]>;
   /** An environment's stored, warned, rejected and duplicate events per event name and its metered days (Data quality tag). */
   getDataQuality(siteId: string, query: DataQualityQuery): Promise<Schemas["DataQuality"]>;
+  /** The local dates of the last days on which an environment stored far more events than normal (Data quality tag). */
+  listTrafficSpikes(siteId: string, query: TrafficSpikesQuery): Promise<Schemas["TrafficSpikes"]>;
+  /** Requests the deletion of the site's events that match the criteria; they are hidden within a minute. */
+  createDeletionRequest(
+    siteId: string,
+    criteria: Schemas["DeletionCriteria"],
+    idempotencyKey: string,
+  ): Promise<Schemas["DeletionRequest"]>;
 }
 
 let source: DataSource | undefined;
