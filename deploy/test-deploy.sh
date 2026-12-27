@@ -8,9 +8,11 @@
 # exactly the accepted events, and only the blue color may still run.
 #
 # The two versions are the same images under two tags; what is tested is the switch, not a change between versions.
-# Needs Docker and Node.js. Caddy listens on two free ports the test picks (HTTP_PORT, HTTPS_PORT), not on 80 and 443,
-# which CI machines sometimes have in use. Uses the Compose project names of production (openmetrics-prod,
-# openmetrics-prod-blue, openmetrics-prod-green), so never run it on the production server.
+# Needs Docker and Node.js. Caddy listens on two free ports the test picks (HTTP_PORT, HTTPS_PORT), not on 80 and
+# 443, which CI machines sometimes have in use. Like deploy.sh on the server, it removes other tags of the
+# ghcr.io/ndacyayisenga-droid/openmetrics-web and -backend images on this machine. Uses the Compose project names
+# of production (openmetrics-prod, openmetrics-prod-blue, openmetrics-prod-green), so never run it on the production
+# server.
 #
 # Usage: deploy/test-deploy.sh [web-image] [backend-image]   (default: openmetrics-web, openmetrics-backend)
 set -eu
@@ -98,7 +100,7 @@ EOF
 [ -n "$site" ] || fail "could not create the test site"
 
 log "Sending events"
-INSECURE=1 node "$here/send-events.mjs" https://localhost:$https_port/t/v1/events "$key" 16 > "$work/result.json" &
+INSECURE=1 node "$here/send-events.mjs" "https://localhost:$https_port/t/v1/events" "$key" 16 > "$work/result.json" &
 generator=$!
 sleep 5
 
@@ -116,6 +118,14 @@ sleep 5
 log "Deploying version A again (green → blue)"
 "$work/deploy.sh" deploy-test-a
 sleep 5
+
+# The serving version (A) and the replaced one (B) keep their images; the broken version's are removed.
+has_image() { docker image inspect "$registry/openmetrics-$1:deploy-test-$2" >/dev/null 2>&1; }
+for image in web backend; do
+  has_image "$image" a || fail "the image $image of the serving version was removed"
+  has_image "$image" b || fail "the image $image of the previous version was removed"
+  ! has_image "$image" broken || fail "the image $image of the broken version was kept"
+done
 
 kill "$generator"
 status=0

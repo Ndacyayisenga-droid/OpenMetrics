@@ -9,7 +9,9 @@
 # 3. switches Caddy to the new color: rewrites caddy/active.caddy and runs `caddy reload`, which keeps the
 #    connections open and lets requests in progress finish on the old color;
 # 4. waits DRAIN_SECONDS, then stops the old color. Its backend finishes the requests it has accepted before it exits
-#    (graceful shutdown).
+#    (graceful shutdown);
+# 5. removes the images of the versions it started before, keeping the new version's and the replaced version's, so
+#    that the disk does not fill over months and the previous version can still be started without a download.
 # Rolling back is deploying the previous commit the same way.
 #
 # Usage, on the server from any directory: deploy.sh <image-tag>
@@ -51,6 +53,25 @@ all_healthy() {
   _states="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $_ids)" || return 1
   ! printf '%s\n' "$_states" | grep -qvx healthy
 }
+# The image tag (the version) the containers of a color run; empty when the color is not running.
+tag_of() {
+  _ids="$(app "$1" ps -q)"
+  [ -n "$_ids" ] || return 0
+  # shellcheck disable=SC2086
+  docker inspect -f '{{.Config.Image}}' $_ids | sed 's/.*://' | sort -u | head -n 1
+}
+# Removes the images of versions this script started earlier (listed in .versions) other than the new and the
+# replaced one, then keeps only those two in the list. Images it never started, such as ones pulled for a later deploy,
+# stay. `docker image rm` without force leaves an image that a container still uses.
+remove_other_versions() {
+  for _old in $(grep -vx -e "$tag" -e "${previous:-$tag}" "$versions" 2>/dev/null || true); do
+    for _repository in $repositories; do
+      docker image rm "$_repository:$_old" >/dev/null 2>&1 && log "Removed the image $_repository:$_old" || true
+    done
+  done
+  printf '%s\n' ${previous:+"$previous"} "$tag" > "$versions.new"
+  mv "$versions.new" "$versions"
+}
 route_to() {
   printf 'import routes %s\n' "$1" > caddy/active.caddy.new
   mv caddy/active.caddy.new caddy/active.caddy
@@ -74,6 +95,11 @@ infra build -q backup
 infra up -d --wait --no-recreate
 infra up -d --no-deps backup
 
+# Every version started is listed, so that a failed one's images are removed after the next successful deploy.
+versions="$here/.versions"
+grep -qx "$tag" "$versions" 2>/dev/null || printf '%s\n' "$tag" >> "$versions"
+repositories="$(sed -n 's/^ *image: \([^:$]*\):.*/\1/p' docker-compose.prod-app.yml | sort -u)"
+
 log "Starting $next with $tag${active:+ next to $active}"
 if ! app "$next" up -d --wait --wait-timeout "$wait_seconds" || ! all_healthy "$next"; then
   app "$next" ps -a >&2 || true
@@ -93,11 +119,15 @@ if [ -n "$active" ]; then
   fi
 
   log "Letting $active finish its requests for ${drain}s, then stopping it"
+  previous="$(tag_of "$active")"
+  [ "$previous" != "$tag" ] || previous=""
   sleep "$drain"
   app "$active" down
 else
   # Applies a changed Caddyfile; the route already names the first color.
   infra exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 fi
+
+remove_other_versions
 
 log "✔ $next serves $tag"
