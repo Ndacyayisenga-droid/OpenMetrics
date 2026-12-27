@@ -125,6 +125,25 @@ export interface DataSource {
   ): Promise<Schemas["Funnel"]>;
   /** Deletes a funnel; owners and admins only. */
   deleteFunnel(siteId: string, funnelId: string, idempotencyKey: string): Promise<void>;
+  /** The site's custom reports, sorted by name (Reports tag). */
+  listReports(siteId: string): Promise<Schemas["Report"][]>;
+  /** Saves a custom report; every member may. */
+  createReport(siteId: string, report: Schemas["ReportInput"], idempotencyKey: string): Promise<Schemas["Report"]>;
+  /** Replaces a report's name and definition; its creator, admins and owners only. */
+  updateReport(
+    siteId: string,
+    reportId: string,
+    report: Schemas["ReportInput"],
+    idempotencyKey: string,
+  ): Promise<Schemas["Report"]>;
+  /** Deletes a report; its creator, admins and owners only. */
+  deleteReport(siteId: string, reportId: string, idempotencyKey: string): Promise<void>;
+  /** The numbers of an unsaved definition, as the matching Stats API operation gives them (`previewReport`). */
+  previewReport(
+    siteId: string,
+    definition: Schemas["ReportDefinition"],
+    idempotencyKey: string,
+  ): Promise<Schemas["ReportResults"]>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
   /** One page of the events of an environment received in the last 7 days, newest first (Event Explorer tag). */
   listExplorerEvents(siteId: string, query: ExplorerEventsQuery): Promise<Schemas["ExplorerEventPage"]>;
