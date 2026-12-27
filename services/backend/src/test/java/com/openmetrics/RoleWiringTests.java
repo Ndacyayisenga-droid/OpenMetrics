@@ -10,6 +10,7 @@ import com.openmetrics.operations.OperationsProperties;
 import com.openmetrics.privacy.PrivacyProperties;
 import com.openmetrics.stats.FxRatesProperties;
 import com.openmetrics.stats.ReportScheduleProperties;
+import com.openmetrics.stats.SharingProperties;
 import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -61,7 +62,7 @@ class RoleWiringTests {
     @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IngestProperties.class, KeysProperties.class,
             OperationsProperties.class,
             PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class,
-            ReportScheduleProperties.class})
+            ReportScheduleProperties.class, SharingProperties.class})
     static class Infrastructure {
 
         @Bean

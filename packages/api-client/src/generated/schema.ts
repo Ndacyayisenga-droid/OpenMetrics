@@ -1324,6 +1324,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/shared-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's shared links
+         * @description The site's shared links that work, newest first. Revoked links are gone; expired ones are listed until revoked.
+         */
+        get: operations["listSharedLinks"];
+        put?: never;
+        /**
+         * Share a site's dashboard
+         * @description Creates a read-only link to the site's dashboard with the chosen views, for people
+         *     without an account. The answer holds the link's token once; only its hash is stored, so
+         *     a lost link cannot be shown again (revoke it and create another). A password (8 to 128
+         *     characters) is stored as a hash too, and the link then asks for it. With `expires_at`,
+         *     the link stops working at that time; it is at most one year ahead. A site has at most 50
+         *     links (`409 conflict`).
+         */
+        post: operations["createSharedLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/shared-links/{shared_link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The shared link's ID.
+                 * @example 0193be10-4a5b-7c6d-8e7f-9a0b1c2d3e4f
+                 */
+                shared_link_id: components["parameters"]["SharedLinkId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a shared link
+         * @description Deletes the link; it answers `404` from the next request on.
+         */
+        delete: operations["revokeSharedLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shared-dashboards/describe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a shared link shows
+         * @description The site's name, the shared views and whether the link asks for a password, without
+         *     numbers. An unknown, revoked or expired token answers `404`.
+         */
+        post: operations["describeSharedDashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shared-dashboards/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The numbers of a shared link
+         * @description The numbers of the link's views for a range of the site's production environment:
+         *     `traffic` gives the totals with the previous period and visitors and pageviews over time
+         *     (per hour for `today` and `yesterday`, else per day); `sources` the top channels and
+         *     sources; `pages` the top pages; `locations` the top countries; `devices` the top
+         *     devices, browsers and operating systems; `goals` the goals' conversions. Breakdowns have
+         *     up to 10 rows. Nothing else of the site can be read with the link.
+         *
+         *     A link with a password needs `password` or a `grant` from an earlier answer: a correct
+         *     password answers with a grant that works for 12 hours, so the password is sent once. A
+         *     missing or wrong password, or a grant that no longer works, answers `403 forbidden`.
+         *     Password attempts are limited per link (`429`).
+         */
+        post: operations["viewSharedDashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/segments": {
         parameters: {
             query?: never;
@@ -3210,6 +3327,91 @@ export interface components {
             status: "active" | "unsubscribed";
         };
         /**
+         * @description A view of a shared link: `traffic` (totals and the traffic chart), `sources`, `pages`,
+         *     `locations`, `devices` or `goals`.
+         * @enum {string}
+         */
+        SharedSection: "traffic" | "sources" | "pages" | "locations" | "devices" | "goals";
+        SharedSections: components["schemas"]["SharedSection"][];
+        SharedLinkInput: {
+            /** @description What the link is for, shown only to the site's admins and owners. */
+            name: string;
+            sections: components["schemas"]["SharedSections"];
+            /** @description A password the link asks for, or null for none. */
+            password?: string | null;
+            /**
+             * Format: date-time
+             * @description When the link stops working, at most one year ahead; null for never.
+             */
+            expires_at?: string | null;
+        };
+        SharedLink: {
+            id: components["schemas"]["Id"];
+            site_id: components["schemas"]["Id"];
+            name: string;
+            sections: components["schemas"]["SharedSections"];
+            password_protected: boolean;
+            /** Format: date-time */
+            expires_at: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            /**
+             * Format: date-time
+             * @description When the link's numbers were last shown, to the minute; null for never.
+             */
+            last_viewed_at: string | null;
+        };
+        SharedLinkCreated: {
+            link: components["schemas"]["SharedLink"];
+            /** @description The link's token, shown only in this answer. The link is the web app's `/share/{token}`. */
+            token: string;
+        };
+        SharedLinkList: {
+            data: components["schemas"]["SharedLink"][];
+        };
+        SharedDashboardToken: {
+            /** @description The token of the shared link. */
+            token: string;
+        };
+        /**
+         * @description The ranges a shared link offers.
+         * @default 30d
+         * @enum {string}
+         */
+        SharedRange: "today" | "yesterday" | "7d" | "30d" | "90d" | "month" | "last_month";
+        SharedDashboardInfo: {
+            site_name: string;
+            sections: components["schemas"]["SharedSections"];
+            password_required: boolean;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        SharedDashboardRequest: {
+            /** @description The token of the shared link. */
+            token: string;
+            range?: components["schemas"]["SharedRange"];
+            /** @description The link's password, for a link that has one and no grant yet. */
+            password?: string | null;
+            /** @description The grant of an earlier answer, instead of the password. */
+            grant?: string | null;
+        };
+        SharedDashboard: {
+            site_name: string;
+            sections: components["schemas"]["SharedSections"];
+            range: components["schemas"]["ResolvedRange"];
+            /** @description For a link with a password, what to send instead of it for 12 hours; else null. */
+            grant: string | null;
+            /** Format: date-time */
+            grant_expires_at: string | null;
+            /** @description With `traffic`, the totals with the previous period, where the site has data for it; else null. */
+            aggregate: components["schemas"]["StatsAggregate"] | null;
+            /** @description With `traffic`, visitors and pageviews over time; else null. */
+            timeseries: components["schemas"]["StatsTimeseries"] | null;
+            /** @description The breakdowns of `sources`, `pages`, `locations` and `devices`, in that order. */
+            breakdowns: components["schemas"]["StatsBreakdown"][];
+            /** @description With `goals`, the goals' conversions; else null. */
+            conversions: components["schemas"]["StatsConversions"] | null;
+        };
+        /**
          * @description The currency a site's revenue is reported in (ISO 4217): the euro or one of the
          *     currencies of the European Central Bank's euro reference rates, which revenue is
          *     converted with.
@@ -4213,6 +4415,11 @@ export interface components {
          * @example 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
          */
         ReportScheduleId: components["schemas"]["Id"];
+        /**
+         * @description The shared link's ID.
+         * @example 0193be10-4a5b-7c6d-8e7f-9a0b1c2d3e4f
+         */
+        SharedLinkId: components["schemas"]["Id"];
         /**
          * @description The custom report's ID.
          * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
@@ -6878,6 +7085,195 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSharedLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createSharedLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedLinkInput"];
+            };
+        };
+        responses: {
+            /** @description The link was created. Its token is in this answer only. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLinkCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    revokeSharedLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The shared link's ID.
+                 * @example 0193be10-4a5b-7c6d-8e7f-9a0b1c2d3e4f
+                 */
+                shared_link_id: components["parameters"]["SharedLinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link was revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    describeSharedDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedDashboardToken"];
+            };
+        };
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDashboardInfo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    viewSharedDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedDashboardRequest"];
+            };
+        };
+        responses: {
+            /** @description The numbers. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDashboard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];

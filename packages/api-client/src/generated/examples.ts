@@ -1730,6 +1730,466 @@ export const operationExamples = {
       } satisfies JsonBody<"unsubscribeReportEmails", 200>,
     },
   },
+  listSharedLinks: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/shared-links",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "data": {
+        "data": [
+          {
+            "id": "0193be10-4a5b-7c6d-8e7f-9a0b1c2d3e4f",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "name": "Board",
+            "sections": [
+              "traffic",
+              "sources"
+            ],
+            "password_protected": true,
+            "expires_at": "2027-03-31T22:00:00Z",
+            "created_at": "2026-12-27T09:00:00Z",
+            "last_viewed_at": "2026-12-27T15:42:00Z"
+          },
+          {
+            "id": "0193be11-5b6c-7d8e-9f0a-1b2c3d4e5f60",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "name": "Public stats page",
+            "sections": [
+              "traffic",
+              "pages",
+              "locations"
+            ],
+            "password_protected": false,
+            "expires_at": null,
+            "created_at": "2026-12-20T11:30:00Z",
+            "last_viewed_at": null
+          }
+        ]
+      } satisfies JsonBody<"listSharedLinks", 200>,
+    },
+  },
+  createSharedLink: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/shared-links",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "created": {
+        "link": {
+          "id": "0193be10-4a5b-7c6d-8e7f-9a0b1c2d3e4f",
+          "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          "name": "Board",
+          "sections": [
+            "traffic",
+            "sources"
+          ],
+          "password_protected": true,
+          "expires_at": "2027-03-31T22:00:00Z",
+          "created_at": "2026-12-27T09:00:00Z",
+          "last_viewed_at": null
+        },
+        "token": "kq3V9xZr1mT8pW2sY6bN4cH0fJ7dL5aQ9eR3uI1oP2g"
+      } satisfies JsonBody<"createSharedLink", 201>,
+    },
+  },
+  revokeSharedLink: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/shared-links/{shared_link_id}",
+    status: 204,
+    apiKey: false,
+  },
+  describeSharedDashboard: {
+    method: "post",
+    path: "/api/v1/public/shared-dashboards/describe",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "link": {
+        "site_name": "example.com",
+        "sections": [
+          "traffic",
+          "sources",
+          "pages",
+          "locations",
+          "devices",
+          "goals"
+        ],
+        "password_required": false,
+        "expires_at": null
+      } satisfies JsonBody<"describeSharedDashboard", 200>,
+    },
+  },
+  viewSharedDashboard: {
+    method: "post",
+    path: "/api/v1/public/shared-dashboards/view",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "week": {
+        "site_name": "example.com",
+        "sections": [
+          "traffic",
+          "sources",
+          "pages",
+          "locations",
+          "devices",
+          "goals"
+        ],
+        "range": {
+          "preset": "7d",
+          "from": "2026-12-21",
+          "to": "2026-12-27",
+          "timezone": "Europe/Berlin",
+          "days": 7
+        },
+        "grant": null,
+        "grant_expires_at": null,
+        "aggregate": {
+          "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          "environment": "production",
+          "range": {
+            "preset": "7d",
+            "from": "2026-12-21",
+            "to": "2026-12-27",
+            "timezone": "Europe/Berlin",
+            "days": 7
+          },
+          "results": {
+            "visitors": {
+              "value": 11840
+            },
+            "visits": {
+              "value": 14620
+            },
+            "pageviews": {
+              "value": 30210
+            },
+            "bounce_rate": {
+              "value": 0.418
+            },
+            "visit_duration": {
+              "value": 151
+            }
+          },
+          "comparison": {
+            "range": {
+              "preset": "custom",
+              "from": "2026-12-14",
+              "to": "2026-12-20",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "results": {
+              "visitors": {
+                "value": 10975
+              },
+              "visits": {
+                "value": 13510
+              },
+              "pageviews": {
+                "value": 28890
+              },
+              "bounce_rate": {
+                "value": 0.431
+              },
+              "visit_duration": {
+                "value": 146
+              }
+            }
+          }
+        },
+        "timeseries": {
+          "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          "environment": "production",
+          "range": {
+            "preset": "7d",
+            "from": "2026-12-21",
+            "to": "2026-12-27",
+            "timezone": "Europe/Berlin",
+            "days": 7
+          },
+          "interval": "day",
+          "points": [
+            {
+              "start": "2026-12-21T00:00:00+01:00",
+              "pageviews": 4180,
+              "visitors": 1602
+            },
+            {
+              "start": "2026-12-22T00:00:00+01:00",
+              "pageviews": 4390,
+              "visitors": 1710
+            },
+            {
+              "start": "2026-12-23T00:00:00+01:00",
+              "pageviews": 4302,
+              "visitors": 1688
+            },
+            {
+              "start": "2026-12-24T00:00:00+01:00",
+              "pageviews": 4610,
+              "visitors": 1820
+            },
+            {
+              "start": "2026-12-25T00:00:00+01:00",
+              "pageviews": 4420,
+              "visitors": 1745
+            },
+            {
+              "start": "2026-12-26T00:00:00+01:00",
+              "pageviews": 3980,
+              "visitors": 1490
+            },
+            {
+              "start": "2026-12-27T00:00:00+01:00",
+              "pageviews": 4328,
+              "visitors": 1785
+            }
+          ]
+        },
+        "breakdowns": [
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "channel",
+            "rows": [
+              {
+                "value": "organic_search",
+                "visitors": 4980,
+                "pageviews": 12410
+              },
+              {
+                "value": "direct",
+                "visitors": 3620,
+                "pageviews": 9120
+              },
+              {
+                "value": "referral",
+                "visitors": 1840,
+                "pageviews": 4790
+              },
+              {
+                "value": "social",
+                "visitors": 1400,
+                "pageviews": 3890
+              }
+            ],
+            "next_cursor": null
+          },
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "source",
+            "rows": [
+              {
+                "value": "google.com",
+                "visitors": 4610,
+                "pageviews": 11530
+              },
+              {
+                "value": "news.ycombinator.com",
+                "visitors": 1210,
+                "pageviews": 3150
+              },
+              {
+                "value": "github.com",
+                "visitors": 630,
+                "pageviews": 1640
+              }
+            ],
+            "next_cursor": null
+          },
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "page",
+            "rows": [
+              {
+                "value": "/",
+                "visitors": 6120,
+                "pageviews": 9840
+              },
+              {
+                "value": "/pricing",
+                "visitors": 2210,
+                "pageviews": 2731
+              },
+              {
+                "value": "/docs",
+                "visitors": 1480,
+                "pageviews": 3920
+              }
+            ],
+            "next_cursor": null
+          },
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "country",
+            "rows": [
+              {
+                "value": "DE",
+                "visitors": 4210,
+                "pageviews": 10850
+              },
+              {
+                "value": "US",
+                "visitors": 2930,
+                "pageviews": 7410
+              },
+              {
+                "value": "FR",
+                "visitors": 1120,
+                "pageviews": 2870
+              }
+            ],
+            "next_cursor": null
+          },
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "device",
+            "rows": [
+              {
+                "value": "desktop",
+                "visitors": 7340,
+                "pageviews": 19820
+              },
+              {
+                "value": "mobile",
+                "visitors": 4120,
+                "pageviews": 9610
+              },
+              {
+                "value": "tablet",
+                "visitors": 380,
+                "pageviews": 780
+              }
+            ],
+            "next_cursor": null
+          },
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "browser",
+            "rows": [
+              {
+                "value": "Chrome",
+                "visitors": 6010,
+                "pageviews": 15730
+              },
+              {
+                "value": "Safari",
+                "visitors": 3420,
+                "pageviews": 8510
+              },
+              {
+                "value": "Firefox",
+                "visitors": 1650,
+                "pageviews": 4370
+              }
+            ],
+            "next_cursor": null
+          },
+          {
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "environment": "production",
+            "range": {
+              "preset": "7d",
+              "from": "2026-12-21",
+              "to": "2026-12-27",
+              "timezone": "Europe/Berlin",
+              "days": 7
+            },
+            "dimension": "os",
+            "rows": [
+              {
+                "value": "Windows",
+                "visitors": 4180,
+                "pageviews": 11420
+              },
+              {
+                "value": "macOS",
+                "visitors": 3060,
+                "pageviews": 8150
+              },
+              {
+                "value": "iOS",
+                "visitors": 2410,
+                "pageviews": 5630
+              }
+            ],
+            "next_cursor": null
+          }
+        ],
+        "conversions": {
+          "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          "environment": "production",
+          "range": {
+            "preset": "7d",
+            "from": "2026-12-21",
+            "to": "2026-12-27",
+            "timezone": "Europe/Berlin",
+            "days": 7
+          },
+          "goals": [
+            {
+              "goal_id": "0193bb10-2a3b-7c4d-8e5f-6a7b8c9d0e1f",
+              "name": "Signup",
+              "type": "event",
+              "count_by": "visits",
+              "conversions": 412,
+              "total": 14620,
+              "conversion_rate": 0.028
+            }
+          ]
+        }
+      } satisfies JsonBody<"viewSharedDashboard", 200>,
+    },
+  },
   listSegments: {
     method: "get",
     path: "/api/v1/sites/{site_id}/segments",
@@ -3008,6 +3468,11 @@ export type OperationSuccessBody = {
   deleteReportSchedule: never;
   confirmReportEmails: JsonBody<"confirmReportEmails", 200>;
   unsubscribeReportEmails: JsonBody<"unsubscribeReportEmails", 200>;
+  listSharedLinks: JsonBody<"listSharedLinks", 200>;
+  createSharedLink: JsonBody<"createSharedLink", 201>;
+  revokeSharedLink: never;
+  describeSharedDashboard: JsonBody<"describeSharedDashboard", 200>;
+  viewSharedDashboard: JsonBody<"viewSharedDashboard", 200>;
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;

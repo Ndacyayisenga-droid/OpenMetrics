@@ -230,6 +230,15 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                     .withOwnerStatus(404)),
             Map.entry("unsubscribeReportEmails", Case.tenant(fixture -> json(Map.of("token", UNKNOWN_TOKEN)))
                     .withOwnerStatus(404)),
+            Map.entry("listSharedLinks", Case.tenant()),
+            Map.entry("createSharedLink", Case.tenant(fixture -> json(Map.of("name", "Board",
+                    "sections", List.of("traffic"))))),
+            Map.entry("revokeSharedLink", Case.tenant()),
+            // Public: the token in the body is the only authorization, so a token nobody has is 404 for everyone.
+            Map.entry("describeSharedDashboard", Case.tenant(fixture -> json(Map.of("token", UNKNOWN_TOKEN)))
+                    .withOwnerStatus(404)),
+            Map.entry("viewSharedDashboard", Case.tenant(fixture -> json(Map.of("token", UNKNOWN_TOKEN)))
+                    .withOwnerStatus(404)),
             Map.entry("listAnnotations", Case.tenant()),
             Map.entry("createAnnotation", Case.tenant(fixture -> json(Map.of("date", "2026-12-10",
                     "text", "Another annotation")))),
@@ -443,6 +452,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                 "/api/v1/sites/" + fixture.site + "/funnels",
                 "/api/v1/sites/" + fixture.site + "/reports",
                 "/api/v1/sites/" + fixture.site + "/report-schedules",
+                "/api/v1/sites/" + fixture.site + "/shared-links",
                 "/api/v1/sites/" + fixture.site + "/event-schemas")) {
             final HttpResponse<String> response = send("GET", path, fixture.owner, null);
             state.append(path).append(' ').append(response.statusCode()).append(' ').append(response.body()).append('\n');
@@ -452,11 +462,11 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
 
     /**
      * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel,
-     * a custom report with a schedule and the event schema of {@code signup}, the deletion request of a second site, an API key, and an unrelated user.
+     * a custom report with a schedule, a shared link and the event schema of {@code signup}, the deletion request of a second site, an API key, and an unrelated user.
      */
     private record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
-            String report, String reportSchedule, String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
+            String report, String reportSchedule, String sharedLink, String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
             String suffix) {
     }
 
@@ -494,6 +504,10 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final String reportSchedule = jdbc.queryForObject("""
                 INSERT INTO report_schedules (site_id, standard_report, frequency, next_run_at)
                 VALUES (?::uuid, 'overview', 'weekly', now() + interval '7 days') RETURNING id::text""",
+                String.class, site);
+        final String sharedLink = jdbc.queryForObject("""
+                INSERT INTO shared_links (site_id, name, token_hash, sections)
+                VALUES (?::uuid, 'Board', sha256(gen_random_uuid()::text::bytea), ARRAY['traffic']) RETURNING id::text""",
                 String.class, site);
         final HttpResponse<String> schema = send("POST", "/api/v1/sites/" + site + "/event-schemas", owner,
                 json(Map.of("event_name", "signup", "properties", List.of(Map.of("path", "plan", "type", "string",
@@ -535,7 +549,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
-                json(funnel).get("id").asString(), json(report).get("id").asString(), reportSchedule, deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
+                json(funnel).get("id").asString(), json(report).get("id").asString(), reportSchedule, sharedLink, deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
                 statsKey, other, otherStatsKey, suffix);
     }
 
@@ -561,6 +575,7 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
             case "funnel_id" -> fixture.funnel;
             case "report_id" -> fixture.report;
             case "report_schedule_id" -> fixture.reportSchedule;
+            case "shared_link_id" -> fixture.sharedLink;
             case "event_name" -> "signup";
             case "version" -> "1";
             case "deletion_request_id" -> fixture.deletionRequest;

@@ -303,7 +303,17 @@ The `mail` module sends transactional email: `Mailer.send(to, EmailTemplate.X, v
 
 ## Scheduled email reports
 
-Owners and admins schedule a standard or custom report by email (`/api/v1/sites/{site_id}/report-schedules`, contract tag *Reports*). The worker (`ReportScheduling`) looks for due schedules every `openmetrics.reports.schedule-interval` (5 minutes) and sends the last day, week or month to every active recipient, once per period. Members get the emails while they are members; other addresses confirm first. The links in the emails point to the web app at `openmetrics.reports.app-url` (`OPENMETRICS_REPORTS_APP_URL`), whose pages call the public operations under `/api/v1/public/`, the only API paths that need no access token (`IdentitySecurityConfiguration`). The audit log records `report_schedule.created`, `.updated` and `.deleted`.
+Owners and admins schedule a standard or custom report by email (`/api/v1/sites/{site_id}/report-schedules`, contract tag *Reports*). The worker (`ReportScheduling`) looks for due schedules every `openmetrics.reports.schedule-interval` (5 minutes) and sends the last day, week or month to every active recipient, once per period. Members get the emails while they are members; other addresses confirm first. The links in the emails point to the web app at `openmetrics.reports.app-url` (`OPENMETRICS_REPORTS_APP_URL`), whose pages call the public operations under `/api/v1/public/`, the API paths that need no access token (`IdentitySecurityConfiguration`). The audit log records `report_schedule.created`, `.updated` and `.deleted`.
+
+## Shared dashboards
+
+Owners and admins create read-only links to a site's dashboard (`/api/v1/sites/{site_id}/shared-links`, contract tag *Sharing*), with the views they share (`traffic`, `sources`, `pages`, `locations`, `devices`, `goals`), an optional password and an optional expiry. A site has at most 50 links.
+
+- **Tokens:** 32 random bytes, returned once when the link is created. `shared_links` stores only their SHA-256 hash, and the password only as a PBKDF2 hash. Revoking deletes the row, so the link answers `404` from the next request.
+- **Public operations:** the web app's `/share/{token}` page calls `public/shared-dashboards/describe` and `view` (contract tag *Shared dashboards*) with the token in the body. `view` returns only the link's views of its site's production environment, through the Stats API's own methods and cache (`StatsController.shared`).
+- **Passwords:** a correct password answers with a grant (`SharedLinks.grant`), an HMAC of the link and an expiry, keyed with the password hash. The grant works for `openmetrics.sharing.grant-validity` (12 hours) and stops working when the password hash changes or the link is revoked.
+- **Limits (per link and process):** `views-per-window` (120) reads and `password-attempts` (10) password checks per `window` (10 minutes), then `429 rate_limited` with `Retry-After`. They are per link because the web server, not the visitor, calls the API.
+- **Audit:** `shared_link.created` and `.revoked`.
 
 ## Exports
 
