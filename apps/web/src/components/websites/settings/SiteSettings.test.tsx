@@ -176,15 +176,23 @@ describe("TrackingKeyCard", () => {
   };
 
   it("shows the key and the previous key while it still works", () => {
-    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} />);
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} canManage />);
 
     expect(screen.getByText("om_pk_7Hq2Lx9RtV4mNc8Ws3Jd")).toBeInTheDocument();
     expect(screen.getByText(/The previous key om_pk_OldKey1234567890ab works until/)).toBeInTheDocument();
   });
 
+  it("shows other members the key to copy, without rotating it or adding environments", () => {
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} canManage={false} />);
+
+    expect(screen.getByText("om_pk_7Hq2Lx9RtV4mNc8Ws3Jd")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rotate key" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add environment" })).not.toBeInTheDocument();
+  });
+
   it("rotates after confirmation, keeping the old key for 24 hours unless told to stop it", async () => {
     // GIVEN
-    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} />);
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey]} canManage />);
     await userEvent.click(screen.getByRole("button", { name: "Rotate key" }));
     const dialog = await screen.findByRole("dialog", { name: "Replace the tracking key?" });
     expect(within(dialog).getByRole("radio", { name: /Keep the old key working for 24 hours/ })).toBeChecked();
@@ -199,7 +207,7 @@ describe("TrackingKeyCard", () => {
   });
 
   async function openAddEnvironment(keys = [trackingKey]) {
-    render(<TrackingKeyCard siteId="site-1" trackingKeys={keys} />);
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={keys} canManage />);
     await userEvent.click(screen.getByRole("button", { name: "Add environment" }));
     return screen.findByRole("dialog", { name: "Add an environment" });
   }

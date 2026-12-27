@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Custom reports (contracts/openapi.yaml, Reports tag): saved report definitions of a site, shared by everyone who
- * can read it. Every member saves reports and changes or deletes their own; owners and admins change and delete any.
+ * can read it. Every member saves reports and changes or deletes their own; owners, admins and editors change and delete any.
  * Definitions are checked against the allow-lists of their type ({@link ReportDefinitions}), so a saved report always
  * runs as its Stats API operation.
  */
@@ -68,9 +68,9 @@ class Reports {
     /** The site's reports, each with whether the user may change and delete it. */
     List<ListedReport> list(final UUID userId, final UUID siteId) {
         siteAccess.readable(userId, siteId);
-        final boolean manageable = siteAccess.manageable(userId, siteId);
+        final boolean editable = siteAccess.editable(userId, siteId);
         return reports.list(siteId).stream()
-                .map(report -> new ListedReport(report, manageable || userId.equals(report.createdBy())))
+                .map(report -> new ListedReport(report, editable || userId.equals(report.createdBy())))
                 .toList();
     }
 
@@ -79,7 +79,7 @@ class Reports {
         siteAccess.readable(userId, siteId);
         final StoredReport report = reports.find(siteId, reportId)
                 .orElseThrow(() -> new ReportNotFoundException(NOT_FOUND));
-        return new ListedReport(report, userId.equals(report.createdBy()) || siteAccess.manageable(userId, siteId));
+        return new ListedReport(report, userId.equals(report.createdBy()) || siteAccess.editable(userId, siteId));
     }
 
     @Transactional
@@ -137,7 +137,7 @@ class Reports {
     private void editable(final UUID userId, final UUID siteId, final UUID reportId) {
         final StoredReport report = reports.find(siteId, reportId)
                 .orElseThrow(() -> new ReportNotFoundException(NOT_FOUND));
-        if (!userId.equals(report.createdBy()) && !siteAccess.manageable(userId, siteId)) {
+        if (!userId.equals(report.createdBy()) && !siteAccess.editable(userId, siteId)) {
             throw new ReportForbiddenException("Members change and delete only the reports they saved.");
         }
     }

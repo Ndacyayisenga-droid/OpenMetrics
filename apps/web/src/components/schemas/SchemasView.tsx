@@ -21,20 +21,25 @@ const head = "h-9 font-normal text-muted-foreground";
 interface SchemasViewProps extends SchemasOverview {
   siteId: string;
   timezone: string;
+  /** Whether the caller's role may change schemas and validation (`roleAccess().canManageSite`). */
+  canManage: boolean;
 }
 
 /** The Event Schemas page: the site's schemas, the events it sent without one, and each environment's validation. */
-export function SchemasView({ siteId, timezone, schemas, unschematized, environments }: SchemasViewProps) {
+export function SchemasView({ siteId, timezone, schemas, unschematized, environments, canManage }: SchemasViewProps) {
   return (
     <div className="flex flex-col gap-5">
+      {!canManage && <p className="text-sm text-muted-foreground">{t("schemas.readOnly")}</p>}
       <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel
           title={t("schemas.list")}
           action={
-            <Button className="h-9 gap-2 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700" render={<Link href={schemaHref("/schemas/new", siteId)} />}>
-              <Plus className="size-4" aria-hidden />
-              {t("schemas.new")}
-            </Button>
+            canManage && (
+              <Button className="h-9 gap-2 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700" render={<Link href={schemaHref("/schemas/new", siteId)} />}>
+                <Plus className="size-4" aria-hidden />
+                {t("schemas.new")}
+              </Button>
+            )
           }
         >
           {schemas.length === 0 ? (
@@ -76,7 +81,7 @@ export function SchemasView({ siteId, timezone, schemas, unschematized, environm
           <p className="mb-4 text-[13px] text-muted-foreground">{t("schemas.validationText")}</p>
           <div className="flex flex-col gap-3">
             {environments.map((environment) => (
-              <ValidationMode key={environment.name} siteId={siteId} environment={environment} />
+              <ValidationMode key={environment.name} siteId={siteId} environment={environment} canManage={canManage} />
             ))}
           </div>
         </Panel>
@@ -106,14 +111,16 @@ export function SchemasView({ siteId, timezone, schemas, unschematized, environm
                     <TableCell className="py-3 tabular-nums">{formatNumber(event.propertyCount)}</TableCell>
                     <TableCell className="py-3 text-muted-foreground tabular-nums">{formatDateTime(event.lastSeenAt, timezone)}</TableCell>
                     <TableCell className="py-2 text-right">
-                      <Button
-                        variant="outline"
-                        className="h-8 font-normal"
-                        aria-label={t("schemas.createFromLabel", { name: event.eventName })}
-                        render={<Link href={schemaHref("/schemas/new", siteId, { event: event.eventName })} />}
-                      >
-                        {t("schemas.createFrom")}
-                      </Button>
+                      {canManage && (
+                        <Button
+                          variant="outline"
+                          className="h-8 font-normal"
+                          aria-label={t("schemas.createFromLabel", { name: event.eventName })}
+                          render={<Link href={schemaHref("/schemas/new", siteId, { event: event.eventName })} />}
+                        >
+                          {t("schemas.createFrom")}
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -127,7 +134,15 @@ export function SchemasView({ siteId, timezone, schemas, unschematized, environm
 }
 
 /** One environment's validation mode, changed as soon as another is picked. */
-function ValidationMode({ siteId, environment }: { siteId: string; environment: EnvironmentValidation }) {
+function ValidationMode({
+  siteId,
+  environment,
+  canManage,
+}: {
+  siteId: string;
+  environment: EnvironmentValidation;
+  canManage: boolean;
+}) {
   const [mode, setMode] = useState(environment.validationMode);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -158,7 +173,7 @@ function ValidationMode({ siteId, environment }: { siteId: string; environment: 
         <span id={`mode-${environment.name}`} className="font-mono text-xs">
           {environment.name}
         </span>
-        <Select value={mode} disabled={pending} onValueChange={(value) => change((value ?? "off") as EnvironmentValidation["validationMode"])}>
+        <Select value={mode} disabled={pending || !canManage} onValueChange={(value) => change((value ?? "off") as EnvironmentValidation["validationMode"])}>
           <SelectTrigger className="h-9 w-56" aria-label={label}>
             <SelectValue>{(value: EnvironmentValidation["validationMode"]) => t(`schemas.mode.${value}` satisfies MessageKey)}</SelectValue>
           </SelectTrigger>

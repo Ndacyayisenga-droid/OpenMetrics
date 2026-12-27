@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Annotations (contracts/openapi.yaml, Annotations tag): notes on one day of a site's charts. Every member adds
- * annotations and changes or deletes their own; owners and admins change and delete any. The day is a date in the
+ * annotations and changes or deletes their own; owners, admins and editors change and delete any. The day is a date in the
  * site's timezone, so it stays on the day it names whatever the timezone.
  */
 @Service
@@ -56,11 +56,11 @@ class Annotations {
 
     /** The site's annotations, each with whether the user may change and delete it. */
     List<ListedAnnotation> list(final UUID userId, final UUID siteId) {
-        // manageable also checks that the user may read the site
-        final boolean manageable = siteAccess.manageable(userId, siteId);
+        // editable also checks that the user may read the site
+        final boolean editable = siteAccess.editable(userId, siteId);
         return annotations.list(siteId).stream()
                 .map(annotation -> new ListedAnnotation(annotation,
-                        manageable || userId.equals(annotation.createdBy())))
+                        editable || userId.equals(annotation.createdBy())))
                 .toList();
     }
 
@@ -112,7 +112,7 @@ class Annotations {
             final String action) {
         final StoredAnnotation annotation = annotations.find(siteId, annotationId)
                 .orElseThrow(() -> new AnnotationNotFoundException(NOT_FOUND));
-        if (!userId.equals(annotation.createdBy()) && !siteAccess.manageable(userId, siteId)) {
+        if (!userId.equals(annotation.createdBy()) && !siteAccess.editable(userId, siteId)) {
             throw new AnnotationForbiddenException("Viewers can " + action + " only the annotations they added.");
         }
         return annotation;

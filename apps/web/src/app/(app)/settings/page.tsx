@@ -9,12 +9,10 @@ import { getAccountProfile } from "@/lib/data/me";
 import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
+import { roleAccess } from "@/lib/roles";
 import { loadSiteParam } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("settingsPage.title") };
-
-/** Owners and admins change a site's settings (the API's `canManageSite`); unknown roles count as viewers. */
-const MANAGING_ROLES: readonly string[] = ["owner", "admin"];
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { tab } = await searchParams;
@@ -25,7 +23,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     site ? getSiteSettings(site.id) : undefined,
     site ? getDataManagement(site) : undefined,
   ]);
-  const canManage = MANAGING_ROLES.includes(organization?.role ?? "");
+  // Owners and admins change a site's settings (the API's `canManageSite`).
+  const { canManageSite: canManage } = roleAccess(organization?.role);
   const audit = organization && {
     organizationId: organization.id,
     canRead: canManage,

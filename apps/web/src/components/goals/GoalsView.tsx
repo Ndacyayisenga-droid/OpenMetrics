@@ -284,17 +284,21 @@ export function RateCell({ goal }: { goal: GoalRow }) {
 
 /**
  * The Goals page: the site's goals with their conversions and conversion rate in the URL's range, and creating,
- * editing and deleting them. Owners and admins may change goals; for viewers the API refuses, and the dialog says so.
+ * editing and deleting them. Owners, admins and editors may change goals; viewers see them without the controls to
+ * change them (the API refuses them anyway).
  */
 export function GoalsView({
   siteId,
   goals,
   subtitle,
   filters,
+  canEdit,
 }: {
   siteId: string | null;
   goals: GoalRow[];
   subtitle: string;
+  /** Whether the caller's role may change goals (`roleAccess().canEditAnalysis`). */
+  canEdit: boolean;
   /** The filter bar: conversions follow the URL's filters. */
   filters?: ReactNode;
 }) {
@@ -307,7 +311,7 @@ export function GoalsView({
     setStatus(null);
     setEditing({ goal: null, version: Date.now() });
   };
-  const newGoal = siteId ? (
+  const newGoal = siteId && canEdit ? (
     <Button className={primaryBtn} onClick={create} disabled={full} title={full ? message("goals.max") : undefined}>
       <Plus className="size-4" aria-hidden />
       {t("goalsPage.newGoal")}
@@ -318,6 +322,7 @@ export function GoalsView({
     <>
       <PageHeader title={t("goalsPage.title")} subtitle={subtitle} actions={newGoal} />
       {filters}
+      {siteId && !canEdit && <p className="text-sm text-muted-foreground">{t("goals.readOnly")}</p>}
       <p role="status" className="text-sm text-success empty:hidden">{status ? t(status) : ""}</p>
 
       <Panel
@@ -335,9 +340,11 @@ export function GoalsView({
                   <th scope="col" className="px-2 pb-3 font-normal">{t("goals.col.countBy")}</th>
                   <th scope="col" className="px-2 pb-3 text-right font-normal">{t("goals.col.conversions")}</th>
                   <th scope="col" className="px-2 pb-3 font-normal">{t("goals.col.rate")}</th>
-                  <th scope="col" className="px-2 pb-3 text-right font-normal">
-                    <span className="sr-only">{t("goals.col.actions")}</span>
-                  </th>
+                  {canEdit && (
+                    <th scope="col" className="px-2 pb-3 text-right font-normal">
+                      <span className="sr-only">{t("goals.col.actions")}</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -354,34 +361,36 @@ export function GoalsView({
                     <td className="px-2 py-3">
                       <RateCell goal={goal} />
                     </td>
-                    <td className="px-2 py-3">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground"
-                          aria-label={t("goals.edit", { name: goal.name })}
-                          onClick={() => {
-                            setStatus(null);
-                            setEditing({ goal, version: Date.now() });
-                          }}
-                        >
-                          <Pencil className="size-4" aria-hidden />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-destructive"
-                          aria-label={t("goals.delete", { name: goal.name })}
-                          onClick={() => {
-                            setStatus(null);
-                            setDeleting(goal);
-                          }}
-                        >
-                          <Trash2 className="size-4" aria-hidden />
-                        </Button>
-                      </div>
-                    </td>
+                    {canEdit && (
+                      <td className="px-2 py-3">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-muted-foreground"
+                            aria-label={t("goals.edit", { name: goal.name })}
+                            onClick={() => {
+                              setStatus(null);
+                              setEditing({ goal, version: Date.now() });
+                            }}
+                          >
+                            <Pencil className="size-4" aria-hidden />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={t("goals.delete", { name: goal.name })}
+                            onClick={() => {
+                              setStatus(null);
+                              setDeleting(goal);
+                            }}
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </Button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -390,7 +399,7 @@ export function GoalsView({
         )}
       </Panel>
 
-      {siteId && editing && (
+      {siteId && canEdit && editing && (
         <GoalDialog
           // A new dialog for each opening, so it starts from the goal as it is now.
           key={`${editing.goal?.id ?? "new"}-${editing.version}`}
@@ -404,7 +413,7 @@ export function GoalsView({
           }}
         />
       )}
-      {siteId && (
+      {siteId && canEdit && (
         <DeleteGoalDialog
           siteId={siteId}
           goal={deleting}

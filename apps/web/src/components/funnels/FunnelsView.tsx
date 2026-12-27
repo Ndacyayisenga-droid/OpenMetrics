@@ -339,18 +339,21 @@ export function FunnelSteps({ steps }: { steps: FunnelStepResult[] }) {
 
 /**
  * The Funnels page: the selected funnel's steps in the URL's range, a picker for the site's funnels (`?funnel=`), and
- * creating, editing and deleting them. Owners and admins may change funnels; for viewers the API refuses, and the
- * dialog says so.
+ * creating, editing and deleting them. Owners, admins and editors may change funnels; viewers see them without the
+ * controls to change them (the API refuses them anyway).
  */
 export function FunnelsView({
   siteId,
   data,
   subtitle,
   filters,
+  canEdit,
 }: {
   siteId: string | null;
   data: FunnelsData;
   subtitle: string;
+  /** Whether the caller's role may change funnels (`roleAccess().canEditAnalysis`). */
+  canEdit: boolean;
   /** The filter bar: the steps follow the URL's filters. */
   filters?: ReactNode;
 }) {
@@ -367,7 +370,7 @@ export function FunnelsView({
     setStatus(null);
     setEditing({ funnel: null, version: Date.now() });
   };
-  const newFunnel = siteId ? (
+  const newFunnel = siteId && canEdit ? (
     <Button className={primaryBtn} onClick={create} disabled={full} title={full ? message("funnels.max") : undefined}>
       <Plus className="size-4" aria-hidden />
       {t("funnels.new")}
@@ -378,6 +381,7 @@ export function FunnelsView({
     <>
       <PageHeader title={t("funnelsPage.title")} subtitle={subtitle} actions={newFunnel} />
       {filters}
+      {siteId && !canEdit && <p className="text-sm text-muted-foreground">{t("funnels.readOnly")}</p>}
       <p role="status" className="text-sm text-success empty:hidden">{status ? t(status) : ""}</p>
 
       {!selected ? (
@@ -409,7 +413,7 @@ export function FunnelsView({
                   </SelectContent>
                 </Select>
               )}
-              {siteId && (
+              {siteId && canEdit && (
                 <>
                   <Button
                     variant="ghost"
@@ -444,7 +448,7 @@ export function FunnelsView({
         </Panel>
       )}
 
-      {siteId && editing && (
+      {siteId && canEdit && editing && (
         <FunnelDialog
           // A new dialog for each opening, so it starts from the funnel as it is now.
           key={`${editing.funnel?.id ?? "new"}-${editing.version}`}
@@ -458,7 +462,7 @@ export function FunnelsView({
           }}
         />
       )}
-      {siteId && (
+      {siteId && canEdit && (
         <DeleteFunnelDialog
           siteId={siteId}
           funnel={deleting}

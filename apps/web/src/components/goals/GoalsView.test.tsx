@@ -30,8 +30,8 @@ const SIGNUP: GoalRow = {
   rate: null,
 };
 
-const renderView = (goals: GoalRow[] = [PRICING, SIGNUP], siteId: string | null = "site-1") =>
-  render(<GoalsView siteId={siteId} goals={goals} subtitle="Last 30 days" />);
+const renderView = (goals: GoalRow[] = [PRICING, SIGNUP], siteId: string | null = "site-1", canEdit = true) =>
+  render(<GoalsView siteId={siteId} goals={goals} subtitle="Last 30 days" canEdit={canEdit} />);
 
 describe("GoalsView", () => {
   beforeEach(() => {
@@ -68,6 +68,31 @@ describe("GoalsView", () => {
     renderView([], null);
 
     expect(screen.queryByRole("button", { name: "New goal" })).not.toBeInTheDocument();
+  });
+
+  it("shows viewers the goals without the controls to change them", () => {
+    renderView([PRICING, SIGNUP], "site-1", false);
+
+    expect(screen.getByRole("row", { name: /Saw pricing/ })).toBeInTheDocument();
+    expect(screen.getByText("Only owners, admins and editors of the organization can change goals.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New goal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Delete / })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+  });
+
+  it("shows viewers an empty state without a button to create a goal", () => {
+    renderView([], "site-1", false);
+
+    expect(screen.getByText("No goals yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New goal" })).not.toBeInTheDocument();
+  });
+
+  it("says nothing about roles to editors", () => {
+    renderView();
+
+    expect(screen.queryByText(/Only owners, admins and editors/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Edit / })).toHaveLength(2);
   });
 
   it(`allows no more than ${MAX_GOALS} goals`, () => {
@@ -205,7 +230,7 @@ describe("GoalsView", () => {
     await user.click(save);
     await within(dialog).findByText("The goal could not be saved. Try again.");
     await user.click(save);
-    await within(dialog).findByText("Only owners and admins can change goals.");
+    await within(dialog).findByText("Only owners, admins and editors can change goals.");
     await user.click(save);
 
     // THEN

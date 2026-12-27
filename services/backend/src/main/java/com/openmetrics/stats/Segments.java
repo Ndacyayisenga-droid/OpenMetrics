@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Saved segments (contracts/openapi.yaml, Segments tag): filter combinations of a site, shared by everyone who can
- * read it. Every member saves segments and deletes their own; owners and admins delete any. Filters are validated
+ * read it. Every member saves segments and deletes their own; owners, admins and editors delete any. Filters are validated
  * like the Stats API's {@code filter} parameters, so a saved segment always applies.
  */
 @Service
@@ -49,9 +49,9 @@ class Segments {
 
     /** The site's segments, each with whether the user may delete it. */
     List<ListedSegment> list(final UUID userId, final UUID siteId) {
-        final boolean manageable = siteAccess.manageable(userId, siteId);
+        final boolean editable = siteAccess.editable(userId, siteId);
         return segments.list(siteId).stream()
-                .map(segment -> new ListedSegment(segment, manageable || userId.equals(segment.createdBy())))
+                .map(segment -> new ListedSegment(segment, editable || userId.equals(segment.createdBy())))
                 .toList();
     }
 
@@ -84,7 +84,7 @@ class Segments {
         final ReadableSite site = siteAccess.readable(userId, siteId);
         final StoredSegment segment = segments.find(siteId, segmentId)
                 .orElseThrow(() -> new SegmentNotFoundException(NOT_FOUND));
-        if (!userId.equals(segment.createdBy()) && !siteAccess.manageable(userId, siteId)) {
+        if (!userId.equals(segment.createdBy()) && !siteAccess.editable(userId, siteId)) {
             throw new SegmentNotDeletableException("Viewers can delete only the segments they saved.");
         }
         if (!segments.delete(siteId, segmentId)) {

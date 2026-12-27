@@ -6,8 +6,9 @@ import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { SchemasView } from "@/components/schemas/SchemasView";
 import { getSchemasOverview } from "@/lib/data/schemas";
-import { getCurrentSite } from "@/lib/data/sites";
+import { getCurrentOrganization, getCurrentSite } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
+import { roleAccess } from "@/lib/roles";
 import { loadSiteParam } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("schemas.title") };
@@ -22,13 +23,13 @@ export default async function SchemasPage({ searchParams }: PageProps<"/schemas"
 }
 
 async function Schemas({ selected }: { selected: string | null }) {
-  const site = await getCurrentSite(selected);
+  const [site, organization] = await Promise.all([getCurrentSite(selected), getCurrentOrganization()]);
   const overview = site ? await getSchemasOverview(site.id) : null;
   return (
     <PageShell>
       <PageHeader title={t("schemas.title")} subtitle={t("schemas.subtitle")} />
       {site && overview ? (
-        <SchemasView siteId={site.id} timezone={site.timezone} {...overview} />
+        <SchemasView siteId={site.id} timezone={site.timezone} {...overview} canManage={roleAccess(organization?.role).canManageSite} />
       ) : (
         <EmptyState icon={FileJson} title={t("schemas.title")} description={t("schemas.noSite")} className="min-h-64" />
       )}

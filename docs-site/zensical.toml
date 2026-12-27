@@ -36,6 +36,7 @@ nav = [
     "use/custom-reports.md",
     "use/email-reports.md",
     "use/share-dashboards.md",
+    "use/roles.md",
   ] },
   { "Your data" = [
     "data/guarantees.md",

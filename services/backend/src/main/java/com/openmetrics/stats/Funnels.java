@@ -68,7 +68,7 @@ class Funnels {
 
     @Transactional
     StoredFunnel create(final UUID userId, final UUID siteId, final Input input) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         final Definition definition = definition(input);
         funnels.lock(siteId);
         if (funnels.count(siteId) >= MAX_FUNNELS) {
@@ -87,7 +87,7 @@ class Funnels {
 
     @Transactional
     StoredFunnel update(final UUID userId, final UUID siteId, final UUID funnelId, final Input input) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         final Definition definition = definition(input);
         final StoredFunnel updated;
         try {
@@ -102,17 +102,17 @@ class Funnels {
 
     @Transactional
     void delete(final UUID userId, final UUID siteId, final UUID funnelId) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         if (!funnels.delete(siteId, funnelId)) {
             throw new FunnelNotFoundException(NOT_FOUND);
         }
         record(userId, site, "funnel.deleted", funnelId);
     }
 
-    private ReadableSite manageable(final UUID userId, final UUID siteId) {
+    private ReadableSite editable(final UUID userId, final UUID siteId) {
         final ReadableSite site = siteAccess.readable(userId, siteId);
-        if (!siteAccess.manageable(userId, siteId)) {
-            throw new FunnelForbiddenException("Only owners and admins can change funnels.");
+        if (!siteAccess.editable(userId, siteId)) {
+            throw new FunnelForbiddenException("Only owners, admins and editors can change funnels.");
         }
         return site;
     }

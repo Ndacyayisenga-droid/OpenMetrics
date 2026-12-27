@@ -7,8 +7,9 @@ import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { SchemaDetail } from "@/components/schemas/SchemaDetail";
 import { getSchemaVersions } from "@/lib/data/schemas";
-import { getCurrentSite } from "@/lib/data/sites";
+import { getCurrentOrganization, getCurrentSite } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
+import { roleAccess } from "@/lib/roles";
 import { EVENT_NAME_RE } from "@/lib/schema-draft";
 import { loadSiteParam } from "@/lib/search-params";
 
@@ -31,13 +32,19 @@ export default async function SchemaPage({ params, searchParams }: PageProps<"/s
 }
 
 async function Schema({ selected, eventName, version }: { selected: string | null; eventName: string; version: number | null }) {
-  const site = await getCurrentSite(selected);
+  const [site, organization] = await Promise.all([getCurrentSite(selected), getCurrentOrganization()]);
   const versions = site && EVENT_NAME_RE.test(eventName) ? await getSchemaVersions(site.id, eventName) : null;
   return (
     <PageShell>
       <PageHeader title={eventName} subtitle={t("schemas.title")} />
       {site && versions ? (
-        <SchemaDetail siteId={site.id} timezone={site.timezone} versions={versions} version={version ?? versions[0].version} />
+        <SchemaDetail
+          siteId={site.id}
+          timezone={site.timezone}
+          versions={versions}
+          version={version ?? versions[0].version}
+          canManage={roleAccess(organization?.role).canManageSite}
+        />
       ) : (
         <EmptyState
           icon={FileJson}

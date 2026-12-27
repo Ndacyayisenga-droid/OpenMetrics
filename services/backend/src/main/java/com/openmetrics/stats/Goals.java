@@ -71,7 +71,7 @@ class Goals {
 
     @Transactional
     StoredGoal create(final UUID userId, final UUID siteId, final Input input) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         final Definition definition = definition(input);
         goals.lock(siteId);
         if (goals.count(siteId) >= MAX_GOALS) {
@@ -89,7 +89,7 @@ class Goals {
 
     @Transactional
     StoredGoal update(final UUID userId, final UUID siteId, final UUID goalId, final Input input) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         final Definition definition = definition(input);
         final StoredGoal updated;
         try {
@@ -103,17 +103,17 @@ class Goals {
 
     @Transactional
     void delete(final UUID userId, final UUID siteId, final UUID goalId) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         if (!goals.delete(siteId, goalId)) {
             throw new GoalNotFoundException(NOT_FOUND);
         }
         record(userId, site, "goal.deleted", goalId);
     }
 
-    private ReadableSite manageable(final UUID userId, final UUID siteId) {
+    private ReadableSite editable(final UUID userId, final UUID siteId) {
         final ReadableSite site = siteAccess.readable(userId, siteId);
-        if (!siteAccess.manageable(userId, siteId)) {
-            throw new GoalForbiddenException("Only owners and admins can change goals.");
+        if (!siteAccess.editable(userId, siteId)) {
+            throw new GoalForbiddenException("Only owners, admins and editors can change goals.");
         }
         return site;
     }

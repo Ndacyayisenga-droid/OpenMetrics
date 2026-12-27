@@ -395,10 +395,20 @@ function RevokeDialog({ organizationId, apiKey }: { organizationId: string; apiK
  * The organization's secret API keys: their names, prefixes, scopes and last use, with dialogs to create, rotate and
  * revoke them. A secret is shown only in the dialog that created or rotated it.
  */
-export function ApiKeysPanel({ organizationId, keys }: { organizationId: string; keys: readonly ApiKey[] }) {
+export function ApiKeysPanel({
+  organizationId,
+  keys,
+  canManage,
+}: {
+  organizationId: string;
+  keys: readonly ApiKey[];
+  /** Whether the caller's role may create, rotate and revoke keys (`roleAccess().canManageSite`). */
+  canManage: boolean;
+}) {
   return (
-    <Panel title={t("apiKeys.title")} action={<CreateDialog organizationId={organizationId} />}>
+    <Panel title={t("apiKeys.title")} action={canManage && <CreateDialog organizationId={organizationId} />}>
       <p className="-mt-2 mb-4 text-[13px] text-muted-foreground">{t("apiKeys.text")}</p>
+      {!canManage && <p className="-mt-2 mb-4 text-[13px] text-muted-foreground">{t("apiKeys.readOnly")}</p>}
       {keys.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("apiKeys.empty")}</p>
       ) : (
@@ -427,10 +437,12 @@ export function ApiKeysPanel({ organizationId, keys }: { organizationId: string;
                 <dt className="text-muted-foreground">{t("apiKeys.columnLastUsed")}</dt>
                 <dd>{apiKey.last_used_at ? formatDateTime(apiKey.last_used_at) : t("apiKeys.neverUsed")}</dd>
               </dl>
-              <div className="flex gap-2">
-                <RotateDialog organizationId={organizationId} apiKey={apiKey} />
-                <RevokeDialog organizationId={organizationId} apiKey={apiKey} />
-              </div>
+              {canManage && (
+                <div className="flex gap-2">
+                  <RotateDialog organizationId={organizationId} apiKey={apiKey} />
+                  <RevokeDialog organizationId={organizationId} apiKey={apiKey} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

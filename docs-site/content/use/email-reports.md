@@ -2,7 +2,7 @@
 
 Get a website's numbers by email every day, week or month, without opening Open Metrics.
 
-Open **Reports**, then the **Email reports** tab. Only admins and owners see this tab.
+Open **Reports**, then the **Email reports** tab. Only editors, admins and owners see this tab.
 
 ## Schedule a report
 

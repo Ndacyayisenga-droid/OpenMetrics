@@ -134,7 +134,7 @@ describe("SchemasView", () => {
 
   it("lists the schemas and offers a schema for each event sent without one", () => {
     // WHEN
-    render(<SchemasView siteId={SITE} timezone="UTC" {...overview} />);
+    render(<SchemasView siteId={SITE} timezone="UTC" {...overview} canManage />);
 
     // THEN
     expect(screen.getByRole("link", { name: "signup" })).toHaveAttribute("href", "/schemas/signup?site=site-1");
@@ -146,8 +146,20 @@ describe("SchemasView", () => {
     expect(screen.getByRole("combobox", { name: "Validation of staging" })).toHaveTextContent("Enforce: rejected");
   });
 
+  it("shows other members the schemas and validation without the controls to change them", () => {
+    // WHEN
+    render(<SchemasView siteId={SITE} timezone="UTC" {...overview} canManage={false} />);
+
+    // THEN
+    expect(screen.getByText("Only owners and admins of the organization can change schemas and validation.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "signup" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New schema" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create schema for purchase" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Validation of staging" })).toBeDisabled();
+  });
+
   it("says when there are no schemas and nothing left to describe", () => {
-    render(<SchemasView siteId={SITE} timezone="UTC" schemas={[]} unschematized={[]} environments={[]} />);
+    render(<SchemasView siteId={SITE} timezone="UTC" schemas={[]} unschematized={[]} environments={[]} canManage />);
     expect(screen.getByText("No schemas yet")).toBeInTheDocument();
     expect(screen.getByText("Every event your website sent has a schema.")).toBeInTheDocument();
   });
@@ -156,7 +168,7 @@ describe("SchemasView", () => {
     // GIVEN
     actions.setValidationMode.mockResolvedValueOnce({ ok: true });
     actions.setValidationMode.mockResolvedValueOnce({ ok: false, error: "schemas.forbidden", keepKey: false });
-    render(<SchemasView siteId={SITE} timezone="UTC" {...overview} />);
+    render(<SchemasView siteId={SITE} timezone="UTC" {...overview} canManage />);
     const production = screen.getByRole("combobox", { name: "Validation of production" });
 
     // WHEN
@@ -182,7 +194,7 @@ describe("SchemaDetail", () => {
 
   it("shows the version asked for, with its properties, and the list of versions", () => {
     // WHEN
-    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={1} />);
+    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={1} canManage />);
 
     // THEN
     expect(screen.getByText("Version 1 of 2")).toBeInTheDocument();
@@ -193,8 +205,18 @@ describe("SchemaDetail", () => {
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/schemas/signup/edit?site=site-1");
   });
 
+  it("shows other members the schema without editing or deleting it", () => {
+    // WHEN
+    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={1} canManage={false} />);
+
+    // THEN
+    expect(screen.getByText("Version 1 of 2")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   it("explains a version without properties or description", () => {
-    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={2} />);
+    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={2} canManage />);
     expect(screen.getByText("No description.")).toBeInTheDocument();
     expect(screen.getByText(/This schema has no properties/)).toBeInTheDocument();
   });
@@ -203,7 +225,7 @@ describe("SchemaDetail", () => {
     // GIVEN
     actions.deleteSchema.mockResolvedValueOnce({ ok: false, error: "schemas.deleteFailed", keepKey: true });
     actions.deleteSchema.mockResolvedValueOnce({ ok: true, eventName: "signup", version: 0 });
-    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={2} />);
+    render(<SchemaDetail siteId={SITE} timezone="UTC" versions={versions} version={2} canManage />);
 
     // WHEN
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));

@@ -221,7 +221,9 @@ function checkExamples(at, holder, { required, problem, status }) {
 }
 
 const operationIds = new Set();
-const roles = ["anyone", "self", "viewer", "admin", "owner"];
+const roles = ["anyone", "self", "viewer", "editor", "admin", "owner"];
+/** The member roles from the least to the most access. */
+const memberRoles = ["viewer", "editor", "admin", "owner"];
 for (const [path, item] of Object.entries(api.paths ?? {})) {
   const pathParams = (item.parameters ?? []).map(deref);
   for (const method of ["get", "put", "post", "patch", "delete"]) {
@@ -245,6 +247,11 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
       }
     }
     if (!roles.includes(op["x-required-role"])) fail(`${at}: x-required-role must be one of ${roles.join(", ")}`);
+    // x-others-role: the role needed to act on what another member saved, when it is higher than x-required-role.
+    const othersRole = op["x-others-role"];
+    if (othersRole !== undefined && memberRoles.indexOf(othersRole) <= memberRoles.indexOf(op["x-required-role"])) {
+      fail(`${at}: x-others-role must be a member role higher than x-required-role`);
+    }
     // Public operations (the links of emails) need no sign-in: role anyone, an empty security requirement and a path
     // under /api/v1/public/ go together, so the backend can open exactly those paths.
     const isPublic = op["x-required-role"] === "anyone";
@@ -290,7 +297,7 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
     if (!statuses.some((s) => s.startsWith("2"))) fail(`${at}: no 2xx response`);
     const expected = isPublic ? ["429", "500", "503"] : ["401", "429", "500", "503"];
     if (params.some((p) => p.in === "path")) expected.push("404");
-    if (op["x-required-role"] === "admin" || op["x-required-role"] === "owner" || acceptsApiKey) expected.push("403");
+    if (["editor", "admin", "owner"].includes(op["x-required-role"]) || othersRole || acceptsApiKey) expected.push("403");
     if (body || params.some((p) => p.in === "query")) expected.push("400", "422");
     if (isWrite) expected.push("422");
     for (const status of expected) if (!statuses.includes(status)) fail(`${at}: no ${status} response`);

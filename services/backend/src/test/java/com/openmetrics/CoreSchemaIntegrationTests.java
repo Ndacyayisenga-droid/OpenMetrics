@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Nested;
@@ -135,14 +136,30 @@ class CoreSchemaIntegrationTests extends AbstractIntegrationTest {
         }
 
         @Test
+        void shouldAcceptEveryRoleOfTheContract() {
+            // GIVEN
+            final UUID organization = insertOrganization("Acme");
+
+            // WHEN
+            for (final String role : List.of("owner", "admin", "editor", "viewer")) {
+                insertMembership(organization, insertUser("subject-" + role, role + "@example.com"), role);
+            }
+
+            // THEN
+            assertThat(jdbc.queryForList(
+                    "SELECT role FROM memberships WHERE organization_id = ? ORDER BY role", String.class, organization))
+                    .as("roles in the organization").containsExactly("admin", "editor", "owner", "viewer");
+        }
+
+        @Test
         void shouldRejectAnUnknownRole() {
             // GIVEN
             final UUID organization = insertOrganization("Acme");
             final UUID user = insertUser("subject-1", "ada@example.com");
 
             // WHEN / THEN
-            assertThatThrownBy(() -> insertMembership(organization, user, "editor"))
-                    .as("role not available in Phase 1")
+            assertThatThrownBy(() -> insertMembership(organization, user, "billing"))
+                    .as("role that does not exist")
                     .isInstanceOf(DataIntegrityViolationException.class)
                     .hasMessageContaining("memberships_role_check");
         }

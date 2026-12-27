@@ -7,9 +7,10 @@ import { FilterBar } from "@/components/filters/FilterBar";
 import { GoalsView } from "@/components/goals/GoalsView";
 import { getGoalsForRange } from "@/lib/data/goals";
 import { getSegments } from "@/lib/data/segments";
-import { getCurrentSite } from "@/lib/data/sites";
+import { getCurrentOrganization, getCurrentSite } from "@/lib/data/sites";
 import { toFilterQuery } from "@/lib/filters";
 import { t } from "@/lib/messages";
+import { roleAccess } from "@/lib/roles";
 import {
   forSite,
   loadEnvironmentParam,
@@ -39,7 +40,7 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
 }
 
 async function Goals({ selected, query: requested }: { selected: string | null; query: RangeQuery }) {
-  const site = await getCurrentSite(selected);
+  const [site, organization] = await Promise.all([getCurrentSite(selected), getCurrentOrganization()]);
   const query = forSite(requested, site);
   const [data, segments] = await Promise.all([getGoalsForRange(site, query), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/goals" selected={selected} />;
@@ -48,6 +49,7 @@ async function Goals({ selected, query: requested }: { selected: string | null; 
     <PageShell>
       <GoalsView
         siteId={site?.id ?? null}
+        canEdit={roleAccess(organization?.role).canEditAnalysis}
         goals={data.goals}
         subtitle={data.range ? rangeCaption(data.range) : t("goalsPage.subtitle")}
         filters={<FilterBar siteId={site?.id} segments={segments} />}

@@ -32,10 +32,15 @@ interface SchemaDetailProps {
   versions: EventSchemaVersion[];
   /** The version shown. */
   version: number;
+  /** Whether the caller's role may change and delete the schema (`roleAccess().canManageSite`). */
+  canManage: boolean;
 }
 
-/** One version of a schema with its properties, the list of versions, and editing and deleting the schema. */
-export function SchemaDetail({ siteId, timezone, versions, version }: SchemaDetailProps) {
+/**
+ * One version of a schema with its properties, the list of versions, and editing and deleting the schema for the roles
+ * that may.
+ */
+export function SchemaDetail({ siteId, timezone, versions, version, canManage }: SchemaDetailProps) {
   const shown = versions.find((v) => v.version === version) ?? versions[0];
   const latest = versions[0];
   const name = latest.eventName;
@@ -47,13 +52,15 @@ export function SchemaDetail({ siteId, timezone, versions, version }: SchemaDeta
         <Link href={schemaHref("/schemas", siteId)} className="text-[13px] text-violet-700 underline-offset-4 hover:underline">
           ← {t("schemas.back")}
         </Link>
-        <div className="ml-auto flex gap-2">
-          <Button variant="outline" className="h-9 gap-2 font-normal" render={<Link href={schemaHref(`${base}/edit`, siteId)} />}>
-            <Pencil className="size-4" aria-hidden />
-            {t("schemas.edit")}
-          </Button>
-          <DeleteSchema siteId={siteId} eventName={name} />
-        </div>
+        {canManage && (
+          <div className="ml-auto flex gap-2">
+            <Button variant="outline" className="h-9 gap-2 font-normal" render={<Link href={schemaHref(`${base}/edit`, siteId)} />}>
+              <Pencil className="size-4" aria-hidden />
+              {t("schemas.edit")}
+            </Button>
+            <DeleteSchema siteId={siteId} eventName={name} />
+          </div>
+        )}
       </div>
       <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel

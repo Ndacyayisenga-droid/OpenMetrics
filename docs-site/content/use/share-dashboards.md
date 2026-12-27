@@ -2,7 +2,7 @@
 
 Show a website's numbers to people without an Open Metrics account, such as a client, your board or the public, with a read-only link.
 
-Open **Settings**, then the **Sharing** tab, with the website chosen in the site selector. Only admins and owners can share dashboards.
+Open **Settings**, then the **Sharing** tab, with the website chosen in the site selector. Only admins and owners can share dashboards (see [Roles](roles.md)).
 
 ## Create a link
 

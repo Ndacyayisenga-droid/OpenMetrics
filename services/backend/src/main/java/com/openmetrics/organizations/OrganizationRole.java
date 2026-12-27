@@ -5,15 +5,19 @@ import java.util.Objects;
 /**
  * A member's role in an organization (PostgreSQL {@code memberships.role}) and the authorization decisions it
  * grants (contracts/openapi.yaml, "Authorization"). Every decision is an exhaustive {@code switch}, so a new role
- * (Phase 5 adds {@code editor}) cannot be added without deciding what it may do.
+ * cannot be added without deciding what it may do. The roles are ordered from the most to the least access.
  */
 public enum OrganizationRole {
 
     /** Everything an admin can do, and manages the organization itself (name, members, deletion). */
     OWNER("owner"),
 
-    /** Reads, creates and changes sites. */
+    /** Reads, creates and changes sites, their settings, keys, sharing and data. */
     ADMIN("admin"),
+
+    /** Reads everything a viewer can and changes the analysis: goals, funnels, report schedules, and anyone's reports,
+     * segments and annotations. */
+    EDITOR("editor"),
 
     /** Reads the organization, its sites and their settings. */
     VIEWER("viewer");
@@ -57,7 +61,7 @@ public enum OrganizationRole {
      */
     public boolean canReadSite() {
         return switch (this) {
-            case OWNER, ADMIN, VIEWER -> true;
+            case OWNER, ADMIN, EDITOR, VIEWER -> true;
         };
     }
 
@@ -69,6 +73,19 @@ public enum OrganizationRole {
     public boolean canManageSite() {
         return switch (this) {
             case OWNER, ADMIN -> true;
+            case EDITOR, VIEWER -> false;
+        };
+    }
+
+    /**
+     * Whether the role may change a site's analysis: goals, funnels and report schedules, and the reports, segments
+     * and annotations of other members (every member may change their own).
+     *
+     * @return {@code true} for owners, admins and editors
+     */
+    public boolean canEditAnalysis() {
+        return switch (this) {
+            case OWNER, ADMIN, EDITOR -> true;
             case VIEWER -> false;
         };
     }
@@ -81,7 +98,7 @@ public enum OrganizationRole {
     public boolean canReadAuditLog() {
         return switch (this) {
             case OWNER, ADMIN -> true;
-            case VIEWER -> false;
+            case EDITOR, VIEWER -> false;
         };
     }
 
@@ -94,7 +111,7 @@ public enum OrganizationRole {
     public boolean canManageOrganization() {
         return switch (this) {
             case OWNER -> true;
-            case ADMIN, VIEWER -> false;
+            case ADMIN, EDITOR, VIEWER -> false;
         };
     }
 }
