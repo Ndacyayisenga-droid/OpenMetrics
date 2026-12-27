@@ -31,6 +31,9 @@ import com.openmetrics.api.model.RangePreset;
 import com.openmetrics.api.model.ReportDefinition;
 import com.openmetrics.api.model.ReportResults;
 import com.openmetrics.api.model.ReportingCurrency;
+import com.openmetrics.api.model.SharedDashboard;
+import com.openmetrics.api.model.SharedRange;
+import com.openmetrics.api.model.SharedSection;
 import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.RevenueCurrencyTotal;
 import com.openmetrics.api.model.RevenueDay;
@@ -65,6 +68,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +103,25 @@ class StatsController implements StatsApi {
 
     /** The environment of a request that names none; every site has it. */
     private static final String ENVIRONMENT = "production";
+
+    /** The totals of a shared link's {@code traffic} view. */
+    private static final Set<Metric> SHARED_TOTALS = Set.copyOf(EnumSet.of(Metric.VISITORS, Metric.VISITS,
+            Metric.PAGEVIEWS, Metric.BOUNCE_RATE, Metric.VISIT_DURATION));
+
+    /** The series of a shared link's traffic chart. */
+    private static final Set<Metric> SHARED_SERIES = Set.copyOf(EnumSet.of(Metric.VISITORS, Metric.PAGEVIEWS));
+
+    /** The breakdowns of a shared link's views, in the order of {@code SharedDashboard.breakdowns}. */
+    private static final Map<SharedSection, List<com.openmetrics.stats.Dimension>> SHARED_DIMENSIONS = Map.of(
+            SharedSection.SOURCES, List.of(com.openmetrics.stats.Dimension.CHANNEL,
+                    com.openmetrics.stats.Dimension.SOURCE),
+            SharedSection.PAGES, List.of(com.openmetrics.stats.Dimension.PAGE),
+            SharedSection.LOCATIONS, List.of(com.openmetrics.stats.Dimension.COUNTRY),
+            SharedSection.DEVICES, List.of(com.openmetrics.stats.Dimension.DEVICE,
+                    com.openmetrics.stats.Dimension.BROWSER, com.openmetrics.stats.Dimension.OS));
+
+    /** The rows of each breakdown of a shared link. */
+    static final int SHARED_ROWS = 10;
 
     /** The window of visitors now. */
     static final Duration REALTIME_WINDOW = Duration.ofMinutes(5);
@@ -235,6 +258,52 @@ class StatsController implements StatsApi {
                         results(totals(site, name, comparison, asked, filters), asked)));
     }
 
+    /**
+     * The numbers of a shared link's views (feature A19; {@code viewSharedDashboard}) for a range of the site's
+     * production environment, through the same methods and cache as the Stats API: the totals with the previous
+     * period and the traffic over time for {@code traffic}, the top 10 rows of the breakdowns of the other views, and
+     * the goals' conversions for {@code goals}. Nothing else of the site is read.
+     *
+     * @param opened the link, opened with its token (and password)
+     * @param range the range asked for
+     * @return the numbers
+     */
+    SharedDashboard shared(final SharedLinks.Opened opened, final SharedRange range) {
+        final ReadableSite site = opened.site();
+        final StatsRange resolved = StatsRange.resolve(range.getValue(), null, null, ZoneId.of(site.timezone()),
+                retention(site), clock);
+        final Set<SharedSection> sections = SharingController.sections(opened.link());
+        @Nullable StatsAggregate aggregate = null;
+        @Nullable StatsTimeseries timeseries = null;
+        if (sections.contains(SharedSection.TRAFFIC)) {
+            @Nullable StatsRange previous;
+            try {
+                previous = comparison(site, resolved, "previous_period", null, null);
+            } catch (final ValidationFailedException exception) {
+                // The previous period lies before the site's retention period: no comparison.
+                previous = null;
+            }
+            aggregate = aggregate(site, ENVIRONMENT, resolved, previous, SHARED_TOTALS, Filters.NONE);
+            timeseries = timeseries(site, ENVIRONMENT, resolved, null,
+                    resolved.days() == 1 ? Interval.HOUR : Interval.DAY, SHARED_SERIES, Filters.NONE);
+        }
+        final List<StatsBreakdown> rows = new ArrayList<>();
+        for (final SharedSection section : SharedSection.values()) {
+            if (sections.contains(section)) {
+                for (final com.openmetrics.stats.Dimension dimension : SHARED_DIMENSIONS.getOrDefault(section,
+                        List.of())) {
+                    rows.add(breakdown(site, ENVIRONMENT, resolved, dimension, SHARED_ROWS, 0, Filters.NONE));
+                }
+            }
+        }
+        final @Nullable StatsConversions conversions = sections.contains(SharedSection.GOALS)
+                ? conversions(site, ENVIRONMENT, resolved, Filters.NONE) : null;
+        final @Nullable Instant grantExpiresAt = opened.grantExpiresAt();
+        return new SharedDashboard(opened.siteName(), sections, resolved(resolved), opened.grant(),
+                grantExpiresAt == null ? null : grantExpiresAt.atOffset(ZoneOffset.UTC), aggregate, timeseries, rows,
+                conversions);
+    }
+
     @Override
     public ResponseEntity<StatsConversions> getStatsConversions(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
@@ -242,7 +311,11 @@ class StatsController implements StatsApi {
         final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
-        final Filters filters = Filters.parse(filter);
+        return ResponseEntity.ok(conversions(site, name, resolved, Filters.parse(filter)));
+    }
+
+    private StatsConversions conversions(final ReadableSite site, final String name, final StatsRange resolved,
+            final Filters filters) {
         final List<GoalConversions> conversions = goals.list(site.siteId()).stream().map(goal -> {
             final Metric metric = goal.definition().countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
                     : Metric.VISITORS;
@@ -254,7 +327,7 @@ class StatsController implements StatsApi {
                     GoalCountBy.fromValue(goal.definition().countBy().apiName()), converted, total,
                     conversionRate(converted, total));
         }).toList();
-        return ResponseEntity.ok(new StatsConversions(site.siteId(), name, resolved(resolved), conversions));
+        return new StatsConversions(site.siteId(), name, resolved(resolved), conversions);
     }
 
     @Override

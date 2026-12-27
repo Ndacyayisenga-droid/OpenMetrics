@@ -28,6 +28,7 @@ export const AUDIT_GROUPS: { value: string; label: MessageKey }[] = [
   { value: "segment", label: "auditLog.groupSegment" },
   { value: "report", label: "auditLog.groupReport" },
   { value: "report_schedule", label: "auditLog.groupReportSchedule" },
+  { value: "shared_link", label: "auditLog.groupSharedLink" },
   { value: "annotation", label: "auditLog.groupAnnotation" },
 ];
 

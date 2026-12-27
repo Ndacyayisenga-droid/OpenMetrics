@@ -151,6 +151,13 @@ openmetrics:
     cleanup-interval: 1h
     # How often due export schedules are turned into exports (ExportScheduling).
     schedule-interval: 5m
+  # Shared dashboard links (SharingProperties): per-link limits of reads and password checks, and how long the
+  # grant of a correct password works.
+  sharing:
+    views-per-window: 120
+    password-attempts: 10
+    window: 10m
+    grant-validity: 12h
   # Imports (ImportsProperties): GA4 and CSV files uploaded to the object storage above, read by the import job.
   imports:
     upload-validity: 1h
