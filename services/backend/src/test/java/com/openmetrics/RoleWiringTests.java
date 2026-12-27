@@ -3,6 +3,7 @@ package com.openmetrics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.explorer.ExplorerProperties;
+import com.openmetrics.identity.IdentityAdminProperties;
 import com.openmetrics.identity.IdentityProperties;
 import com.openmetrics.ingest.IngestProperties;
 import com.openmetrics.keys.KeysProperties;
@@ -38,7 +39,7 @@ class RoleWiringTests {
 
     private static final List<String> ALL_MODULES =
             List.of("audit", "diagnostics", "explorer", "exports", "identity", "imports", "ingest", "keys", "mail", "operations", "organizations", "privacy", "schemas", "sites",
-                    "stats", "storage", "usage");
+                    "stats", "storage", "teams", "usage");
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withUserConfiguration(ModuleConfigurations.class, Infrastructure.class)
@@ -59,7 +60,7 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IngestProperties.class, KeysProperties.class,
+    @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IdentityAdminProperties.class, IngestProperties.class, KeysProperties.class,
             OperationsProperties.class,
             PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class,
             ReportScheduleProperties.class, SharingProperties.class})
@@ -275,10 +276,10 @@ class RoleWiringTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "all    | audit diagnostics explorer exports identity imports ingest keys mail operations organizations privacy schemas sites stats storage usage",
-        "app    | audit diagnostics explorer exports identity imports keys mail operations organizations privacy schemas sites stats storage usage",
+        "all    | audit diagnostics explorer exports identity imports ingest keys mail operations organizations privacy schemas sites stats storage teams usage",
+        "app    | audit diagnostics explorer exports identity imports keys mail operations organizations privacy schemas sites stats storage teams usage",
         "ingest | ingest keys operations privacy schemas sites",
-        "worker | audit exports imports mail operations privacy stats storage usage"
+        "worker | audit exports imports mail operations privacy stats storage teams usage"
     })
     void shouldLoadOnlyTheModulesOfTheRole(final String role, final String modules) {
         // GIVEN

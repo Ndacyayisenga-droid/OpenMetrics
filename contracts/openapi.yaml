@@ -267,6 +267,13 @@ tags:
       14 characters (`prefix`), which identify it in lists. A revoked key is refused at once.
       Every member can list the keys; admins and owners create, rotate and revoke them. An
       organization has at most 50 keys.
+  - name: Team
+    description: |
+      An organization's members and invitations (ARCHITECTURE.md C4). Owners and admins invite
+      people by email with a role, change members' roles and remove members; only owners make
+      or remove owners, and an organization always keeps at least one owner. An invitation's
+      role can't be higher than the inviter's. The invited person accepts with the link's token
+      after signing in, or signing up, with the address the invitation was sent to.
   - name: Diagnostics
     description: |
       The events of a site that ingest rejected, or stored with a warning, in the last 14 days,
@@ -4457,6 +4464,457 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/organizations/{organization_id}/members:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listMembers
+      tags: [Team]
+      summary: List an organization's members
+      description: |
+        Every member with their role, owners first, then by name and email. An organization
+        has at most 500 members.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The organization's members.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+              examples:
+                members:
+                  $ref: "#/components/examples/MemberList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/members/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MemberUserId"
+    patch:
+      operationId: updateMember
+      tags: [Team]
+      summary: Change a member's role
+      description: |
+        Gives the member another role. Owners and admins change roles, but only owners make
+        someone an owner or change an owner's role (`403 forbidden` otherwise). An organization
+        always keeps at least one owner: demoting the last owner returns `409 conflict`.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberUpdate"
+            examples:
+              editor:
+                summary: Make the member an editor
+                value:
+                  role: editor
+      responses:
+        "200":
+          description: The member with the new role.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+              examples:
+                member:
+                  $ref: "#/components/examples/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: removeMember
+      tags: [Team]
+      summary: Remove a member
+      description: |
+        Removes the member from the organization; their account stays. Only owners remove an
+        owner (`403 forbidden` otherwise), and the last owner can't be removed
+        (`409 conflict`). What the member saved, such as reports and segments, stays.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The member was removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/leave:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: leaveOrganization
+      tags: [Team]
+      summary: Leave an organization
+      description: |
+        Removes the caller from the organization. The last owner can't leave
+        (`409 conflict`): make another member an owner first.
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The caller left the organization.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listInvitations
+      tags: [Team]
+      summary: List an organization's open invitations
+      description: |
+        The invitations that are neither accepted nor revoked, newest first, including expired
+        ones until they are deleted 30 days after they expired.
+      x-required-role: admin
+      responses:
+        "200":
+          description: The open invitations.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationList"
+              examples:
+                invitations:
+                  $ref: "#/components/examples/InvitationList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createInvitation
+      tags: [Team]
+      summary: Invite someone
+      description: |
+        Invites an email address with a role and emails it a link that works for 7 days. The
+        role can't be higher than the inviter's (`403 forbidden`). Returns `409 conflict` if the
+        address belongs to a member, already has an open invitation that has not expired (resend
+        it instead), or the organization has 50 open invitations. An expired invitation to the
+        same address is replaced. When the identity provider can create accounts, an address
+        without an account gets one, with an email from the provider to set it up; otherwise
+        the person signs up through the link.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationCreate"
+            examples:
+              editor:
+                summary: Invite an editor
+                value:
+                  email: grace@example.com
+                  role: editor
+      responses:
+        "201":
+          description: The invitation, as sent.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+              examples:
+                invitation:
+                  $ref: "#/components/examples/Invitation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/invitations/{invitation_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/InvitationId"
+    delete:
+      operationId: revokeInvitation
+      tags: [Team]
+      summary: Revoke an invitation
+      description: The invitation's link is refused from now on.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The invitation was revoked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/invitations/{invitation_id}/resend:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      operationId: resendInvitation
+      tags: [Team]
+      summary: Send an invitation again
+      description: |
+        Emails a new link that works for 7 days; the previous link stops working. Works for an
+        expired invitation too. Only owners resend an invitation to become an owner
+        (`403 forbidden` otherwise).
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "200":
+          description: The invitation with its new expiry.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+              examples:
+                invitation:
+                  $ref: "#/components/examples/Invitation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/invitations/describe:
+    post:
+      operationId: describeInvitation
+      tags: [Team]
+      summary: Describe an invitation
+      description: |
+        What an invitation link offers, for the page that accepts it: the organization, the
+        role and the address it was sent to. The link's token is sent in the body, never in a
+        URL. An unknown, expired, revoked or accepted invitation returns `404 not_found`.
+      x-required-role: self
+      x-idempotency: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationToken"
+            examples:
+              token:
+                summary: The token of an invitation link
+                value:
+                  token: Hk3Rt9xQmV2pL7sN4wY8zA1bC6dE5fG0hJ2kM3nP4qR
+      responses:
+        "200":
+          description: The invitation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPreview"
+              examples:
+                invitation:
+                  $ref: "#/components/examples/InvitationPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      tags: [Team]
+      summary: Accept an invitation
+      description: |
+        Makes the caller a member of the invitation's organization with its role. The caller's
+        verified email must be the address the invitation was sent to (`403 forbidden`
+        otherwise). An unknown, expired, revoked or already accepted invitation returns
+        `404 not_found`, and a caller who is already a member gets `409 conflict`.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationToken"
+            examples:
+              token:
+                summary: The token of an invitation link
+                value:
+                  token: Hk3Rt9xQmV2pL7sN4wY8zA1bC6dE5fG0hJ2kM3nP4qR
+      responses:
+        "200":
+          description: The organization the caller joined, with their role.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+              examples:
+                organization:
+                  $ref: "#/components/examples/OrganizationJoined"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/api-keys:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -5620,6 +6078,22 @@ components:
       schema:
         $ref: "#/components/schemas/Id"
       example: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+    MemberUserId:
+      name: user_id
+      in: path
+      required: true
+      description: The member's user ID. A user who is not a member of the organization returns `404`.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193ba02-7c1d-7e2f-8a3b-4c5d6e7f8a9b
+    InvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      description: The invitation's ID. An invitation of another organization, an accepted or a revoked one returns `404`.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193bc01-1a2b-7c3d-8e4f-5a6b7c8d9e0f
     ImportId:
       name: import_id
       in: path
@@ -7848,6 +8322,120 @@ components:
           items:
             $ref: "#/components/schemas/ApiKeyScope"
 
+    Member:
+      description: A member of an organization.
+      type: object
+      required: [user_id, email, display_name, role, joined_at]
+      properties:
+        user_id:
+          $ref: "#/components/schemas/Id"
+        email:
+          type: string
+          format: email
+        display_name:
+          description: The name from the identity provider, or null if it has none.
+          type: [string, "null"]
+        role:
+          $ref: "#/components/schemas/Role"
+        joined_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    MemberList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Member"
+
+    MemberUpdate:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+
+    Invitation:
+      description: An open invitation to an organization.
+      type: object
+      required: [id, email, role, invited_by, status, expires_at, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        email:
+          description: The address the invitation was sent to, lowercased.
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/Role"
+        invited_by:
+          description: The name or, without one, the email of the member who invited or last resent it; null if their account was deleted.
+          type: [string, "null"]
+        status:
+          description: "`pending` until `expires_at`, then `expired`; resending makes it pending again."
+          type: string
+          enum: [pending, expired]
+        expires_at:
+          $ref: "#/components/schemas/Timestamp"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    InvitationList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Invitation"
+
+    InvitationCreate:
+      type: object
+      additionalProperties: false
+      required: [email, role]
+      properties:
+        email:
+          description: The address to invite; stored lowercased, without surrounding spaces.
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          $ref: "#/components/schemas/Role"
+
+    InvitationToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          description: The token from the invitation link.
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    InvitationPreview:
+      description: What an invitation link offers.
+      type: object
+      required: [organization_name, role, email, invited_by, expires_at]
+      properties:
+        organization_name:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        email:
+          description: The address the invitation was sent to; only a user with this verified address can accept it.
+          type: string
+          format: email
+        invited_by:
+          description: The name or email of the member who invited, or null if their account was deleted.
+          type: [string, "null"]
+        expires_at:
+          $ref: "#/components/schemas/Timestamp"
+
     ApiKeySecret:
       type: object
       required: [api_key, secret]
@@ -9369,6 +9957,71 @@ components:
           last_used_at: null
           previous_key_expires_at: null
         secret: om_sk_7Hq2LmZ9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV
+    MemberList:
+      summary: An owner and an editor
+      value:
+        data:
+          - user_id: 0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a
+            email: ada@example.com
+            display_name: Ada Lovelace
+            role: owner
+            joined_at: "2026-12-13T09:00:00Z"
+          - user_id: 0193ba02-7c1d-7e2f-8a3b-4c5d6e7f8a9b
+            email: grace@example.com
+            display_name: null
+            role: editor
+            joined_at: "2026-12-20T14:12:00Z"
+    Member:
+      summary: A member who is now an editor
+      value:
+        user_id: 0193ba02-7c1d-7e2f-8a3b-4c5d6e7f8a9b
+        email: grace@example.com
+        display_name: Grace Hopper
+        role: editor
+        joined_at: "2026-12-20T14:12:00Z"
+    Invitation:
+      summary: An invitation waiting to be accepted
+      value:
+        id: 0193bc01-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+        email: grace@example.com
+        role: editor
+        invited_by: Ada Lovelace
+        status: pending
+        expires_at: "2027-01-04T10:00:00Z"
+        created_at: "2026-12-28T10:00:00Z"
+    InvitationList:
+      summary: A pending and an expired invitation
+      value:
+        data:
+          - id: 0193bc01-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+            email: grace@example.com
+            role: editor
+            invited_by: Ada Lovelace
+            status: pending
+            expires_at: "2027-01-04T10:00:00Z"
+            created_at: "2026-12-28T10:00:00Z"
+          - id: 0193bb40-5c6d-7e8f-9a0b-1c2d3e4f5a6b
+            email: alan@example.com
+            role: viewer
+            invited_by: null
+            status: expired
+            expires_at: "2026-12-26T08:00:00Z"
+            created_at: "2026-12-19T08:00:00Z"
+    InvitationPreview:
+      summary: An invitation to join as an editor
+      value:
+        organization_name: Example Ltd
+        role: editor
+        email: grace@example.com
+        invited_by: Ada Lovelace
+        expires_at: "2027-01-04T10:00:00Z"
+    OrganizationJoined:
+      summary: The organization the caller joined
+      value:
+        id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        name: Example Ltd
+        role: editor
+        created_at: "2026-12-13T09:00:00Z"
     ApiKeySecretRotated:
       summary: A rotated key, whose previous secret works for 24 hours
       value:

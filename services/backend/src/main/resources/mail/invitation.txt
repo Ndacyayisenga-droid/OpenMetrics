@@ -1,0 +1,10 @@
+Hello,
+
+{{inviter}} invited you to join {{organization_name}} on Open Metrics as {{role}}.
+
+To accept, sign in with {{email}} and open this link:
+{{accept_url}}
+
+{{account_note}}
+
+The link works until {{link_expires}}. If you did not expect this invitation, ignore this email.

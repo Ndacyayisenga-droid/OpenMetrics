@@ -177,6 +177,14 @@ openmetrics:
     app-url: http://localhost:3000
     confirmation-validity: 14d
     schedule-interval: 5m
+  # Team invitations (TeamProperties): the web app's address for the link in the invitation email
+  # (OPENMETRICS_TEAMS_APP_URL), how long the link works, and when ended invitations are deleted.
+  teams:
+    app-url: http://localhost:3000
+    invitation-validity: 7d
+    max-open-invitations: 50
+    ended-retention: 30d
+    cleanup-interval: 1h
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as
@@ -187,6 +195,13 @@ openmetrics:
     userinfo-uri: ${openmetrics.identity.issuer}/oidc/v1/userinfo
     account-management-url: ${openmetrics.identity.issuer}/ui/console/users/me
     profile-refresh-interval: 1h
+    # Admin access to Zitadel (IdentityAdminProperties): with a service user's token and the organization of new
+    # accounts, an invited address without an account gets one (OPENMETRICS_IDENTITY_ADMIN_TOKEN, _ORGANIZATION_ID,
+    # _INVITE_URL_TEMPLATE). Without them invited people sign up themselves.
+    admin:
+      token: ""
+      organization-id: ""
+      timeout: 10s
 
 logging:
   pattern:

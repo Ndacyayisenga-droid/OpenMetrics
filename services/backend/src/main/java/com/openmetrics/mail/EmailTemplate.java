@@ -24,7 +24,11 @@ public enum EmailTemplate {
 
     /** Asks an address that is not a member's to confirm before it gets a scheduled report (feature A18). */
     REPORT_CONFIRMATION("Confirm the {{report_name}} report of {{site_name}}", Set.of("site_name", "report_name",
-            "frequency", "confirm_url", "link_expires"));
+            "frequency", "confirm_url", "link_expires")),
+
+    /** Invites someone to an organization with a role (Teams module, feature C4). */
+    INVITATION("{{inviter}} invited you to {{organization_name}} on Open Metrics", Set.of("inviter",
+            "organization_name", "role", "email", "accept_url", "link_expires", "account_note"));
 
     private final String subject;
 

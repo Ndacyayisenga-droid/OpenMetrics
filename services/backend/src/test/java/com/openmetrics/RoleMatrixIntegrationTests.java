@@ -177,7 +177,17 @@ class RoleMatrixIntegrationTests extends ContractOperationsIntegrationTest {
             Map.entry("listImports", Access.member(ADMIN)),
             Map.entry("getImport", Access.member(ADMIN)),
             Map.entry("deleteImport", Access.member(ADMIN)),
-            Map.entry("startImport", Access.member(ADMIN)));
+            Map.entry("startImport", Access.member(ADMIN)),
+            Map.entry("listMembers", Access.member(VIEWER)),
+            Map.entry("updateMember", Access.member(ADMIN)),
+            Map.entry("removeMember", Access.member(ADMIN)),
+            Map.entry("leaveOrganization", Access.member(VIEWER)),
+            Map.entry("listInvitations", Access.member(ADMIN)),
+            Map.entry("createInvitation", Access.member(ADMIN)),
+            Map.entry("revokeInvitation", Access.member(ADMIN)),
+            Map.entry("resendInvitation", Access.member(ADMIN)),
+            Map.entry("describeInvitation", Access.self()),
+            Map.entry("acceptInvitation", Access.self()));
 
     @Test
     void shouldHaveAnEntryForEveryOperation() throws IOException {
