@@ -83,10 +83,16 @@ step "ClickHouse restored"
 
 # --- The deletion journal ---
 s3 cp --only-show-errors "$bucket/journal/$journal" - | decrypt > "$work/journal.csv" || fail "download of the journal"
+# Journals written before data deletions (#337) end at completed_at.
+columns="id, scope, requested_by, organization_id, site_id, status, requested_at, completed_at"
+case "$(head -n 1 "$work/journal.csv")" in
+  *property_value*) columns="$columns, environment, from_date, to_date, event_name, property_path, property_value" ;;
+esac
 psql -v ON_ERROR_STOP=1 -q <<EOF
 CREATE TEMPORARY TABLE journal (id uuid, scope varchar(20), requested_by uuid, organization_id uuid, site_id uuid,
-    status varchar(20), requested_at timestamptz, completed_at timestamptz);
-\copy journal FROM '$work/journal.csv' WITH (FORMAT csv, HEADER)
+    status varchar(20), requested_at timestamptz, completed_at timestamptz, environment varchar(32), from_date date,
+    to_date date, event_name varchar(120), property_path varchar(200), property_value varchar(1024));
+\copy journal ($columns) FROM '$work/journal.csv' WITH (FORMAT csv, HEADER)
 \i /usr/local/share/openmetrics/reapply-deletions.sql
 EOF
 step "Deletion journal re-applied"

@@ -12,6 +12,10 @@ final class DeletionRequestNotFoundException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     DeletionRequestNotFoundException() {
-        super("The deletion request does not exist or is not visible to you.");
+        this("The deletion request does not exist or is not visible to you.");
+    }
+
+    DeletionRequestNotFoundException(final String message) {
+        super(message);
     }
 }

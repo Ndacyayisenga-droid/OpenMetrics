@@ -51,7 +51,7 @@ To see the last runs: `docker compose ... logs backup`. The file `last-success` 
 4. **What happens:**
    - PostgreSQL is dropped and recreated, then the dump is restored into it.
    - ClickHouse's database is dropped. The week's full backup and the incremental, if any, are downloaded to the backups disk, and ClickHouse restores from them.
-   - The deletion journal is re-applied ([`reapply-deletions.sql`](../deploy/backup/reapply-deletions.sql)): every deletion request the restored database does not have is recorded again with its original ID and time, with the same effects as when it was made. A site is hidden at once and an account is blocked. The deletion scheduler and executor then carry it out again, and the audit log records `deletion_request.reapplied`.
+   - The deletion journal is re-applied ([`reapply-deletions.sql`](../deploy/backup/reapply-deletions.sql)): every deletion request the restored database does not have is recorded again with its original ID and time, with the same effects as when it was made. A site is hidden at once, an account is blocked, and a data deletion (part of a site's data, with its criteria) gets its hiding job again. Journals written before data deletions existed are read too. The deletion scheduler and executor then carry it out again, and the audit log records `deletion_request.reapplied`.
    - The next backup run starts a new week with a full backup.
 5. **Start the application:** run `deploy.sh` with the running version's commit SHA. The backend applies any migration newer than the backup.
 6. **Check:** check the dashboard of a site you know. Then check that the re-applied deletions finish: `SELECT status, count(*) FROM deletion_requests GROUP BY status`.

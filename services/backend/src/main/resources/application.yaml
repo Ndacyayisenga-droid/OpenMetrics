@@ -77,6 +77,10 @@ openmetrics:
     # How long an account deletion waits before its sites are deleted (DeletionScheduling); until then support can
     # cancel it (db/runbooks/cancel-account-deletion.sql). The account is blocked from the request on.
     account-deletion-grace-period: 24h
+    # How long a completed data deletion keeps the property value it deleted (DeletionScheduling): longer than the
+    # backup retention (BACKUP_RETENTION_DAYS, 30 days), so a restore can apply the deletion again. Then the value,
+    # which may be personal data, is cleared.
+    deletion-criteria-retention: 35d
     # When the worker deletes the data of scheduled deletion requests (DeletionExecution): once a day, so the ClickHouse
     # DELETE mutations of all requests run as one batch. Spring cron, in UTC.
     deletion-execution-cron: "0 0 3 * * *"

@@ -39,6 +39,11 @@ class RollupWindow {
             Objects.requireNonNull(from, "from must not be null");
             Objects.requireNonNull(through, "through must not be null");
         }
+
+        /** Whether the day is one of the built days. */
+        boolean contains(final LocalDate day) {
+            return !day.isBefore(from) && !day.isAfter(through);
+        }
     }
 
     private final JdbcTemplate jdbc;

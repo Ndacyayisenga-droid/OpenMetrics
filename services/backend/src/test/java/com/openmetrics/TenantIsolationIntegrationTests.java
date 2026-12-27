@@ -205,7 +205,9 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
                     "filters", List.of("country:is:AT"))))),
             Map.entry("deleteSegment", Case.tenant()),
             Map.entry("getUsage", Case.tenant()),
-            Map.entry("getDeletionRequest", Case.tenant()));
+            Map.entry("getDeletionRequest", Case.tenant()),
+            Map.entry("createDeletionRequest", Case.tenant(fixture -> json(Map.of("environment", "staging")))),
+            Map.entry("listDeletionRequests", Case.tenant()));
 
     /** An operation of the contract. */
     private record Operation(String id, String method, String template, int successStatus, boolean acceptsApiKey) {
@@ -234,6 +236,12 @@ class TenantIsolationIntegrationTests extends AbstractIntegrationTest {
         final List<UUID> users = jdbc.queryForList("SELECT id FROM users WHERE idp_issuer = ?", UUID.class,
                 TestIdentityProvider.ISSUER);
         for (final UUID user : users) {
+            jdbc.update("""
+                    DELETE FROM jobs WHERE key IN (
+                        SELECT prefix || r.id FROM deletion_requests r,
+                            unnest(ARRAY['data-deletion-hide:', 'rollup-rebuild:']) AS prefix
+                        WHERE r.requested_by = ?)
+                    """, user);
             jdbc.update("""
                     DELETE FROM deletion_tasks WHERE request_id IN (SELECT id FROM deletion_requests WHERE requested_by = ?)
                     """, user);

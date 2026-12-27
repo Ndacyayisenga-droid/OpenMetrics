@@ -873,11 +873,19 @@ Every deletion goes through a **deletion request** (from Phase 1 for site and ac
 
 **Verification:** after the mutations finish (checked in `system.mutations`), a query confirms that no rows match the deletion predicate in any table. Only then does the request move to `completed` with a timestamp.
 
+**Granular deletions (Phase 4, #337):** a deletion request with the scope `data` deletes a site's events that match every given criterion: an environment, a range of local dates (the site's timezone), an event name and a property value (a string, an array element, a number or a boolean). Only events received before the request are deleted. Owners and admins create them in the Management API (`POST /api/v1/sites/{site_id}/deletion-requests`); a site has at most 20 open ones.
+
+- **Invisible at once:** the request enqueues a job ([ADR 021](adr/021-job-runner.md)) that removes the matching rows of `events` and `ingest_diagnostics` with lightweight `DELETE`s, which hide them from every query at once, records the affected local dates, and enqueues a rebuild of those days of `events_daily`, `sessions` (with the day before) and `breakdowns_daily` under each rollup's lock. Days outside the rollups are read from the raw events. Diagnostics are matched by environment, event name and the dates with a day's margin, not by property: their raw payload cannot be matched reliably, so more of them are deleted rather than fewer.
+- **Deleted within 7 days:** the daily run deletes the rows that were not hidden with a mutation on the same predicate, then rewrites the parts that hold hidden rows (`APPLY DELETED MASK`).
+- **Verified:** no matching row is left on disk (`apply_deleted_mask = 0`), and the rollup rebuild succeeded.
+- **Not cancellable:** the data is hidden as soon as the request is accepted, so there is nothing to cancel.
+- **Personal data in the request:** the property value may itself be personal data. It is not written to the audit log, and it is cleared 35 days after completion (`openmetrics.privacy.deletion-criteria-retention`), once no backup holds the deleted data.
+
 **Audit:** every request records who requested it, the scope, each task's result, the verification result and the completion time.
 
 **Guarantee (approved 13 December 2026):** data is invisible in the product immediately, deleted from live systems within **7 days**, and gone from backups within the **backup retention period**.
 
-**Restores:** if a backup is ever restored, deletion requests completed after the backup's timestamp must be applied again. A copy of the deletion journal is written to append-only object storage, separate from the database backups, so it survives a database restore. The restore runbook includes this step.
+**Restores:** if a backup is ever restored, deletion requests completed after the backup's timestamp must be applied again. A copy of the deletion journal is written to append-only object storage, separate from the database backups, so it survives a database restore. The restore runbook includes this step. The journal carries a data deletion's criteria, and re-applying it enqueues the hiding job again.
 
 ### 9.3 Salts and historical visitor hashes
 
