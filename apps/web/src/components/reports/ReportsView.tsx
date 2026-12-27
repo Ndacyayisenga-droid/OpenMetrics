@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutTemplate, Target } from "lucide-react";
+import { Target } from "lucide-react";
+import type { Schemas } from "@openmetrics/api-client";
 import { DonutChart } from "@/components/common/DonutChart";
 import { EmptyState } from "@/components/common/EmptyState";
 import { MetricInfo } from "@/components/common/MetricInfo";
@@ -10,11 +11,11 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { TrafficOverviewCard } from "@/components/dashboard/TrafficOverviewCard";
 import { goalTarget, RateCell } from "@/components/goals/GoalsView";
 import { AcquisitionTab, channelSlices } from "@/components/reports/AcquisitionTab";
+import { CustomReports } from "@/components/reports/CustomReports";
 import { EngagementTab } from "@/components/reports/EngagementTab";
 import { LocationsTab } from "@/components/reports/LocationsTab";
 import { RevenuePanel } from "@/components/reports/RevenuePanel";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   AcquisitionData,
@@ -84,7 +85,7 @@ const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600
 
 /**
  * The Reports tabs, all with the site's data for the range and filters: Overview, Acquisition, Engagement, Locations
- * and Conversions. Custom reports come later.
+ * and Conversions; and Custom, the site's saved custom reports and the builder.
  */
 export function ReportsView({
   siteId,
@@ -95,6 +96,7 @@ export function ReportsView({
   locations,
   conversions,
   revenue,
+  reports = [],
 }: {
   /** The site, to show and change annotations on the Overview's traffic chart; none without a site. */
   siteId?: string;
@@ -105,6 +107,8 @@ export function ReportsView({
   locations: LocationData;
   conversions: GoalsData;
   revenue: RevenueData;
+  /** The site's custom reports, sorted by name. */
+  reports?: readonly Schemas["Report"][];
 }) {
   return (
     <Tabs defaultValue="overview" className="gap-6">
@@ -154,16 +158,7 @@ export function ReportsView({
       </TabsContent>
 
       <TabsContent value="custom">
-        <Card className="items-center gap-3 px-6 py-16 text-center">
-          <span className="grid size-11 place-items-center rounded-full bg-violet-50 text-violet-500">
-            <LayoutTemplate className="size-5" strokeWidth={1.5} aria-hidden />
-          </span>
-          <h2 className="text-base font-medium">{t("reportsPage.customTitle")}</h2>
-          <p className="max-w-sm text-sm text-muted-foreground">{t("reportsPage.customText")}</p>
-          <Link href="/goals" className={cn(buttonVariants({ variant: "outline" }), "mt-2 h-9 px-3 font-normal")}>
-            {t("nav.goals")}
-          </Link>
-        </Card>
+        <CustomReports siteId={siteId} reports={reports} />
       </TabsContent>
     </Tabs>
   );

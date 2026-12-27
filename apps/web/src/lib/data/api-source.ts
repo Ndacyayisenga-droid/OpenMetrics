@@ -299,6 +299,41 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    listReports: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/reports", { params: { path: { site_id: siteId } } }))).data,
+
+    createReport: (siteId, report, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/reports", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: report,
+        }),
+      ),
+
+    updateReport: (siteId, reportId, report, idempotencyKey) =>
+      callBackend(
+        client.PUT("/api/v1/sites/{site_id}/reports/{report_id}", {
+          params: { path: { site_id: siteId, report_id: reportId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: report,
+        }),
+      ),
+
+    deleteReport: async (siteId, reportId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/reports/{report_id}", {
+          params: { path: { site_id: siteId, report_id: reportId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    previewReport: (siteId, definition, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/stats/report-preview", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: definition,
+        }),
+      ),
+
     getUsage: (organizationId, query) =>
       callBackend(
         client.GET("/api/v1/organizations/{organization_id}/usage", {

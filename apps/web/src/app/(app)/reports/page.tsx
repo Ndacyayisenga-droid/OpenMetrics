@@ -7,6 +7,7 @@ import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { ReportsView } from "@/components/reports/ReportsView";
 import { getAnnotations } from "@/lib/data/annotations";
 import { getGoalsForRange } from "@/lib/data/goals";
+import { getReports } from "@/lib/data/reports";
 import { getRevenueForRange } from "@/lib/data/revenue";
 import { getSegments } from "@/lib/data/segments";
 import { getCurrentSite } from "@/lib/data/sites";
@@ -57,7 +58,7 @@ async function Reports({
 }) {
   const site = await getCurrentSite(selected);
   const query = forSite(requested, site);
-  const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations] = await Promise.all([
+  const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations, reports] = await Promise.all([
     getOverviewForRange(site, query, compare),
     getAcquisitionForRange(site, query),
     getEngagementForRange(site, query, compare),
@@ -66,6 +67,7 @@ async function Reports({
     getRevenueForRange(site, query),
     getSegments(site?.id),
     getAnnotations(site?.id),
+    getReports(site?.id),
   ]);
   if (!overview || !acquisition || !engagement || !locations || !conversions || !revenue) return <InvalidRange path="/reports" selected={selected} />;
 
@@ -86,6 +88,7 @@ async function Reports({
         locations={locations}
         conversions={conversions}
         revenue={revenue}
+        reports={reports}
       />
     </PageShell>
   );
