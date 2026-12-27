@@ -84,6 +84,7 @@ class IdempotencyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(final HttpServletRequest request) {
         return !WRITES.contains(request.getMethod()) || !request.getRequestURI().startsWith("/api/v1/")
+                || request.getRequestURI().startsWith(IdentitySecurityConfiguration.PUBLIC_API)
                 || request.getHeader(HEADER) == null
                 || "POST".equals(request.getMethod()) && SECRET_RESPONSES.matcher(request.getRequestURI()).matches();
     }

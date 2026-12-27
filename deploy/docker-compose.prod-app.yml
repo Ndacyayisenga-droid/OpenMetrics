@@ -87,6 +87,8 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-true}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: ${SMTP_STARTTLS:-true}
       OPENMETRICS_MAIL_FROM: ${MAIL_FROM:-Open Metrics <no-reply@localhost>}
+      # The web app, for the links in scheduled report emails.
+      OPENMETRICS_REPORTS_APP_URL: https://${DOMAIN:?}
       # Data exports (docs/production.md, "Object storage"); off until EXPORTS_S3_* are set.
       OPENMETRICS_STORAGE_ENDPOINT: ${EXPORTS_S3_ENDPOINT:-}
       OPENMETRICS_STORAGE_REGION: ${EXPORTS_S3_REGION:-us-east-1}

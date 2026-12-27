@@ -1201,6 +1201,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/report-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's scheduled email reports
+         * @description The site's report schedules with their recipients, oldest first.
+         */
+        get: operations["listReportSchedules"];
+        put?: never;
+        /**
+         * Schedule an email report
+         * @description Emails a standard report (a tab of Reports: `standard_report`) or a custom report
+         *     (`report_id`) after every past period: `daily` the previous day, `weekly` the previous
+         *     Monday to Sunday, `monthly` the previous calendar month, in the site's timezone, at
+         *     06:00 local time. Each email holds the report's key numbers for that period and a link
+         *     to the report. Every period is sent once, also across daylight-saving changes; after an
+         *     outage, only the latest period.
+         *
+         *     Recipients (1 to 10 addresses): members of the site's organization get the emails
+         *     while they are members. Anyone else first gets a confirmation email and receives the
+         *     reports only after confirming (`confirmReportEmails`). Every report email has an
+         *     unsubscribe link (`unsubscribeReportEmails`). A site has at most 20 schedules
+         *     (`409 conflict`).
+         */
+        post: operations["createReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/report-schedules/{report_schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The report schedule's ID.
+                 * @example 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
+                 */
+                report_schedule_id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a scheduled email report
+         * @description Replaces the schedule's report, frequency and recipients. Recipients that stay keep
+         *     their state; new ones are added as when creating; removed ones get no more emails. A
+         *     recipient who unsubscribed stays unsubscribed when sent again. A new frequency starts
+         *     with its next period.
+         */
+        put: operations["updateReportSchedule"];
+        post?: never;
+        /**
+         * Stop a scheduled email report
+         * @description Deletes the schedule and its recipients; no more emails are sent.
+         */
+        delete: operations["deleteReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/report-emails/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm receiving a scheduled report
+         * @description Confirms an address that is not a member's, with the token of the confirmation email's
+         *     link, so the schedule's reports are sent to it. Confirming again changes nothing. A
+         *     confirmation link works for 14 days; an unknown or expired token answers `404`.
+         */
+        post: operations["confirmReportEmails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/report-emails/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop receiving a scheduled report
+         * @description Stops a schedule's emails to an address, with the token of an email's unsubscribe link.
+         *     Unsubscribing again changes nothing, and an admin who adds the address to the schedule
+         *     again does not resume the emails. An unknown token answers `404`.
+         */
+        post: operations["unsubscribeReportEmails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/segments": {
         parameters: {
             query?: never;
@@ -3023,6 +3146,70 @@ export interface components {
          */
         PersonalDataGuard: "warn" | "block";
         /**
+         * @description A tab of Reports, as a scheduled email (ARCHITECTURE.md A18).
+         * @enum {string}
+         */
+        StandardReport: "overview" | "acquisition" | "engagement" | "locations" | "conversions";
+        /** @description Exactly one of `standard_report` and `report_id`. */
+        ReportScheduleInput: {
+            standard_report?: components["schemas"]["StandardReport"] | null;
+            /** @description A custom report of the site. */
+            report_id?: components["schemas"]["Id"] | null;
+            frequency: components["schemas"]["ExportFrequency"];
+            recipients: string[];
+        };
+        ReportRecipient: {
+            /** Format: email */
+            email: string;
+            /**
+             * @description `active`: gets the emails (a member of the organization, or a confirmed address).
+             *     `pending`: was sent a confirmation email and gets nothing until confirming.
+             *     `unsubscribed`: stopped the emails with an email's link.
+             * @enum {string}
+             */
+            status: "active" | "pending" | "unsubscribed";
+        };
+        /** @description A scheduled email report of a site. */
+        ReportSchedule: {
+            id: components["schemas"]["Id"];
+            site_id: components["schemas"]["Id"];
+            standard_report: components["schemas"]["StandardReport"] | null;
+            report_id: components["schemas"]["Id"] | null;
+            /** @description The custom report's name, or the tab's name. */
+            report_name: string;
+            frequency: components["schemas"]["ExportFrequency"];
+            recipients: components["schemas"]["ReportRecipient"][];
+            /**
+             * Format: date-time
+             * @description When the next email is sent.
+             */
+            next_run_at: string;
+            /**
+             * Format: date-time
+             * @description When the last email was sent, or null before the first.
+             */
+            last_sent_at: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        ReportScheduleList: {
+            data: components["schemas"]["ReportSchedule"][];
+        };
+        ReportEmailToken: {
+            /** @description The token of the email's link. */
+            token: string;
+        };
+        /** @description What the address gets, after confirming or unsubscribing. */
+        ReportEmailSubscription: {
+            /** Format: email */
+            email: string;
+            site_name: string;
+            report_name: string;
+            frequency: components["schemas"]["ExportFrequency"];
+            /** @enum {string} */
+            status: "active" | "unsubscribed";
+        };
+        /**
          * @description The currency a site's revenue is reported in (ISO 4217): the euro or one of the
          *     currencies of the European Central Bank's euro reference rates, which revenue is
          *     converted with.
@@ -4021,6 +4208,11 @@ export interface components {
          * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
          */
         SiteId: components["schemas"]["Id"];
+        /**
+         * @description The report schedule's ID.
+         * @example 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
+         */
+        ReportScheduleId: components["schemas"]["Id"];
         /**
          * @description The custom report's ID.
          * @example 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
@@ -6448,6 +6640,246 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportScheduleList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The schedule was created. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The report schedule's ID.
+                 * @example 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
+                 */
+                report_schedule_id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The changed schedule. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+                /**
+                 * @description The report schedule's ID.
+                 * @example 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
+                 */
+                report_schedule_id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule was deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    confirmReportEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportEmailToken"];
+            };
+        };
+        responses: {
+            /** @description The address now gets the reports. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportEmailSubscription"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    unsubscribeReportEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportEmailToken"];
+            };
+        };
+        responses: {
+            /** @description The address gets no more of these reports. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportEmailSubscription"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

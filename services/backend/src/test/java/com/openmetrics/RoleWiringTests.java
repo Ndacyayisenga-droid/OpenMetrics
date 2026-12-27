@@ -9,6 +9,7 @@ import com.openmetrics.keys.KeysProperties;
 import com.openmetrics.operations.OperationsProperties;
 import com.openmetrics.privacy.PrivacyProperties;
 import com.openmetrics.stats.FxRatesProperties;
+import com.openmetrics.stats.ReportScheduleProperties;
 import com.openmetrics.stats.StatsProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -59,7 +60,8 @@ class RoleWiringTests {
     @EnableWebSecurity
     @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IngestProperties.class, KeysProperties.class,
             OperationsProperties.class,
-            PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class})
+            PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class,
+            ReportScheduleProperties.class})
     static class Infrastructure {
 
         @Bean
@@ -244,13 +246,24 @@ class RoleWiringTests {
     }
 
     @ParameterizedTest
-    @CsvSource({"all, true", "app, true", "worker, false"})
-    void shouldRunStatsQueriesOnlyInTheAppRoles(final String role, final boolean expected) {
+    @CsvSource({"all, true, true", "app, true, false", "worker, false, true"})
+    void shouldServeStatsInTheAppRolesAndSendScheduledReportsInTheWorkerRoles(final String role, final boolean app,
+            final boolean worker) {
         runner.withPropertyValues("openmetrics.role=" + role).run(context -> {
-            // THEN: the stats module runs in app and worker, its queries and API (@OnlyInRoles(APP)) only in app
+            // THEN: the stats module runs in app and worker, and so do its queries; its API (@OnlyInRoles(APP)) only
+            // in app, and the scheduled report emails (@OnlyInRoles(WORKER)) only in worker
             assertThat(context).as("stats module in role %s", role).hasBean(beanName("stats"));
-            for (final String bean : List.of("statsRepository", "statsController", "statsQueryConverters")) {
-                if (expected) {
+            assertThat(context).as("statsRepository in role %s", role).hasBean("statsRepository");
+            for (final String bean : List.of("statsController", "statsQueryConverters", "reportSchedules",
+                    "reportEmailsController")) {
+                if (app) {
+                    assertThat(context).as("%s in role %s", bean, role).hasBean(bean);
+                } else {
+                    assertThat(context).as("%s in role %s", bean, role).doesNotHaveBean(bean);
+                }
+            }
+            for (final String bean : List.of("reportScheduling", "reportDigest")) {
+                if (worker) {
                     assertThat(context).as("%s in role %s", bean, role).hasBean(bean);
                 } else {
                     assertThat(context).as("%s in role %s", bean, role).doesNotHaveBean(bean);

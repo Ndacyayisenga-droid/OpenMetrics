@@ -1,0 +1,10 @@
+Hello,
+
+here is the {{report_name}} report of {{site_name}} for {{period}}.
+
+{{summary}}
+
+Open the report:
+{{report_url}}
+
+You get this email {{frequency}} because an admin of {{site_name}} added your address.

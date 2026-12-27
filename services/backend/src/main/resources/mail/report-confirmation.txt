@@ -1,0 +1,8 @@
+Hello,
+
+an admin of {{site_name}} would like to send you its {{report_name}} report {{frequency}} by email.
+
+To receive it, confirm your address here:
+{{confirm_url}}
+
+The link works until {{link_expires}}. If you do not want these emails, ignore this one: nothing is sent without your confirmation.

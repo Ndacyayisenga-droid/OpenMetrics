@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
  * goal of another site is never found.
  */
 @Repository
-@OnlyInRoles(Role.APP)
+@OnlyInRoles({Role.APP, Role.WORKER})
 class GoalRepository {
 
     private static final String COLUMNS = "id, name, type, path, event_name, count_by, created_by, created_at";

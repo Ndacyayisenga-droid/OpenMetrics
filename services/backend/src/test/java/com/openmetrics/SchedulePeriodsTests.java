@@ -1,4 +1,4 @@
-package com.openmetrics.exports;
+package com.openmetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-class ExportPeriodsTests {
+class SchedulePeriodsTests {
 
     @ParameterizedTest
     @CsvSource({
@@ -23,10 +23,10 @@ class ExportPeriodsTests {
     void shouldExportThePeriodThatEndedBeforeTheRun(final String frequency, final LocalDate run,
             final LocalDate from, final LocalDate to) {
         // WHEN
-        final ExportPeriods.Period period = ExportPeriods.exportedOn(frequency, run);
+        final SchedulePeriods.Period period = SchedulePeriods.exportedOn(frequency, run);
 
         // THEN
-        assertThat(period).isEqualTo(new ExportPeriods.Period(from, to));
+        assertThat(period).isEqualTo(new SchedulePeriods.Period(from, to));
     }
 
     @ParameterizedTest
@@ -43,7 +43,7 @@ class ExportPeriodsTests {
     void shouldRunAtSixLocalTimeTheDayAfterThePeriodEnds(final String frequency, final ZoneId zone,
             final Instant now, final Instant next) {
         // WHEN
-        final Instant run = ExportPeriods.nextRun(frequency, zone, now);
+        final Instant run = SchedulePeriods.nextRun(frequency, zone, now);
 
         // THEN
         assertThat(run).isEqualTo(next);
@@ -57,13 +57,13 @@ class ExportPeriodsTests {
             Instant now = Instant.parse("2026-01-01T00:00:00Z");
             for (int i = 0; i < 400 && now.isBefore(Instant.parse("2027-01-01T00:00:00Z")); i++) {
                 // WHEN
-                final Instant run = ExportPeriods.nextRun(frequency, zone, now);
-                final ExportPeriods.Period period = ExportPeriods.exportedOn(frequency, LocalDate.ofInstant(run, zone));
+                final Instant run = SchedulePeriods.nextRun(frequency, zone, now);
+                final SchedulePeriods.Period period = SchedulePeriods.exportedOn(frequency, LocalDate.ofInstant(run, zone));
 
                 // THEN the run is later, and exports a whole period that ended the day before it
                 assertThat(run).as("%s after %s", frequency, now).isAfter(now);
                 assertThat(period.to()).isEqualTo(LocalDate.ofInstant(run, zone).minusDays(1));
-                assertThat(ExportPeriods.containing(frequency, period.from())).isEqualTo(period);
+                assertThat(SchedulePeriods.containing(frequency, period.from())).isEqualTo(period);
                 assertThat(period.from()).isAfter(LocalDate.ofInstant(now, zone).minusDays(32));
                 now = run;
             }
@@ -72,6 +72,6 @@ class ExportPeriodsTests {
 
     @Test
     void shouldRefuseAnUnknownFrequency() {
-        assertThatIllegalArgumentException().isThrownBy(() -> ExportPeriods.containing("hourly", LocalDate.now()));
+        assertThatIllegalArgumentException().isThrownBy(() -> SchedulePeriods.containing("hourly", LocalDate.now()));
     }
 }

@@ -113,6 +113,7 @@ flowchart LR
     stats --> identity
     stats --> jobs
     stats --> keys
+    stats --> mail
     stats --> sites
     usage --> api
     usage --> identity

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Repository;
  * the caller has authorized, so a report of another site is never found.
  */
 @Repository
-@OnlyInRoles(Role.APP)
+@OnlyInRoles({Role.APP, Role.WORKER})
 class ReportRepository {
 
     private static final String COLUMNS = "id, name, type, dimension, time_interval, metrics, filters, range_preset,"

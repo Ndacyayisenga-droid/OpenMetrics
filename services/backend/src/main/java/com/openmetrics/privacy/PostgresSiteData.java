@@ -11,10 +11,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * A site's or an account's rows in PostgreSQL. Deleting the site (marked {@code deleting} when it was requested)
- * removes its environments, tracking keys, hostnames, salts, saved segments, exports, export schedules, imports and
- * observed event names and properties with it ({@code ON DELETE CASCADE}); the ingest counters have no foreign key and are deleted on their own.
+ * removes its environments, tracking keys, hostnames, salts, saved segments, exports, export schedules, imports,
+ * custom reports, report schedules with their recipients and observed event names and properties with it
+ * ({@code ON DELETE CASCADE}); the ingest counters have no foreign key and are deleted on their own.
  * Deleting an account removes the organizations the user is the only member of, once their sites are deleted, and
- * then the user with their memberships and idempotency keys. The usage ledger ({@code usage_daily}) is kept
+ * then the user with their memberships, idempotency keys and places as a member recipient of report schedules. The usage ledger ({@code usage_daily}) is kept
  * (ADR 016), and so are the deletion requests and the audit records.
  */
 @Component
@@ -86,6 +87,8 @@ class PostgresSiteData implements SiteDataStore {
                     OR EXISTS (SELECT 1 FROM export_jobs WHERE site_id = ?)
                     OR EXISTS (SELECT 1 FROM export_schedules WHERE site_id = ?)
                     OR EXISTS (SELECT 1 FROM import_jobs WHERE site_id = ?)
-                """, Boolean.class, Collections.nCopies(8, request.siteId()).toArray()));
+                    OR EXISTS (SELECT 1 FROM report_definitions WHERE site_id = ?)
+                    OR EXISTS (SELECT 1 FROM report_schedules WHERE site_id = ?)
+                """, Boolean.class, Collections.nCopies(10, request.siteId()).toArray()));
     }
 }

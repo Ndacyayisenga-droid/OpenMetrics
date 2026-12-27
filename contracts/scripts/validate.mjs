@@ -221,7 +221,7 @@ function checkExamples(at, holder, { required, problem, status }) {
 }
 
 const operationIds = new Set();
-const roles = ["self", "viewer", "admin", "owner"];
+const roles = ["anyone", "self", "viewer", "admin", "owner"];
 for (const [path, item] of Object.entries(api.paths ?? {})) {
   const pathParams = (item.parameters ?? []).map(deref);
   for (const method of ["get", "put", "post", "patch", "delete"]) {
@@ -245,6 +245,13 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
       }
     }
     if (!roles.includes(op["x-required-role"])) fail(`${at}: x-required-role must be one of ${roles.join(", ")}`);
+    // Public operations (the links of emails) need no sign-in: role anyone, an empty security requirement and a path
+    // under /api/v1/public/ go together, so the backend can open exactly those paths.
+    const isPublic = op["x-required-role"] === "anyone";
+    const anonymous = security?.length === 1 && Object.keys(security[0]).length === 0;
+    if (isPublic !== anonymous || isPublic !== path.startsWith("/api/v1/public/")) {
+      fail(`${at}: role anyone, security [{}] and a path under /api/v1/public/ go together`);
+    }
     // Secret API keys only read: the GETs of the Stats tag (stats:read) and of the Event schemas tag (schemas:read),
     // which refuse keys without the scope with 403 insufficient_scope.
     const acceptsApiKey = (security ?? []).some((requirement) => "apiKey" in requirement);
@@ -264,7 +271,8 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
     }
     const isWrite = method !== "get";
     // A write whose response carries a secret opts out with x-idempotency: false, because a
-    // replay would need the response, and with it the secret, stored.
+    // replay would need the response, and with it the secret, stored. So do public writes, which have no caller to
+    // store keys for and are idempotent by themselves.
     const acceptsKey = params.some((p) => p.in === "header" && p.name === "Idempotency-Key");
     if (op["x-idempotency"] === false) {
       if (!isWrite || acceptsKey) fail(`${at}: x-idempotency: false is for writes without Idempotency-Key`);
@@ -280,7 +288,7 @@ for (const [path, item] of Object.entries(api.paths ?? {})) {
     // Every operation documents its success and error responses, with examples.
     const statuses = Object.keys(op.responses ?? {});
     if (!statuses.some((s) => s.startsWith("2"))) fail(`${at}: no 2xx response`);
-    const expected = ["401", "429", "500", "503"];
+    const expected = isPublic ? ["429", "500", "503"] : ["401", "429", "500", "503"];
     if (params.some((p) => p.in === "path")) expected.push("404");
     if (op["x-required-role"] === "admin" || op["x-required-role"] === "owner" || acceptsApiKey) expected.push("403");
     if (body || params.some((p) => p.in === "query")) expected.push("400", "422");

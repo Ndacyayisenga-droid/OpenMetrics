@@ -1582,6 +1582,154 @@ export const operationExamples = {
     status: 204,
     apiKey: false,
   },
+  listReportSchedules: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/report-schedules",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "data": {
+        "data": [
+          {
+            "id": "0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "standard_report": "overview",
+            "report_id": null,
+            "report_name": "Overview",
+            "frequency": "weekly",
+            "recipients": [
+              {
+                "email": "ana@example.com",
+                "status": "active"
+              },
+              {
+                "email": "partner@example.org",
+                "status": "pending"
+              }
+            ],
+            "next_run_at": "2027-01-04T05:00:00Z",
+            "last_sent_at": null,
+            "created_at": "2026-12-28T09:00:00Z",
+            "updated_at": "2026-12-28T09:00:00Z"
+          },
+          {
+            "id": "0193bd71-3f4a-7b5c-8d6e-7f8a9b0c1d2e",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "standard_report": null,
+            "report_id": "0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+            "report_name": "Visitors by country",
+            "frequency": "monthly",
+            "recipients": [
+              {
+                "email": "ana@example.com",
+                "status": "active"
+              }
+            ],
+            "next_run_at": "2027-01-01T05:00:00Z",
+            "last_sent_at": "2026-12-01T05:00:12Z",
+            "created_at": "2026-11-20T14:00:00Z",
+            "updated_at": "2026-11-20T14:00:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listReportSchedules", 200>,
+    },
+  },
+  createReportSchedule: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/report-schedules",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "weekly": {
+        "id": "0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "standard_report": "overview",
+        "report_id": null,
+        "report_name": "Overview",
+        "frequency": "weekly",
+        "recipients": [
+          {
+            "email": "ana@example.com",
+            "status": "active"
+          },
+          {
+            "email": "partner@example.org",
+            "status": "pending"
+          }
+        ],
+        "next_run_at": "2027-01-04T05:00:00Z",
+        "last_sent_at": null,
+        "created_at": "2026-12-28T09:00:00Z",
+        "updated_at": "2026-12-28T09:00:00Z"
+      } satisfies JsonBody<"createReportSchedule", 201>,
+    },
+  },
+  updateReportSchedule: {
+    method: "put",
+    path: "/api/v1/sites/{site_id}/report-schedules/{report_schedule_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "weekly": {
+        "id": "0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "standard_report": "overview",
+        "report_id": null,
+        "report_name": "Overview",
+        "frequency": "weekly",
+        "recipients": [
+          {
+            "email": "ana@example.com",
+            "status": "active"
+          },
+          {
+            "email": "partner@example.org",
+            "status": "pending"
+          }
+        ],
+        "next_run_at": "2027-01-04T05:00:00Z",
+        "last_sent_at": null,
+        "created_at": "2026-12-28T09:00:00Z",
+        "updated_at": "2026-12-28T09:00:00Z"
+      } satisfies JsonBody<"updateReportSchedule", 200>,
+    },
+  },
+  deleteReportSchedule: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/report-schedules/{report_schedule_id}",
+    status: 204,
+    apiKey: false,
+  },
+  confirmReportEmails: {
+    method: "post",
+    path: "/api/v1/public/report-emails/confirm",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "confirmed": {
+        "email": "partner@example.org",
+        "site_name": "example.com",
+        "report_name": "Overview",
+        "frequency": "weekly",
+        "status": "active"
+      } satisfies JsonBody<"confirmReportEmails", 200>,
+    },
+  },
+  unsubscribeReportEmails: {
+    method: "post",
+    path: "/api/v1/public/report-emails/unsubscribe",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "unsubscribed": {
+        "email": "partner@example.org",
+        "site_name": "example.com",
+        "report_name": "Overview",
+        "frequency": "weekly",
+        "status": "unsubscribed"
+      } satisfies JsonBody<"unsubscribeReportEmails", 200>,
+    },
+  },
   listSegments: {
     method: "get",
     path: "/api/v1/sites/{site_id}/segments",
@@ -2854,6 +3002,12 @@ export type OperationSuccessBody = {
   getReport: JsonBody<"getReport", 200>;
   updateReport: JsonBody<"updateReport", 200>;
   deleteReport: never;
+  listReportSchedules: JsonBody<"listReportSchedules", 200>;
+  createReportSchedule: JsonBody<"createReportSchedule", 201>;
+  updateReportSchedule: JsonBody<"updateReportSchedule", 200>;
+  deleteReportSchedule: never;
+  confirmReportEmails: JsonBody<"confirmReportEmails", 200>;
+  unsubscribeReportEmails: JsonBody<"unsubscribeReportEmails", 200>;
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;
