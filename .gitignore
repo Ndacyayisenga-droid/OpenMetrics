@@ -16,6 +16,7 @@ playwright-report/
 test-results/
 playwright-report-journeys/
 test-results-journeys/
+journeys-logs/
 blob-report/
 
 # next.js

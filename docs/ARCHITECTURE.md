@@ -896,7 +896,7 @@ Every deletion goes through a **deletion request** (from Phase 1 for site and ac
 | Usage ledger | **Kept**: aggregated counts without personal data, needed for invoices and legal retention of billing records |
 | Backups | Not edited. Deleted data expires when the backups that contain it age out (backup retention, for example 30 days). This is stated in the documentation. |
 
-**Verification:** after the mutations finish (checked in `system.mutations`), a query confirms that no rows match the deletion predicate in any table. Only then does the request move to `completed` with a timestamp.
+**Verification:** after the mutations finish (checked in `system.mutations`), a query confirms that no rows match the deletion predicate in any table. A request younger than the longest query cache lifetime (a minute) waits for the next check instead of failing. Only then does the request move to `completed` with a timestamp.
 
 **Granular deletions (Phase 4, #337):** a deletion request with the scope `data` deletes a site's events that match every given criterion: an environment, a range of local dates (the site's timezone), an event name and a property value (a string, an array element, a number or a boolean). Only events received before the request are deleted. Owners and admins create them in the Management API (`POST /api/v1/sites/{site_id}/deletion-requests`); a site has at most 20 open ones.
 

@@ -27,6 +27,17 @@ interface SiteDataStore {
     }
 
     /**
+     * Whether this store's deletion for the request can be verified yet. While it cannot, the request stays
+     * {@code verifying} and is checked again at the next verification, instead of failing.
+     *
+     * @param request a deletion request with a task in this store
+     * @return {@code false} while verifying would be too early
+     */
+    default boolean settled(final DeletionRequest request) {
+        return true;
+    }
+
+    /**
      * The verification: whether anything of the request's site, or account, is left in this store.
      *
      * @param request a deletion request with a task in this store
