@@ -28,6 +28,8 @@ const phase1Files = [
   "components/websites/AddWebsiteDialog.tsx",
   "components/websites/RemoveWebsiteDialog.tsx",
   "lib/data/site-actions.ts",
+  "lib/data/exclusion-actions.ts",
+  "components/websites/settings/ExclusionsCard.tsx",
   "components/billing/UsageHistoryChart.tsx",
   "components/settings/SettingsView.tsx",
   "app/(app)/reports/page.tsx",

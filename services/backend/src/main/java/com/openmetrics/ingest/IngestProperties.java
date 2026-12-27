@@ -1,5 +1,6 @@
 package com.openmetrics.ingest;
 
+import com.openmetrics.AddressRange;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;

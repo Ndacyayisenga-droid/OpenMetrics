@@ -224,6 +224,42 @@ export const operationExamples = {
       } satisfies JsonBody<"deleteSite", 202>,
     },
   },
+  getSitePrivacy: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/privacy",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "default": {
+        "excluded_paths": [
+          "/admin/**",
+          "/preview/*"
+        ],
+        "excluded_ip_ranges": [
+          "203.0.113.0/24",
+          "2001:db8:1234::/48"
+        ]
+      } satisfies JsonBody<"getSitePrivacy", 200>,
+    },
+  },
+  updateSitePrivacy: {
+    method: "patch",
+    path: "/api/v1/sites/{site_id}/privacy",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "default": {
+        "excluded_paths": [
+          "/admin/**",
+          "/preview/*"
+        ],
+        "excluded_ip_ranges": [
+          "203.0.113.0/24",
+          "2001:db8:1234::/48"
+        ]
+      } satisfies JsonBody<"updateSitePrivacy", 200>,
+    },
+  },
   listHostnames: {
     method: "get",
     path: "/api/v1/sites/{site_id}/hostnames",
@@ -2136,6 +2172,8 @@ export type OperationSuccessBody = {
   getSite: JsonBody<"getSite", 200>;
   updateSite: JsonBody<"updateSite", 200>;
   deleteSite: JsonBody<"deleteSite", 202>;
+  getSitePrivacy: JsonBody<"getSitePrivacy", 200>;
+  updateSitePrivacy: JsonBody<"updateSitePrivacy", 200>;
   listHostnames: JsonBody<"listHostnames", 200>;
   addHostname: JsonBody<"addHostname", 201>;
   removeHostname: never;

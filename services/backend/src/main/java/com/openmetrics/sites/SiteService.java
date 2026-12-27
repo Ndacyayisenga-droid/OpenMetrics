@@ -1,5 +1,6 @@
 package com.openmetrics.sites;
 
+import com.openmetrics.AddressRange;
 import com.openmetrics.FieldError;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
@@ -14,9 +15,11 @@ import com.openmetrics.organizations.OrganizationRole;
 import com.openmetrics.privacy.DeletionRequest;
 import com.openmetrics.privacy.DeletionRequests;
 import com.openmetrics.sites.SiteRepository.StoredEnvironment;
+import com.openmetrics.sites.SiteRepository.StoredExclusions;
 import com.openmetrics.sites.SiteRepository.StoredHostname;
 import com.openmetrics.sites.SiteRepository.StoredSite;
 import com.openmetrics.sites.SiteRepository.StoredTrackingKey;
+import com.openmetrics.sites.trackingkeys.PathPattern;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -160,6 +163,84 @@ class SiteService {
                             "to_months", String.valueOf(newRetention), "effective_at", effectiveAt.toString()));
         }
         return sites.find(membership.organizationId(), siteId).orElseThrow();
+    }
+
+    /**
+     * Returns a site's exclusions (feature T10).
+     *
+     * @param userId the user
+     * @param siteId the site; one the user may not read is {@code 404}
+     * @return the path patterns and IP ranges as stored
+     */
+    StoredExclusions exclusions(final UUID userId, final UUID siteId) {
+        authorize(userId, siteId, OrganizationRole::canReadSite);
+        return sites.exclusions(siteId);
+    }
+
+    /**
+     * Replaces the path patterns and IP ranges sent. Patterns are checked ({@link PathPattern}), ranges checked and
+     * stored in canonical notation ({@link AddressRange#cidr()}), duplicates dropped. Ingest applies the change
+     * within its key cache's lifetime. The audit log records how many patterns and ranges there are, never the
+     * ranges themselves.
+     */
+    @Transactional
+    StoredExclusions updateExclusions(final UUID userId, final UUID siteId, final @Nullable List<String> paths,
+            final @Nullable List<String> ranges) {
+        if (paths == null && ranges == null) {
+            throw new ValidationFailedException(new FieldError("", "required",
+                    "Send at least one of excluded_paths and excluded_ip_ranges."));
+        }
+        final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
+        final List<FieldError> errors = new ArrayList<>();
+        final List<String> newPaths = paths == null ? null : validPaths(paths, errors);
+        final List<String> newRanges = ranges == null ? null : validRanges(ranges, errors);
+        if (!errors.isEmpty()) {
+            throw new ValidationFailedException(errors.toArray(FieldError[]::new));
+        }
+        locked(membership, siteId);
+        final StoredExclusions current = sites.exclusions(siteId);
+        final StoredExclusions updated = new StoredExclusions(newPaths == null ? current.paths() : newPaths,
+                newRanges == null ? current.ranges() : newRanges);
+        if (!updated.equals(current)) {
+            sites.updateExclusions(siteId, updated);
+            auditLog.record(Actor.user(userId), "site.exclusions_changed",
+                    Target.of(membership.organizationId(), "site", siteId),
+                    Map.of("paths", String.valueOf(updated.paths().size()),
+                            "ip_ranges", String.valueOf(updated.ranges().size())));
+        }
+        return updated;
+    }
+
+    private static List<String> validPaths(final List<String> paths, final List<FieldError> errors) {
+        final List<String> valid = new ArrayList<>();
+        for (int i = 0; i < paths.size(); i++) {
+            try {
+                final String text = new PathPattern(paths.get(i)).text();
+                if (!valid.contains(text)) {
+                    valid.add(text);
+                }
+            } catch (final IllegalArgumentException exception) {
+                errors.add(new FieldError("/excluded_paths/" + i, FieldError.INVALID_FORMAT,
+                        exception.getMessage() + "."));
+            }
+        }
+        return valid;
+    }
+
+    private static List<String> validRanges(final List<String> ranges, final List<FieldError> errors) {
+        final List<String> valid = new ArrayList<>();
+        for (int i = 0; i < ranges.size(); i++) {
+            try {
+                final String cidr = AddressRange.parse(ranges.get(i)).cidr();
+                if (!valid.contains(cidr)) {
+                    valid.add(cidr);
+                }
+            } catch (final IllegalArgumentException exception) {
+                errors.add(new FieldError("/excluded_ip_ranges/" + i, FieldError.INVALID_FORMAT,
+                        "Must be an IP address or a CIDR range, for example 203.0.113.0/24 or 2001:db8::/32."));
+            }
+        }
+        return valid;
     }
 
     /** Hides the site, frees its hostnames, disables its keys and records a deletion request (section 9.2). */

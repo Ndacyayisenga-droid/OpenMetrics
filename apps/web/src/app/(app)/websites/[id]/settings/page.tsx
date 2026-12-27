@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { DangerZoneCard } from "@/components/websites/settings/DangerZoneCard";
+import { ExclusionsCard } from "@/components/websites/settings/ExclusionsCard";
 import { GeneralCard } from "@/components/websites/settings/GeneralCard";
 import { HostnamesCard } from "@/components/websites/settings/HostnamesCard";
 import { PrivacyCard } from "@/components/websites/settings/PrivacyCard";
@@ -22,7 +23,7 @@ export default async function WebsiteSettingsPage({ params }: PageProps<"/websit
   const { id } = await params;
   const settings = UUID_RE.test(id) ? await getSiteSettings(id) : undefined;
   if (!settings) notFound();
-  const { site, trackingKeys } = settings;
+  const { site, trackingKeys, privacy } = settings;
   const { label } = toSiteOption(site);
 
   return (
@@ -49,6 +50,7 @@ export default async function WebsiteSettingsPage({ params }: PageProps<"/websit
         <div className="flex flex-col gap-5">
           <TrackingKeyCard siteId={site.id} trackingKeys={trackingKeys} />
           <PrivacyCard retentionMonths={site.retention_months} />
+          <ExclusionsCard siteId={site.id} paths={privacy.excluded_paths} ranges={privacy.excluded_ip_ranges} />
         </div>
         <div className="xl:col-span-2">
           <DangerZoneCard site={{ id: site.id, label }} />

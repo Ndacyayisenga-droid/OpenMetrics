@@ -48,6 +48,20 @@ We don't claim that the data is anonymous, that using Open Metrics alone makes y
 need consent. That depends on the laws that apply to you and how you use the service. The **Privacy and data
 processing** page in the app has the full details.
 
+## Excluding pages and networks
+
+In a website's settings, **Exclusions** lists pages and IP addresses whose events you don't want, for example your
+admin pages, your office network or a test runner. One entry per line, at most 50 of each:
+
+- **Excluded pages:** paths such as `/admin/**` or `/preview/*`. `*` stands for any characters within one part of the
+  path and `**` for any number of parts, so `/admin/**` excludes `/admin` and every page under it. The query string
+  doesn't count, and upper and lower case differ.
+- **Excluded IP addresses:** an address such as `192.0.2.7`, or a range such as `203.0.113.0/24` or `2001:db8::/32`.
+  For events sent from a server, the visitor address in `context.ip` counts.
+
+Events that match are dropped as they arrive: they are never stored, never shown in reports and never billed. The
+visitor's IP address is only compared with your ranges, never stored or logged. Changes apply within a minute.
+
 ## Deleting data
 
 When you remove a website or delete your account, the data disappears from the app at once, is deleted from the
