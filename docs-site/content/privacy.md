@@ -50,9 +50,16 @@ We don't claim that the data is anonymous, that using Open Metrics alone makes y
 need consent. That depends on the laws that apply to you and how you use the service. The **Privacy and data
 processing** page in the app has the full details.
 
+## Your privacy settings
+
+Each website has its own privacy settings in **Settings → Privacy**: how long its data is kept, the pages and networks
+it leaves out, your own visits, Do-Not-Track and location precision. Owners and admins of the organization change
+them; other members see them. Shortening the retention period deletes older data, so it asks first: data older than
+the new period is hidden at once and deleted within a day, and raising the period again does not bring it back.
+
 ## Excluding pages and networks
 
-In a website's settings, **Exclusions** lists pages and IP addresses whose events you don't want, for example your
+In **Settings → Privacy**, for the website chosen in the site selector, **Exclusions** lists pages and IP addresses whose events you don't want, for example your
 admin pages, your office network or a test runner. One entry per line, at most 50 of each:
 
 - **Excluded pages:** paths such as `/admin/**` or `/preview/*`. `*` stands for any characters within one part of the
@@ -73,7 +80,7 @@ localStorage.setItem("openmetrics_ignore", "1")
 ```
 
 The script then sends nothing from that browser. Run `localStorage.removeItem("openmetrics_ignore")` to be counted
-again; clearing the site's data in the browser does the same. The website's settings show both lines.
+again; clearing the site's data in the browser does the same. Settings → Privacy shows both lines.
 
 Your visitors can opt out the same way. A button on your privacy page that sets the flag stops tracking in their
 browser at once:
@@ -88,7 +95,7 @@ The script only reads this flag; it is written only when you or your visitor ask
 
 ## Location precision
 
-In a website's settings, **Location precision** says how precisely the location of a visit is stored:
+In Settings → Privacy, **Location precision** says how precisely the location of a visit is stored:
 
 - **City:** country, region and city (the default).
 - **Region:** country and region, no city.
@@ -104,7 +111,7 @@ also need a city-level GeoIP database on the server.
 Some browsers tell websites that their user doesn't want to be tracked: Do-Not-Track, and its successor Global Privacy
 Control, which Firefox, Brave and DuckDuckGo support. Open Metrics counts visits without cookies or personal data;
 whether you have to honour these signals depends on the law that applies to you. They are ignored by default. To honour
-them, turn on **Do-Not-Track and Global Privacy Control** in a website's settings:
+them, turn on **Do-Not-Track and Global Privacy Control** in Settings → Privacy:
 
 - Events from a browser that sends either signal are dropped as they arrive: never stored, never shown in reports and
   never billed. Changes apply within a minute.
