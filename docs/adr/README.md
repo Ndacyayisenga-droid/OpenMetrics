@@ -24,6 +24,7 @@ Each significant technical decision is recorded here as `NNN-short-title.md`, so
 | [018](018-delivery-workflow.md) | Trunk-based development, Conventional Commits, release-please and a per-phase definition of done | Accepted |
 | [019](019-clickhouse-ordering-key.md) | ClickHouse ordering key: the benchmarked hypothesis `(site_id, environment, local_date, name, timestamp)`, no skip indexes or projection | Accepted |
 | [020](020-content-security-policy.md) | Content Security Policy without nonces while pages are partially prerendered: scripts from this site with inline ones allowed, every other directive strict | Accepted |
+| [021](021-job-runner.md) | A small PostgreSQL job runner of our own (`FOR UPDATE SKIP LOCKED`, leases, retries with backoff) behind the `jobs` module | Accepted |
 
 ## Writing an ADR
 

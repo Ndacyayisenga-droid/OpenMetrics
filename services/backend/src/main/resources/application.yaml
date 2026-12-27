@@ -98,6 +98,23 @@ openmetrics:
       timeout: 60s
       interval: 6h
       initial-delay: 1m
+  # The job runner (JobsProperties, ADR 021): exports, imports, granular deletions and other jobs with retries. The
+  # worker role runs them; the app role only enqueues. Override with OPENMETRICS_JOBS_CONCURRENCY, ...
+  jobs:
+    # How long the worker waits between two looks for due jobs.
+    poll-interval: 1s
+    # How many jobs one instance runs at once.
+    concurrency: 4
+    # How long a claim on a running job lasts unless renewed; a job whose instance stopped runs again after this.
+    lease: 5m
+    # The wait before the first retry, doubled for every further one (with jitter), at most max-retry-delay.
+    retry-delay: 30s
+    max-retry-delay: 1h
+    # How often a job runs before it fails, unless it asks for another number.
+    max-attempts: 5
+    # How long finished jobs are kept, and how often older ones are deleted (JobCleanup).
+    retention: 30d
+    cleanup-interval: 6h
   usage:
     # Time between two runs of the usage metering job (UsageMetering, worker role).
     metering-interval: 1h
