@@ -28,6 +28,11 @@
 
 	respond /healthz 200
 
+	# The problem details "type" of every API error is https://docs.open-metrics.com/problems/<code>: it opens the
+	# code's section of the error-code page (content/problems.md, generated from contracts/reason-codes.yaml).
+	@problem path_regexp problem ^/problems/([a-z0-9_]+)/?$
+	redir @problem /problems/#{re.problem.1} 301
+
 	file_server
 	handle_errors 404 {
 		rewrite * /404.html

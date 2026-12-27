@@ -39,6 +39,7 @@ nav = [
     "developers/stats-api.md",
     "developers/cli.md",
     "developers/debugging.md",
+    "problems.md",
   ] },
   { "Privacy" = "privacy.md" },
   { "FAQ" = "faq.md" },

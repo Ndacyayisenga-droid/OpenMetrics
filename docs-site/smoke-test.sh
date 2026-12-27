@@ -20,12 +20,19 @@ fail() { echo "FAIL: $*"; docker logs "$name" 2>&1 | tail -20; exit 1; }
 status() { curl -s -o /dev/null -w '%{http_code}' "$base$1"; }
 
 for path in / /get-started/quick-start/ /integrate/frameworks/ /track/custom-events/ /developers/stats-api/ /privacy/ \
-  /search.json /assets/logo.svg /assets/dashboard.svg; do
+  /problems/ /search.json /assets/logo.svg /assets/dashboard.svg; do
   [ "$(status "$path")" = 200 ] || fail "$path is not 200"
 done
 [ "$(status /no-such-page/)" = 404 ] || fail "a missing page is not 404"
 curl -fsS "$base/" | grep -q "Open Metrics" || fail "the home page has no title"
 curl -s "$base/no-such-page/" | grep -qi "404" || fail "the 404 page is not served"
+
+# The problem details "type" of an API error opens the code's section of the error-code page.
+for code in validation_failed unknown_member events_rejected; do
+  location=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$base/problems/$code")
+  [ "$location" = "301 $base/problems/#$code" ] || fail "/problems/$code answers $location"
+  curl -fsS "$base/problems/" | grep -q "id=\"$code\"" || fail "the error-code page has no section $code"
+done
 
 headers=$(curl -fsSI "$base/")
 for header in content-security-policy strict-transport-security x-content-type-options x-frame-options referrer-policy; do
@@ -35,4 +42,4 @@ echo "$headers" | grep -qi "^server:" && fail "the Server header is sent"
 
 curl -fsS "$base/" | grep -q "fonts.googleapis.com" && fail "the page loads Google Fonts"
 
-echo "docs image OK: pages, 404, security headers, no external fonts"
+echo "docs image OK: pages, 404, error-code links, security headers, no external fonts"
