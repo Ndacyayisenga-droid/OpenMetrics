@@ -93,7 +93,9 @@ export default function GuaranteesPage() {
 
       <h3>Retention</h3>
       <p>
-        Without a deletion, events and daily totals are deleted automatically 24 months after the day they belong to.{" "}
+        Without a deletion, events and daily totals are deleted automatically 24 months after the day they belong to, or
+        sooner if the website keeps less: its owner can choose 1, 3, 6 or 12 months in the website&apos;s settings. Data
+        older than that is hidden from reports at once and deleted from live systems within a day.{" "}
         <Link href="/docs/privacy">Privacy and data processing</Link> lists what is stored.
       </p>
     </Prose>

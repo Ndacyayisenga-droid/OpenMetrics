@@ -48,7 +48,7 @@ export default async function WebsiteSettingsPage({ params }: PageProps<"/websit
         </div>
         <div className="flex flex-col gap-5">
           <TrackingKeyCard siteId={site.id} trackingKeys={trackingKeys} />
-          <PrivacyCard />
+          <PrivacyCard retentionMonths={site.retention_months} />
         </div>
         <div className="xl:col-span-2">
           <DangerZoneCard site={{ id: site.id, label }} />

@@ -66,6 +66,7 @@ flowchart LR
     privacy --> api
     privacy --> audit
     privacy --> identity
+    privacy --> jobs
     privacy --> organizations
     privacy --> usage
     schemas --> api

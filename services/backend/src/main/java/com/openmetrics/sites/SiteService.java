@@ -110,18 +110,21 @@ class SiteService {
     }
 
     /**
-     * Changes the name, timezone, reporting currency and personal-data guard sent. A changed timezone applies from
-     * now on (section 6.3) and is recorded in the audit log with the time it took effect; so are a changed reporting
-     * currency, which applies to every report, and a changed personal-data guard, which ingest applies within its
-     * key cache's lifetime.
+     * Changes the name, timezone, reporting currency, personal-data guard and retention sent. A changed timezone
+     * applies from now on (section 6.3) and is recorded in the audit log with the time it took effect; so are a
+     * changed reporting currency, which applies to every report, a changed personal-data guard, which ingest applies
+     * within its key cache's lifetime, and a changed retention period, which the stats queries apply at once and the
+     * daily retention job enforces (section 9.1).
      */
     @Transactional
     StoredSite update(final UUID userId, final UUID siteId, final @Nullable String name,
             final @Nullable String timezone, final @Nullable String reportingCurrency,
-            final @Nullable String personalDataGuard) {
-        if (name == null && timezone == null && reportingCurrency == null && personalDataGuard == null) {
+            final @Nullable String personalDataGuard, final @Nullable Integer retentionMonths) {
+        if (name == null && timezone == null && reportingCurrency == null && personalDataGuard == null
+                && retentionMonths == null) {
             throw new ValidationFailedException(new FieldError("", "required",
-                    "Send at least one of name, timezone, reporting_currency and personal_data_guard."));
+                    "Send at least one of name, timezone, reporting_currency, personal_data_guard and "
+                            + "retention_months."));
         }
         final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
         final String newName = name == null ? null : validName(name);
@@ -132,8 +135,9 @@ class SiteService {
         final String newTimezone = timezone == null ? current.timezone() : timezone;
         final String newCurrency = reportingCurrency == null ? current.reportingCurrency() : reportingCurrency;
         final String newGuard = personalDataGuard == null ? current.personalDataGuard() : personalDataGuard;
+        final int newRetention = retentionMonths == null ? current.retentionMonths() : retentionMonths;
         final Instant effectiveAt = sites.update(siteId, newName == null ? current.name() : newName, newTimezone,
-                newCurrency, newGuard);
+                newCurrency, newGuard, newRetention);
         if (!newTimezone.equals(current.timezone())) {
             auditLog.record(Actor.user(userId), "site.timezone_changed",
                     Target.of(membership.organizationId(), "site", siteId),
@@ -148,6 +152,12 @@ class SiteService {
             auditLog.record(Actor.user(userId), "site.personal_data_guard_changed",
                     Target.of(membership.organizationId(), "site", siteId),
                     Map.of("from", current.personalDataGuard(), "to", newGuard));
+        }
+        if (newRetention != current.retentionMonths()) {
+            auditLog.record(Actor.user(userId), "site.retention_changed",
+                    Target.of(membership.organizationId(), "site", siteId),
+                    Map.of("from_months", String.valueOf(current.retentionMonths()),
+                            "to_months", String.valueOf(newRetention), "effective_at", effectiveAt.toString()));
         }
         return sites.find(membership.organizationId(), siteId).orElseThrow();
     }

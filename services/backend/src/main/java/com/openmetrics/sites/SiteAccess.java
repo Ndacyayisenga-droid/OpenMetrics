@@ -34,7 +34,8 @@ public class SiteAccess {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(siteId, "siteId must not be null");
         final StoredSite site = sites.get(userId, siteId);
-        return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency());
+        return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency(),
+                site.retentionMonths());
     }
 
     /**
@@ -51,7 +52,8 @@ public class SiteAccess {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
         Objects.requireNonNull(siteId, "siteId must not be null");
         final StoredSite site = sites.getInOrganization(organizationId, siteId);
-        return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency());
+        return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency(),
+                site.retentionMonths());
     }
 
     /**
@@ -89,15 +91,36 @@ public class SiteAccess {
      * @param siteId the site
      * @param timezone the site's IANA timezone
      * @param reportingCurrency the ISO 4217 code the site's revenue is reported in
+     * @param retentionMonths how many months of the site's data are kept; queries never read older data
      */
-    public record ReadableSite(UUID organizationId, UUID siteId, String timezone, String reportingCurrency) {
+    public record ReadableSite(UUID organizationId, UUID siteId, String timezone, String reportingCurrency,
+            int retentionMonths) {
 
-        /** Checks that no value is null. */
+        /** How many months of data a site keeps unless its owner chooses fewer; also the most it keeps. */
+        public static final int DEFAULT_RETENTION_MONTHS = 24;
+
+        /** Checks that no value is null and that the retention period is between 1 and 24 months. */
         public ReadableSite {
             Objects.requireNonNull(organizationId, "organizationId must not be null");
             Objects.requireNonNull(siteId, "siteId must not be null");
             Objects.requireNonNull(timezone, "timezone must not be null");
             Objects.requireNonNull(reportingCurrency, "reportingCurrency must not be null");
+            if (retentionMonths < 1 || retentionMonths > DEFAULT_RETENTION_MONTHS) {
+                throw new IllegalArgumentException("retentionMonths must be between 1 and 24");
+            }
+        }
+
+        /**
+         * Creates a site with the default retention period of 24 months.
+         *
+         * @param organizationId the site's organization
+         * @param siteId the site
+         * @param timezone the site's IANA timezone
+         * @param reportingCurrency the ISO 4217 code the site's revenue is reported in
+         */
+        public ReadableSite(final UUID organizationId, final UUID siteId, final String timezone,
+                final String reportingCurrency) {
+            this(organizationId, siteId, timezone, reportingCurrency, DEFAULT_RETENTION_MONTHS);
         }
     }
 }

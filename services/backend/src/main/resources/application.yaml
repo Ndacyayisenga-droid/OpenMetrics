@@ -82,6 +82,10 @@ openmetrics:
     deletion-execution-cron: "0 0 3 * * *"
     # How often the worker checks deleted data and completes the requests with nothing left (DeletionExecution).
     deletion-verification-interval: 15m
+    # How often the worker makes sure today's (UTC) retention run is enqueued (RetentionScheduling); the run itself
+    # (RetentionEnforcement, a job) deletes each site's data older than its retention period, once a day.
+    retention-scheduling-interval: 1h
+    retention-scheduling-initial-delay: 5m
   # Limits of every stats query, enforced by ClickHouse (StatsProperties); over a limit: 422 query_too_expensive.
   # Keep query-timeout below openmetrics.clickhouse.timeout.
   stats:

@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <li>IP addresses and user agents are used in memory and never stored.</li>
         <li>A visitor is recognised only within one day, through a hash with a salt that changes every day and is deleted within about an hour after the day ends.</li>
         <li>Location is stored at country level. Region and city are stored only when the server has a city-level database, and are approximate. Query strings are removed from addresses, except the five UTM campaign parameters.</li>
-        <li>Event data is kept for 24 months, then deleted.</li>
+        <li>Event data is kept for 24 months, then deleted. A website can keep it for less: 1, 3, 6 or 12 months.</li>
       </ul>
 
       <h2 id="sent">What the script sends</h2>
@@ -107,7 +107,7 @@ export default function PrivacyPage() {
         country, region and city are left empty too.
       </p>
       <p>
-        Daily totals built from the events are kept for the same 24 months. The counts used for invoices (events per day and
+        Daily totals built from the events are kept for as long as the events. The counts used for invoices (events per day and
         website) contain no data about visitors.
       </p>
 

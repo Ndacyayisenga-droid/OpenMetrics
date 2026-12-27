@@ -156,12 +156,15 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update a site's name, timezone or reporting currency
+         * Update a site's settings
          * @description Changes only the members sent. A new timezone applies to events received from now on.
          *     Events already stored keep their local date, so past daily numbers do not change, and
          *     the day of the change can be shorter or longer than 24 hours (section 6.3). A new
          *     reporting currency applies to every revenue report, past days included: amounts are
-         *     stored in their original currency and converted when a report is made.
+         *     stored in their original currency and converted when a report is made. A lower
+         *     `retention_months` hides older data at once and deletes it at the next daily retention
+         *     run; this cannot be undone once the data is deleted. Each change is recorded in the
+         *     audit log.
          */
         patch: operations["updateSite"];
         trace?: never;
@@ -2195,6 +2198,7 @@ export interface components {
             timezone: components["schemas"]["Timezone"];
             reporting_currency: components["schemas"]["ReportingCurrency"];
             personal_data_guard: components["schemas"]["PersonalDataGuard"];
+            retention_months: components["schemas"]["RetentionMonths"];
             /** @description The allowed hostnames, sorted. Change them with the Hostnames endpoints. */
             hostnames: components["schemas"]["HostnameValue"][];
             /** @description The names of the site's environments, sorted; `production` is always one of them. Add one with `createEnvironment`; read one environment's data with the `environment` parameter of the stats endpoints. */
@@ -2220,7 +2224,19 @@ export interface components {
             timezone?: components["schemas"]["Timezone"];
             reporting_currency?: components["schemas"]["ReportingCurrency"];
             personal_data_guard?: components["schemas"]["PersonalDataGuard"];
+            retention_months?: components["schemas"]["RetentionMonths"];
         };
+        /**
+         * Format: int32
+         * @description How many months of the site's data are kept: 1, 3, 6, 12 or 24 (the default). Reports and
+         *     the Stats API never return older data. Lowering it hides older data at once, and the daily
+         *     retention job deletes it from every table (raw events, sessions and rollups) at its next
+         *     run; raising it keeps only the data that still exists. Aggregated usage records are kept
+         *     regardless, for invoices.
+         * @example 24
+         * @enum {integer}
+         */
+        RetentionMonths: 1 | 3 | 6 | 12 | 24;
         /**
          * @description What ingest does with an event whose string property values look like personal data:
          *     an email address, a phone number in international or grouped form, a payment card number

@@ -118,8 +118,10 @@ tags:
       | `last_month` | The whole previous calendar month |
       | `custom` | `from` to `to`, both included; both are required |
 
-      Data older than the retention period (24 months) is never returned, so `from` cannot be
-      earlier than that. `to` cannot be after today. The response repeats the resolved range.
+      Data older than the site's retention period (`retention_months` of the site, 24 months by
+      default) is never returned: a preset range that reaches further back is cut to it, and a
+      custom `from` cannot be earlier than that. `to` cannot be after today. The response repeats
+      the resolved range.
       Queries that would read too much data return `422 query_too_expensive`; if ClickHouse is
       unavailable they return `503 service_unavailable`.
 
@@ -621,13 +623,16 @@ paths:
     patch:
       operationId: updateSite
       tags: [Sites]
-      summary: Update a site's name, timezone or reporting currency
+      summary: Update a site's settings
       description: |
         Changes only the members sent. A new timezone applies to events received from now on.
         Events already stored keep their local date, so past daily numbers do not change, and
         the day of the change can be shorter or longer than 24 hours (section 6.3). A new
         reporting currency applies to every revenue report, past days included: amounts are
-        stored in their original currency and converted when a report is made.
+        stored in their original currency and converted when a report is made. A lower
+        `retention_months` hides older data at once and deletes it at the next daily retention
+        run; this cannot be undone once the data is deleted. Each change is recorded in the
+        audit log.
       x-required-role: admin
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
@@ -642,6 +647,10 @@ paths:
                 summary: Change the timezone
                 value:
                   timezone: Europe/Lisbon
+              retention:
+                summary: Keep 12 months of data
+                value:
+                  retention_months: 12
       responses:
         "200":
           description: The updated site.
@@ -4880,8 +4889,8 @@ components:
     Site:
       description: A website or app that sends events.
       type: object
-      required: [id, organization_id, name, timezone, reporting_currency, personal_data_guard, hostnames, environments,
-        created_at, updated_at]
+      required: [id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+        hostnames, environments, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -4895,6 +4904,8 @@ components:
           $ref: "#/components/schemas/ReportingCurrency"
         personal_data_guard:
           $ref: "#/components/schemas/PersonalDataGuard"
+        retention_months:
+          $ref: "#/components/schemas/RetentionMonths"
         hostnames:
           description: The allowed hostnames, sorted. Change them with the Hostnames endpoints.
           type: array
@@ -4964,6 +4975,20 @@ components:
           $ref: "#/components/schemas/ReportingCurrency"
         personal_data_guard:
           $ref: "#/components/schemas/PersonalDataGuard"
+        retention_months:
+          $ref: "#/components/schemas/RetentionMonths"
+
+    RetentionMonths:
+      description: |
+        How many months of the site's data are kept: 1, 3, 6, 12 or 24 (the default). Reports and
+        the Stats API never return older data. Lowering it hides older data at once, and the daily
+        retention job deletes it from every table (raw events, sessions and rollups) at its next
+        run; raising it keeps only the data that still exists. Aggregated usage records are kept
+        regardless, for invoices.
+      type: integer
+      format: int32
+      enum: [1, 3, 6, 12, 24]
+      examples: [24]
 
     PersonalDataGuard:
       description: |
@@ -6124,6 +6149,7 @@ components:
         timezone: Europe/Berlin
         reporting_currency: EUR
         personal_data_guard: warn
+        retention_months: 24
         hostnames: [shop.example.com]
         environments: [production]
         created_at: "2026-12-13T09:30:00Z"
@@ -6137,6 +6163,7 @@ components:
         timezone: Europe/Lisbon
         reporting_currency: EUR
         personal_data_guard: warn
+        retention_months: 24
         hostnames: [shop.example.com, www.shop.example.com]
         environments: [production, staging]
         created_at: "2026-12-13T09:30:00Z"
@@ -6151,6 +6178,7 @@ components:
             timezone: UTC
             reporting_currency: USD
             personal_data_guard: warn
+            retention_months: 24
             hostnames: [blog.example.com]
             environments: [production]
             created_at: "2026-12-13T09:35:00Z"
@@ -6161,6 +6189,7 @@ components:
             timezone: Europe/Berlin
             reporting_currency: EUR
             personal_data_guard: warn
+            retention_months: 24
             hostnames: [shop.example.com, www.shop.example.com]
             environments: [production]
             created_at: "2026-12-13T09:30:00Z"

@@ -9,8 +9,10 @@ import com.openmetrics.ValidationFailedException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -181,5 +183,62 @@ class StatsRangeTests {
                 .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
                         .extracting(FieldError::pointer, FieldError::code)
                         .containsExactly(tuple(pointer, code)));
+    }
+
+    @Nested
+    class SiteRetention {
+
+        private static final Period ONE_MONTH = Period.ofMonths(1);
+
+        @Test
+        void shouldCutAPresetRangeToTheSitesRetention() {
+            // GIVEN today in Berlin is 2026-12-17; one month of retention keeps 2026-11-17 onwards
+
+            // WHEN
+            final StatsRange range = StatsRange.resolve("90d", null, null, BERLIN, ONE_MONTH, CLOCK);
+
+            // THEN
+            assertThat(range.from()).as("from, cut").isEqualTo(LocalDate.parse("2026-11-17"));
+            assertThat(range.to()).as("to").isEqualTo(LocalDate.parse("2026-12-17"));
+            assertThat(range.preset()).isEqualTo(StatsRange.Preset.LAST_90_DAYS);
+        }
+
+        @Test
+        void shouldKeepAPresetRangeInsideTheRetention() {
+            final StatsRange range = StatsRange.resolve("7d", null, null, BERLIN, ONE_MONTH, CLOCK);
+
+            assertThat(range.from()).isEqualTo(LocalDate.parse("2026-12-11"));
+        }
+
+        @Test
+        void shouldRefuseACustomRangeBeforeTheSitesRetention() {
+            assertThatThrownBy(() -> StatsRange.resolve("custom", "2026-11-16", "2026-12-01", BERLIN, ONE_MONTH, CLOCK))
+                    .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                            .extracting(FieldError::pointer, FieldError::code, FieldError::detail)
+                            .containsExactly(tuple("#/query/from", "out_of_range",
+                                    "from cannot be before 2026-11-17: data is kept for 1 month.")));
+            assertThat(StatsRange.resolve("custom", "2026-11-17", "2026-12-01", BERLIN, ONE_MONTH, CLOCK).from())
+                    .as("the first kept date").isEqualTo(LocalDate.parse("2026-11-17"));
+        }
+
+        @Test
+        void shouldCutOrRefuseAComparisonBeforeTheSitesRetention() {
+            // GIVEN
+            final StatsRange range = StatsRange.resolve("7d", null, null, BERLIN, ONE_MONTH, CLOCK);
+            final StatsRange month = StatsRange.resolve("custom", "2026-11-20", "2026-12-17", BERLIN, ONE_MONTH, CLOCK);
+
+            // WHEN / THEN
+            assertThat(range.comparison("previous_period", null, null, ONE_MONTH, CLOCK).from())
+                    .as("previous 7 days, inside").isEqualTo(LocalDate.parse("2026-12-04"));
+            assertThat(month.comparison("previous_period", null, null, ONE_MONTH, CLOCK).from())
+                    .as("cut to retention").isEqualTo(LocalDate.parse("2026-11-17"));
+            assertThatThrownBy(() -> range.comparison("previous_year", null, null, ONE_MONTH, CLOCK))
+                    .isInstanceOfSatisfying(ValidationFailedException.class, exception -> assertThat(exception.errors())
+                            .extracting(FieldError::pointer, FieldError::detail)
+                            .containsExactly(tuple("#/query/compare",
+                                    "The comparison ends before 2026-11-17: data is kept for 1 month.")));
+            assertThat(range.comparison("custom", "2026-11-01", "2026-11-30", Period.ofMonths(3), CLOCK).from())
+                    .as("three months keep November").isEqualTo(LocalDate.parse("2026-11-01"));
+        }
     }
 }

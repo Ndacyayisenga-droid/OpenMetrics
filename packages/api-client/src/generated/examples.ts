@@ -95,6 +95,7 @@ export const operationExamples = {
             "timezone": "UTC",
             "reporting_currency": "USD",
             "personal_data_guard": "warn",
+            "retention_months": 24,
             "hostnames": [
               "blog.example.com"
             ],
@@ -111,6 +112,7 @@ export const operationExamples = {
             "timezone": "Europe/Berlin",
             "reporting_currency": "EUR",
             "personal_data_guard": "warn",
+            "retention_months": 24,
             "hostnames": [
               "shop.example.com",
               "www.shop.example.com"
@@ -139,6 +141,7 @@ export const operationExamples = {
         "timezone": "Europe/Berlin",
         "reporting_currency": "EUR",
         "personal_data_guard": "warn",
+        "retention_months": 24,
         "hostnames": [
           "shop.example.com"
         ],
@@ -163,6 +166,7 @@ export const operationExamples = {
         "timezone": "Europe/Berlin",
         "reporting_currency": "EUR",
         "personal_data_guard": "warn",
+        "retention_months": 24,
         "hostnames": [
           "shop.example.com"
         ],
@@ -187,6 +191,7 @@ export const operationExamples = {
         "timezone": "Europe/Lisbon",
         "reporting_currency": "EUR",
         "personal_data_guard": "warn",
+        "retention_months": 24,
         "hostnames": [
           "shop.example.com",
           "www.shop.example.com"

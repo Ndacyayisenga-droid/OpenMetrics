@@ -55,5 +55,9 @@ public abstract class AbstractIntegrationTest {
         // And the reference rates job, which would download them: FxRatesIntegrationTests runs it with a local server.
         registry.add("openmetrics.stats.fx-rates.interval", () -> "365d");
         registry.add("openmetrics.stats.fx-rates.initial-delay", () -> "365d");
+        // And the retention run, which would delete expired data of the tests' sites: RetentionEnforcementIntegrationTests
+        // runs it.
+        registry.add("openmetrics.privacy.retention-scheduling-interval", () -> "365d");
+        registry.add("openmetrics.privacy.retention-scheduling-initial-delay", () -> "365d");
     }
 }

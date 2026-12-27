@@ -56,6 +56,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -212,7 +213,7 @@ class StatsController implements StatsApi {
         final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
-        final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
+        final @Nullable StatsRange comparison = comparison(site, resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
         final Set<Metric> asked = metrics(metrics, AggregateMetric::getValue, Metric.AGGREGATE);
         return ResponseEntity.ok(new StatsAggregate(site.siteId(), name, resolved(resolved),
@@ -342,7 +343,7 @@ class StatsController implements StatsApi {
         final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
-        final @Nullable StatsRange comparison = comparison(resolved, compare, compareFrom, compareTo);
+        final @Nullable StatsRange comparison = comparison(site, resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
         final Interval length = Interval.parse(interval);
         final Set<Metric> asked = metrics(metrics, TimeseriesMetric::getValue, Metric.TIMESERIES);
@@ -532,13 +533,19 @@ class StatsController implements StatsApi {
     private StatsRange range(final ReadableSite site, final RangePreset range, final @Nullable LocalDate from,
             final @Nullable LocalDate to) {
         return StatsRange.resolve(range.getValue(), from == null ? null : from.toString(),
-                to == null ? null : to.toString(), ZoneId.of(site.timezone()), clock);
+                to == null ? null : to.toString(), ZoneId.of(site.timezone()), retention(site), clock);
     }
 
-    private @Nullable StatsRange comparison(final StatsRange range, final @Nullable String compare,
-            final @Nullable LocalDate compareFrom, final @Nullable LocalDate compareTo) {
+    private @Nullable StatsRange comparison(final ReadableSite site, final StatsRange range,
+            final @Nullable String compare, final @Nullable LocalDate compareFrom,
+            final @Nullable LocalDate compareTo) {
         return range.comparison(compare, compareFrom == null ? null : compareFrom.toString(),
-                compareTo == null ? null : compareTo.toString(), clock);
+                compareTo == null ? null : compareTo.toString(), retention(site), clock);
+    }
+
+    /** The site's retention period: no query reads older data (section 9.1). */
+    private static Period retention(final ReadableSite site) {
+        return Period.ofMonths(site.retentionMonths());
     }
 
     private static <T> Set<Metric> metrics(final @Nullable Set<T> metrics, final Function<T, String> name,
