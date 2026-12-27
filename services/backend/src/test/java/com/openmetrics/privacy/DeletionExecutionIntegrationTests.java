@@ -360,6 +360,12 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
                 .as("completed while busy").isZero();
         assertThat(status(request)).as("status while busy").isEqualTo(DeletionStatus.VERIFYING);
         assertThat(new QueryCacheSiteData(Clock.systemUTC()).holdsData(request)).as("cache within its lifetime").isTrue();
+        assertThat(execution(postgres, new FakeStore("clickhouse"), new QueryCacheSiteData(Clock.systemUTC()))
+                .verify()).as("completed while the caches may hold the site").isZero();
+        assertThat(status(request)).as("status while the caches may hold the site")
+                .isEqualTo(DeletionStatus.VERIFYING);
+        assertThat(taskStates(request)).as("tasks while the caches may hold the site")
+                .noneMatch(task -> task.contains("failed"));
         assertThat(execution(postgres, new FakeStore("clickhouse"), new QueryCacheSiteData(LATER)).verify())
                 .as("completed once done").isEqualTo(1);
     }

@@ -156,7 +156,8 @@ class DeletionExecution {
     }
 
     /**
-     * Verifies the requests whose data was deleted, once no store is busy.
+     * Verifies the requests whose data was deleted, once no store is busy; a request whose stores have not settled
+     * yet waits for the next verification.
      *
      * @return the number of requests completed
      */
@@ -169,6 +170,9 @@ class DeletionExecution {
         int completed = 0;
         for (final DeletionRequest request : verifying) {
             final List<DeletionTask> current = requestTasks.get(request.id());
+            if (!settled(current, request)) {
+                continue;
+            }
             boolean failed = false;
             for (final DeletionTask task : current) {
                 if (task.status().equals("verifying")) {
@@ -183,6 +187,13 @@ class DeletionExecution {
             }
         }
         return completed;
+    }
+
+    /** Whether every store of the request's tasks to verify can be checked yet (a cache may not have expired). */
+    private boolean settled(final List<DeletionTask> requestTasks, final DeletionRequest request) {
+        return requestTasks.stream().filter(task -> task.status().equals("verifying"))
+                .map(task -> stores.get(task.store()))
+                .allMatch(store -> store == null || store.settled(request));
     }
 
     /** Checks one task's store; whether nothing is left. */

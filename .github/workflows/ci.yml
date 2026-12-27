@@ -280,6 +280,7 @@ jobs:
           path: |
             apps/web/playwright-report-journeys
             apps/web/test-results-journeys
+            apps/web/journeys-logs
           retention-days: 14
 
   # Backend: compiles (generating the API interfaces from the contract) and runs the unit and module

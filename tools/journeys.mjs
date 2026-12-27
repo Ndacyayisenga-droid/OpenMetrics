@@ -9,13 +9,13 @@
 //    reading from that backend.
 // 3. Runs Playwright with apps/web/playwright.journeys.config.ts; further arguments go to Playwright.
 // 4. Stops the web app and the backend and removes the stack with its volumes. The logs of both are in
-//    apps/web/test-results-journeys/.
+//    apps/web/journeys-logs/.
 //
 // No dependencies: Node.js built-ins only.
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -23,7 +23,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const web = join(root, "apps", "web");
-const logs = join(web, "test-results-journeys");
+// Not in test-results-journeys: Playwright empties its output folder when it starts, which would remove the logs.
+const logs = join(web, "journeys-logs");
 
 const PORTS = { web: 3200, backend: 18080, postgres: 15432, clickhouseHttp: 18123, clickhouseNative: 19000, zitadel: 18081, mailpitUi: 18025, mailpitSmtp: 11025, objectStorage: 19100 };
 const webUrl = `http://localhost:${PORTS.web}`;
@@ -78,10 +79,11 @@ async function waitFor(name, url, child) {
 const children = [];
 
 function start(name, command, args, options) {
-  const log = createWriteStream(join(logs, `${name}.log`));
-  const child = spawn(command, args, { ...options, stdio: ["ignore", "pipe", "pipe"], detached: true });
-  child.stdout.pipe(log);
-  child.stderr.pipe(log);
+  // The child writes to the file itself: the journeys run with execFileSync, which blocks this process, so output
+  // piped through it would not reach the file until the end, and a full pipe would block the child.
+  const log = openSync(join(logs, `${name}.log`), "w");
+  const child = spawn(command, args, { ...options, stdio: ["ignore", log, log], detached: true });
+  closeSync(log);
   children.push(child);
   return child;
 }
@@ -125,7 +127,16 @@ try {
   }
 
   step("Starting the backend and the web app");
-  const backend = start("backend", "java", ["-jar", join(root, "services", "backend", "target", "backend.jar")], {
+  // The deletion and retention runs happen every few seconds instead of daily or hourly, so the data management
+  // journey sees a deletion complete and a lowered retention period enforced.
+  const schedules = [
+    "--openmetrics.privacy.deletion-scheduling-interval=5s",
+    "--openmetrics.privacy.deletion-execution-cron=*/10 * * * * *",
+    "--openmetrics.privacy.deletion-verification-interval=5s",
+    "--openmetrics.privacy.retention-scheduling-interval=10s",
+    "--openmetrics.privacy.retention-scheduling-initial-delay=10s",
+  ];
+  const backend = start("backend", "java", ["-jar", join(root, "services", "backend", "target", "backend.jar"), ...schedules], {
     env: {
       ...process.env,
       SERVER_PORT: String(PORTS.backend),

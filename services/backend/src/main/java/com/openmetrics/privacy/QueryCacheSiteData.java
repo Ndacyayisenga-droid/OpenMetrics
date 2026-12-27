@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * in ingest (1 minute). They live in other processes, so the worker cannot clear them, and need not: a deleted site
  * is never served from them (every stats request checks access first, and its keys stopped working with the
  * request), and nothing new is cached for it after the request. The task is verified once the longest cache
- * lifetime has passed since the request, when every entry has expired.
+ * lifetime has passed since the request, when every entry has expired; until then it is not {@link #settled settled}.
  */
 @Component
 @OnlyInRoles(Role.WORKER)
@@ -36,6 +36,11 @@ class QueryCacheSiteData implements SiteDataStore {
     @Override
     public void delete(final List<DeletionRequest> requests) {
         // Nothing to delete: the entries expire on their own.
+    }
+
+    @Override
+    public boolean settled(final DeletionRequest request) {
+        return !holdsData(request);
     }
 
     @Override

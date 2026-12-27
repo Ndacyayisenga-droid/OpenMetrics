@@ -122,3 +122,8 @@ export async function addWebsite(page: Page, domain: string): Promise<string> {
 export function panel(page: Page, title: string): Locator {
   return page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]', { hasText: title }) });
 }
+
+/** The value of a stat card of the dashboard by its label. */
+export function statValue(page: Page, label: string): Locator {
+  return page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: label, exact: true }) }).locator("p").first();
+}
