@@ -177,6 +177,11 @@ tags:
       P6). An export runs in the background; when it is ready, the requester gets an email and
       the export a download link that expires. Files are deleted 7 days after they are ready,
       and with the site.
+  - name: Imports
+    description: |
+      Imports of history from Google Analytics 4 and CSV files (ARCHITECTURE.md P7). The file is
+      uploaded to object storage, checked row by row in a staging area, and added to the site's
+      data only when every row is valid.
   - name: Segments
     description: |
       Saved filter combinations of a site, shared by everyone who can read it. A segment holds
@@ -4295,6 +4300,281 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/imports:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    post:
+      operationId: createImport
+      tags: [Imports]
+      summary: Start an import into a site
+      description: |
+        Creates an import and returns `upload_url`, a link to upload the file to with one HTTP
+        `PUT` of exactly `size_bytes` bytes, until `upload_expires_at` (1 hour). Then start it
+        with `POST /api/v1/imports/{import_id}/start`.
+
+        - `ga4`: a Google Analytics 4 BigQuery export as newline-delimited JSON (one event per
+          line, as `bq extract --destination_format NEWLINE_DELIMITED_JSON` writes it).
+        - `csv`: the documented CSV format (`docs-site`, "Import data"): a header row with
+          `timestamp`, `name` and `visitor_id`, and optional columns for the page, referrer,
+          location, device, revenue and properties.
+
+        Rows must lie within the site's retention, not after today, before the first day the
+        site has tracked data in the environment, and outside the dates of earlier imports into
+        it, so nothing is counted twice. Imported events are marked as imported, and retention
+        and deletion requests apply to them like to tracked events.
+
+        Limits: files of at most 512 MiB and 10 million rows, and an organization has at most
+        one open import (`409 conflict`). `409 conflict` too when this server has no object
+        storage for imports.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportCreate"
+            examples:
+              ga4:
+                summary: A GA4 export
+                value:
+                  source: ga4
+                  file_name: events_2026.json
+                  size_bytes: 73400320
+      responses:
+        "201":
+          description: The import was created; upload the file to `upload_url`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Location:
+              description: Path of the import.
+              schema:
+                type: string
+                examples: ["/api/v1/imports/0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d"]
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+              examples:
+                awaitingUpload:
+                  $ref: "#/components/examples/ImportAwaitingUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listImports
+      tags: [Imports]
+      summary: List a site's imports
+      description: The site's imports, newest first.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of imports.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPage"
+              examples:
+                data:
+                  summary: One failed import
+                  value:
+                    data:
+                      - id: 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        source: csv
+                        environment: production
+                        file_name: history.csv
+                        size_bytes: 1048576
+                        status: failed
+                        error: invalid_rows
+                        error_detail: 2 rows are invalid. Nothing was imported.
+                        rows: 12000
+                        imported_rows: null
+                        row_errors:
+                          - row: 17
+                            field: timestamp
+                            message: Not a date and time with an offset, such as 2026-03-01T12:00:00Z.
+                          - row: 4211
+                            field: name
+                            message: Required.
+                        row_error_count: 2
+                        first_date: null
+                        last_date: null
+                        upload_url: null
+                        upload_expires_at: null
+                        created_at: "2027-01-02T09:00:00Z"
+                        finished_at: "2027-01-02T09:00:41Z"
+                    next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/imports/{import_id}:
+    parameters:
+      - $ref: "#/components/parameters/ImportId"
+    get:
+      operationId: getImport
+      tags: [Imports]
+      summary: Get an import
+      description: |
+        The import's status: `awaiting_upload` → `queued` → `running` → `succeeded`, or `failed`
+        with an `error`, or `cancelled`.
+
+        Errors: `file_missing` (the upload is gone), `too_large` (the file is larger than
+        announced or than 512 MiB), `unreadable` (not CSV or JSON lines, or a missing or unknown
+        CSV column; `error_detail` says which), `too_many_rows` (more than 10 million),
+        `invalid_rows` (`row_errors` lists the first 100 bad rows, `row_error_count` counts
+        them all) or `internal`. A failed import has imported nothing.
+      x-required-role: admin
+      responses:
+        "200":
+          description: The import.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+              examples:
+                awaitingUpload:
+                  $ref: "#/components/examples/ImportAwaitingUpload"
+                succeeded:
+                  $ref: "#/components/examples/ImportSucceeded"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteImport
+      tags: [Imports]
+      summary: Cancel an import
+      description: |
+        Cancels an import that is awaiting its upload or queued, and deletes the uploaded file.
+        A running import cannot be cancelled (`409 conflict`). A finished import is left as it
+        is: remove imported data with a deletion request. Repeating the call changes nothing.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The import is cancelled, or had already ended.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/imports/{import_id}/start:
+    parameters:
+      - $ref: "#/components/parameters/ImportId"
+    post:
+      operationId: startImport
+      tags: [Imports]
+      summary: Start an uploaded import
+      description: |
+        Queues the import once its file is uploaded. It runs in the background: every row is
+        read and checked into a staging area first, and only when all rows are valid are they
+        added to the site's data. Starting a queued or later import again returns it unchanged.
+        `409 conflict` if the file is not uploaded, its size differs from `size_bytes`, or the
+        import was cancelled.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "202":
+          description: The import is queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+              examples:
+                succeeded:
+                  $ref: "#/components/examples/ImportSucceeded"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
 components:
   securitySchemes:
     apiKey:
@@ -4336,6 +4616,14 @@ components:
       schema:
         $ref: "#/components/schemas/Id"
       example: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+    ImportId:
+      name: import_id
+      in: path
+      required: true
+      description: The import's ID.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
     SiteId:
       name: site_id
       in: path
@@ -6320,6 +6608,139 @@ components:
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
 
+    ImportCreate:
+      description: The file to import.
+      type: object
+      additionalProperties: false
+      required: [source, file_name, size_bytes]
+      properties:
+        source:
+          $ref: "#/components/schemas/ImportSource"
+        environment:
+          description: The environment the events go into; `production` without it.
+          allOf:
+            - $ref: "#/components/schemas/EnvironmentName"
+        file_name:
+          description: The file's name, shown in the list.
+          type: string
+          minLength: 1
+          maxLength: 255
+        size_bytes:
+          description: The file's exact size; the upload must have it.
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 536870912
+
+    ImportSource:
+      description: "`ga4`: a Google Analytics 4 BigQuery export as JSON lines. `csv`: the documented CSV format."
+      type: string
+      enum: [ga4, csv]
+
+    ImportRowError:
+      description: Why one row cannot be imported.
+      type: object
+      required: [row, field, message]
+      properties:
+        row:
+          description: The row's number in the file, counting from 1; a CSV file's header row is not counted.
+          type: integer
+          format: int64
+          minimum: 1
+        field:
+          description: The column or JSON member at fault, or null for the row as a whole.
+          type: [string, "null"]
+        message:
+          type: string
+
+    Import:
+      type: object
+      required: [id, site_id, source, environment, file_name, size_bytes, status, error, error_detail, rows,
+        imported_rows, row_errors, row_error_count, first_date, last_date, upload_url, upload_expires_at,
+        created_at, finished_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        site_id:
+          $ref: "#/components/schemas/Id"
+        source:
+          $ref: "#/components/schemas/ImportSource"
+        environment:
+          type: string
+        file_name:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          type: string
+          enum: [awaiting_upload, queued, running, succeeded, failed, cancelled]
+        error:
+          description: Why it failed (see `getImport`); null otherwise.
+          type: [string, "null"]
+          enum: [file_missing, too_large, unreadable, too_many_rows, invalid_rows, internal, null]
+        error_detail:
+          description: A sentence on the error, for people.
+          type: [string, "null"]
+        rows:
+          description: Rows read from the file, once it has been read.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        imported_rows:
+          description: Events added to the site, once it has succeeded. GA4 events that have no counterpart (such as `session_start`) are skipped.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        row_errors:
+          description: The first 100 rows that cannot be imported.
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ImportRowError"
+        row_error_count:
+          description: All rows that cannot be imported.
+          type: integer
+          format: int64
+          minimum: 0
+        first_date:
+          description: The first local date of the imported events, once it has succeeded.
+          type: [string, "null"]
+          format: date
+        last_date:
+          description: The last local date of the imported events, once it has succeeded.
+          type: [string, "null"]
+          format: date
+        upload_url:
+          description: |
+            Where to upload the file with one `PUT` of exactly `size_bytes` bytes, while the
+            import is awaiting its upload. Do not share it.
+          type: [string, "null"]
+          format: uri
+        upload_expires_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          description: When it succeeded, failed or was cancelled.
+          type: [string, "null"]
+          format: date-time
+
+    ImportPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Import"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
     ExportScheduleCreate:
       description: What to export, and how often.
       type: object
@@ -7200,6 +7621,50 @@ components:
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
 
   examples:
+    ImportAwaitingUpload:
+      summary: An import awaiting its file
+      value:
+        id: 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        source: ga4
+        environment: production
+        file_name: events_2026.json
+        size_bytes: 73400320
+        status: awaiting_upload
+        error: null
+        error_detail: null
+        rows: null
+        imported_rows: null
+        row_errors: []
+        row_error_count: 0
+        first_date: null
+        last_date: null
+        upload_url: https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/imports/0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-SignedHeaders=content-length%3Bhost&X-Amz-Signature=9a8b
+        upload_expires_at: "2027-01-02T10:00:00Z"
+        created_at: "2027-01-02T09:00:00Z"
+        finished_at: null
+    ImportSucceeded:
+      summary: A finished import
+      value:
+        id: 0193bc40-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        source: ga4
+        environment: production
+        file_name: events_2026.json
+        size_bytes: 73400320
+        status: succeeded
+        error: null
+        error_detail: null
+        rows: 412933
+        imported_rows: 301120
+        row_errors: []
+        row_error_count: 0
+        first_date: "2026-01-01"
+        last_date: "2026-11-30"
+        upload_url: null
+        upload_expires_at: null
+        created_at: "2027-01-02T09:00:00Z"
+        finished_at: "2027-01-02T09:03:10Z"
     ExportScheduleWeekly:
       summary: A weekly schedule
       value:

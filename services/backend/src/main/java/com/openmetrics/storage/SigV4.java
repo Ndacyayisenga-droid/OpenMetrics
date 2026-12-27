@@ -77,19 +77,37 @@ final class SigV4 {
      * @return the signed URL
      */
     URI presign(final URI url, final Instant now, final long expiresInSeconds) {
+        return presign("GET", url, now, expiresInSeconds, Map.of());
+    }
+
+    /**
+     * A URL that allows one request without credentials until it expires.
+     *
+     * @param method the request's method, such as {@code PUT}
+     * @param url the object's URL, with any extra query encoded
+     * @param now the signing time
+     * @param expiresInSeconds how long the URL is valid, 1 to 604800 seconds (7 days)
+     * @param headers headers the request must send with exactly these values besides {@code host}, such as
+     *     {@code content-length}; names in lower case
+     * @return the signed URL
+     */
+    URI presign(final String method, final URI url, final Instant now, final long expiresInSeconds,
+            final Map<String, String> headers) {
         if (expiresInSeconds < 1 || expiresInSeconds > 604_800) {
             throw new IllegalArgumentException("A presigned URL is valid between 1 second and 7 days");
         }
+        final SortedMap<String, String> signed = new TreeMap<>(headers);
+        signed.put("host", host(url));
+        final String signedHeaders = String.join(";", signed.keySet());
         final String dateTime = DATE_TIME.format(now);
         final SortedMap<String, String> query = new TreeMap<>(parse(url.getRawQuery()));
         query.put("X-Amz-Algorithm", ALGORITHM);
         query.put("X-Amz-Credential", encode(accessKeyId + "/" + scope(dateTime)));
         query.put("X-Amz-Date", dateTime);
         query.put("X-Amz-Expires", Long.toString(expiresInSeconds));
-        query.put("X-Amz-SignedHeaders", "host");
+        query.put("X-Amz-SignedHeaders", encode(signedHeaders));
         final String canonicalQuery = join(query);
-        final SortedMap<String, String> headers = new TreeMap<>(Map.of("host", host(url)));
-        final String canonical = canonicalRequest("GET", url.getRawPath(), canonicalQuery, headers, "host");
+        final String canonical = canonicalRequest(method, url.getRawPath(), canonicalQuery, signed, signedHeaders);
         return URI.create(url.getScheme() + "://" + url.getRawAuthority() + url.getRawPath() + "?" + canonicalQuery
                 + "&X-Amz-Signature=" + signature(dateTime, canonical));
     }

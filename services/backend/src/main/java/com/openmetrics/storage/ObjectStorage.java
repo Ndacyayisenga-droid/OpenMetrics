@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import javax.xml.XMLConstants;
@@ -116,6 +117,43 @@ public class ObjectStorage {
         final String disposition = "attachment; filename=\"" + fileName.replaceAll("[^A-Za-z0-9._-]", "_") + "\"";
         return sigV4.presign(url(Objects.requireNonNull(properties.endpoint()), key,
                 "response-content-disposition=" + SigV4.encode(disposition)), clock.instant(), validity.toSeconds());
+    }
+
+    /**
+     * Returns a link that uploads one object of an exact size with a {@code PUT} without credentials until it
+     * expires. The size is signed, so an upload of another size is refused by the store.
+     *
+     * @param key the object's key
+     * @param validity how long the link works, at most 7 days
+     * @param sizeBytes the size the upload must have
+     * @return the link
+     * @throws IllegalStateException if object storage is not set up
+     */
+    public URI uploadLink(final String key, final Duration validity, final long sizeBytes) {
+        final SigV4 sigV4 = requireEnabled();
+        return sigV4.presign("PUT", url(Objects.requireNonNull(properties.endpoint()), key, null), clock.instant(),
+                validity.toSeconds(), Map.of("content-length", Long.toString(sizeBytes)));
+    }
+
+    /**
+     * Opens an object for reading; the caller closes the stream.
+     *
+     * @param key the object's key
+     * @return its content, or empty if there is no such object
+     * @throws StorageException if the store cannot be reached or refuses the request
+     */
+    public Optional<InputStream> open(final String key) {
+        final HttpResponse<InputStream> response = send("GET", url(endpoint(), key, null),
+                HttpResponse.BodyHandlers.ofInputStream());
+        if (response.statusCode() == 404) {
+            closeQuietly(response.body());
+            return Optional.empty();
+        }
+        if (response.statusCode() != 200) {
+            closeQuietly(response.body());
+            expect(response.statusCode(), 200, "GET");
+        }
+        return Optional.of(response.body());
     }
 
     /**
@@ -229,6 +267,14 @@ public class ObjectStorage {
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new StorageException("Interrupted while calling object storage", exception);
+        }
+    }
+
+    private static void closeQuietly(final InputStream body) {
+        try {
+            body.close();
+        } catch (final IOException exception) {
+            // Nothing to read from it anyway.
         }
     }
 

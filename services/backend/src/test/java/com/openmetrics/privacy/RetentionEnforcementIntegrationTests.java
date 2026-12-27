@@ -87,7 +87,7 @@ class RetentionEnforcementIntegrationTests extends AbstractIntegrationTest {
         // THEN
         assertThat(result.skipped()).as("skipped").isFalse();
         assertThat(result.tables()).as("tables with expired rows").isEqualTo(RetentionEnforcement.TABLES.size());
-        assertThat(result.rows()).as("2 expired dates in 7 tables").isEqualTo(2L * RetentionEnforcement.TABLES.size());
+        assertThat(result.rows()).as("2 expired dates in every table").isEqualTo(2L * RetentionEnforcement.TABLES.size());
         for (final String table : RetentionEnforcement.TABLES) {
             assertThat(count(table, shortSite, "local_date < toDate('" + firstKept + "')"))
                     .as("%s: expired rows of the short site", table).isZero();
@@ -190,6 +190,12 @@ class RetentionEnforcementIntegrationTests extends AbstractIntegrationTest {
                     validation_status, ingest_version)
                 VALUES (?, 'production', ?, ?, ?, ?, 'pageview', false, 'valid', 'test')
                 """, site.toString(), date.toString(), now, now, UUID.randomUUID().toString());
+        clickHouse.update("""
+                INSERT INTO import_staging (site_id, environment, local_date, timestamp, received_at, event_id, name,
+                    is_bot, validation_status, ingest_version, import_id)
+                VALUES (?, 'production', ?, ?, ?, ?, 'pageview', false, 'valid', 'import-csv', ?)
+                """, site.toString(), date.toString(), now, now, UUID.randomUUID().toString(),
+                UUID.randomUUID().toString());
         for (final String table : List.of("events_daily", "events_daily_staging")) {
             clickHouse.update("INSERT INTO " + table + " SELECT toDate(?), toUUID(?), 'production', 'pageview', 1,"
                     + " uniqExactState(toUInt64(1))", date.toString(), site.toString());
