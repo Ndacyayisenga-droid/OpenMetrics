@@ -44,7 +44,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Exports end to end: the API of signed-in users, the export job of the test context, ClickHouse writing to MinIO
+ * Exports end to end: the API of signed-in users, the export job of the test context, ClickHouse writing to the S3 gateway
  * ({@link TestObjectStorage}), the download link and the email in Mailpit. The files are read back with ClickHouse's
  * {@code s3} function and compared row by row with the source table.
  */

@@ -309,7 +309,7 @@ Owners and admins export a site's raw events or sessions of a date range as CSV 
 - **Files:** `sites/<site id>/exports/<export id>.<csv|parquet>`, kept for `openmetrics.exports.retention` (7 days) and then deleted by `ExportCleanup`. Site deletion removes everything under `sites/<site id>/` (the `object_storage` store). The API hands out SigV4 presigned links valid for `link-validity` (24 hours), never after the file is gone.
 - **Limits:** at most `max-open-per-organization` (2) queued or running exports per organization (`409 conflict`). Without object storage, creating an export answers `409 conflict`.
 - **Email:** the requester gets the `export-ready` email with a link (Mail module).
-- **Locally:** `pnpm dev:all` uses the stack's MinIO (<http://localhost:9001>, user `openmetrics`, password `openmetrics-dev-secret`). Tests use MinIO in a container (`TestObjectStorage`).
+- **Locally:** `pnpm dev:all` uses the stack's S3 gateway (`object-storage`, <http://localhost:9000>, access key `openmetrics`, secret `openmetrics-dev-secret`, bucket `openmetrics-exports`). Tests run the same gateway in a container (`TestObjectStorage`).
 
 ## Audit records
 
