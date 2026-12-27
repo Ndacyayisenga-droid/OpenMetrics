@@ -139,7 +139,7 @@ try {
       OPENMETRICS_MAIL_TEST_TO: "operator@journeys.test",
       // Exports go to the journeys' object storage; ClickHouse reaches it inside the Compose project.
       OPENMETRICS_STORAGE_ENDPOINT: `http://localhost:${PORTS.objectStorage}`,
-      OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:9000",
+      OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:7070",
       OPENMETRICS_STORAGE_BUCKET: "openmetrics-exports",
       OPENMETRICS_STORAGE_ACCESS_KEY_ID: "openmetrics",
       OPENMETRICS_STORAGE_SECRET_ACCESS_KEY: "openmetrics-dev-secret",

@@ -232,8 +232,8 @@ run("backend", windows ? "mvnw.cmd" : "./mvnw", ["-q", "spring-boot:run"], {
     SPRING_MAIL_HOST: "localhost",
     SPRING_MAIL_PORT: "1025",
     // Exports go to the stack's object storage (deploy/docker-compose.yml); ClickHouse reaches it inside the stack.
-    OPENMETRICS_STORAGE_ENDPOINT: "http://localhost:9000",
-    OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:9000",
+    OPENMETRICS_STORAGE_ENDPOINT: "http://localhost:9100",
+    OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:7070",
     OPENMETRICS_STORAGE_BUCKET: "openmetrics-exports",
     OPENMETRICS_STORAGE_ACCESS_KEY_ID: "openmetrics",
     OPENMETRICS_STORAGE_SECRET_ACCESS_KEY: "openmetrics-dev-secret",
