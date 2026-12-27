@@ -1,12 +1,12 @@
 #!/bin/sh
-# Restores PostgreSQL and ClickHouse from the backups in object storage, then re-applies the deletion journal
-# (docs/backups.md, "Restore"). Stop the web app and the backend first: the databases are replaced.
+# Restores PostgreSQL and ClickHouse from the backups in object storage, then re-applies the deletion journal and the
+# sites' retention periods (docs/backups.md, "Restore"). Stop the web app and the backend first: the databases are replaced.
 #
 #   restore.sh [TARGET]
 #
 # TARGET is a stamp (2026-12-24T023000Z) or a date (2026-12-24): the newest backups at or before it are restored.
-# Without it, the newest ones. The journal is always the newest, so that deletions made after the restored backups
-# are carried out again. BACKUP_AGE_IDENTITY names the file with the age private key; the other settings are those of
+# Without it, the newest ones. The journal and the retention periods are always the newest, so that deletions made
+# and retention periods lowered after the restored backups are carried out again. BACKUP_AGE_IDENTITY names the file with the age private key; the other settings are those of
 # backup.sh. Prints how long each step took.
 set -eu
 # BusyBox ash, the image's shell, has pipefail.
@@ -46,11 +46,14 @@ journal="$(s3 ls "$bucket/journal/" | sort | tail -n 1 | awk '{ print $NF }')"
 [ -n "$dump" ] || fail "no PostgreSQL dump at or before $target"
 [ -n "$clickhouse_key" ] || fail "no ClickHouse backup at or before $target"
 [ -n "$journal" ] || fail "no deletion journal"
+# Backups made before #352 have no retention periods.
+retention="$(s3 ls "$bucket/retention/" 2>/dev/null | sort | tail -n 1 | awk '{ print $NF }' || true)"
 week="$(echo "$clickhouse_key" | cut -d/ -f2)"
 name="$(basename "$clickhouse_key" .tar.age)"
 log "PostgreSQL: postgres/$dump"
 log "ClickHouse: $clickhouse_key$([ "$name" = "$week" ] || echo " on clickhouse/$week/$week.tar.age")"
 log "Deletion journal: journal/$journal"
+log "Retention periods: ${retention:+retention/}${retention:-none}"
 
 # --- PostgreSQL: a new, empty database, then the dump ---
 s3 cp --only-show-errors "$bucket/postgres/$dump" - | decrypt > "$work/postgres.dump" || fail "download of the dump"
@@ -100,5 +103,17 @@ CREATE TEMPORARY TABLE journal (id uuid, scope varchar(20), requested_by uuid, o
 \i /usr/local/share/openmetrics/reapply-deletions.sql
 EOF
 step "Deletion journal re-applied"
+
+# --- The retention periods ---
+if [ -n "$retention" ]; then
+  s3 cp --only-show-errors "$bucket/retention/$retention" - | decrypt > "$work/retention.csv" \
+    || fail "download of the retention periods"
+  psql -v ON_ERROR_STOP=1 -q <<EOF
+CREATE TEMPORARY TABLE retention (site_id uuid, retention_months smallint);
+\copy retention FROM '$work/retention.csv' WITH (FORMAT csv, HEADER)
+\i /usr/local/share/openmetrics/reapply-retention.sql
+EOF
+  step "Retention periods re-applied"
+fi
 
 log "Restore finished in $(($(date +%s) - started)) s"

@@ -3,10 +3,13 @@
 # object storage:
 # 1. applies the migrations and loads two sites with 1,000,000 events;
 # 2. backs up (a full ClickHouse backup), adds 100,000 events and backs up again (an incremental one);
-# 3. deletes site B the way the deletion executor does, and backs up a third time, which writes the journal with it;
+# 3. deletes site B the way the deletion executor does, deletes some of site A's data and one of its environments
+#    (granular deletions), lowers site A's retention period, and backs up a third time, which writes the journal and
+#    the retention periods with it;
 # 4. checks that everything uploaded is age-encrypted and that backups older than the retention are deleted;
 # 5. removes the databases with their volumes, as on a new server, and restores the full backup, then the
-#    incremental one, timing each: the second restore brings site B back, and the journal must delete it again.
+#    incremental one, timing each: the second restore brings site B, site A's deleted data and its old retention
+#    period back, and the journal and the retention periods must take them away again.
 # Prints the restore times for docs/backups.md. Needs Docker; builds deploy/backup.
 #
 # Usage: deploy/test-backup.sh
@@ -114,7 +117,7 @@ log "Backup 2 (incremental)"
 second="$(backup -e BACKUP_FULL_WEEKDAY=0)"
 grep -q "clickhouse/full-$first/incr-$second.tar.age" "$work/backup.log" || fail "backup 2 is not an incremental on backup 1"
 
-log "Deleting site B as the deletion executor does"
+log "Deleting site B and some of site A's data, and lowering site A's retention period"
 psql <<EOF
 UPDATE sites SET status = 'deleting' WHERE id = '$site_b';
 DELETE FROM site_hostnames WHERE site_id = '$site_b';
@@ -124,6 +127,7 @@ INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, st
     property_path, property_value)
 VALUES ('data', '$user', '$org', '$site_a', 'completed', now(), 'signup', 'email', 'o''brien, "x"@example.com');
 DELETE FROM environments WHERE site_id = '$site_a' AND name = 'staging';
+UPDATE sites SET retention_months = 1 WHERE id = '$site_a';
 INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, status, completed_at, environment,
     deletes_environment, received_before)
 VALUES ('data', '$user', '$org', '$site_a', 'completed', now(), 'staging', true, now() + interval '5 minutes');
@@ -133,7 +137,7 @@ chq "DELETE FROM events WHERE site_id = '$site_b'"
 old="$(date -u -d "@$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ 2>/dev/null || date -u -r "$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ)"
 echo stale > "$work/stale"
 compose run --rm -T --no-deps -v "$work/stale:/stale:ro" --entrypoint sh backup -c "
-  for key in postgres/$old.dump.age journal/$old.csv.age clickhouse/full-$old/full-$old.tar.age; do
+  for key in postgres/$old.dump.age journal/$old.csv.age retention/$old.csv.age clickhouse/full-$old/full-$old.tar.age; do
     aws --endpoint-url http://s3:9090 s3 cp --only-show-errors /stale s3://openmetrics-backups/\$key
   done"
 log "Backup 3 (incremental, with site B's deletion in the journal)"
@@ -144,6 +148,7 @@ listing="$(s3 ls --recursive s3://openmetrics-backups/)"
 echo "$listing"
 expect "PostgreSQL dumps" "$(echo "$listing" | grep -c ' postgres/')" 3
 expect "journals" "$(echo "$listing" | grep -c ' journal/')" 3
+expect "retention periods" "$(echo "$listing" | grep -c ' retention/')" 3
 expect "ClickHouse backups" "$(echo "$listing" | grep -c " clickhouse/full-$first/")" 3
 expect "backups older than the retention" "$(echo "$listing" | grep -c "$old" || true)" 0
 for key in $(echo "$listing" | awk '{ print $NF }'); do
@@ -208,5 +213,11 @@ expect "site A's environments" "$(psql -c "SELECT string_agg(name, ',') FROM env
 expect "their hiding jobs" "$(psql -c "SELECT count(*) FROM jobs j JOIN deletion_requests r
   ON j.key = 'data-deletion-hide:' || r.id AND j.payload ->> 'request_id' = r.id::text WHERE r.scope = 'data'")" 2
 expect "audit records" "$(psql -c "SELECT count(*) FROM audit_log WHERE action = 'deletion_request.reapplied'")" 3
+expect "site A's retention period" "$(psql -c "SELECT retention_months FROM sites WHERE id = '$site_a'")" 1
+expect "site B's retention period" "$(psql -c "SELECT retention_months FROM sites WHERE id = '$site_b'")" 24
+expect "the retention run" "$(psql -c "SELECT count(*) FROM jobs WHERE type = 'retention-enforcement'
+  AND status = 'queued' AND key LIKE 'retention-enforcement:restore:%'")" 1
+expect "its audit record" "$(psql -c "SELECT concat_ws('|', target_id, details ->> 'from_months', details ->> 'to_months')
+  FROM audit_log WHERE action = 'site.retention_reapplied'")" "$site_a|24|1"
 
 log "✔ Backups and restores work. Restore of 1,000,000 events: ${full_seconds} s (full), ${incremental_seconds} s (full + incremental, with the journal)"

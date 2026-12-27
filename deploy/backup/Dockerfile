@@ -12,5 +12,5 @@ ENV AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDAT
 RUN apk add --no-cache aws-cli age curl tar \
     && mkdir -p /root/.aws && printf '[default]\ns3 =\n  addressing_style = path\n' > /root/.aws/config
 COPY --chmod=755 backup.sh restore.sh entrypoint.sh /usr/local/bin/
-COPY reapply-deletions.sql /usr/local/share/openmetrics/
+COPY reapply-deletions.sql reapply-retention.sql /usr/local/share/openmetrics/
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

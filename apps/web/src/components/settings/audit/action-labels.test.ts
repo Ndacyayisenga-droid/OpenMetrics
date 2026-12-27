@@ -8,6 +8,7 @@ import { messages } from "@/lib/messages";
 // new action without a label fails here instead of showing as code on the page.
 
 const BACKEND = resolve(__dirname, "../../../../../../services/backend/src/main/java");
+const RESTORE = resolve(__dirname, "../../../../../../deploy/backup");
 
 function javaFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -24,6 +25,11 @@ function recordedActions(): string[] {
     if (!/\b(audit|auditLog)\.record(Once)?\(/.test(source)) continue;
     for (const match of source.matchAll(/"([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)"/g)) actions.add(match[1]);
   }
+  // A restore re-applies deletions and retention periods in SQL, recording them as the system.
+  for (const name of readdirSync(RESTORE).filter((file) => file.endsWith(".sql"))) {
+    const source = readFileSync(join(RESTORE, name), "utf8");
+    for (const match of source.matchAll(/'system', '([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g)) actions.add(match[1]);
+  }
   return [...actions].sort();
 }
 
@@ -33,6 +39,8 @@ describe("audit action labels", () => {
   it("finds the backend's actions", () => {
     expect(actions).toContain("site.retention_changed");
     expect(actions).toContain("export.link_issued");
+    expect(actions).toContain("deletion_request.reapplied");
+    expect(actions).toContain("site.retention_reapplied");
     expect(actions.length).toBeGreaterThan(40);
   });
 
