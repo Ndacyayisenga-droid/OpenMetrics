@@ -3,6 +3,8 @@ package com.openmetrics.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import com.openmetrics.sites.trackingkeys.Exclusions;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
 import java.lang.reflect.RecordComponent;
@@ -45,6 +47,42 @@ class EventEnricherTests {
         return new ValidatedEvent(UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-000000000001"), name, url, referrer,
                 receivedAt, receivedAt, null, null,
                 ValidatedEvent.Properties.NONE, false);
+    }
+
+    @Test
+    void shouldStoreTheLocationOnlyAsPreciselyAsTheSiteWants() throws Exception {
+        // GIVEN a city database, and sites that store the country only, or country and region
+        try (Locations cities = new Locations(LocationsTests.CITY_DATABASE)) {
+            final EventEnricher enricher = new EventEnricher(UserAgentsTests.USER_AGENTS, cities,
+                    VisitorIdsTests.visitorIds());
+            final Instant received = Instant.parse("2026-12-17T10:15:30Z");
+            final List<ValidatedEvent> events = List.of(event("pageview", "https://shop.example.com/", null, received));
+            final ValidatedEvent server = new ValidatedEvent(UUID.fromString("0193b9e2-6c1d-7c4a-9f2e-000000000002"),
+                    "order_completed", null, null, received, received, null, null, ValidatedEvent.Properties.NONE,
+                    false, false, new ValidatedEvent.Context(InetAddress.ofLiteral("81.2.69.142"), FIREFOX));
+
+            // WHEN
+            final Locations.Location country = enricher.enrich(site(LocationPrecision.COUNTRY),
+                    InetAddress.ofLiteral("81.2.69.142"), FIREFOX, events).getFirst().location();
+            final Locations.Location region = enricher.enrich(site(LocationPrecision.REGION),
+                    InetAddress.ofLiteral("81.2.69.142"), FIREFOX, events).getFirst().location();
+            final Locations.Location city = enricher.enrich(site(LocationPrecision.CITY),
+                    InetAddress.ofLiteral("81.2.69.142"), FIREFOX, events).getFirst().location();
+            final Locations.Location serverCountry = enricher.enrichServer(site(LocationPrecision.COUNTRY),
+                    InetAddress.ofLiteral("198.51.100.1"), List.of(server)).getFirst().location();
+
+            // THEN
+            assertThat(country).as("country only").isEqualTo(new Locations.Location("GB", "", ""));
+            assertThat(region).as("country and region").isEqualTo(new Locations.Location("GB", "England", ""));
+            assertThat(city).as("down to the city").isEqualTo(new Locations.Location("GB", "England", "London"));
+            assertThat(serverCountry).as("server event, country only").isEqualTo(new Locations.Location("GB", "", ""));
+        }
+    }
+
+    private static ResolvedTrackingKey site(final LocationPrecision precision) {
+        return new ResolvedTrackingKey(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "production",
+                Set.of("shop.example.com"), "UTC", ValidationMode.OFF, PersonalDataGuard.WARN,
+                Exclusions.NONE.matcher(), false, precision);
     }
 
     @Test

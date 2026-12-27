@@ -1,13 +1,13 @@
 "use server";
 
-import { ApiError } from "@openmetrics/api-client";
+import { ApiError, type Schemas } from "@openmetrics/api-client";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
 
-// Server actions of the Exclusions and Do-Not-Track cards on a website's settings page. Like src/lib/data/site-settings-actions.ts it
+// Server actions of the Exclusions, Do-Not-Track and Location precision cards on a website's settings page. Like src/lib/data/site-settings-actions.ts it
 // runs on the server with the user's session, src/proxy.ts refuses cross-site writes before it runs, and it sends the
 // caller's Idempotency-Key, so a double click or a retry applies the change once.
 
@@ -57,6 +57,30 @@ export async function updateRespectDnt(siteId: string, respectDnt: boolean, idem
     const { error: message } = failure(error);
     const general = message === undefined || message.startsWith("exclusions.");
     return { ok: false, error: general ? "dnt.saveFailed" : message, keepKey: keepsIdempotencyKey(error) };
+  }
+}
+
+export type LocationPrecision = Schemas["LocationPrecision"];
+
+export type LocationPrecisionResult =
+  | { ok: true; precision: LocationPrecision }
+  | { ok: false; error: MessageKey; keepKey: boolean };
+
+/** Changes how precisely visitors' locations are stored (feature P8); returns the precision as stored. */
+export async function updateLocationPrecision(
+  siteId: string,
+  precision: LocationPrecision,
+  idempotencyKey: string,
+): Promise<LocationPrecisionResult> {
+  try {
+    const privacy = await (await getDataSource()).updateSitePrivacy(siteId, { location_precision: precision }, idempotencyKey);
+    revalidatePath("/", "layout");
+    return { ok: true, precision: privacy.location_precision };
+  } catch (error) {
+    unstable_rethrow(error);
+    const { error: message } = failure(error);
+    const general = message === undefined || message.startsWith("exclusions.");
+    return { ok: false, error: general ? "locationPrecision.saveFailed" : message, keepKey: keepsIdempotencyKey(error) };
   }
 }
 

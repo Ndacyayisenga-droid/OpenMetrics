@@ -411,6 +411,31 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldSayWhichLocationDimensionsTheSiteNoLongerCollects() throws IOException, InterruptedException {
+        // GIVEN by default every location dimension is collected
+        for (final String dimension : List.of("country", "region", "city")) {
+            assertThat(ok("breakdown", custom(first, second) + "&dimension=" + dimension).has("not_collected"))
+                    .as("%s collected by default", dimension).isFalse();
+        }
+
+        // WHEN the site stores the country only, then country and region
+        jdbc.update("UPDATE sites SET location_precision = 'country' WHERE id = ?", site.siteId());
+        final JsonNode countryOnly = ok("breakdown", custom(first, second) + "&dimension=country");
+        final JsonNode regionNotCollected = ok("breakdown", custom(first, second) + "&dimension=region");
+        final JsonNode cityNotCollected = ok("breakdown", custom(first, second) + "&dimension=city");
+        jdbc.update("UPDATE sites SET location_precision = 'region' WHERE id = ?", site.siteId());
+        final JsonNode regionCollected = ok("breakdown", custom(first, second) + "&dimension=region&limit=5");
+        final JsonNode cityNotCollectedAtRegion = ok("breakdown", custom(first, second) + "&dimension=city&limit=5");
+
+        // THEN
+        assertThat(countryOnly.has("not_collected")).as("country, country only").isFalse();
+        assertThat(regionNotCollected.get("not_collected").asBoolean()).as("region, country only").isTrue();
+        assertThat(cityNotCollected.get("not_collected").asBoolean()).as("city, country only").isTrue();
+        assertThat(regionCollected.has("not_collected")).as("region, region precision").isFalse();
+        assertThat(cityNotCollectedAtRegion.get("not_collected").asBoolean()).as("city, region precision").isTrue();
+    }
+
+    @Test
     void shouldListCustomEventsByName() throws IOException, InterruptedException {
         // GIVEN: a click by visitor 1 on both days, next to the dataset's signup
         for (final LocalDate day : List.of(first, second)) {

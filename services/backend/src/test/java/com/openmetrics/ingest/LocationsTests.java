@@ -3,6 +3,7 @@ package com.openmetrics.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.nio.file.Path;
@@ -73,6 +74,18 @@ class LocationsTests {
     void shouldLookUpRegionAndCityInACityDatabase(final String address, final String country, final String region,
             final String city) {
         assertThat(CITIES.of(InetAddress.ofLiteral(address))).as(address)
+                .isEqualTo(new Locations.Location(country, region, city));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        CITY    | GB | England | London
+        REGION  | GB | England | ''
+        COUNTRY | GB | ''      | ''
+        """)
+    void shouldKeepOnlyWhatTheSiteLocationPrecisionStores(final LocationPrecision precision, final String country,
+            final String region, final String city) {
+        assertThat(CITIES.of(InetAddress.ofLiteral("81.2.69.142")).at(precision)).as(precision.apiName())
                 .isEqualTo(new Locations.Location(country, region, city));
     }
 

@@ -3,9 +3,8 @@ import { Panel } from "@/components/common/Panel";
 import { t, type MessageKey } from "@/lib/messages";
 
 // The site's retention period comes from the API (`retention_months`, docs/ARCHITECTURE.md section 9.1); the other
-// rows are the same for every site until Settings → Privacy is complete (Phase 4).
+// rows are the same for every site. The location precision has a card of its own (LocationPrecisionCard).
 const rows: [MessageKey, MessageKey][] = [
-  ["siteSettings.location", "siteSettings.locationValue"],
   ["siteSettings.ipAddresses", "siteSettings.ipAddressesValue"],
   ["siteSettings.cookies", "siteSettings.cookiesValue"],
 ];

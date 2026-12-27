@@ -2,6 +2,7 @@ package com.openmetrics.ingest;
 
 import com.maxmind.db.CHMCache;
 import com.maxmind.db.Reader;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -47,6 +48,16 @@ class Locations implements AutoCloseable {
             Objects.requireNonNull(countryCode, "countryCode must not be null");
             Objects.requireNonNull(region, "region must not be null");
             Objects.requireNonNull(city, "city must not be null");
+        }
+
+        /**
+         * The location as precisely as a site stores it (feature P8): the finer fields are empty.
+         *
+         * @param precision the site's location precision
+         * @return this location, without the region and city or the city the precision leaves out
+         */
+        Location at(final LocationPrecision precision) {
+            return new Location(countryCode, precision.keepsRegion() ? region : "", precision.keepsCity() ? city : "");
         }
     }
 

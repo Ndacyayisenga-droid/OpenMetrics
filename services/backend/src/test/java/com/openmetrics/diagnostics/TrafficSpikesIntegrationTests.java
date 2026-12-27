@@ -216,14 +216,14 @@ class TrafficSpikesIntegrationTests extends AbstractIntegrationTest {
 
         // THEN the day's events are hidden, and only that day's
         assertThat(requested.statusCode()).as("status code of %s", requested.body()).isEqualTo(202);
-        await("the flag is gone", () -> {
+        // The flag can go while the delete is still hiding the day's last parts, so wait for both.
+        await("the flag and the day's events are gone", () -> {
             try {
-                return spikes("").get("spikes").isEmpty();
+                return spikes("").get("spikes").isEmpty() && events(burst) == 0;
             } catch (final IOException | InterruptedException exception) {
                 throw new AssertionError(exception);
             }
         });
-        assertThat(events(burst)).as("events of the flagged date").isZero();
         assertThat(events(burst.minusDays(1))).as("events of the date before").isEqualTo(300);
         assertThat(events(burst.plusDays(1))).as("events of the date after").isEqualTo(300);
     }

@@ -8,6 +8,7 @@ import { DntCard } from "@/components/websites/settings/DntCard";
 import { ExclusionsCard } from "@/components/websites/settings/ExclusionsCard";
 import { GeneralCard } from "@/components/websites/settings/GeneralCard";
 import { HostnamesCard } from "@/components/websites/settings/HostnamesCard";
+import { LocationPrecisionCard } from "@/components/websites/settings/LocationPrecisionCard";
 import { OwnVisitsCard } from "@/components/websites/settings/OwnVisitsCard";
 import { PrivacyCard } from "@/components/websites/settings/PrivacyCard";
 import { TrackingKeyCard } from "@/components/websites/settings/TrackingKeyCard";
@@ -52,6 +53,7 @@ export default async function WebsiteSettingsPage({ params }: PageProps<"/websit
         <div className="flex flex-col gap-5">
           <TrackingKeyCard siteId={site.id} trackingKeys={trackingKeys} />
           <PrivacyCard retentionMonths={site.retention_months} />
+          <LocationPrecisionCard siteId={site.id} precision={privacy.location_precision} />
           <ExclusionsCard siteId={site.id} paths={privacy.excluded_paths} ranges={privacy.excluded_ip_ranges} />
           <DntCard siteId={site.id} respectDnt={privacy.respect_dnt} />
           <OwnVisitsCard hostnames={site.hostnames} />

@@ -359,6 +359,10 @@ navigation does not show up as a source.
 Region and city come from the visitor's IP address and are approximate: often the
 location of the network provider rather than the visitor (see the privacy documentation).
 
+A site's location precision (`updateSitePrivacy`) can stop region and city from being
+stored. A breakdown by a dimension the site no longer collects has `not_collected: true`;
+its rows hold only events stored before the change.
+
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `site_id` | path | string (uuid) | yes | The site's ID. |
@@ -384,6 +388,7 @@ location of the network provider rather than the visitor (see the privacy docume
 | `range.timezone` | string | yes | The site's timezone used to resolve the dates. |
 | `range.days` | integer | yes | Number of local dates in the range. Average daily visitors divides by this. |
 | `dimension` | one of `page`, `referrer`, `source`, `channel`, `medium`, `campaign`, `term`, `content`, `country`, `region`, `city`, `device`, `browser`, `os` | yes | A dimension of the breakdown; the values are explained on `getStatsBreakdown`. |
+| `not_collected` | boolean | no | Present and `true` when the site no longer stores this dimension (`region` or `city`, by its location precision); the rows then hold only events stored before the change. |
 | `rows` | array of object | yes |  |
 | `rows[].value` | string or null | yes | The dimension value, or null for none or unknown (see `getStatsBreakdown`). |
 | `rows[].visitors` | integer (int64) | yes |  |

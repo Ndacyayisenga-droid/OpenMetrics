@@ -23,6 +23,8 @@ describe("PrivacyCard", () => {
     render(<PrivacyCard />);
 
     expect(retention()).toBe("24 months");
-    expect(screen.getByText("Location precision")).toBeInTheDocument();
+    expect(screen.getByText("IP addresses")).toBeInTheDocument();
+    // The location precision is a setting of each site, with a card of its own (LocationPrecisionCard).
+    expect(screen.queryByText("Location precision")).not.toBeInTheDocument();
   });
 });

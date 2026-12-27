@@ -93,6 +93,16 @@ test("shows whether a website honours Do-Not-Track and saves the switch", async 
   expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
 });
 
+test("shows a website's location precision and saves a choice", async ({ page }) => {
+  // The mock API answers both the read and the change with the contract's example, which stores the country only.
+  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
+  const group = page.getByRole("group", { name: t("locationPrecision.title") });
+  await expect(group.getByRole("radio", { name: new RegExp(`^${t("locationPrecision.country")}`) })).toBeChecked();
+  // A click, not check(): the mock stores nothing, so the answer keeps "country" selected.
+  await group.getByRole("radio", { name: new RegExp(`^${t("locationPrecision.region")}`) }).click();
+  await expect(group.getByRole("status")).toHaveText(t("locationPrecision.saved"));
+});
+
 test("shows a website's exclusions and saves a changed list", async ({ page }) => {
   // The mock API answers with the contract's example: /admin/** and /preview/*, an IPv4 and an IPv6 range.
   await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();

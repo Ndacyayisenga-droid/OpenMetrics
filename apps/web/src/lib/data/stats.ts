@@ -237,7 +237,7 @@ async function getBreakdowns<D extends Schemas["Dimension"]>(
   range: RangeQuery,
   dimensions: readonly D[],
   toShares: (breakdown: Schemas["StatsBreakdown"]) => BreakdownShare[],
-): Promise<{ range: DashboardRange; breakdowns: Record<D, BreakdownShare[]> } | null> {
+): Promise<{ range: DashboardRange; breakdowns: Record<D, BreakdownShare[]>; notCollected: D[] } | null> {
   const source = await getDataSource();
   let results;
   try {
@@ -255,12 +255,16 @@ async function getBreakdowns<D extends Schemas["Dimension"]>(
       D,
       BreakdownShare[]
     >,
+    // Dimensions the site no longer stores (region and city, by its location precision).
+    notCollected: dimensions.filter((_, i) => results[i].not_collected === true),
   };
 }
 
 /** Reports → Acquisition for one site and range: the top values of each acquisition dimension. */
 export async function getAcquisitionData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<AcquisitionData> {
-  return (await getBreakdowns(siteId, range, ACQUISITION_DIMENSIONS, (breakdown) => toBreakdownShares(breakdown))) ?? emptyAcquisition;
+  const data = await getBreakdowns(siteId, range, ACQUISITION_DIMENSIONS, (breakdown) => toBreakdownShares(breakdown));
+  // Every acquisition dimension is always collected.
+  return data ? { range: data.range, breakdowns: data.breakdowns } : emptyAcquisition;
 }
 
 /** Reports → Acquisition for the site and the URL's range: empty without a site, null for a range the API refuses. */
@@ -276,6 +280,7 @@ export async function getAcquisitionForRange(
 export const emptyLocations: LocationData = {
   range: null,
   breakdowns: { country: [], region: [], city: [] },
+  notCollected: [],
 };
 
 /** Reports → Locations for one site and range: the top countries, regions and cities. */

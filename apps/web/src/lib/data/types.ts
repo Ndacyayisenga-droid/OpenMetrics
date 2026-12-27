@@ -102,6 +102,8 @@ export interface LocationData {
   /** The resolved range; null without data (no site, or no stats API). */
   range: DashboardRange | null;
   breakdowns: Record<LocationDimension, BreakdownShare[]>;
+  /** The dimensions the site no longer stores, by its location precision (region, city); empty without data. */
+  notCollected: LocationDimension[];
 }
 
 /** The orders of the pages on Reports → Engagement. */

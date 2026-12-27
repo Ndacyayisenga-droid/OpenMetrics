@@ -3,6 +3,7 @@ package com.openmetrics.sites;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.sites.SiteRepository.StoredSite;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -35,7 +36,7 @@ public class SiteAccess {
         Objects.requireNonNull(siteId, "siteId must not be null");
         final StoredSite site = sites.get(userId, siteId);
         return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency(),
-                site.retentionMonths());
+                site.retentionMonths(), LocationPrecision.fromApiName(site.locationPrecision()));
     }
 
     /**
@@ -53,7 +54,7 @@ public class SiteAccess {
         Objects.requireNonNull(siteId, "siteId must not be null");
         final StoredSite site = sites.getInOrganization(organizationId, siteId);
         return new ReadableSite(site.organizationId(), site.id(), site.timezone(), site.reportingCurrency(),
-                site.retentionMonths());
+                site.retentionMonths(), LocationPrecision.fromApiName(site.locationPrecision()));
     }
 
     /**
@@ -92,9 +93,11 @@ public class SiteAccess {
      * @param timezone the site's IANA timezone
      * @param reportingCurrency the ISO 4217 code the site's revenue is reported in
      * @param retentionMonths how many months of the site's data are kept; queries never read older data
+     * @param locationPrecision how precisely the site stores visitors' locations, so which location dimensions it
+     *     collects
      */
     public record ReadableSite(UUID organizationId, UUID siteId, String timezone, String reportingCurrency,
-            int retentionMonths) {
+            int retentionMonths, LocationPrecision locationPrecision) {
 
         /** How many months of data a site keeps unless its owner chooses fewer; also the most it keeps. */
         public static final int DEFAULT_RETENTION_MONTHS = 24;
@@ -105,6 +108,7 @@ public class SiteAccess {
             Objects.requireNonNull(siteId, "siteId must not be null");
             Objects.requireNonNull(timezone, "timezone must not be null");
             Objects.requireNonNull(reportingCurrency, "reportingCurrency must not be null");
+            Objects.requireNonNull(locationPrecision, "locationPrecision must not be null");
             if (retentionMonths < 1 || retentionMonths > DEFAULT_RETENTION_MONTHS) {
                 throw new IllegalArgumentException("retentionMonths must be between 1 and 24");
             }
@@ -121,6 +125,20 @@ public class SiteAccess {
         public ReadableSite(final UUID organizationId, final UUID siteId, final String timezone,
                 final String reportingCurrency) {
             this(organizationId, siteId, timezone, reportingCurrency, DEFAULT_RETENTION_MONTHS);
+        }
+
+        /**
+         * Creates a site that stores locations down to the city.
+         *
+         * @param organizationId the site's organization
+         * @param siteId the site
+         * @param timezone the site's IANA timezone
+         * @param reportingCurrency the ISO 4217 code the site's revenue is reported in
+         * @param retentionMonths how many months of the site's data are kept
+         */
+        public ReadableSite(final UUID organizationId, final UUID siteId, final String timezone,
+                final String reportingCurrency, final int retentionMonths) {
+            this(organizationId, siteId, timezone, reportingCurrency, retentionMonths, LocationPrecision.CITY);
         }
     }
 }

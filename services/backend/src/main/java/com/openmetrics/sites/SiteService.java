@@ -16,6 +16,7 @@ import com.openmetrics.privacy.DeletionRequest;
 import com.openmetrics.privacy.DeletionRequests;
 import com.openmetrics.sites.SiteRepository.StoredEnvironment;
 import com.openmetrics.sites.SiteRepository.StoredPrivacy;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import com.openmetrics.sites.SiteRepository.StoredHostname;
 import com.openmetrics.sites.SiteRepository.StoredSite;
 import com.openmetrics.sites.SiteRepository.StoredTrackingKey;
@@ -170,7 +171,8 @@ class SiteService {
      *
      * @param userId the user
      * @param siteId the site; one the user may not read is {@code 404}
-     * @return the path patterns and IP ranges as stored, and whether the site honours Do-Not-Track
+     * @return the path patterns and IP ranges as stored, whether the site honours Do-Not-Track, and its location
+     *     precision
      */
     StoredPrivacy privacy(final UUID userId, final UUID siteId) {
         authorize(userId, siteId, OrganizationRole::canReadSite);
@@ -181,14 +183,15 @@ class SiteService {
      * Replaces the settings sent. Patterns are checked ({@link PathPattern}), ranges checked and stored in canonical
      * notation ({@link AddressRange#cidr()}), duplicates dropped. Ingest applies the change within its key cache's
      * lifetime. The audit log records how many patterns and ranges there are, never the ranges themselves, and
-     * whether the site honours Do-Not-Track, each only when it changed.
+     * whether the site honours Do-Not-Track and its location precision, each only when it changed.
      */
     @Transactional
     StoredPrivacy updatePrivacy(final UUID userId, final UUID siteId, final @Nullable List<String> paths,
-            final @Nullable List<String> ranges, final @Nullable Boolean respectDnt) {
-        if (paths == null && ranges == null && respectDnt == null) {
+            final @Nullable List<String> ranges, final @Nullable Boolean respectDnt,
+            final @Nullable LocationPrecision locationPrecision) {
+        if (paths == null && ranges == null && respectDnt == null && locationPrecision == null) {
             throw new ValidationFailedException(new FieldError("", "required",
-                    "Send at least one of excluded_paths, excluded_ip_ranges and respect_dnt."));
+                    "Send at least one of excluded_paths, excluded_ip_ranges, respect_dnt and location_precision."));
         }
         final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
         final List<FieldError> errors = new ArrayList<>();
@@ -201,7 +204,8 @@ class SiteService {
         final StoredPrivacy current = sites.privacy(siteId);
         final StoredPrivacy updated = new StoredPrivacy(newPaths == null ? current.paths() : newPaths,
                 newRanges == null ? current.ranges() : newRanges,
-                respectDnt == null ? current.respectDnt() : respectDnt);
+                respectDnt == null ? current.respectDnt() : respectDnt,
+                locationPrecision == null ? current.locationPrecision() : locationPrecision);
         if (!updated.equals(current)) {
             sites.updatePrivacy(siteId, updated);
             final Target target = Target.of(membership.organizationId(), "site", siteId);
@@ -213,6 +217,10 @@ class SiteService {
             if (updated.respectDnt() != current.respectDnt()) {
                 auditLog.record(Actor.user(userId), "site.respect_dnt_changed", target,
                         Map.of("respect_dnt", String.valueOf(updated.respectDnt())));
+            }
+            if (updated.locationPrecision() != current.locationPrecision()) {
+                auditLog.record(Actor.user(userId), "site.location_precision_changed", target,
+                        Map.of("location_precision", updated.locationPrecision().apiName()));
             }
         }
         return updated;

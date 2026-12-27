@@ -10,7 +10,8 @@ Open Metrics is built to learn as little about your visitors as possible while s
 - **No tracking across days.** A visitor is recognised only within one day.
 - **Less detail in addresses.** Query strings are removed from page addresses, except the five `utm_` campaign
   parameters.
-- **Location stops at the city.** Never coordinates, postal codes or street addresses.
+- **Location stops at the city.** Never coordinates, postal codes or street addresses. Each website can store less:
+  the country and region only, or the country only.
 - **Data is deleted after 24 months,** or sooner if you choose a shorter retention period for a website (1, 3, 6
   or 12 months). Older data disappears from reports at once and is deleted within a day.
 - **Servers in the European Union.**
@@ -84,6 +85,19 @@ browser at once:
 ```
 
 The script only reads this flag; it is written only when you or your visitor asks.
+
+## Location precision
+
+In a website's settings, **Location precision** says how precisely the location of a visit is stored:
+
+- **City:** country, region and city (the default).
+- **Region:** country and region, no city.
+- **Country only:** no region or city.
+
+The location is looked up from the visitor's IP address, which is never stored, and only what you choose is kept. A
+change applies to new visits within a minute; visits stored before keep what they have. Reports then leave out what the
+website no longer collects and say why, and the Stats API marks such a breakdown with `not_collected`. Region and city
+also need a city-level GeoIP database on the server.
 
 ## Do-Not-Track and Global Privacy Control
 

@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
-import { updateExclusions, updateRespectDnt } from "@/lib/data/exclusion-actions";
+import { updateExclusions, updateLocationPrecision, updateRespectDnt } from "@/lib/data/exclusion-actions";
 
 const revalidatePath = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ revalidatePath }));
@@ -93,5 +93,42 @@ describe("updateRespectDnt", () => {
     // THEN
     expect(result).toEqual({ ok: false, error, keepKey });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateLocationPrecision", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("sends only location_precision and returns the precision as stored", async () => {
+    // GIVEN
+    let sent: unknown;
+    server.use(
+      http.patch("*/api/v1/sites/:site_id/privacy", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ excluded_paths: [], excluded_ip_ranges: [], respect_dnt: false, location_precision: "region" });
+      }),
+    );
+
+    // WHEN
+    const result = await updateLocationPrecision("site-1", "region", "key-4");
+
+    // THEN
+    expect(result).toEqual({ ok: true, precision: "region" });
+    expect(sent).toEqual({ location_precision: "region" });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it.each([
+    [problem(403, "forbidden"), "siteSettings.forbidden", false],
+    [problem(503, "service_unavailable"), "locationPrecision.saveFailed", true],
+  ])("explains a refusal (%#)", async (response, error, keepKey) => {
+    // GIVEN
+    server.use(http.patch("*/api/v1/sites/:site_id/privacy", () => response));
+
+    // WHEN
+    const result = await updateLocationPrecision("site-1", "country", "key-5");
+
+    // THEN
+    expect(result).toEqual({ ok: false, error, keepKey });
   });
 });
