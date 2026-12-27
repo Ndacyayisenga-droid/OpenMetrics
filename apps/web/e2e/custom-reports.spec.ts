@@ -22,8 +22,12 @@ async function blockingViolations(page: Page): Promise<string[]> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/reports");
-  await page.getByRole("tab", { name: t("reportsPage.tabCustom") }).click();
-  await expect(page.getByRole("tab", { name: t("reportsPage.tabCustom"), selected: true })).toBeVisible();
+  // A click before the page has hydrated does nothing, so click again until the tab is selected.
+  const tab = page.getByRole("tab", { name: t("reportsPage.tabCustom") });
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass();
 });
 
 test("previews a new report and lists the saved ones, without serious axe violations", async ({ page }) => {
