@@ -12,7 +12,7 @@ A web analytics service. A website owner (our customer) adds a small script to t
 
 ## 2. What happens to a visitor's data
 
-1. **The browser loads the script** (`om.<hash>.js`). It comes from our server or, later, from a pull CDN (not chosen yet). The script stores nothing on the device: no cookies, no localStorage, no sessionStorage, no other identifier. It reads the page URL, the referrer and the event name and properties the site sends.
+1. **The browser loads the script** (`om.<hash>.js`). It comes from our server or, later, from a pull CDN (not chosen yet). The script stores nothing on the device: no cookies, no localStorage, no sessionStorage, no other identifier. It reads one localStorage key, `openmetrics_ignore`: while it holds a value, the script sends nothing. The key is never written by the script; the site owner sets it in their own browser, or the site sets it when a visitor opts out (feature T10). It reads the page URL, the referrer and the event name and properties the site sends.
 2. **The browser sends the event** to `/t/v1/events` on our server. The request carries, as every HTTP request does, the visitor's IP address and the browser's `User-Agent`.
 3. **The reverse proxy (Caddy)** forwards the request. Its access log keeps method, host, path, status, size and duration. It does not keep the client address or any request header.
 4. **The backend**, in memory only:

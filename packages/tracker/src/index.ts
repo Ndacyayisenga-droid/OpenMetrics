@@ -23,8 +23,9 @@ declare global {
 // attribute is present: data-outbound, data-downloads (optionally a list of extensions: "pdf,zip"), data-404 and
 // data-scroll (README.md).
 const script = document.currentScript as HTMLScriptElement | null;
-const data = script?.dataset;
-const key = data?.key;
+// && rather than ?.: the es2017 build spells out optional chaining at length (size budget).
+const data = script && script.dataset;
+const key = data && data.key;
 
 if (key) {
   const downloads = data.downloads;
@@ -44,9 +45,10 @@ if (key) {
     scroll: data.scroll != null,
   });
   tracker.pageview();
-  const queued = window.openmetrics?.q;
+  const stub = window.openmetrics;
+  const queued = stub && stub.q;
   window.openmetrics = { track: tracker.track };
-  queued?.forEach((args) => tracker.track(...args));
+  if (queued) queued.forEach((args) => tracker.track(...args));
 } else {
   console.warn("Open Metrics: the script tag needs a data-key attribute.");
 }

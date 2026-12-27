@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { consoleDebug, type Debug } from "../src/debug";
-import { createTracker, MAX_RETRIES, type TrackedEvent } from "../src/tracker";
+import { createTracker, IGNORE, MAX_RETRIES, type TrackedEvent } from "../src/tracker";
 import { browser, parse } from "./helpers";
 
 // The debug build (T9): the tracker reports to a Debug only when DEBUG is true, and consoleDebug prints ingest's
@@ -134,6 +134,7 @@ describe("the tracker's debug hooks", () => {
       answered: (e, response) => void calls.push(`answered ${e.name} ${response.status}`),
       failed: (e, error) => void calls.push(`failed ${e.name} ${(error as Error).message}`),
       retrying: (e, ms) => void calls.push(`retrying ${e.name} ${ms}`),
+      ignored: (e) => void calls.push(`ignored ${e.name}`),
     };
   }
 
@@ -207,5 +208,34 @@ describe("the tracker's debug hooks", () => {
     createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win }).pageview();
     await vi.runAllTimersAsync();
     expect(b.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports events a browser with the opt-out flag does not send", async () => {
+    // GIVEN
+    global.DEBUG = true;
+    const b = browser();
+    b.win.localStorage.setItem(IGNORE, "1");
+    const debug = spy();
+
+    // WHEN
+    createTracker({ key: "om_pk_test", api: "https://ingest.example.com", win: b.win }, debug).pageview();
+    await vi.runAllTimersAsync();
+
+    // THEN
+    expect(debug.calls).toEqual(["ignored pageview"]);
+    expect(b.fetch).not.toHaveBeenCalled();
+  });
+
+  it("explains on the console why nothing is sent", () => {
+    // GIVEN
+    const log = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+    // WHEN
+    consoleDebug(log).ignored({ event_id: "x", name: "pageview", url: "https://shop.example.com/" });
+
+    // THEN
+    expect(log.log).toHaveBeenCalledWith(
+      'Open Metrics: "pageview" not sent: this browser is excluded (localStorage openmetrics_ignore)',
+    );
   });
 });

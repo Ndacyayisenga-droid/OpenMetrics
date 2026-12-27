@@ -75,6 +75,13 @@ export interface Tracker {
   track(name: string, properties?: Properties, options?: TrackOptions): boolean;
 }
 
+/**
+ * The local storage key that stops the tracker in a browser while it holds a value, set with
+ * `localStorage.setItem("openmetrics_ignore", "1")`: by the site owner in the browser console to leave out their own
+ * visits, or by the site for a visitor who opts out. The tracker only reads it and stores nothing itself.
+ */
+export const IGNORE = "openmetrics_ignore";
+
 /** Retries after a network error, 429 or 503 (docs/ARCHITECTURE.md section 7.5). */
 export const MAX_RETRIES = 3;
 /** Wait before the first retry; doubled for each further one (1 s, 2 s, 4 s). */
@@ -88,7 +95,8 @@ export const MAX_BODY_BYTES = 32768;
  * Tracks pageviews on load and on single-page-app navigation and delivers them best-effort:
  * `fetch` with `keepalive` while the page is shown, retried with backoff and the same
  * `event_id`; `sendBeacon` for events still waiting for a retry when the page is hidden or
- * closed. Nothing is stored on the device: no cookies, no localStorage.
+ * closed. Nothing is stored on the device: no cookies, no localStorage. It only reads the {@link IGNORE} flag,
+ * which stops it in a browser where the owner or the site set it on request.
  */
 export function createTracker(
   { key, api, win = window, outbound, downloads, notFound, scroll }: TrackerOptions,
@@ -115,6 +123,14 @@ export function createTracker(
   const body = (events: TrackedEvent[]) => JSON.stringify({ events });
 
   const deliver = (event: TrackedEvent, attempt: number): void => {
+    // An excluded or opted-out browser sends nothing (IGNORE). Checked on every send, so it applies at once.
+    // Local storage can throw (blocked storage, sandboxed frames); then the flag cannot be set either.
+    try {
+      if (win.localStorage.getItem(IGNORE)) {
+        if (DEBUG && debug) debug.ignored(event);
+        return;
+      }
+    } catch {}
     if (doc.visibilityState == "hidden") {
       beacon([event]);
       return;
@@ -188,7 +204,8 @@ export function createTracker(
 
   const pageview = (onlyNewPath?: boolean) => {
     const page = loc.pathname + loc.search;
-    const same = page == last || (onlyNewPath && last?.split("?")[0] == loc.pathname);
+    // (last || "") rather than last?.: the es2017 build spells out optional chaining at length (size budget).
+    const same = page == last || (onlyNewPath && (last || "").split("?")[0] == loc.pathname);
     // The first pageview has the document's referrer; later ones the page navigated from.
     const referrer = last == undefined ? doc.referrer : lastUrl;
     // Updated even when nothing is sent, so the next navigation compares with the real URL.
@@ -257,7 +274,7 @@ export function createTracker(
   }
 
   const track: Tracker["track"] = (name, properties, options) => {
-    const revenue = options?.revenue;
+    const revenue = options && options.revenue;
     const mistake =
       name == "pageview"
         ? "the name pageview is reserved"

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createTracker, MAX_BATCH, MAX_BODY_BYTES, MAX_RETRIES } from "../src/tracker";
+import { createTracker, IGNORE, MAX_BATCH, MAX_BODY_BYTES, MAX_RETRIES } from "../src/tracker";
 import { browser } from "./helpers";
 
 const KEY = "om_pk_test_1234";
@@ -375,5 +375,78 @@ describe("custom events", () => {
     b.t.track("x", { at: new Date() });
     // @ts-expect-error revenue needs a currency
     b.t.track("x", {}, { revenue: { amount: "1" } });
+  });
+});
+
+describe("opt-out flag", () => {
+  it("sends nothing while the browser holds the flag, and again once it is removed", async () => {
+    // GIVEN the site owner ran localStorage.setItem("openmetrics_ignore", "1") in this browser
+    const b = browser("https://shop.example.com/");
+    b.win.localStorage.setItem(IGNORE, "1");
+    const tracker = createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win, scroll: true });
+
+    // WHEN
+    tracker.pageview();
+    expect(tracker.track("signup")).toBe(true);
+    b.win.history.pushState({}, "", "/pricing");
+    b.hide("pagehide");
+    await vi.runAllTimersAsync();
+
+    // THEN
+    expect(b.fetch).not.toHaveBeenCalled();
+    expect(b.sendBeacon).not.toHaveBeenCalled();
+    expect(b.win.localStorage.getItem(IGNORE)).toBe("1");
+
+    // WHEN the flag is removed, for example by the site's opt-in button
+    b.win.localStorage.removeItem(IGNORE);
+    tracker.track("signup");
+    await vi.runAllTimersAsync();
+
+    // THEN the page is hidden, so it goes out with sendBeacon
+    expect(b.beaconed().map((event) => event.name)).toEqual(["signup"]);
+  });
+
+  it("stops at once when the flag is set during a visit", async () => {
+    // GIVEN
+    const b = start();
+    await vi.runAllTimersAsync();
+
+    // WHEN a visitor opts out on the site's privacy page
+    b.win.localStorage.setItem(IGNORE, "true");
+    b.win.history.pushState({}, "", "/next");
+    await vi.runAllTimersAsync();
+
+    // THEN only the first pageview went out
+    expect(b.fetched().map((event) => event.url)).toEqual(["https://shop.example.com/"]);
+  });
+
+  it("keeps tracking when local storage cannot be read", async () => {
+    // GIVEN a browser that blocks storage for the page
+    const b = browser();
+    Object.defineProperty(b.win, "localStorage", {
+      get: () => {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    });
+
+    // WHEN
+    createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win }).pageview();
+    await vi.runAllTimersAsync();
+
+    // THEN
+    expect(b.fetched().map((event) => event.name)).toEqual(["pageview"]);
+  });
+
+  it("ignores an empty flag", async () => {
+    // GIVEN
+    const b = browser();
+    b.win.localStorage.setItem(IGNORE, "");
+
+    // WHEN
+    createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win }).pageview();
+    await vi.runAllTimersAsync();
+
+    // THEN
+    expect(b.fetch).toHaveBeenCalledTimes(1);
   });
 });
