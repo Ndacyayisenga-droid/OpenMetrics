@@ -99,6 +99,17 @@ The sender's domain must prove that the provider may send for it, or mailbox pro
 
 To check the settings, set `OPENMETRICS_MAIL_TEST_TO=<your address>` for one start of the backend: it sends a test email with a plain-text and an HTML part. Check the received message's headers for `spf=pass`, `dkim=pass` and `dmarc=pass`, then remove the setting. A delivery that fails is retried for about an hour; the last failure fails the job and is reported to error tracking.
 
+## Object storage
+
+Data exports are written to an S3-compatible bucket in the EU, for example Hetzner Object Storage, and downloaded through links that expire. Without the `EXPORTS_S3_*` settings, exports are off: creating one answers `409 conflict`.
+
+1. Create a bucket for exports only, not the backup bucket, with private access.
+2. Add a lifecycle rule that deletes objects 8 days after creation. The backend deletes each file 7 days after it is ready; the rule removes anything it missed.
+3. Create an access key that can read, write, list and delete in this bucket only.
+4. Set `EXPORTS_S3_ENDPOINT` (for example `https://fsn1.your-objectstorage.com`), `EXPORTS_S3_REGION` (`fsn1`), `EXPORTS_S3_BUCKET`, `EXPORTS_S3_ACCESS_KEY_ID` and `EXPORTS_S3_SECRET_ACCESS_KEY`.
+
+ClickHouse writes the files itself with its `s3` function, so it must reach the endpoint too; ClickHouse masks the key in its query log. The backend addresses the bucket path-style (`<endpoint>/<bucket>/<key>`). People download straight from the endpoint, so it must be reachable from the internet.
+
 ## Secrets
 
 No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the server, owned by the deploy user (below) with mode 600, and are also kept in the team's password manager. `docker compose` refuses to start when a required setting is missing.
@@ -111,6 +122,7 @@ No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the ser
 | `BACKUP_S3_*`, `BACKUP_AGE_RECIPIENT` | The backup bucket's access key and the age public key ([backups.md](backups.md), "Setting it up"); the age private key is kept off the server |
 | `ERROR_TRACKING_DSN` | Optional: the DSN of the error-tracking project ([operations.md](operations.md), "Error tracking") |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | The email provider's SMTP login and the sender (below, "Email") |
+| `EXPORTS_S3_*` | Optional: the exports bucket and its key (above, "Object storage") |
 
 The server pulls the images from GHCR. While the packages are private, log in once with a token that has only `read:packages`: `docker login ghcr.io -u <user>` on the server, with the token as the password.
 

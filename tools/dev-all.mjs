@@ -231,6 +231,12 @@ run("backend", windows ? "mvnw.cmd" : "./mvnw", ["-q", "spring-boot:run"], {
     // Email goes to the stack's Mailpit (http://localhost:8025), unless the environment names another server.
     SPRING_MAIL_HOST: "localhost",
     SPRING_MAIL_PORT: "1025",
+    // Exports go to the stack's object storage (deploy/docker-compose.yml); ClickHouse reaches it inside the stack.
+    OPENMETRICS_STORAGE_ENDPOINT: "http://localhost:9100",
+    OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:7070",
+    OPENMETRICS_STORAGE_BUCKET: "openmetrics-exports",
+    OPENMETRICS_STORAGE_ACCESS_KEY_ID: "openmetrics",
+    OPENMETRICS_STORAGE_SECRET_ACCESS_KEY: "openmetrics-dev-secret",
     ...process.env,
     SERVER_PORT: String(backendPort),
     OPENMETRICS_IDENTITY_AUDIENCE: identityAudience(),

@@ -120,7 +120,8 @@ class DeletionLifecycleIntegrationTests extends AbstractIntegrationTest {
                 .as("site status").isEqualTo("deleting");
         assertThat(jdbc.queryForList("SELECT store || ' ' || status FROM deletion_tasks WHERE request_id = ? ORDER BY store",
                 String.class, request.id())).as("tasks")
-                .containsExactly("clickhouse pending", "postgresql pending", "query_cache pending");
+                .containsExactly("clickhouse pending", "object_storage pending", "postgresql pending",
+                        "query_cache pending");
         assertThat(audit(request)).as("audit records").containsExactly("user deletion_request.created");
     }
 

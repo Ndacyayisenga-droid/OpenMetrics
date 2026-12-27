@@ -1707,6 +1707,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's exports
+         * @description The site's exports, newest first: the open ones, and those that ended less than 30 days
+         *     ago. Succeeded exports whose file still exists carry a fresh `download_url`.
+         */
+        get: operations["listExports"];
+        put?: never;
+        /**
+         * Export a site's data
+         * @description Exports the site's raw events, or its sessions, of a range of local dates as one CSV or
+         *     Parquet file. The export runs in the background (`queued` → `running` → `succeeded`);
+         *     when it has succeeded, the requester gets an email and `download_url` holds a link that
+         *     expires (`download_expires_at`). Read the export again for a new link. The file is
+         *     deleted at `expires_at`, 7 days after it was ready.
+         *
+         *     - Events: one row per event, with its custom properties as JSON objects per type
+         *       (`props_string`, `props_number`, `props_bool`, `props_array`) and the list of paths
+         *       sent as null (`props_null`). Bots are included and marked (`is_bot`). Data deleted
+         *       with a deletion request is left out.
+         *     - Sessions: one row per session of the closed days (sessions of today are built at
+         *       night).
+         *     - CSV files have a header row and use UTF-8; lists and objects are JSON text.
+         *
+         *     Limits: an organization has at most 2 open exports (`409 conflict`), and an export has at
+         *     most 50 million rows (it fails with `error` `too_large`; export a shorter range).
+         *     `409 conflict` too when this server has no object storage for exports.
+         */
+        post: operations["createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The export's ID, from the `202` response or its `Location` header.
+                 * @example 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                 */
+                export_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an export
+         * @description The export's status and, once it has succeeded and until its file is deleted, a download
+         *     link that expires. Each read returns a new link.
+         *
+         *     Statuses: `queued` → `running` → `succeeded`, then `expired` when the file has been
+         *     deleted. `failed` with an `error`: `too_large` (more than 50 million rows) or `internal`
+         *     (retried several times first). `cancelled` by a member.
+         */
+        get: operations["getExport"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an export or delete its file
+         * @description Cancels a queued or running export, or deletes the file of a succeeded one before it
+         *     expires. The export stays in the list as `cancelled` or `expired`. Repeating the call
+         *     changes nothing.
+         */
+        delete: operations["deleteExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2674,6 +2758,86 @@ export interface components {
         };
         DeletionRequestPage: {
             data: components["schemas"]["DeletionRequest"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description What to export. */
+        ExportCreate: {
+            dataset: components["schemas"]["ExportDataset"];
+            format: components["schemas"]["ExportFormat"];
+            /** @description Only this environment. Without it, every environment, with an `environment` column. */
+            environment?: components["schemas"]["EnvironmentName"];
+            /**
+             * Format: date
+             * @description The first local date, in the site's timezone.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last local date, on or after `from` and not after today in the site's timezone.
+             */
+            to: string;
+        };
+        /**
+         * @description `events`: the raw events. `sessions`: the sessions of the closed days.
+         * @enum {string}
+         */
+        ExportDataset: "events" | "sessions";
+        /**
+         * @description `csv`: comma-separated values with a header row, UTF-8. `parquet`: Apache Parquet.
+         * @enum {string}
+         */
+        ExportFormat: "csv" | "parquet";
+        Export: {
+            id: components["schemas"]["Id"];
+            site_id: components["schemas"]["Id"];
+            dataset: components["schemas"]["ExportDataset"];
+            format: components["schemas"]["ExportFormat"];
+            /** @description The environment, or null for every environment. */
+            environment: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired";
+            /**
+             * @description Why it failed: `too_large` (more than 50 million rows) or `internal`. Null otherwise.
+             * @enum {string|null}
+             */
+            error: "too_large" | "internal" | null;
+            /**
+             * Format: int64
+             * @description Rows in the file, once it has succeeded.
+             */
+            rows: number | null;
+            /**
+             * Format: int64
+             * @description Size of the file, once it has succeeded.
+             */
+            size_bytes: number | null;
+            /** Format: date-time */
+            requested_at: string;
+            /**
+             * Format: date-time
+             * @description When it succeeded, failed or was cancelled.
+             */
+            finished_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the file is deleted (succeeded exports).
+             */
+            expires_at: string | null;
+            /**
+             * Format: uri
+             * @description A link that downloads the file without signing in, until `download_expires_at`.
+             *     Only for succeeded exports whose file still exists. Do not share it.
+             */
+            download_url: string | null;
+            /** Format: date-time */
+            download_expires_at: string | null;
+        };
+        ExportPage: {
+            data: components["schemas"]["Export"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
         /**
@@ -6408,6 +6572,169 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listExports: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of exports. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportCreate"];
+            };
+        };
+        responses: {
+            /** @description The export was created and will run shortly. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Path of the export, to follow its progress. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The export's ID, from the `202` response or its `Location` header.
+                 * @example 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                 */
+                export_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The export's ID, from the `202` response or its `Location` header.
+                 * @example 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                 */
+                export_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export is cancelled, or its file deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

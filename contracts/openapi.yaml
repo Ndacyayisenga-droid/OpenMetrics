@@ -171,6 +171,12 @@ tags:
       `DELETE /api/v1/sites/{site_id}` or `DELETE /api/v1/me` (ARCHITECTURE.md section 9.2). Data
       is invisible at once, deleted from live systems within 7 days, and gone from backups when
       the backup retention period ends.
+  - name: Exports
+    description: |
+      Full exports of a site's raw events or sessions as CSV or Parquet files (ARCHITECTURE.md
+      P6). An export runs in the background; when it is ready, the requester gets an email and
+      the export a download link that expires. Files are deleted 7 days after they are ready,
+      and with the site.
   - name: Segments
     description: |
       Saved filter combinations of a site, shared by everyone who can read it. A segment holds
@@ -3916,6 +3922,229 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/exports:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    post:
+      operationId: createExport
+      tags: [Exports]
+      summary: Export a site's data
+      description: |
+        Exports the site's raw events, or its sessions, of a range of local dates as one CSV or
+        Parquet file. The export runs in the background (`queued` → `running` → `succeeded`);
+        when it has succeeded, the requester gets an email and `download_url` holds a link that
+        expires (`download_expires_at`). Read the export again for a new link. The file is
+        deleted at `expires_at`, 7 days after it was ready.
+
+        - Events: one row per event, with its custom properties as JSON objects per type
+          (`props_string`, `props_number`, `props_bool`, `props_array`) and the list of paths
+          sent as null (`props_null`). Bots are included and marked (`is_bot`). Data deleted
+          with a deletion request is left out.
+        - Sessions: one row per session of the closed days (sessions of today are built at
+          night).
+        - CSV files have a header row and use UTF-8; lists and objects are JSON text.
+
+        Limits: an organization has at most 2 open exports (`409 conflict`), and an export has at
+        most 50 million rows (it fails with `error` `too_large`; export a shorter range).
+        `409 conflict` too when this server has no object storage for exports.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportCreate"
+            examples:
+              events:
+                summary: December's events as Parquet
+                value:
+                  dataset: events
+                  format: parquet
+                  environment: production
+                  from: "2026-12-01"
+                  to: "2026-12-31"
+      responses:
+        "202":
+          description: The export was created and will run shortly.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Location:
+              description: Path of the export, to follow its progress.
+              schema:
+                type: string
+                examples: ["/api/v1/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f"]
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Export"
+              examples:
+                queued:
+                  $ref: "#/components/examples/ExportQueued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listExports
+      tags: [Exports]
+      summary: List a site's exports
+      description: |
+        The site's exports, newest first: the open ones, and those that ended less than 30 days
+        ago. Succeeded exports whose file still exists carry a fresh `download_url`.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of exports.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportPage"
+              examples:
+                data:
+                  summary: One ready export
+                  value:
+                    data:
+                      - id: 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        dataset: events
+                        format: csv
+                        environment: null
+                        from: "2026-12-01"
+                        to: "2026-12-31"
+                        status: succeeded
+                        error: null
+                        rows: 184213
+                        size_bytes: 41943040
+                        requested_at: "2027-01-02T09:00:00Z"
+                        finished_at: "2027-01-02T09:01:12Z"
+                        expires_at: "2027-01-09T09:01:12Z"
+                        download_url: https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f.csv?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=0f1e
+                        download_expires_at: "2027-01-03T09:05:00Z"
+                    next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/exports/{export_id}:
+    parameters:
+      - name: export_id
+        in: path
+        required: true
+        description: The export's ID, from the `202` response or its `Location` header.
+        schema:
+          $ref: "#/components/schemas/Id"
+        example: 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+    get:
+      operationId: getExport
+      tags: [Exports]
+      summary: Get an export
+      description: |
+        The export's status and, once it has succeeded and until its file is deleted, a download
+        link that expires. Each read returns a new link.
+
+        Statuses: `queued` → `running` → `succeeded`, then `expired` when the file has been
+        deleted. `failed` with an `error`: `too_large` (more than 50 million rows) or `internal`
+        (retried several times first). `cancelled` by a member.
+      x-required-role: admin
+      responses:
+        "200":
+          description: The export.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Export"
+              examples:
+                queued:
+                  $ref: "#/components/examples/ExportQueued"
+                succeeded:
+                  $ref: "#/components/examples/ExportSucceeded"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteExport
+      tags: [Exports]
+      summary: Cancel an export or delete its file
+      description: |
+        Cancels a queued or running export, or deletes the file of a succeeded one before it
+        expires. The export stays in the list as `cancelled` or `expired`. Repeating the call
+        changes nothing.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The export is cancelled, or its file deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
 components:
   securitySchemes:
     apiKey:
@@ -5831,6 +6060,111 @@ components:
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
 
+    ExportCreate:
+      description: What to export.
+      type: object
+      additionalProperties: false
+      required: [dataset, format, from, to]
+      properties:
+        dataset:
+          $ref: "#/components/schemas/ExportDataset"
+        format:
+          $ref: "#/components/schemas/ExportFormat"
+        environment:
+          description: Only this environment. Without it, every environment, with an `environment` column.
+          allOf:
+            - $ref: "#/components/schemas/EnvironmentName"
+        from:
+          description: The first local date, in the site's timezone.
+          type: string
+          format: date
+        to:
+          description: The last local date, on or after `from` and not after today in the site's timezone.
+          type: string
+          format: date
+
+    ExportDataset:
+      description: "`events`: the raw events. `sessions`: the sessions of the closed days."
+      type: string
+      enum: [events, sessions]
+
+    ExportFormat:
+      description: "`csv`: comma-separated values with a header row, UTF-8. `parquet`: Apache Parquet."
+      type: string
+      enum: [csv, parquet]
+
+    Export:
+      type: object
+      required: [id, site_id, dataset, format, environment, from, to, status, error, rows, size_bytes,
+        requested_at, finished_at, expires_at, download_url, download_expires_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        site_id:
+          $ref: "#/components/schemas/Id"
+        dataset:
+          $ref: "#/components/schemas/ExportDataset"
+        format:
+          $ref: "#/components/schemas/ExportFormat"
+        environment:
+          description: The environment, or null for every environment.
+          type: [string, "null"]
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled, expired]
+        error:
+          description: "Why it failed: `too_large` (more than 50 million rows) or `internal`. Null otherwise."
+          type: [string, "null"]
+          enum: [too_large, internal, null]
+        rows:
+          description: Rows in the file, once it has succeeded.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        size_bytes:
+          description: Size of the file, once it has succeeded.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        requested_at:
+          type: string
+          format: date-time
+        finished_at:
+          description: When it succeeded, failed or was cancelled.
+          type: [string, "null"]
+          format: date-time
+        expires_at:
+          description: When the file is deleted (succeeded exports).
+          type: [string, "null"]
+          format: date-time
+        download_url:
+          description: |
+            A link that downloads the file without signing in, until `download_expires_at`.
+            Only for succeeded exports whose file still exists. Do not share it.
+          type: [string, "null"]
+          format: uri
+        download_expires_at:
+          type: [string, "null"]
+          format: date-time
+
+    ExportPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Export"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
     AggregateMetric:
       description: A metric of docs/metrics.md that can be totalled over a range.
       type: string
@@ -6649,6 +6983,44 @@ components:
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
 
   examples:
+    ExportQueued:
+      summary: A queued export
+      value:
+        id: 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        dataset: events
+        format: parquet
+        environment: production
+        from: "2026-12-01"
+        to: "2026-12-31"
+        status: queued
+        error: null
+        rows: null
+        size_bytes: null
+        requested_at: "2027-01-02T09:00:00Z"
+        finished_at: null
+        expires_at: null
+        download_url: null
+        download_expires_at: null
+    ExportSucceeded:
+      summary: A ready export
+      value:
+        id: 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        dataset: events
+        format: parquet
+        environment: production
+        from: "2026-12-01"
+        to: "2026-12-31"
+        status: succeeded
+        error: null
+        rows: 184213
+        size_bytes: 9437184
+        requested_at: "2027-01-02T09:00:00Z"
+        finished_at: "2027-01-02T09:01:12Z"
+        expires_at: "2027-01-09T09:01:12Z"
+        download_url: https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f.parquet?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=0f1e
+        download_expires_at: "2027-01-03T09:05:00Z"
     ApiKeyList:
       summary: Two keys
       value:

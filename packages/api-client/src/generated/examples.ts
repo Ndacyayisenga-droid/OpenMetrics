@@ -2163,6 +2163,113 @@ export const operationExamples = {
       } satisfies JsonBody<"getDeletionRequest", 200>,
     },
   },
+  listExports: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/exports",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "data": {
+        "data": [
+          {
+            "id": "0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "dataset": "events",
+            "format": "csv",
+            "environment": null,
+            "from": "2026-12-01",
+            "to": "2026-12-31",
+            "status": "succeeded",
+            "error": null,
+            "rows": 184213,
+            "size_bytes": 41943040,
+            "requested_at": "2027-01-02T09:00:00Z",
+            "finished_at": "2027-01-02T09:01:12Z",
+            "expires_at": "2027-01-09T09:01:12Z",
+            "download_url": "https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f.csv?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=0f1e",
+            "download_expires_at": "2027-01-03T09:05:00Z"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listExports", 200>,
+    },
+  },
+  createExport: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/exports",
+    status: 202,
+    apiKey: false,
+    examples: {
+      "queued": {
+        "id": "0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "dataset": "events",
+        "format": "parquet",
+        "environment": "production",
+        "from": "2026-12-01",
+        "to": "2026-12-31",
+        "status": "queued",
+        "error": null,
+        "rows": null,
+        "size_bytes": null,
+        "requested_at": "2027-01-02T09:00:00Z",
+        "finished_at": null,
+        "expires_at": null,
+        "download_url": null,
+        "download_expires_at": null
+      } satisfies JsonBody<"createExport", 202>,
+    },
+  },
+  getExport: {
+    method: "get",
+    path: "/api/v1/exports/{export_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "queued": {
+        "id": "0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "dataset": "events",
+        "format": "parquet",
+        "environment": "production",
+        "from": "2026-12-01",
+        "to": "2026-12-31",
+        "status": "queued",
+        "error": null,
+        "rows": null,
+        "size_bytes": null,
+        "requested_at": "2027-01-02T09:00:00Z",
+        "finished_at": null,
+        "expires_at": null,
+        "download_url": null,
+        "download_expires_at": null
+      } satisfies JsonBody<"getExport", 200>,
+      "succeeded": {
+        "id": "0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "dataset": "events",
+        "format": "parquet",
+        "environment": "production",
+        "from": "2026-12-01",
+        "to": "2026-12-31",
+        "status": "succeeded",
+        "error": null,
+        "rows": 184213,
+        "size_bytes": 9437184,
+        "requested_at": "2027-01-02T09:00:00Z",
+        "finished_at": "2027-01-02T09:01:12Z",
+        "expires_at": "2027-01-09T09:01:12Z",
+        "download_url": "https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f.parquet?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=0f1e",
+        "download_expires_at": "2027-01-03T09:05:00Z"
+      } satisfies JsonBody<"getExport", 200>,
+    },
+  },
+  deleteExport: {
+    method: "delete",
+    path: "/api/v1/exports/{export_id}",
+    status: 204,
+    apiKey: false,
+  },
 } as const;
 
 /** The success body of every operation; `never` for operations without a body. */
@@ -2235,4 +2342,8 @@ export type OperationSuccessBody = {
   listDeletionRequests: JsonBody<"listDeletionRequests", 200>;
   createDeletionRequest: JsonBody<"createDeletionRequest", 202>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
+  listExports: JsonBody<"listExports", 200>;
+  createExport: JsonBody<"createExport", 202>;
+  getExport: JsonBody<"getExport", 200>;
+  deleteExport: never;
 };

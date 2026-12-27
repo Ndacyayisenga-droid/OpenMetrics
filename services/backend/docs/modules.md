@@ -11,6 +11,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Audit | `audit` | app, worker | any | none |
 | Diagnostics | `diagnostics` | app | any | none |
 | Event Explorer | `explorer` | app | any | none |
+| Exports | `exports` | app, worker | any | none |
 | Identity | `identity` | app | any | none |
 | Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup`, `keys` | none |
 | Jobs | `jobs` | app, worker | any | none |
@@ -22,6 +23,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Schemas | `schemas` | app, ingest | any | `lookup` |
 | Sites | `sites` | app, ingest | any | `tracking-keys` |
 | Stats | `stats` | app, worker | any | none |
+| Object storage | `storage` | app, worker | any | none |
 | Usage | `usage` | app, worker | any | none |
 
 Solid arrows are dependencies in the code; dotted arrows are the only dependencies a module is allowed to have, labelled with the named interface.
@@ -32,6 +34,7 @@ flowchart LR
     audit["Audit"]
     diagnostics["Diagnostics"]
     explorer["Event Explorer"]
+    exports["Exports"]
     identity["Identity"]
     ingest["Ingest"]
     jobs["Jobs"]
@@ -43,6 +46,7 @@ flowchart LR
     schemas["Schemas"]
     sites["Sites"]
     stats["Stats"]
+    storage["Object storage"]
     usage["Usage"]
     diagnostics --> api
     diagnostics --> identity
@@ -50,6 +54,14 @@ flowchart LR
     explorer --> api
     explorer --> identity
     explorer --> sites
+    exports --> api
+    exports --> audit
+    exports --> identity
+    exports --> jobs
+    exports --> mail
+    exports --> organizations
+    exports --> sites
+    exports --> storage
     identity --> api
     ingest --> keys
     ingest --> privacy
@@ -71,6 +83,7 @@ flowchart LR
     privacy --> identity
     privacy --> jobs
     privacy --> organizations
+    privacy --> storage
     privacy --> usage
     schemas --> api
     schemas --> audit

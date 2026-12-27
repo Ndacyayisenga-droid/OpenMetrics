@@ -1,0 +1,73 @@
+package com.openmetrics.exports;
+
+import com.openmetrics.OnlyInRoles;
+import com.openmetrics.PageCursor;
+import com.openmetrics.Role;
+import com.openmetrics.api.ExportsApi;
+import com.openmetrics.api.model.Export;
+import com.openmetrics.api.model.ExportCreate;
+import com.openmetrics.api.model.ExportPage;
+import com.openmetrics.identity.UserProfiles;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The Exports endpoints of the contract ({@link ExportsApi}). */
+@RestController
+@OnlyInRoles(Role.APP)
+class ExportsController implements ExportsApi {
+
+    private final UserProfiles userProfiles;
+
+    private final Exports exports;
+
+    private final Clock clock;
+
+    ExportsController(final UserProfiles userProfiles, final Exports exports, final Clock clock) {
+        this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
+        this.exports = Objects.requireNonNull(exports, "exports must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    @Override
+    public ResponseEntity<Export> createExport(final UUID siteId, final ExportCreate exportCreate,
+            final @Nullable String idempotencyKey) {
+        final ExportJob export = exports.create(userProfiles.current().id(), siteId, exportCreate);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).location(URI.create("/api/v1/exports/" + export.id()))
+                .body(toApi(export));
+    }
+
+    @Override
+    public ResponseEntity<ExportPage> listExports(final UUID siteId, final Integer limit,
+            final @Nullable String cursor) {
+        final Instant now = clock.instant();
+        final UUID afterId = cursor == null ? null : PageCursor.parse(cursor, now).lastId();
+        final List<ExportJob> rows = exports.list(userProfiles.current().id(), siteId, afterId, limit + 1);
+        final List<ExportJob> page = rows.subList(0, Math.min(limit, rows.size()));
+        final String nextCursor = rows.size() > limit ? new PageCursor(page.getLast().id(), now).encode() : null;
+        return ResponseEntity.ok(new ExportPage(page.stream().map(this::toApi).toList(), nextCursor));
+    }
+
+    @Override
+    public ResponseEntity<Export> getExport(final UUID exportId) {
+        return ResponseEntity.ok(toApi(exports.get(userProfiles.current().id(), exportId)));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteExport(final UUID exportId, final @Nullable String idempotencyKey) {
+        exports.delete(userProfiles.current().id(), exportId);
+        return ResponseEntity.noContent().build();
+    }
+
+    private Export toApi(final ExportJob export) {
+        final Exports.Link link = exports.link(export);
+        return export.toApi(link == null ? null : link.url(), link == null ? null : link.expiresAt());
+    }
+}

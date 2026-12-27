@@ -179,8 +179,32 @@ services:
       timeout: 5s
       retries: 20
 
+  # S3-compatible object storage for data exports (http://localhost:9100): the Versity S3 gateway over a directory,
+  # where each top-level directory is a bucket. The credentials are for local development only. The container creates
+  # the exports bucket. Unlike the bucket of docs/production.md "Object storage" it has no lifecycle rule: the
+  # backend's cleanup deletes each file when its retention ends.
+  object-storage:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    environment:
+      ROOT_ACCESS_KEY_ID: openmetrics
+      ROOT_SECRET_ACCESS_KEY: openmetrics-dev-secret
+    entrypoint: ["sh", "-c"]
+    command:
+      - mkdir -p /data/openmetrics-exports && exec versitygw --quiet --health /health posix /data
+    ports:
+      - 127.0.0.1:${OBJECT_STORAGE_PORT:-9100}:7070
+    volumes:
+      - object-storage-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7070/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   postgres-data:
   clickhouse-data:
   zitadel-bootstrap:
   mailpit-data:
+  object-storage-data:
