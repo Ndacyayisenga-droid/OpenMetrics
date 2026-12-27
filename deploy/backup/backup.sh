@@ -3,11 +3,13 @@
 # BACKUP_AGE_RECIPIENT, whose private key is not on the server:
 #   postgres/<stamp>.dump.age              pg_dump of the whole database (custom format)
 #   journal/<stamp>.csv.age                the deletion journal: every deletion request that was not cancelled
+#   retention/<stamp>.csv.age              every site's retention period, which a restore of an older backup applies
+#                                          again, because lowering it hides and then deletes data
 #   clickhouse/<full>/<name>.tar.age       ClickHouse BACKUP of the database: a full one (<full> = full-<stamp>) on
 #                                          BACKUP_FULL_WEEKDAY (1 = Monday ... 7 = Sunday, default 7) or when there is
 #                                          none yet, otherwise an incremental one (incr-<stamp>) against that week's full
 # <stamp> is the UTC start time, YYYY-MM-DDTHHMMSSZ, so names sort by time. Then it deletes what is older than
-# BACKUP_RETENTION_DAYS (default 30): dumps and journals by their stamp, and a week's ClickHouse backups once its
+# BACKUP_RETENTION_DAYS (default 30): dumps, journals and retention periods by their stamp, and a week's ClickHouse backups once its
 # newest member can be older (the full's date before today - retention - 7 days).
 #
 # ClickHouse writes its backups to the disk `backups` (deploy/clickhouse/backups.xml), the volume this container has
@@ -50,6 +52,9 @@ journal="SELECT id, scope, requested_by, organization_id, site_id, status, reque
 psql -v ON_ERROR_STOP=1 -q -c "COPY ($journal) TO STDOUT WITH (FORMAT csv, HEADER)" \
   | encrypt | s3 cp --only-show-errors - "$bucket/journal/$stamp.csv.age" || fail "deletion journal"
 log "Deletion journal: journal/$stamp.csv.age"
+psql -v ON_ERROR_STOP=1 -q -c "COPY (SELECT id AS site_id, retention_months FROM sites ORDER BY id) TO STDOUT WITH (FORMAT csv, HEADER)" \
+  | encrypt | s3 cp --only-show-errors - "$bucket/retention/$stamp.csv.age" || fail "retention periods"
+log "Retention periods: retention/$stamp.csv.age"
 
 # --- ClickHouse ---
 current="$(cat "$backups/current-full" 2>/dev/null || true)"
@@ -93,7 +98,7 @@ cutoff="$(date -u -d "@$((started - retention * day))" +%Y-%m-%d)"
 week_cutoff="$(date -u -d "@$((started - (retention + 7) * day))" +%Y-%m-%d)"
 expired() { awk -v cutoff="$1" -v trim="$2" '{ name = $NF; sub(trim, "", name); if (substr(name, 1, 10) < cutoff) print $NF }'; }
 
-for prefix in postgres journal; do
+for prefix in postgres journal retention; do
   s3 ls "$bucket/$prefix/" | expired "$cutoff" "^" | while read -r key; do
     s3 rm --only-show-errors "$bucket/$prefix/$key"
     log "Deleted $prefix/$key (older than $retention days)"

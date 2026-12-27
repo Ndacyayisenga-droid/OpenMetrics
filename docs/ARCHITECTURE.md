@@ -911,7 +911,7 @@ Every deletion goes through a **deletion request** (from Phase 1 for site and ac
 
 **Guarantee (approved 13 December 2026):** data is invisible in the product immediately, deleted from live systems within **7 days**, and gone from backups within the **backup retention period**.
 
-**Restores:** if a backup is ever restored, deletion requests completed after the backup's timestamp must be applied again. A copy of the deletion journal is written to append-only object storage, separate from the database backups, so it survives a database restore. The restore runbook includes this step. The journal carries a data deletion's criteria, and re-applying it enqueues the hiding job again.
+**Restores:** if a backup is ever restored, deletion requests completed after the backup's timestamp must be applied again. A copy of the deletion journal is written to append-only object storage, separate from the database backups, so it survives a database restore. The restore runbook includes this step. The journal carries a data deletion's criteria, and re-applying it enqueues the hiding job again. Every backup run also writes each site's retention period, and a restore sets the newest one again, so data hidden by a period lowered after the backup stays hidden and a retention run deletes it again (#352).
 
 ### 9.3 Salts and historical visitor hashes
 
