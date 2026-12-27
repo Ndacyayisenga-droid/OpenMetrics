@@ -37,6 +37,7 @@ nav = [
   { "Developers" = [
     "developers/api-keys.md",
     "developers/stats-api.md",
+    "developers/api-reference.md",
     "developers/cli.md",
     "developers/debugging.md",
     "problems.md",

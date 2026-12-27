@@ -20,7 +20,8 @@ The answer has the totals of the dashboard cards for the last 30 days.
 
 ## Endpoints
 
-All are `GET` requests for one website, under `/api/v1/sites/{site_id}/stats/`:
+All are `GET` requests for one website, under `/api/v1/sites/{site_id}/stats/`. The
+[API reference](api-reference.md) lists every parameter and field of each one.
 
 | Endpoint | Returns |
 | --- | --- |
@@ -64,5 +65,6 @@ Errors are JSON with a `code` and a `request_id` (quote it when you contact supp
 | `429 rate_limited` | Too many requests. Wait for the seconds in `Retry-After`. |
 | `503 service_unavailable` | Try again after the seconds in `Retry-After`. |
 
-The full API description is in the repository's
+Each code is explained under [Error codes](../problems.md). Every parameter and field is in the
+[API reference](api-reference.md), generated from the repository's
 [OpenAPI contract](https://github.com/Ndacyayisenga-droid/OpenMetrics/blob/main/contracts/openapi.yaml).
