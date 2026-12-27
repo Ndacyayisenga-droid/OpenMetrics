@@ -16,7 +16,15 @@ const options: { value: LocationPrecision; label: MessageKey; hint: MessageKey }
  * How precisely the website stores visitors' locations (feature P8). A choice saves at once; the radio buttons show
  * the stored precision, so a failed save leaves it as it was.
  */
-export function LocationPrecisionCard({ siteId, precision }: { siteId: string; precision: LocationPrecision }) {
+export function LocationPrecisionCard({
+  siteId,
+  precision,
+  readOnly = false,
+}: {
+  siteId: string;
+  precision: LocationPrecision;
+  readOnly?: boolean;
+}) {
   const [saved, setSaved] = useState(precision);
   const [status, setStatus] = useState<{ ok: boolean; message: MessageKey } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -41,7 +49,7 @@ export function LocationPrecisionCard({ siteId, precision }: { siteId: string; p
 
   return (
     <Panel title={t("locationPrecision.title")}>
-      <fieldset className="flex flex-col gap-3 text-[13px]" aria-describedby="location-precision-text" disabled={pending}>
+      <fieldset className="flex flex-col gap-3 text-[13px]" aria-describedby="location-precision-text" disabled={pending || readOnly}>
         <legend className="sr-only">{t("locationPrecision.title")}</legend>
         <p id="location-precision-text" className="text-muted-foreground">
           {t("locationPrecision.text")}

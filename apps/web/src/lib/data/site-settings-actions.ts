@@ -38,6 +38,19 @@ export async function updateWebsite(siteId: string, update: WebsiteUpdate, idemp
   });
 }
 
+/** The retention periods the API accepts, in months (contract, `RetentionMonths`). */
+export type RetentionMonths = 1 | 3 | 6 | 12 | 24;
+
+/**
+ * Changes how many months of the website's data are kept. Lowering it hides older data at once, and the daily
+ * retention job deletes it; the caller asks before lowering.
+ */
+export async function updateRetention(siteId: string, months: RetentionMonths, idempotencyKey: string): Promise<SettingsResult> {
+  return run("retention.saveFailed", async (source) => {
+    await source.updateSite(siteId, { retention_months: months }, idempotencyKey);
+  });
+}
+
 /** Allows events from one more hostname. */
 export async function addAllowedHostname(siteId: string, hostname: string, idempotencyKey: string): Promise<SettingsResult> {
   return run("siteSettings.hostnameAddFailed", async (source) => {

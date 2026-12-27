@@ -5,7 +5,6 @@
 import { integrations, notificationSettings, teamMembers } from "@/lib/app-data";
 
 /**
- * TODO(P4, #342): choosing the retention period and the other privacy settings on Settings → Privacy.
  * TODO(P5, teams and notifications) and TODO(P8, integrations): the other Settings tabs.
  */
 export const settingsMocks = { teamMembers, integrations, notificationSettings };

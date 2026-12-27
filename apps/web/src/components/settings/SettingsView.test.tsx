@@ -76,13 +76,49 @@ describe("SettingsView, General", () => {
 });
 
 describe("SettingsView, privacy", () => {
-  // The facts of the privacy method (docs/legal/privacy-assessment.md), not settings the product does not have.
-  it("shows the privacy facts and no claims the method does not make", () => {
-    render(<SettingsView account={account} />);
+  const settings = {
+    siteId: "site-1",
+    name: "Shop",
+    retentionMonths: 12 as const,
+    hostnames: ["shop.example.com"],
+    privacy: { excluded_paths: ["/admin/**"], excluded_ip_ranges: [], respect_dnt: true, location_precision: "region" as const },
+    canManage: true,
+  };
 
-    expect(screen.getByText("24 months")).toBeInTheDocument();
-    expect(screen.getByText("Never stored")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "How Open Metrics processes visitor data" })).toHaveAttribute("href", "/docs/privacy");
-    expect(document.body.textContent).not.toMatch(/anonymi|do not track|14 months/i);
+  it("opens on the privacy tab with every setting of the current website", () => {
+    // WHEN
+    render(<SettingsView account={account} privacy={settings} tab="privacy" />);
+
+    // THEN
+    expect(screen.getByRole("tab", { name: "Privacy", selected: true })).toBeInTheDocument();
+    expect(screen.getByText(/Privacy settings of Shop/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Keep data for")).toHaveValue("12");
+    expect(screen.getByRole("radio", { name: /^Region/ })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Honour Do-Not-Track and Global Privacy Control" })).toBeChecked();
+    expect(screen.getByLabelText("Excluded pages")).toHaveValue("/admin/**");
+    expect(screen.getByText(/localStorage.setItem/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save exclusions" })).toBeInTheDocument();
+    expect(screen.queryByText(/Only owners and admins/)).not.toBeInTheDocument();
+  });
+
+  it("shows the settings read-only to members who may not change them", () => {
+    // WHEN
+    render(<SettingsView account={account} privacy={{ ...settings, canManage: false }} tab="privacy" />);
+
+    // THEN
+    expect(screen.getByText(/Only owners and admins/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Keep data for")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /^Region/ })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Honour Do-Not-Track and Global Privacy Control" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByLabelText("Excluded pages")).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
+  });
+
+  it("asks for a website when there is none", () => {
+    render(<SettingsView account={account} tab="privacy" />);
+    expect(screen.getByText("Add a website to choose its privacy settings.")).toBeInTheDocument();
   });
 });

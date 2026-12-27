@@ -94,7 +94,7 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 
 While the browser's local storage holds a non-empty `openmetrics_ignore` for the site, the script sends nothing: no pageviews, no custom events, no beacons. It checks before every send, so setting or removing the key applies at once, also in the same visit. The script only reads the key and never writes it.
 
-- **Your own visits:** open your website, open the browser's developer console and run `localStorage.setItem("openmetrics_ignore", "1")`. Do this once per browser and website (`www.` counts separately). Run `localStorage.removeItem("openmetrics_ignore")` to be counted again. The site settings show both lines.
+- **Your own visits:** open your website, open the browser's developer console and run `localStorage.setItem("openmetrics_ignore", "1")`. Do this once per browser and website (`www.` counts separately). Run `localStorage.removeItem("openmetrics_ignore")` to be counted again. Settings → Privacy in the app shows both lines.
 - **Visitor opt-out:** a button on your privacy page that runs the same line stops tracking in the visitor's browser:
 
 ```html
