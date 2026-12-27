@@ -1,6 +1,6 @@
 # @openmetrics/tracker
 
-The browser tracking script (docs/ARCHITECTURE.md sections 7.1, 7.2 and 7.5, feature T1). It sends a pageview when the page loads and on every single-page-app navigation, and custom events with typed properties and revenue, with no cookies and no device storage.
+The browser tracking script (docs/ARCHITECTURE.md sections 7.1, 7.2 and 7.5, feature T1). It sends a pageview when the page loads and on every single-page-app navigation, and custom events with typed properties and revenue, with no cookies and no device storage. It reads one local storage key, `openmetrics_ignore`, which stops it in a browser where the site owner or the site set it.
 
 ## Install
 
@@ -88,6 +88,21 @@ One request per event to `POST /t/v1/events?key=<data-key>`, with the body of [`
 - The body is a string, which browsers send as `text/plain`. The request stays a CORS "simple request", so the browser sends no preflight. No timestamp is sent: ingest uses the time it receives the event.
 - `fetch` uses `credentials: "omit"`, so no cookies are sent.
 - Ingest accepts the events only from the site's allowed hostnames: the page's origin (`403 origin_not_allowed`) and each event's `url` (`hostname_not_allowed`) must match one exactly, so add `www.` hostnames separately. To try the script on your machine, add `localhost` to the site.
+
+## Leaving out a browser: own visits and opt-out
+
+While the browser's local storage holds a non-empty `openmetrics_ignore` for the site, the script sends nothing: no pageviews, no custom events, no beacons. It checks before every send, so setting or removing the key applies at once, also in the same visit. The script only reads the key and never writes it.
+
+- **Your own visits:** open your website, open the browser's developer console and run `localStorage.setItem("openmetrics_ignore", "1")`. Do this once per browser and website (`www.` counts separately). Run `localStorage.removeItem("openmetrics_ignore")` to be counted again. The site settings show both lines.
+- **Visitor opt-out:** a button on your privacy page that runs the same line stops tracking in the visitor's browser:
+
+```html
+<button type="button" onclick="localStorage.setItem('openmetrics_ignore', '1'); this.textContent = 'You are opted out';">
+  Opt out of analytics
+</button>
+```
+
+Clearing the site's data in the browser removes the key. If the browser blocks local storage for the page, the key cannot be set and the script keeps sending. The debug build logs every event it does not send because of the key. Excluding pages and IP ranges, such as an office network, is a site setting that ingest applies (feature T10).
 
 ## Single-page apps
 

@@ -13,6 +13,8 @@ export interface Debug {
   failed(event: TrackedEvent, error: unknown): void;
   /** `event` is sent again after `ms` milliseconds. */
   retrying(event: TrackedEvent, ms: number): void;
+  /** `event` is not sent: this browser holds the opt-out flag (`IGNORE`). */
+  ignored(event: TrackedEvent): void;
 }
 
 /** An entry of `rejected` or `warnings` in ingest's answer (contracts/problem-details.schema.json, EventIssue). */
@@ -38,6 +40,9 @@ const describe = (issue: Issue) =>
 /** The debug output on the browser console, each line starting with "Open Metrics:". */
 export function consoleDebug(log: Pick<Console, "log" | "warn" | "error"> = console): Debug {
   return {
+    ignored(event) {
+      log.log(`${PREFIX} "${event.name}" not sent: this browser is excluded (localStorage openmetrics_ignore)`);
+    },
     sending(events, attempt) {
       const names = events.map((event) => `"${event.name}"`).join(", ");
       if (attempt == null) log.log(`${PREFIX} sending ${names} with sendBeacon; its answer cannot be read`, events);

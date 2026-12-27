@@ -4,7 +4,8 @@ Open Metrics is built to learn as little about your visitors as possible while s
 
 ## In short
 
-- **No cookies.** Nothing is stored on the visitor's device: no local storage, no fingerprinting.
+- **No cookies.** The script stores nothing on the visitor's device: no cookies, no local storage, no fingerprinting.
+  It only reads the opt-out flag described below.
 - **No stored IP addresses.** IP address and browser are used in memory only, and never stored or logged.
 - **No tracking across days.** A visitor is recognised only within one day.
 - **Less detail in addresses.** Query strings are removed from page addresses, except the five `utm_` campaign
@@ -61,6 +62,28 @@ admin pages, your office network or a test runner. One entry per line, at most 5
 
 Events that match are dropped as they arrive: they are never stored, never shown in reports and never billed. The
 visitor's IP address is only compared with your ranges, never stored or logged. Changes apply within a minute.
+
+## Your own visits and opting out
+
+To leave out your own visits, open your website in each browser you use, open the browser's developer console and run:
+
+```js
+localStorage.setItem("openmetrics_ignore", "1")
+```
+
+The script then sends nothing from that browser. Run `localStorage.removeItem("openmetrics_ignore")` to be counted
+again; clearing the site's data in the browser does the same. The website's settings show both lines.
+
+Your visitors can opt out the same way. A button on your privacy page that sets the flag stops tracking in their
+browser at once:
+
+```html
+<button type="button" onclick="localStorage.setItem('openmetrics_ignore', '1'); this.textContent = 'You are opted out';">
+  Opt out of analytics
+</button>
+```
+
+The script only reads this flag; it is written only when you or your visitor asks.
 
 ## Deleting data
 
