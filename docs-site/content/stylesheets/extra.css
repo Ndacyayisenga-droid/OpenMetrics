@@ -40,3 +40,8 @@
   margin-bottom: 0.3rem;
   color: var(--md-typeset-a-color);
 }
+
+/* Parameter and field names in the first column of a table (API reference) stay on one line. */
+.md-typeset td:first-child code {
+  white-space: nowrap;
+}

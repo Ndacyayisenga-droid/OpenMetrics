@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
+import { apiReference, REFERENCE } from "./api-reference.mjs";
 import { PAGE, problemsPage } from "./problems-page.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -359,6 +360,18 @@ try {
 }
 if (page !== problemsPage(catalogue)) {
   fail("docs-site/content/problems.md is not up to date: run node scripts/problems-page.mjs");
+}
+
+// The API reference on the docs site lists the operations a secret API key can call.
+checks++;
+let reference = "";
+try {
+  reference = readFileSync(REFERENCE, "utf8");
+} catch {
+  // reported below
+}
+if (reference !== apiReference(api)) {
+  fail("docs-site/content/developers/api-reference.md is not up to date: run node scripts/api-reference.mjs");
 }
 
 // --- Result --------------------------------------------------------------------------------

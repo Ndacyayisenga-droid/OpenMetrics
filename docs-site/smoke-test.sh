@@ -19,7 +19,7 @@ fail() { echo "FAIL: $*"; docker logs "$name" 2>&1 | tail -20; exit 1; }
 
 status() { curl -s -o /dev/null -w '%{http_code}' "$base$1"; }
 
-for path in / /get-started/quick-start/ /integrate/frameworks/ /track/custom-events/ /developers/stats-api/ /privacy/ \
+for path in / /get-started/quick-start/ /integrate/frameworks/ /track/custom-events/ /developers/stats-api/ /developers/api-reference/ /privacy/ \
   /problems/ /search.json /assets/logo.svg /assets/dashboard.svg; do
   [ "$(status "$path")" = 200 ] || fail "$path is not 200"
 done

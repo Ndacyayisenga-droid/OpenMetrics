@@ -17,6 +17,9 @@ operations documentation.
   run `node contracts/scripts/problems-page.mjs`. The contract check fails when the page is out of date. The
   problem details `type` of each code (`https://docs.open-metrics.com/problems/<code>`) is redirected by the
   Caddyfile to the code's section, `/problems/#<code>`.
+- `content/developers/api-reference.md`, every request a secret API key can make, is generated from
+  `contracts/openapi.yaml`: change the contract and run `node contracts/scripts/api-reference.mjs`. The contract
+  check fails when it is out of date.
 - Addresses: the examples use the early-access service (`https://staging.open-metrics.com`,
   `https://api.staging.open-metrics.com`). Replace them everywhere when production runs again.
 

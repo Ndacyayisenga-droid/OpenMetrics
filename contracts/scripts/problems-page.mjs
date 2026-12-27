@@ -46,9 +46,12 @@ function facts(code) {
     reject_event: "Event rejected",
     warn: "Event stored with a warning",
   }[code.outcome];
-  return [`\`${code.code}\``, `HTTP ${code.status}`, outcome, code.retry ? "Retry can help" : "Do not retry unchanged"].join(
-    " · ",
-  );
+  return [
+    `\`${code.code}\``,
+    `HTTP ${code.status}`,
+    outcome,
+    code.retry ? "Retry can help" : "Do not retry unchanged",
+  ].join(" · ");
 }
 
 /** The page's Markdown, generated from reason-codes.yaml. */
@@ -79,7 +82,9 @@ export function problemsPage(catalogue) {
     "same HTTP status.",
   ];
   for (const group of GROUPS) {
-    const codes = catalogue.codes.filter((code) => code.scopes[0] === group.scope);
+    const codes = catalogue.codes.filter(
+      (code) => code.scopes[0] === group.scope,
+    );
     lines.push("", `## ${group.heading}`, "", group.intro);
     for (const code of codes) {
       // References to the architecture document ("section 10.2") and to reason-codes.md mean nothing to readers.
@@ -87,7 +92,14 @@ export function problemsPage(catalogue) {
         .trim()
         .replace(/\s+/g, " ")
         .replace(/ \((?:see [^)]*\.md|section [\d.]+)\)/g, "");
-      lines.push("", `### ${code.title} {#${code.code}}`, "", facts(code), "", meaning);
+      lines.push(
+        "",
+        `### ${code.title} {#${code.code}}`,
+        "",
+        facts(code),
+        "",
+        meaning,
+      );
     }
   }
   return lines.join("\n") + "\n";
