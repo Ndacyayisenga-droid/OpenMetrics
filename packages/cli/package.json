@@ -1,6 +1,6 @@
 {
   "name": "@openmetrics/cli",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Command line tool for Open Metrics, the privacy-friendly analytics without cookies: validate events against your event schemas, send events, and pull TypeScript types.",
   "license": "EPL-2.0",
   "repository": {

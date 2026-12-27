@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/cli-v0.3.1...cli-v0.4.0) (2026-12-27)
+
+
+### Miscellaneous Chores
+
+* **cli:** Synchronize javascript-sdks versions
+
 ## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/cli-v0.3.0...cli-v0.3.1) (2026-12-27)
 
 
