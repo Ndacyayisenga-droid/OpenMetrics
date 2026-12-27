@@ -130,7 +130,6 @@ export const messages = {
   "dashboard.invalidRange.text":
     "Choose dates within the last 24 months that end today at the latest. The end date is checked in the website’s timezone.",
   "dashboard.invalidRange.action": "Show the last 30 days",
-  "dashboard.status": "All systems operational",
   "stats.visitors": "Visitors",
   "stats.visits": "Visits",
   "stats.bounceRate": "Bounce rate",
