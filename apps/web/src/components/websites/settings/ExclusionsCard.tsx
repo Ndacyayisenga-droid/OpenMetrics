@@ -135,7 +135,7 @@ export function ExclusionsCard({ siteId, paths: savedPaths, ranges: savedRanges 
         ))}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending || !changed} className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700">
-            {pending ? t("siteSettings.saving") : t("siteSettings.save")}
+            {pending ? t("siteSettings.saving") : t("exclusions.save")}
           </Button>
           <p role="status" className="text-[13px] text-emerald-700">
             {done ? t("exclusions.saved") : ""}

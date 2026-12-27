@@ -8,7 +8,7 @@ vi.mock("@/lib/data/exclusion-actions", () => actions);
 
 const paths = () => screen.getByLabelText("Excluded pages");
 const ranges = () => screen.getByLabelText("Excluded IP addresses");
-const save = () => screen.getByRole("button", { name: "Save changes" });
+const save = () => screen.getByRole("button", { name: "Save exclusions" });
 
 describe("ExclusionsCard", () => {
   beforeEach(() => actions.updateExclusions.mockReset());

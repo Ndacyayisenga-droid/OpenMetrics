@@ -444,6 +444,7 @@ export const messages = {
   "exclusions.invalidRanges": "Enter an IP address or a range like 203.0.113.0/24. Check these lines: {lines}.",
   "exclusions.tooMany": "Enter at most 50 entries.",
   "exclusions.invalid": "Some entries are not valid.",
+  "exclusions.save": "Save exclusions",
   "exclusions.saved": "Exclusions saved. They apply within a minute.",
   "exclusions.saveFailed": "The exclusions could not be saved. Please try again.",
   "siteSettings.privacy": "Privacy",

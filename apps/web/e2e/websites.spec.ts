@@ -92,12 +92,12 @@ test("shows a website's exclusions and saves a changed list", async ({ page }) =
 
   const card = page.locator("form").filter({ has: pages });
   await pages.fill("/admin/**\nstaging");
-  await card.getByRole("button", { name: t("siteSettings.save") }).click();
+  await card.getByRole("button", { name: t("exclusions.save") }).click();
   await expect(card.getByText(t("exclusions.invalidPaths", { lines: "2" }))).toBeVisible();
   await expect(pages).toHaveAttribute("aria-invalid", "true");
 
   await pages.fill("/admin/**\n/staging/**");
-  await card.getByRole("button", { name: t("siteSettings.save") }).click();
+  await card.getByRole("button", { name: t("exclusions.save") }).click();
   await expect(card.getByRole("status")).toHaveText(t("exclusions.saved"));
   expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
 });
