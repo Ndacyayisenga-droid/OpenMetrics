@@ -159,6 +159,20 @@ export interface DataSource {
   confirmReportEmails(token: string): Promise<Schemas["ReportEmailSubscription"]>;
   /** Stops a schedule's emails to an address with the token of its unsubscribe link; no session needed. */
   unsubscribeReportEmails(token: string): Promise<Schemas["ReportEmailSubscription"]>;
+  /** The site's shared dashboard links, newest first; owners and admins only (Sharing tag). */
+  listSharedLinks(siteId: string): Promise<Schemas["SharedLink"][]>;
+  /** Creates a shared link; its token is in this answer only. */
+  createSharedLink(
+    siteId: string,
+    link: Schemas["SharedLinkInput"],
+    idempotencyKey: string,
+  ): Promise<Schemas["SharedLinkCreated"]>;
+  /** Revokes a shared link; it stops working at once. */
+  revokeSharedLink(siteId: string, linkId: string, idempotencyKey: string): Promise<void>;
+  /** What a shared link shows, without numbers; no session needed. */
+  describeSharedDashboard(token: string): Promise<Schemas["SharedDashboardInfo"]>;
+  /** The numbers of a shared link's views; no session needed. */
+  viewSharedDashboard(request: Schemas["SharedDashboardRequest"]): Promise<Schemas["SharedDashboard"]>;
   /** The numbers of an unsaved definition, as the matching Stats API operation gives them (`previewReport`). */
   previewReport(
     siteId: string,

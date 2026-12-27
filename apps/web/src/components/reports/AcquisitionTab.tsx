@@ -1,32 +1,14 @@
 "use client";
 
 import { Megaphone } from "lucide-react";
-import { DonutChart, type DonutSlice } from "@/components/common/DonutChart";
+import { DonutChart } from "@/components/common/DonutChart";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { BreakdownList } from "@/components/reports/BreakdownList";
+import { channelSlices } from "@/components/reports/channels";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { AcquisitionData, AcquisitionDimension, BreakdownShare } from "@/lib/data/types";
+import type { AcquisitionData, AcquisitionDimension } from "@/lib/data/types";
 import { t, type MessageKey } from "@/lib/messages";
-
-/** The channels of the glossary, each with its legend color. */
-const channels: Record<string, { labelKey: MessageKey; color: string }> = {
-  organic_search: { labelKey: "acquisition.channel.organic_search", color: "var(--chart-1)" },
-  direct: { labelKey: "acquisition.channel.direct", color: "var(--chart-5)" },
-  referral: { labelKey: "acquisition.channel.referral", color: "var(--chart-2)" },
-  social: { labelKey: "acquisition.channel.social", color: "var(--chart-4)" },
-  email: { labelKey: "acquisition.channel.email", color: "var(--chart-3)" },
-  paid: { labelKey: "acquisition.channel.paid", color: "#06b6d4" },
-};
-
-/** The channel rows as donut slices, with the glossary's names and colors. */
-export function channelSlices(rows: readonly BreakdownShare[]): DonutSlice[] {
-  return rows.map((row) => {
-    const value = row.value ?? "unknown";
-    const channel = channels[value];
-    return { key: value, label: channel ? t(channel.labelKey) : value, share: row.share, color: channel?.color ?? "var(--muted-foreground)" };
-  });
-}
 
 const breakdownTabs: { dimension: Exclude<AcquisitionDimension, "channel">; labelKey: MessageKey }[] = [
   { dimension: "source", labelKey: "acquisition.source" },

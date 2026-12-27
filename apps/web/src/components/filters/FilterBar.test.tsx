@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 import { FilterBar } from "@/components/filters/FilterBar";
-import { FilterButton } from "@/components/filters/FilterButton";
+import { FilterButton, NoFilters } from "@/components/filters/FilterButton";
 
 // Filter changes reload the page's data in the page transition.
 const pageTransition = vi.hoisted(() => vi.fn((update: () => unknown) => void update()));
@@ -95,5 +95,17 @@ describe("FilterButton", () => {
 
     // THEN
     await vi.waitFor(() => expect(lastFilters()).toEqual(["country:is_not:US", "page:is:/", "country:is:FR"]));
+  });
+});
+
+describe("NoFilters", () => {
+  it("shows breakdown values as plain text", () => {
+    render(
+      <NoFilters>
+        <FilterButton dimension="country" value="FR" label="France" />
+      </NoFilters>,
+    );
+    expect(screen.getByText("France").tagName).toBe("SPAN");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

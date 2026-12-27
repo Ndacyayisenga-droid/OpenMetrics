@@ -368,6 +368,34 @@ export function createApiSource(client: ApiClient): DataSource {
     unsubscribeReportEmails: (token) =>
       callBackend(client.POST("/api/v1/public/report-emails/unsubscribe", { body: { token } })),
 
+    listSharedLinks: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/shared-links", { params: { path: { site_id: siteId } } })))
+        .data,
+
+    createSharedLink: (siteId, link, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/shared-links", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: link,
+        }),
+      ),
+
+    revokeSharedLink: async (siteId, linkId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/shared-links/{shared_link_id}", {
+          params: {
+            path: { site_id: siteId, shared_link_id: linkId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      );
+    },
+
+    describeSharedDashboard: (token) =>
+      callBackend(client.POST("/api/v1/public/shared-dashboards/describe", { body: { token } })),
+
+    viewSharedDashboard: (request) => callBackend(client.POST("/api/v1/public/shared-dashboards/view", { body: request })),
+
     previewReport: (siteId, definition, idempotencyKey) =>
       callBackend(
         client.POST("/api/v1/sites/{site_id}/stats/report-preview", {
