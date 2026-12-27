@@ -152,7 +152,16 @@ restore() {
 lose_everything() {
   log "Removing the databases and their volumes"
   compose rm -sfv postgres clickhouse >/dev/null
-  docker volume rm "${project}_postgres-data" "${project}_clickhouse-data" "${project}_clickhouse-backups" >/dev/null
+  volumes="${project}_postgres-data ${project}_clickhouse-data ${project}_clickhouse-backups"
+  # A one-off `compose run --rm backup` container can still be on its way out (an `s3 cp` cut short
+  # by `head` above, for example) and keep a volume in use; remove whatever still holds one.
+  for volume in $volumes; do
+    holders="$(docker ps -aq --filter "volume=$volume")"
+    # shellcheck disable=SC2086 # one id per word
+    [ -z "$holders" ] || docker rm -f $holders >/dev/null
+  done
+  # shellcheck disable=SC2086 # one volume per word
+  docker volume rm $volumes >/dev/null
   compose up -d --wait postgres clickhouse
   clickhouse_ready
 }
