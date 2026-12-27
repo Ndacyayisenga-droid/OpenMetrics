@@ -119,6 +119,9 @@ UPDATE sites SET status = 'deleting' WHERE id = '$site_b';
 DELETE FROM site_hostnames WHERE site_id = '$site_b';
 INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, status, completed_at)
 VALUES ('site', '$user', '$org', '$site_b', 'completed', now());
+INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, status, completed_at, event_name,
+    property_path, property_value)
+VALUES ('data', '$user', '$org', '$site_a', 'completed', now(), 'signup', 'email', 'o''brien, "x"@example.com');
 EOF
 chq "DELETE FROM events WHERE site_id = '$site_b'"
 
@@ -182,7 +185,13 @@ expect "site B's status" "$(psql -c "SELECT status FROM sites WHERE id = '$site_
 expect "site B's hostnames" "$(psql -c "SELECT count(*) FROM site_hostnames WHERE site_id = '$site_b'")" 0
 expect "site A's hostnames" "$(psql -c "SELECT count(*) FROM site_hostnames WHERE site_id = '$site_a'")" 1
 expect "site B's deletion request" "$(psql -c "SELECT status FROM deletion_requests WHERE site_id = '$site_b'")" requested
-expect "its tasks" "$(psql -c "SELECT string_agg(store, ',' ORDER BY store) FROM deletion_tasks")" "clickhouse,postgresql,query_cache"
-expect "audit records" "$(psql -c "SELECT count(*) FROM audit_log WHERE action = 'deletion_request.reapplied'")" 1
+expect "its tasks" "$(psql -c "SELECT string_agg(r.scope || ':' || t.store, ',' ORDER BY r.scope, t.store)
+  FROM deletion_tasks t JOIN deletion_requests r ON r.id = t.request_id")" \
+  "data:clickhouse,data:query_cache,site:clickhouse,site:postgresql,site:query_cache"
+expect "site A's data deletion" "$(psql -c "SELECT concat_ws('|', status, event_name, property_path, property_value)
+  FROM deletion_requests WHERE scope = 'data'")" "requested|signup|email|o'brien, \"x\"@example.com"
+expect "its hiding job" "$(psql -c "SELECT count(*) FROM jobs j JOIN deletion_requests r
+  ON j.key = 'data-deletion-hide:' || r.id AND j.payload ->> 'request_id' = r.id::text WHERE r.scope = 'data'")" 1
+expect "audit records" "$(psql -c "SELECT count(*) FROM audit_log WHERE action = 'deletion_request.reapplied'")" 2
 
 log "✔ Backups and restores work. Restore of 1,000,000 events: ${full_seconds} s (full), ${incremental_seconds} s (full + incremental, with the journal)"

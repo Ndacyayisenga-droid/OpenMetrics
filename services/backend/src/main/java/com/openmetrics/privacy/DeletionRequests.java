@@ -5,10 +5,18 @@ import com.openmetrics.Role;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.audit.AuditLog;
 import com.openmetrics.audit.Target;
+import com.openmetrics.jobs.JobQueue;
+import com.openmetrics.jobs.JobRequest;
+import java.sql.Array;
+import java.sql.Date;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,16 +52,29 @@ public class DeletionRequests {
      */
     static final List<String> ACCOUNT_STORES = List.of("postgresql");
 
-    private static final String COLUMNS =
-            "id, scope, requested_by, organization_id, site_id, status, requested_at, delete_by, completed_at, cancelled_at";
+    /**
+     * The stores that hold the events a data deletion deletes: the events, rollups and diagnostics in ClickHouse,
+     * and the cached results. PostgreSQL holds no events.
+     */
+    static final List<String> DATA_STORES = List.of("clickhouse", "query_cache");
+
+    /** The job that hides a data deletion's events at once ({@link DataDeletionHiding}). */
+    static final String HIDING_JOB = "data-deletion-hide";
+
+    private static final String COLUMNS = "id, scope, requested_by, organization_id, site_id, status, requested_at, "
+            + "delete_by, completed_at, cancelled_at, environment, from_date, to_date, event_name, property_path, "
+            + "property_value";
 
     private final JdbcTemplate jdbc;
 
     private final AuditLog auditLog;
 
-    DeletionRequests(final JdbcTemplate jdbc, final AuditLog auditLog) {
+    private final JobQueue jobQueue;
+
+    DeletionRequests(final JdbcTemplate jdbc, final AuditLog auditLog, final JobQueue jobQueue) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog must not be null");
+        this.jobQueue = Objects.requireNonNull(jobQueue, "jobQueue must not be null");
     }
 
     /**
@@ -103,6 +124,188 @@ public class DeletionRequests {
                 DeletionRequests::deletionRequest, userId));
         created(request, ACCOUNT_STORES, Map.of("scope", request.scope(), "delete_by", request.deleteBy().toString()));
         return request;
+    }
+
+    /**
+     * Records a request to delete part of a site's data, due within 7 days, with a task per store and its audit
+     * record, in the caller's transaction, and enqueues the job that hides the matching events at once
+     * ({@value #HIDING_JOB}). The audit record names the criteria but not the property value, which may be personal
+     * data.
+     *
+     * @param requestedBy the user who asked
+     * @param organizationId the site's organization
+     * @param siteId the site
+     * @param criteria what is deleted, with a property value if a property is given
+     * @return the request
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DeletionRequest requestDataDeletion(final UUID requestedBy, final UUID organizationId, final UUID siteId,
+            final DataCriteria criteria) {
+        Objects.requireNonNull(requestedBy, "requestedBy must not be null");
+        Objects.requireNonNull(organizationId, "organizationId must not be null");
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        Objects.requireNonNull(criteria, "criteria must not be null");
+        if (criteria.propertyPath() != null && criteria.propertyValue() == null) {
+            throw new IllegalArgumentException("A property criterion needs its value");
+        }
+        final DeletionRequest request = Objects.requireNonNull(jdbc.queryForObject("""
+                INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id, environment, from_date,
+                    to_date, event_name, property_path, property_value)
+                VALUES ('data', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING\s""" + COLUMNS, DeletionRequests::deletionRequest, requestedBy, organizationId, siteId,
+                criteria.environment(), date(criteria.from()), date(criteria.to()), criteria.eventName(),
+                criteria.propertyPath(), criteria.propertyValue()));
+        final Map<String, String> details = new LinkedHashMap<>();
+        details.put("scope", request.scope());
+        details.put("site_id", siteId.toString());
+        details.put("delete_by", request.deleteBy().toString());
+        putIfPresent(details, "environment", criteria.environment());
+        putIfPresent(details, "from", criteria.from() == null ? null : criteria.from().toString());
+        putIfPresent(details, "to", criteria.to() == null ? null : criteria.to().toString());
+        putIfPresent(details, "event_name", criteria.eventName());
+        putIfPresent(details, "property_path", criteria.propertyPath());
+        created(request, DATA_STORES, details);
+        jobQueue.enqueue(JobRequest.of(HIDING_JOB, Map.of("request_id", request.id().toString()))
+                .withKey(HIDING_JOB + ":" + request.id()));
+        return request;
+    }
+
+    private static void putIfPresent(final Map<String, String> details, final String key,
+            final @Nullable String value) {
+        if (value != null) {
+            details.put(key, value);
+        }
+    }
+
+    /**
+     * Locks an active site for a new data deletion, so concurrent requests count each other's open requests.
+     *
+     * @param siteId the site
+     * @return the site's organization, or empty if there is no active site with this ID
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> lockActiveSite(final UUID siteId) {
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        return jdbc.query("SELECT organization_id FROM sites WHERE id = ? AND status = 'active' FOR UPDATE",
+                (row, rowNumber) -> row.getObject(1, UUID.class), siteId).stream().findFirst();
+    }
+
+    /**
+     * Returns the organization of an active site.
+     *
+     * @param siteId the site
+     * @return the site's organization, or empty if there is no active site with this ID
+     */
+    public Optional<UUID> activeSiteOrganization(final UUID siteId) {
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        return jdbc.query("SELECT organization_id FROM sites WHERE id = ? AND status = 'active'",
+                (row, rowNumber) -> row.getObject(1, UUID.class), siteId).stream().findFirst();
+    }
+
+    /**
+     * Returns how many data deletions of a site are open (neither completed nor cancelled).
+     *
+     * @param siteId the site
+     * @return the number of open data deletions
+     */
+    public int openDataDeletions(final UUID siteId) {
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        return Objects.requireNonNull(jdbc.queryForObject("""
+                SELECT count(*) FROM deletion_requests
+                WHERE scope = 'data' AND site_id = ? AND status NOT IN ('completed', 'cancelled')
+                """, Integer.class, siteId));
+    }
+
+    /**
+     * Returns a page of a site's data deletions, newest first: the open ones and those that ended after
+     * {@code endedAfter}.
+     *
+     * @param siteId the site
+     * @param afterId the last request of the previous page, or {@code null} for the first page
+     * @param endedAfter the earliest end (completion or cancellation) of a listed request
+     * @param limit the most requests to return
+     * @return the requests
+     */
+    public List<DeletionRequest> dataDeletions(final UUID siteId, final @Nullable UUID afterId,
+            final Instant endedAfter, final int limit) {
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        Objects.requireNonNull(endedAfter, "endedAfter must not be null");
+        return jdbc.query("SELECT " + COLUMNS + """
+                 FROM deletion_requests
+                WHERE scope = 'data' AND site_id = ?
+                  AND coalesce(completed_at, cancelled_at, 'infinity') > ?
+                  AND (CAST(? AS uuid) IS NULL OR id < ?)
+                ORDER BY id DESC LIMIT ?
+                """, DeletionRequests::deletionRequest, siteId, Timestamp.from(endedAfter), afterId, afterId, limit);
+    }
+
+    /**
+     * Returns the local dates recorded when a data deletion's events were hidden.
+     *
+     * @param id the request
+     * @return the dates, or empty if none were recorded yet
+     */
+    Optional<List<LocalDate>> hiddenDays(final UUID id) {
+        final List<List<LocalDate>> found = jdbc.query("SELECT hidden_days FROM deletion_requests WHERE id = ?",
+                (row, rowNumber) -> days(row.getArray(1)), id);
+        return found.stream().filter(Objects::nonNull).findFirst();
+    }
+
+    private static @Nullable List<LocalDate> days(final @Nullable Array array) throws SQLException {
+        return array == null ? null : Arrays.stream((Object[]) array.getArray())
+                .map(day -> ((Date) day).toLocalDate()).toList();
+    }
+
+    /**
+     * Records the local dates that held a data deletion's events, once: a retried hiding job keeps the first ones,
+     * found before any event was hidden.
+     *
+     * @param id the request
+     * @param days the dates
+     */
+    void recordHiddenDays(final UUID id, final List<LocalDate> days) {
+        jdbc.update(connection -> {
+            final PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE deletion_requests SET hidden_days = ? WHERE id = ? AND hidden_days IS NULL");
+            statement.setArray(1, connection.createArrayOf("date", days.stream().map(Date::valueOf).toArray()));
+            statement.setObject(2, id);
+            return statement;
+        });
+    }
+
+    /**
+     * Records that a data deletion's events are hidden from queries.
+     *
+     * @param id the request
+     */
+    void recordHidden(final UUID id) {
+        jdbc.update("UPDATE deletion_requests SET hidden_at = coalesce(hidden_at, now()) WHERE id = ?", id);
+    }
+
+    /**
+     * Returns whether a data deletion's events were hidden.
+     *
+     * @param id the request
+     * @return whether the hiding job has finished
+     */
+    boolean hidden(final UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM deletion_requests WHERE id = ? AND hidden_at IS NOT NULL)",
+                Boolean.class, id));
+    }
+
+    /**
+     * Clears the property values of data deletions completed before a time: once no backup holds the deleted data,
+     * the value (which may be personal data) is no longer needed to apply the deletion again.
+     *
+     * @param completedBefore the latest completion whose value is cleared
+     * @return the number of requests changed
+     */
+    int clearPropertyValues(final Instant completedBefore) {
+        return jdbc.update("""
+                UPDATE deletion_requests SET property_value = NULL
+                WHERE scope = 'data' AND property_value IS NOT NULL AND completed_at < ?
+                """, Timestamp.from(completedBefore));
     }
 
     private void created(final DeletionRequest request, final List<String> stores, final Map<String, String> details) {
@@ -203,7 +406,18 @@ public class DeletionRequests {
                 row.getTimestamp("requested_at").toInstant(),
                 row.getTimestamp("delete_by").toInstant(),
                 instant(row.getTimestamp("completed_at")),
-                instant(row.getTimestamp("cancelled_at")));
+                instant(row.getTimestamp("cancelled_at")),
+                DeletionRequest.DATA.equals(row.getString("scope")) ? new DataCriteria(
+                        row.getString("environment"),
+                        row.getObject("from_date", LocalDate.class),
+                        row.getObject("to_date", LocalDate.class),
+                        row.getString("event_name"),
+                        row.getString("property_path"),
+                        row.getString("property_value")) : null);
+    }
+
+    private static @Nullable Date date(final @Nullable LocalDate date) {
+        return date == null ? null : Date.valueOf(date);
     }
 
     private static @Nullable Instant instant(final @Nullable Timestamp timestamp) {

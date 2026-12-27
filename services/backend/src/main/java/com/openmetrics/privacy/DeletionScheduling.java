@@ -31,6 +31,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   ({@link DeletionExecution}).</li>
  * </ul>
  *
+ * <p>Each run also clears the property values of data deletions completed more than
+ * {@code openmetrics.privacy.deletion-criteria-retention} ago (they may be personal data).
+ *
  * <p>Runs in the worker role every {@code openmetrics.privacy.deletion-scheduling-interval} as the job {@value #JOB}
  * ({@link Jobs}: one instance at a time). A request that cannot be scheduled stays {@code requested} and is tried again at the next run.
  */
@@ -59,6 +62,8 @@ class DeletionScheduling {
 
     private final Duration gracePeriod;
 
+    private final Duration criteriaRetention;
+
     DeletionScheduling(final DeletionRequests requests, final UsageMetering usage,
             final PlatformTransactionManager transactionManager, final Jobs jobs, final JdbcTemplate jdbc,
             final Clock clock, final PrivacyProperties properties) {
@@ -70,12 +75,29 @@ class DeletionScheduling {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.gracePeriod = Objects.requireNonNull(properties, "properties must not be null").accountDeletionGracePeriod();
+        this.criteriaRetention = properties.deletionCriteriaRetention();
     }
 
     @Scheduled(fixedDelayString = "${openmetrics.privacy.deletion-scheduling-interval:5m}",
             initialDelayString = "${openmetrics.privacy.deletion-scheduling-interval:5m}")
     void run() {
-        jobs.run(JOB, Duration.ofMinutes(30), () -> LOG.info("Scheduled {} deletion requests", scheduleRequested()));
+        jobs.run(JOB, Duration.ofMinutes(30), () -> {
+            LOG.info("Scheduled {} deletion requests", scheduleRequested());
+            clearExpiredCriteria();
+        });
+    }
+
+    /**
+     * Clears the property values of data deletions completed longer ago than the criteria retention.
+     *
+     * @return the number of requests changed
+     */
+    int clearExpiredCriteria() {
+        final int cleared = requests.clearPropertyValues(clock.instant().minus(criteriaRetention));
+        if (cleared > 0) {
+            LOG.info("Cleared the property values of {} completed data deletions", cleared);
+        }
+        return cleared;
     }
 
     /**

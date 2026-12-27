@@ -40,6 +40,7 @@ export const operationExamples = {
         "id": "0193ba10-7e8f-7a90-8b1c-2d3e4f5a6b70",
         "scope": "account",
         "site_id": null,
+        "criteria": null,
         "status": "requested",
         "requested_at": "2026-12-13T12:00:00Z",
         "delete_by": "2026-12-20T12:00:00Z",
@@ -215,6 +216,7 @@ export const operationExamples = {
         "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
         "scope": "site",
         "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+        "criteria": null,
         "status": "requested",
         "requested_at": "2026-12-13T12:05:00Z",
         "delete_by": "2026-12-20T12:05:00Z",
@@ -2000,6 +2002,55 @@ export const operationExamples = {
       } satisfies JsonBody<"rotateApiKey", 200>,
     },
   },
+  listDeletionRequests: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/deletion-requests",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "data": {
+        "data": [
+          {
+            "id": "0193ba14-2c3d-7e4f-8a5b-6c7d8e9f0a12",
+            "scope": "data",
+            "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "criteria": {
+              "environment": "production",
+              "from": "2026-12-10",
+              "to": "2026-12-11"
+            },
+            "status": "completed",
+            "requested_at": "2026-12-13T12:10:00Z",
+            "delete_by": "2026-12-20T12:10:00Z",
+            "completed_at": "2026-12-14T03:40:00Z"
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listDeletionRequests", 200>,
+    },
+  },
+  createDeletionRequest: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/deletion-requests",
+    status: 202,
+    apiKey: false,
+    examples: {
+      "data": {
+        "id": "0193ba14-2c3d-7e4f-8a5b-6c7d8e9f0a12",
+        "scope": "data",
+        "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+        "criteria": {
+          "environment": "production",
+          "from": "2026-12-10",
+          "to": "2026-12-11"
+        },
+        "status": "requested",
+        "requested_at": "2026-12-13T12:10:00Z",
+        "delete_by": "2026-12-20T12:10:00Z",
+        "completed_at": null
+      } satisfies JsonBody<"createDeletionRequest", 202>,
+    },
+  },
   getDeletionRequest: {
     method: "get",
     path: "/api/v1/deletion-requests/{deletion_request_id}",
@@ -2010,6 +2061,7 @@ export const operationExamples = {
         "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
         "scope": "site",
         "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+        "criteria": null,
         "status": "running",
         "requested_at": "2026-12-13T12:05:00Z",
         "delete_by": "2026-12-20T12:05:00Z",
@@ -2019,6 +2071,7 @@ export const operationExamples = {
         "id": "0193ba12-0a1b-7c2d-9e3f-4a5b6c7d8e90",
         "scope": "site",
         "site_id": "0193b9f2-5d6e-7f80-9a1b-2c3d4e5f6a02",
+        "criteria": null,
         "status": "completed",
         "requested_at": "2026-12-13T12:05:00Z",
         "delete_by": "2026-12-20T12:05:00Z",
@@ -2091,5 +2144,7 @@ export type OperationSuccessBody = {
   createApiKey: JsonBody<"createApiKey", 201>;
   revokeApiKey: never;
   rotateApiKey: JsonBody<"rotateApiKey", 200>;
+  listDeletionRequests: JsonBody<"listDeletionRequests", 200>;
+  createDeletionRequest: JsonBody<"createDeletionRequest", 202>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;
 };

@@ -7,6 +7,9 @@ import com.openmetrics.Role;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.TreeSet;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Objects;
@@ -87,17 +90,41 @@ class BreakdownRollup {
         }
         final LocalDate first = day;
         for (; !day.isAfter(last); day = day.plusDays(1)) {
-            final LocalDate current = day;
-            clickHouse.execute((ConnectionCallback<Void>) connection -> {
-                connection.setNetworkTimeout(Runnable::run, Math.toIntExact(DAY_TIMEOUT.toMillis()));
-                buildDay(new JdbcTemplate(new SingleConnectionDataSource(connection, true)), current);
-                return null;
-            });
+            buildOne(day);
             for (final Dimension dimension : Dimension.values()) {
-                window.built(dimension.rollup(), current);
+                window.built(dimension.rollup(), day);
             }
         }
         LOG.info("Built breakdowns_daily for {} to {}", first, last);
+    }
+
+    /**
+     * Builds the given days again if the rollup holds them, for example after a data deletion hid some of their
+     * events; days the rollup does not hold are read from the raw events. Call it under the job's lock.
+     *
+     * @param days the local dates
+     * @return the number of days built
+     */
+    int rebuild(final Collection<LocalDate> days) {
+        int rebuilt = 0;
+        for (final LocalDate day : new TreeSet<>(days)) {
+            if (Arrays.stream(Dimension.values()).anyMatch(dimension -> {
+                final RollupWindow.@Nullable Days built = window.read(dimension.rollup());
+                return built != null && built.contains(day);
+            })) {
+                buildOne(day);
+                rebuilt++;
+            }
+        }
+        return rebuilt;
+    }
+
+    private void buildOne(final LocalDate day) {
+        clickHouse.execute((ConnectionCallback<Void>) connection -> {
+            connection.setNetworkTimeout(Runnable::run, Math.toIntExact(DAY_TIMEOUT.toMillis()));
+            buildDay(new JdbcTemplate(new SingleConnectionDataSource(connection, true)), day);
+            return null;
+        });
     }
 
     private static void buildDay(final JdbcTemplate jdbc, final LocalDate day) {

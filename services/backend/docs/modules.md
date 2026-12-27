@@ -82,6 +82,7 @@ flowchart LR
     stats --> api
     stats --> audit
     stats --> identity
+    stats --> jobs
     stats --> keys
     stats --> sites
     usage --> api

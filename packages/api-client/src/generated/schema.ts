@@ -1509,6 +1509,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/deletion-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's data deletions
+         * @description The site's deletions of part of its data (`scope` `data`), newest first: the open ones,
+         *     and those that ended less than 90 days ago.
+         */
+        get: operations["listDeletionRequests"];
+        put?: never;
+        /**
+         * Delete part of a site's data
+         * @description Deletes the site's events that match every given criterion and were received before the
+         *     request: an environment, a range of local dates in the site's timezone, an event name, a
+         *     property value. Give at least one criterion; to delete all of a site's data, delete the
+         *     site.
+         *
+         *     - Within about a minute: the matching events are gone from every report, the Event
+         *       Explorer and exports, and the daily rollups and sessions of the affected days are
+         *       computed again without them. Totals of other days and other events do not change.
+         *     - Within 7 days: they are deleted from live systems and the deletion is verified.
+         *       Rejected and warned events in the diagnostics that match the environment, dates and
+         *       event name are deleted too, whatever their properties, because their raw payload
+         *       cannot be matched reliably.
+         *     - When the backup retention period ends: they are gone from backups. A restore applies
+         *       the deletion again.
+         *
+         *     A property matches when its value equals `property.value`: a string property with that
+         *     text, an array that contains it, a number equal to it (`"49.9"`), or a boolean (`"true"`,
+         *     `"false"`). Events received after the request are kept, even when they match.
+         *
+         *     This cannot be undone or cancelled: the data is hidden as soon as the request is
+         *     accepted. The usage already counted for billing is kept. A site has at most 20 open
+         *     deletion requests (`409 conflict`).
+         */
+        post: operations["createDeletionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deletion-requests/{deletion_request_id}": {
         parameters: {
             query?: never;
@@ -1524,8 +1576,8 @@ export interface paths {
         };
         /**
          * Get a deletion request's status
-         * @description Site deletions are visible to every member of the organization the site belonged to,
-         *     until 90 days after they are completed or cancelled. An account deletion disables the
+         * @description Site deletions and data deletions are visible to every member of the organization the
+         *     site belongs or belonged to, until 90 days after they are completed or cancelled. An account deletion disables the
          *     account at once, so its request cannot be read through this API afterwards; ask
          *     support with the request ID instead.
          *
@@ -2379,15 +2431,18 @@ export interface components {
         DeletionRequest: {
             id: components["schemas"]["Id"];
             /**
-             * @description What is deleted. Later phases add narrower scopes.
+             * @description What is deleted: an `account`, a `site` with all its data, or part of a site's
+             *     `data` (the events that match `criteria`).
              * @enum {string}
              */
-            scope: "account" | "site";
+            scope: "account" | "site" | "data";
             /**
              * Format: uuid
-             * @description The deleted site when `scope` is `site`; null for an account deletion.
+             * @description The site whose data is deleted; null for an account deletion.
              */
             site_id: string | null;
+            /** @description What a `data` deletion deletes; null for the other scopes. */
+            criteria: components["schemas"]["DeletionCriteria"] | null;
             /** @enum {string} */
             status: "requested" | "scheduled" | "running" | "verifying" | "completed" | "failed" | "cancelled";
             requested_at: components["schemas"]["Timestamp"];
@@ -2398,6 +2453,38 @@ export interface components {
              * @description When deletion from live systems was verified, or null.
              */
             completed_at: string | null;
+        };
+        /**
+         * @description Which of a site's events a data deletion deletes: those that match every given
+         *     criterion. At least one is required.
+         */
+        DeletionCriteria: {
+            environment?: components["schemas"]["EnvironmentName"];
+            /**
+             * Format: date
+             * @description The first local date to delete, in the site's timezone. Without it, from the first event.
+             */
+            from?: string;
+            /**
+             * Format: date
+             * @description The last local date to delete, in the site's timezone, on or after `from`. Without it, up to the request.
+             */
+            to?: string;
+            event_name?: components["schemas"]["EventSchemaEventName"];
+            property?: components["schemas"]["DeletionPropertyCriterion"];
+        };
+        /** @description Events whose custom property at `path` has this value. */
+        DeletionPropertyCriterion: {
+            path: components["schemas"]["PropertyPath"];
+            /**
+             * @description The value as text. Shown until the backup retention period has passed after the
+             *     deletion completed; null afterwards, because it may be personal data.
+             */
+            value: string | null;
+        };
+        DeletionRequestPage: {
+            data: components["schemas"]["DeletionRequest"][];
+            next_cursor: components["schemas"]["NextCursor"];
         };
         /**
          * @description A metric of docs/metrics.md that can be totalled over a range.
@@ -5832,6 +5919,95 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listDeletionRequests: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of deletion requests. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createDeletionRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletionCriteria"];
+            };
+        };
+        responses: {
+            /** @description The deletion request was created. The matching events are being hidden. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Path of the deletion request, to follow its progress. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

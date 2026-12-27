@@ -72,6 +72,17 @@ public class JobQueue {
     }
 
     /**
+     * Returns the state of the job enqueued with a key.
+     *
+     * @param key the key given to {@link JobRequest#withKey}
+     * @return its state, or empty if no job has this key (or it was deleted after the retention period)
+     */
+    public Optional<JobInfo> findByKey(final String key) {
+        Objects.requireNonNull(key, "key must not be null");
+        return jdbc.query("SELECT " + COLUMNS + " FROM jobs WHERE key = ?", JobQueue::info, key).stream().findFirst();
+    }
+
+    /**
      * Returns the state of a job.
      *
      * @param id the job's id
