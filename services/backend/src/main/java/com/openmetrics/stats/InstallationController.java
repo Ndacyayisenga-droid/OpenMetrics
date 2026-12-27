@@ -64,7 +64,7 @@ class InstallationController implements InstallationApi {
                 : received.lastDay() > 0 ? StatusEnum.RECEIVING : StatusEnum.NO_RECENT_EVENTS;
         final @Nullable Instant first = firstEventAt != null ? firstEventAt : received.firstEventAt();
         return new Installation(state, utc(first), utc(received.lastEventAt()),
-                Math.toIntExact(Math.min(received.lastDay(), Integer.MAX_VALUE)), checkedAt.atOffset(ZoneOffset.UTC));
+                received.lastDay(), checkedAt.atOffset(ZoneOffset.UTC));
     }
 
     private static @Nullable OffsetDateTime utc(final @Nullable Instant instant) {

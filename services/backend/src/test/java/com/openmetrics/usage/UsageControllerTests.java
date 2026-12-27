@@ -27,10 +27,10 @@ class UsageControllerTests {
                 List.of());
 
         // THEN
-        assertThat(usage.days()).containsExactly(new UsageDaysInner(10, 1, 2, FROM),
-                new UsageDaysInner(0, 0, 0, LocalDate.parse("2026-12-02")),
-                new UsageDaysInner(5, 0, 1, LocalDate.parse("2026-12-03")));
-        assertThat(usage.totals()).isEqualTo(new UsageCounts(15, 1, 3));
+        assertThat(usage.days()).containsExactly(new UsageDaysInner(10L, 1L, 2L, FROM),
+                new UsageDaysInner(0L, 0L, 0L, LocalDate.parse("2026-12-02")),
+                new UsageDaysInner(5L, 0L, 1L, LocalDate.parse("2026-12-03")));
+        assertThat(usage.totals()).isEqualTo(new UsageCounts(15L, 1L, 3L));
         assertThat(usage.ledgerCompleteThrough()).isEqualTo(LocalDate.parse("2026-12-03"));
     }
 
@@ -41,8 +41,22 @@ class UsageControllerTests {
                 List.of(new UsageLedger.Day(FROM, new UsageLedger.Counts(-3, 0, 0))), List.of());
 
         // THEN
-        assertThat(usage.days()).containsExactly(new UsageDaysInner(0, 0, 0, FROM));
+        assertThat(usage.days()).containsExactly(new UsageDaysInner(0L, 0L, 0L, FROM));
         assertThat(usage.totals().billableEvents()).isZero();
+    }
+
+    @Test
+    void shouldServeCountsBeyondTheRangeOf32BitIntegers() {
+        // GIVEN more events in a day than a 32-bit integer holds (2,147,483,647)
+        final long events = 3_000_000_000L;
+
+        // WHEN
+        final Usage usage = UsageController.usage(ORGANIZATION, FROM, FROM, FROM,
+                List.of(new UsageLedger.Day(FROM, new UsageLedger.Counts(events, 0, 0))), List.of());
+
+        // THEN
+        assertThat(usage.days()).containsExactly(new UsageDaysInner(events, 0L, 0L, FROM));
+        assertThat(usage.totals().billableEvents()).isEqualTo(events);
     }
 
     @Test
@@ -53,6 +67,6 @@ class UsageControllerTests {
         // THEN
         assertThat(usage.days()).isEmpty();
         assertThat(usage.ledgerCompleteThrough()).isNull();
-        assertThat(usage.totals()).isEqualTo(new UsageCounts(0, 0, 0));
+        assertThat(usage.totals()).isEqualTo(new UsageCounts(0L, 0L, 0L));
     }
 }

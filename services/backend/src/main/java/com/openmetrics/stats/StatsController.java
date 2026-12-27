@@ -318,10 +318,10 @@ class StatsController implements StatsApi {
     }
 
     private static AggregateResults results(final Map<Metric, @Nullable Number> values, final Set<Metric> asked) {
-        return new AggregateResults(count(values.get(Metric.PAGEVIEWS)), count(values.get(Metric.VISITORS)),
+        return new AggregateResults(countResult(values.get(Metric.PAGEVIEWS)), countResult(values.get(Metric.VISITORS)),
                 values.get(Metric.AVERAGE_DAILY_VISITORS) instanceof final BigDecimal average
                         ? new AggregateResultsAverageDailyVisitors(average) : null,
-                count(values.get(Metric.CUSTOM_EVENTS)), count(values.get(Metric.VISITS)),
+                countResult(values.get(Metric.CUSTOM_EVENTS)), countResult(values.get(Metric.VISITS)),
                 // Asked for but without a value (no visits) is {"value": null}; not asked for is absent.
                 asked.contains(Metric.BOUNCE_RATE)
                         ? new AggregateResultsBounceRate((BigDecimal) values.get(Metric.BOUNCE_RATE))
@@ -361,10 +361,10 @@ class StatsController implements StatsApi {
                 key -> stats.timeseries(site, name, range, length, asked, filters));
         return points(range, length, asked, stored, now).stream()
                 .map(point -> new TimeseriesPoint(point.start().atZone(range.timezone()).toOffsetDateTime(),
-                        integer(point.values().get(Metric.PAGEVIEWS)),
-                        integer(point.values().get(Metric.VISITORS)),
-                        integer(point.values().get(Metric.CUSTOM_EVENTS)),
-                        integer(point.values().get(Metric.VISITS)),
+                        count(point.values().get(Metric.PAGEVIEWS)),
+                        count(point.values().get(Metric.VISITORS)),
+                        count(point.values().get(Metric.CUSTOM_EVENTS)),
+                        count(point.values().get(Metric.VISITS)),
                         (BigDecimal) point.values().get(Metric.BOUNCE_RATE)))
                 .toList();
     }
@@ -416,8 +416,8 @@ class StatsController implements StatsApi {
                 new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset, filters),
                 key -> stats.breakdown(site, name, resolved, grouped, limit, offset, filters));
         return ResponseEntity.ok(new StatsBreakdown(site.siteId(), name, resolved(resolved), dimension,
-                page.rows().stream().map(row -> new BreakdownRow(row.value(), integer(row.visitors()),
-                        integer(row.pageviews()))).toList(),
+                page.rows().stream().map(row -> new BreakdownRow(row.value(), count(row.visitors()),
+                        count(row.pageviews()))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more())));
     }
 
@@ -434,8 +434,8 @@ class StatsController implements StatsApi {
                 new EventsKey(site.siteId(), name, resolved, limit, offset, filters),
                 key -> stats.events(site, name, resolved, limit, offset, filters));
         return ResponseEntity.ok(new StatsEvents(site.siteId(), name, resolved(resolved),
-                page.rows().stream().map(row -> new EventRow(row.name(), integer(row.customEvents()),
-                        integer(row.visitors()))).toList(),
+                page.rows().stream().map(row -> new EventRow(row.name(), count(row.customEvents()),
+                        count(row.visitors()))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more())));
     }
 
@@ -453,8 +453,8 @@ class StatsController implements StatsApi {
                 new PagesKey(site.siteId(), name, resolved, column, limit, offset, filters),
                 key -> stats.pages(site, name, resolved, column, limit, offset, filters));
         return ResponseEntity.ok(new StatsPages(site.siteId(), name, resolved(resolved), sort,
-                page.rows().stream().map(row -> new PageRow(row.page(), integer(row.entries()),
-                        row.bounceRate().orElse(null), integer(row.exits()), integer(row.pageviews()),
+                page.rows().stream().map(row -> new PageRow(row.page(), count(row.entries()),
+                        row.bounceRate().orElse(null), count(row.exits()), count(row.pageviews()),
                         row.timeOnPage().map(time -> integer(time.toSeconds())).orElse(null))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more())));
     }
@@ -467,7 +467,7 @@ class StatsController implements StatsApi {
             final Instant asOf = clock.instant();
             return new Realtime(stats.realtime(site, name, asOf.minus(REALTIME_WINDOW), asOf), asOf);
         });
-        return ResponseEntity.ok(new StatsRealtime(integer(now.visitors()), StatsRealtime.WindowMinutesEnum.NUMBER_5,
+        return ResponseEntity.ok(new StatsRealtime(count(now.visitors()), StatsRealtime.WindowMinutesEnum.NUMBER_5,
                 now.asOf().atOffset(ZoneOffset.UTC)));
     }
 
@@ -483,13 +483,13 @@ class StatsController implements StatsApi {
                     minutes(first, stats.liveMinutes(site, name, from, asOf)), stats.livePages(site, name, from, asOf),
                     stats.liveSources(site, name, from, asOf));
         });
-        return ResponseEntity.ok(new StatsLive(integer(now.visitors()), StatsLive.WindowMinutesEnum.NUMBER_5,
+        return ResponseEntity.ok(new StatsLive(count(now.visitors()), StatsLive.WindowMinutesEnum.NUMBER_5,
                 StatsLive.RecentMinutesEnum.NUMBER_30, now.asOf().atOffset(ZoneOffset.UTC),
                 now.minutes().stream().map(minute -> new LiveMinute(minute.start().atOffset(ZoneOffset.UTC),
-                        integer(minute.pageviews()), integer(minute.visitors()))).toList(),
+                        count(minute.pageviews()), count(minute.visitors()))).toList(),
                 now.pages().stream().map(page -> new LivePage(Objects.requireNonNull(page.value()),
-                        integer(page.visitors()), integer(page.pageviews()))).toList(),
-                now.sources().stream().map(source -> new LiveSource(source.value(), integer(source.visitors())))
+                        count(page.visitors()), count(page.pageviews()))).toList(),
+                now.sources().stream().map(source -> new LiveSource(source.value(), count(source.visitors())))
                         .toList()));
     }
 
@@ -552,12 +552,17 @@ class StatsController implements StatsApi {
                 range.timezone().getId(), range.days());
     }
 
-    private static @Nullable CountResult count(final @Nullable Number value) {
-        final @Nullable Integer count = integer(value);
+    private static @Nullable CountResult countResult(final @Nullable Number value) {
+        final @Nullable Long count = count(value);
         return count == null ? null : new CountResult(count);
     }
 
-    /** The contract's counts are 32-bit integers. */
+    /** A count: the contract's counts are 64-bit integers. */
+    private static @Nullable Long count(final @Nullable Number value) {
+        return value == null ? null : value.longValue();
+    }
+
+    /** A duration in seconds: a 32-bit integer in the contract. */
     private static @Nullable Integer integer(final @Nullable Number value) {
         return value == null ? null : Math.toIntExact(value.longValue());
     }
