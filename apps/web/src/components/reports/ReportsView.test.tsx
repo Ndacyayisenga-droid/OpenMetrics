@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ReportsView } from "@/components/reports/ReportsView";
+import { reportsTab } from "@/components/reports/tabs";
 import { emptyGoals } from "@/lib/data/goals";
 import { emptyRevenue } from "@/lib/data/revenue";
 import { emptyAcquisition, emptyEngagement, emptyLocations, emptyOverview } from "@/lib/data/stats";
@@ -43,6 +44,14 @@ const acquisition: AcquisitionData = {
   },
 };
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/data/report-actions", () => ({
+  saveReport: vi.fn(),
+  deleteReport: vi.fn(),
+  previewReport: vi.fn(() => new Promise(() => {})),
+}));
+vi.mock("@/lib/data/report-schedule-actions", () => ({ saveReportSchedule: vi.fn(), deleteReportSchedule: vi.fn() }));
+
 function renderOverview(data: OverviewData, channels: AcquisitionData = acquisition) {
   return render(
     <ReportsView
@@ -83,5 +92,69 @@ describe("Reports → Overview", () => {
     expect(within(overviewTab).getAllByText(t("empty.noData.title"))).toHaveLength(2);
     expect(within(overviewTab).queryByText("Visitors")).not.toBeInTheDocument();
     expect(overviewTab.querySelectorAll("section")).toHaveLength(1);
+  });
+});
+
+describe("Reports tabs", () => {
+  const custom = {
+    id: "report-1",
+    name: "Visitors by country",
+    definition: { type: "breakdown" as const, dimension: "country" as const, metrics: ["visitors" as const], range: { preset: "30d" as const }, chart: "bar" as const },
+    editable: true,
+    created_at: "2026-12-27T10:00:00Z",
+    updated_at: "2026-12-27T10:00:00Z",
+  };
+
+  function renderTabs(props: Partial<Parameters<typeof ReportsView>[0]>) {
+    return render(
+      <ReportsView
+        siteId="site-1"
+        overview={overview}
+        annotations={[]}
+        acquisition={acquisition}
+        engagement={emptyEngagement}
+        locations={emptyLocations}
+        conversions={emptyGoals}
+        revenue={emptyRevenue}
+        reports={[custom]}
+        {...props}
+      />,
+      { wrapper: NuqsTestingAdapter },
+    );
+  }
+
+  it("takes the tab of the link, and the Email reports tab only for those who see the schedules", () => {
+    expect(reportsTab("engagement", false)).toBe("engagement");
+    expect(reportsTab("email", true)).toBe("email");
+    expect(reportsTab("email", false)).toBe("overview");
+    expect(reportsTab("nonsense", true)).toBe("overview");
+    expect(reportsTab(["custom", "engagement"], true)).toBe("overview");
+    expect(reportsTab(undefined, true)).toBe("overview");
+  });
+
+  it("shows the Email reports tab with the schedules, and none without them", () => {
+    // GIVEN
+    const { unmount } = renderTabs({ schedules: [], tab: "email" });
+
+    // THEN
+    expect(screen.getByRole("tab", { name: "Email reports" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("form", { name: "New email report" })).toBeInTheDocument();
+    unmount();
+
+    // WHEN
+    renderTabs({});
+
+    // THEN
+    expect(screen.queryByRole("tab", { name: "Email reports" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the custom report that the link names", () => {
+    // GIVEN
+    renderTabs({ tab: "custom", reportId: "report-1" });
+
+    // THEN
+    expect(screen.getByRole("tab", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByDisplayValue("Visitors by country")).toBeInTheDocument();
   });
 });

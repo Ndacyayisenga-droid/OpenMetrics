@@ -80,12 +80,22 @@ type Status = { kind: "success" | "error"; message: string } | null;
  * preview, whose numbers come from the same queries as the other reports; a report can be saved, renamed, duplicated
  * and deleted.
  */
-export function CustomReports({ siteId, reports }: { siteId?: string; reports: readonly Schemas["Report"][] }) {
+export function CustomReports({
+  siteId,
+  reports,
+  initialReportId,
+}: {
+  siteId?: string;
+  reports: readonly Schemas["Report"][];
+  /** The report opened first, such as the link in a report email names; a new report when it does not exist. */
+  initialReportId?: string;
+}) {
   const router = useRouter();
   const id = useId();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<ReportDraft>(NEW_DRAFT);
-  const [name, setName] = useState("");
+  const [initial] = useState(() => reports.find((report) => report.id === initialReportId) ?? null);
+  const [openId, setOpenId] = useState<string | null>(initial?.id ?? null);
+  const [draft, setDraft] = useState<ReportDraft>(() => (initial ? toDraft(initial.definition) : NEW_DRAFT));
+  const [name, setName] = useState(initial?.name ?? "");
   const [nameInvalid, setNameInvalid] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const [preview, setPreview] = useState<{ key: string; value: Preview } | null>(null);

@@ -5,12 +5,13 @@ import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { ReportsView } from "@/components/reports/ReportsView";
+import { reportsTab } from "@/components/reports/tabs";
 import { getAnnotations } from "@/lib/data/annotations";
 import { getGoalsForRange } from "@/lib/data/goals";
-import { getReports } from "@/lib/data/reports";
+import { getReports, getReportSchedules } from "@/lib/data/reports";
 import { getRevenueForRange } from "@/lib/data/revenue";
 import { getSegments } from "@/lib/data/segments";
-import { getCurrentSite } from "@/lib/data/sites";
+import { getCurrentOrganization, getCurrentSite } from "@/lib/data/sites";
 import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange, getOverviewForRange } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
 import { FilterBar } from "@/components/filters/FilterBar";
@@ -31,7 +32,11 @@ import {
 
 export const metadata: Metadata = { title: t("reportsPage.title") };
 
+/** Owners and admins schedule email reports (the API's `listReportSchedules`); unknown roles count as members. */
+const MANAGING_ROLES: readonly string[] = ["owner", "admin"];
+
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
+  const { tab, report } = await searchParams;
   const [{ site }, { environment }, range, { filter }, compare] = await Promise.all([
     loadSiteParam(searchParams),
     loadEnvironmentParam(searchParams),
@@ -42,7 +47,13 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   return (
     <Suspense fallback={<PageSkeleton stats={4} />}>
-      <Reports selected={site} query={query} compare={toCompareQuery(compare)} />
+      <Reports
+        selected={site}
+        query={query}
+        compare={toCompareQuery(compare)}
+        tab={tab}
+        reportId={typeof report === "string" ? report : undefined}
+      />
     </Suspense>
   );
 }
@@ -51,14 +62,19 @@ async function Reports({
   selected,
   query: requested,
   compare,
+  tab,
+  reportId,
 }: {
   selected: string | null;
   query: RangeQuery;
   compare: CompareQuery;
+  tab: string | string[] | undefined;
+  reportId: string | undefined;
 }) {
-  const site = await getCurrentSite(selected);
+  const [site, organization] = await Promise.all([getCurrentSite(selected), getCurrentOrganization()]);
+  const canSchedule = site !== undefined && MANAGING_ROLES.includes(organization?.role ?? "");
   const query = forSite(requested, site);
-  const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations, reports] = await Promise.all([
+  const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations, reports, schedules] = await Promise.all([
     getOverviewForRange(site, query, compare),
     getAcquisitionForRange(site, query),
     getEngagementForRange(site, query, compare),
@@ -68,6 +84,7 @@ async function Reports({
     getSegments(site?.id),
     getAnnotations(site?.id),
     getReports(site?.id),
+    canSchedule ? getReportSchedules(site.id) : undefined,
   ]);
   if (!overview || !acquisition || !engagement || !locations || !conversions || !revenue) return <InvalidRange path="/reports" selected={selected} />;
 
@@ -89,6 +106,9 @@ async function Reports({
         conversions={conversions}
         revenue={revenue}
         reports={reports}
+        schedules={schedules}
+        tab={reportsTab(tab, schedules !== undefined)}
+        reportId={reportId}
       />
     </PageShell>
   );

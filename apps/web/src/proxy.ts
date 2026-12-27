@@ -94,9 +94,9 @@ function pass(request: NextRequest) {
   return NextResponse.next({ request: { headers: request.headers } });
 }
 
-/** Pages anyone may open: the sign-in page and the public documentation (installation, glossary, privacy). */
+/** Pages anyone may open: the sign-in page, the public documentation (installation, glossary, privacy) and the links in report emails. */
 function isPublicPage(pathname: string) {
-  return ["/login", "/docs"].some((page) => pathname === page || pathname.startsWith(`${page}/`));
+  return ["/login", "/docs", "/emails"].some((page) => pathname === page || pathname.startsWith(`${page}/`));
 }
 
 function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: string) {

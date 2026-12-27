@@ -326,6 +326,48 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    listReportSchedules: async (siteId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/sites/{site_id}/report-schedules", { params: { path: { site_id: siteId } } }),
+        )
+      ).data,
+
+    createReportSchedule: (siteId, schedule, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/report-schedules", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: schedule,
+        }),
+      ),
+
+    updateReportSchedule: (siteId, scheduleId, schedule, idempotencyKey) =>
+      callBackend(
+        client.PUT("/api/v1/sites/{site_id}/report-schedules/{report_schedule_id}", {
+          params: {
+            path: { site_id: siteId, report_schedule_id: scheduleId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          body: schedule,
+        }),
+      ),
+
+    deleteReportSchedule: async (siteId, scheduleId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/report-schedules/{report_schedule_id}", {
+          params: {
+            path: { site_id: siteId, report_schedule_id: scheduleId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      );
+    },
+
+    confirmReportEmails: (token) => callBackend(client.POST("/api/v1/public/report-emails/confirm", { body: { token } })),
+
+    unsubscribeReportEmails: (token) =>
+      callBackend(client.POST("/api/v1/public/report-emails/unsubscribe", { body: { token } })),
+
     previewReport: (siteId, definition, idempotencyKey) =>
       callBackend(
         client.POST("/api/v1/sites/{site_id}/stats/report-preview", {
