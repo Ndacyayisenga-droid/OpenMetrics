@@ -8,7 +8,8 @@
 # exactly the accepted events, and only the blue color may still run.
 #
 # The two versions are the same images under two tags; what is tested is the switch, not a change between versions.
-# Needs Docker, Node.js, and ports 80 and 443 free. Uses the Compose project names of production (openmetrics-prod,
+# Needs Docker and Node.js. Caddy listens on two free ports the test picks (HTTP_PORT, HTTPS_PORT), not on 80 and 443,
+# which CI machines sometimes have in use. Uses the Compose project names of production (openmetrics-prod,
 # openmetrics-prod-blue, openmetrics-prod-green), so never run it on the production server.
 #
 # Usage: deploy/test-deploy.sh [web-image] [backend-image]   (default: openmetrics-web, openmetrics-backend)
@@ -33,7 +34,16 @@ mkdir "$work/caddy"
 cp "$here/docker-compose.prod.yml" "$here/docker-compose.prod-app.yml" "$here/deploy.sh" "$work/"
 cp "$here/caddy/Caddyfile" "$work/caddy/"
 cp -R "$here/backup" "$here/clickhouse" "$work/"
+# Two free ports for Caddy: the operating system names one for each listener, which is then closed again.
+free_port() { node -e 'const s = require("net").createServer(); s.listen(0, () => { console.log(s.address().port); s.close(); })'; }
+http_port="$(free_port)"
+https_port="$(free_port)"
+[ "$http_port" != "$https_port" ] || https_port="$(free_port)"
+log "Caddy listens on ports $http_port (HTTP) and $https_port (HTTPS)"
+
 cat > "$work/prod.env" <<EOF
+HTTP_PORT=$http_port
+HTTPS_PORT=$https_port
 DOMAIN=localhost
 ACME_EMAIL=ops@example.org
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
@@ -88,7 +98,7 @@ EOF
 [ -n "$site" ] || fail "could not create the test site"
 
 log "Sending events"
-INSECURE=1 node "$here/send-events.mjs" https://localhost/t/v1/events "$key" 16 > "$work/result.json" &
+INSECURE=1 node "$here/send-events.mjs" https://localhost:$https_port/t/v1/events "$key" 16 > "$work/result.json" &
 generator=$!
 sleep 5
 
