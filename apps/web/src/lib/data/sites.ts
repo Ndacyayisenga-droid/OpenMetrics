@@ -82,8 +82,12 @@ export const getSiteSettings = cache(
   },
 );
 
-/** The tracking snippets with the site's production key, or `null` when the site or its key cannot be found. */
+/**
+ * The tracking snippets with the site's production key, and `data-dnt` when the site honours Do-Not-Track, or `null`
+ * when the site or its key cannot be found.
+ */
 export async function getTrackingSnippets(siteId: string): Promise<TrackingSnippet[] | null> {
-  const key = productionKey((await getSiteSettings(siteId))?.trackingKeys ?? []);
-  return key ? trackingSnippets(key, snippetConfig()) : null;
+  const settings = await getSiteSettings(siteId);
+  const key = productionKey(settings?.trackingKeys ?? []);
+  return key ? trackingSnippets(key, snippetConfig(), { dnt: settings?.privacy.respect_dnt }) : null;
 }

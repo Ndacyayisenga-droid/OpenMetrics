@@ -37,7 +37,8 @@ export async function POST(request: Request) {
     // The visitor's address as your host states it: x-real-ip on Vercel; behind your own proxy, the header it sets.
     "X-OM-Client-IP": request.headers.get("x-real-ip") ?? "",
   });
-  for (const name of ["user-agent", "origin", "referer"]) {
+  // dnt and sec-gpc: a site that honours Do-Not-Track and Global Privacy Control drops events that carry them.
+  for (const name of ["user-agent", "origin", "referer", "dnt", "sec-gpc"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

@@ -28,6 +28,9 @@ async function bundle(file, debug, budget) {
     target: ["es2017"],
     legalComments: "none",
     logLevel: "warning",
+    // No "use strict" prologue (size budget): the script declares every variable and uses `this` only in the history
+    // methods it wraps, which are called on history, so it runs the same in sloppy mode. Type checking still uses tsconfig.json's strict settings.
+    tsconfigRaw: { compilerOptions: { alwaysStrict: false } },
     define: { DEBUG: String(debug) },
   });
   const code = readFileSync(outfile);

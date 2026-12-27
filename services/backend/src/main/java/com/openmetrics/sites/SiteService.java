@@ -15,7 +15,7 @@ import com.openmetrics.organizations.OrganizationRole;
 import com.openmetrics.privacy.DeletionRequest;
 import com.openmetrics.privacy.DeletionRequests;
 import com.openmetrics.sites.SiteRepository.StoredEnvironment;
-import com.openmetrics.sites.SiteRepository.StoredExclusions;
+import com.openmetrics.sites.SiteRepository.StoredPrivacy;
 import com.openmetrics.sites.SiteRepository.StoredHostname;
 import com.openmetrics.sites.SiteRepository.StoredSite;
 import com.openmetrics.sites.SiteRepository.StoredTrackingKey;
@@ -166,29 +166,29 @@ class SiteService {
     }
 
     /**
-     * Returns a site's exclusions (feature T10).
+     * Returns a site's privacy settings (features T10 and T11).
      *
      * @param userId the user
      * @param siteId the site; one the user may not read is {@code 404}
-     * @return the path patterns and IP ranges as stored
+     * @return the path patterns and IP ranges as stored, and whether the site honours Do-Not-Track
      */
-    StoredExclusions exclusions(final UUID userId, final UUID siteId) {
+    StoredPrivacy privacy(final UUID userId, final UUID siteId) {
         authorize(userId, siteId, OrganizationRole::canReadSite);
-        return sites.exclusions(siteId);
+        return sites.privacy(siteId);
     }
 
     /**
-     * Replaces the path patterns and IP ranges sent. Patterns are checked ({@link PathPattern}), ranges checked and
-     * stored in canonical notation ({@link AddressRange#cidr()}), duplicates dropped. Ingest applies the change
-     * within its key cache's lifetime. The audit log records how many patterns and ranges there are, never the
-     * ranges themselves.
+     * Replaces the settings sent. Patterns are checked ({@link PathPattern}), ranges checked and stored in canonical
+     * notation ({@link AddressRange#cidr()}), duplicates dropped. Ingest applies the change within its key cache's
+     * lifetime. The audit log records how many patterns and ranges there are, never the ranges themselves, and
+     * whether the site honours Do-Not-Track, each only when it changed.
      */
     @Transactional
-    StoredExclusions updateExclusions(final UUID userId, final UUID siteId, final @Nullable List<String> paths,
-            final @Nullable List<String> ranges) {
-        if (paths == null && ranges == null) {
+    StoredPrivacy updatePrivacy(final UUID userId, final UUID siteId, final @Nullable List<String> paths,
+            final @Nullable List<String> ranges, final @Nullable Boolean respectDnt) {
+        if (paths == null && ranges == null && respectDnt == null) {
             throw new ValidationFailedException(new FieldError("", "required",
-                    "Send at least one of excluded_paths and excluded_ip_ranges."));
+                    "Send at least one of excluded_paths, excluded_ip_ranges and respect_dnt."));
         }
         final Membership membership = authorize(userId, siteId, OrganizationRole::canManageSite);
         final List<FieldError> errors = new ArrayList<>();
@@ -198,15 +198,22 @@ class SiteService {
             throw new ValidationFailedException(errors.toArray(FieldError[]::new));
         }
         locked(membership, siteId);
-        final StoredExclusions current = sites.exclusions(siteId);
-        final StoredExclusions updated = new StoredExclusions(newPaths == null ? current.paths() : newPaths,
-                newRanges == null ? current.ranges() : newRanges);
+        final StoredPrivacy current = sites.privacy(siteId);
+        final StoredPrivacy updated = new StoredPrivacy(newPaths == null ? current.paths() : newPaths,
+                newRanges == null ? current.ranges() : newRanges,
+                respectDnt == null ? current.respectDnt() : respectDnt);
         if (!updated.equals(current)) {
-            sites.updateExclusions(siteId, updated);
-            auditLog.record(Actor.user(userId), "site.exclusions_changed",
-                    Target.of(membership.organizationId(), "site", siteId),
-                    Map.of("paths", String.valueOf(updated.paths().size()),
-                            "ip_ranges", String.valueOf(updated.ranges().size())));
+            sites.updatePrivacy(siteId, updated);
+            final Target target = Target.of(membership.organizationId(), "site", siteId);
+            if (!updated.paths().equals(current.paths()) || !updated.ranges().equals(current.ranges())) {
+                auditLog.record(Actor.user(userId), "site.exclusions_changed", target,
+                        Map.of("paths", String.valueOf(updated.paths().size()),
+                                "ip_ranges", String.valueOf(updated.ranges().size())));
+            }
+            if (updated.respectDnt() != current.respectDnt()) {
+                auditLog.record(Actor.user(userId), "site.respect_dnt_changed", target,
+                        Map.of("respect_dnt", String.valueOf(updated.respectDnt())));
+            }
         }
         return updated;
     }

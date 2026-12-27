@@ -108,6 +108,12 @@ class TrackingController {
     /** The header in which a first-party proxy sends its secret API key. */
     static final String PROXY_KEY_HEADER = "X-OM-Proxy-Key";
 
+    /** The Do-Not-Track header a browser sends when the visitor turned it on: {@code DNT: 1}. */
+    static final String DNT_HEADER = "DNT";
+
+    /** The Global Privacy Control header a browser sends when the visitor turned it on: {@code Sec-GPC: 1}. */
+    static final String GPC_HEADER = "Sec-GPC";
+
     /** Requests allowed per window (contracts/openapi.yaml, {@code RateLimit-Limit}). */
     static final String RATE_LIMIT_LIMIT = "RateLimit-Limit";
 
@@ -331,10 +337,11 @@ class TrackingController {
         final List<EventIssueDTO> warnings = new ArrayList<>();
         long excluded = 0;
         final InetAddress visitor = client;
+        final boolean signalled = site.respectDnt() && privacySignal(request);
         for (int index = 0; index < events.size(); index++) {
             switch (EventValidator.validate(events.get(index), index, receivedAt, server)) {
-                case EventValidator.Result.Accepted valid when excluded(site, valid.event(), server, visitor) ->
-                    excluded++;
+                case EventValidator.Result.Accepted valid
+                        when signalled || excluded(site, valid.event(), server, visitor) -> excluded++;
                 case EventValidator.Result.Accepted valid -> {
                     // The event_id as sent (it may be in upper case), like the validator's issues.
                     final String eventId = events.get(index).get("event_id").asString();
@@ -399,6 +406,18 @@ class TrackingController {
                 : client;
         return site.exclusions().excludes(event.url() == null ? null : PageUrls.page(event.url()).pathname(),
                 address);
+    }
+
+    /**
+     * Whether the request carries a browser's Do-Not-Track or Global Privacy Control signal (docs/ARCHITECTURE.md
+     * feature T11): the header {@code DNT: 1} or {@code Sec-GPC: 1}. A site that honours them drops all its events.
+     */
+    static boolean privacySignal(final HttpServletRequest request) {
+        return "1".equals(strip(request.getHeader(DNT_HEADER))) || "1".equals(strip(request.getHeader(GPC_HEADER)));
+    }
+
+    private static @Nullable String strip(final @Nullable String value) {
+        return value == null ? null : value.strip();
     }
 
     /** What the checks after protocol validation decided for one event. */

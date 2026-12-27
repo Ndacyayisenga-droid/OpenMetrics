@@ -115,6 +115,16 @@ describe("trackingSnippets", () => {
       expect(code).not.toMatch(/data-api|dataset\.api|integrity|crossorigin/i);
     }
   });
+
+  it("adds data-dnt to every snippet of a site that honours Do-Not-Track, and only then", () => {
+    const snippets = trackingSnippets(KEY, config, { dnt: true });
+    expect(snippets[0]!.code).toContain(`  data-api="https://api.example.com"\n  data-dnt="">\n</script>`);
+    expect(snippets.find(({ id }) => id === "react")?.code).toContain(`    s.dataset.dnt = "";\n    document.head.appendChild(s);`);
+    for (const { code } of snippets) expect(code).toMatch(/data-dnt|dataset\.dnt/);
+    for (const { code } of [...trackingSnippets(KEY, config), ...trackingSnippets(KEY, config, { dnt: false })]) {
+      expect(code).not.toMatch(/dnt/);
+    }
+  });
 });
 
 describe("debugSnippet", () => {

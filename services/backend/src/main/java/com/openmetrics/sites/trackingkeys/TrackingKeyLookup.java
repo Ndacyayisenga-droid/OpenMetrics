@@ -36,7 +36,7 @@ public class TrackingKeyLookup {
         Objects.requireNonNull(key, "key must not be null");
         final List<ResolvedTrackingKey> resolved = jdbc.query("""
                 SELECT s.organization_id, s.id AS site_id, e.id AS environment_id, e.name AS environment, e.validation_mode, s.personal_data_guard, s.timezone,
-                       s.excluded_paths, s.excluded_ip_ranges,
+                       s.excluded_paths, s.excluded_ip_ranges, s.respect_dnt,
                        array(SELECT h.hostname FROM site_hostnames h WHERE h.site_id = s.id) AS hostnames
                 FROM tracking_keys k
                 JOIN environments e ON e.id = k.environment_id
@@ -52,7 +52,8 @@ public class TrackingKeyLookup {
                         ValidationMode.fromApiName(row.getString("validation_mode")),
                         PersonalDataGuard.fromApiName(row.getString("personal_data_guard")),
                         Exclusions.of(List.of((String[]) row.getArray("excluded_paths").getArray()),
-                                List.of((String[]) row.getArray("excluded_ip_ranges").getArray())).matcher()), key);
+                                List.of((String[]) row.getArray("excluded_ip_ranges").getArray())).matcher(),
+                        row.getBoolean("respect_dnt")), key);
         return resolved.stream().findFirst();
     }
 }

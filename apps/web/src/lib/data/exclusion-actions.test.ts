@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
-import { updateExclusions } from "@/lib/data/exclusion-actions";
+import { updateExclusions, updateRespectDnt } from "@/lib/data/exclusion-actions";
 
 const revalidatePath = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ revalidatePath }));
@@ -53,6 +53,45 @@ describe("updateExclusions", () => {
 
     // THEN
     expect(result).toEqual({ ok: false, invalid: invalidEntries, ...(error ? { error } : {}), keepKey });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateRespectDnt", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("sends only respect_dnt with the Idempotency-Key and returns the setting as stored", async () => {
+    // GIVEN
+    let sent: { body: unknown; key: string | null } | undefined;
+    server.use(
+      http.patch("*/api/v1/sites/:site_id/privacy", async ({ request }) => {
+        sent = { body: await request.json(), key: request.headers.get("Idempotency-Key") };
+        return HttpResponse.json({ excluded_paths: [], excluded_ip_ranges: [], respect_dnt: true });
+      }),
+    );
+
+    // WHEN
+    const result = await updateRespectDnt("site-1", true, "key-2");
+
+    // THEN
+    expect(result).toEqual({ ok: true, respectDnt: true });
+    expect(sent).toEqual({ body: { respect_dnt: true }, key: "key-2" });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it.each([
+    [problem(403, "forbidden"), "siteSettings.forbidden", false],
+    [problem(409, "idempotency_key_in_use"), "websitesPage.stillProcessing", true],
+    [problem(503, "service_unavailable"), "dnt.saveFailed", true],
+  ])("explains a refusal (%#)", async (response, error, keepKey) => {
+    // GIVEN
+    server.use(http.patch("*/api/v1/sites/:site_id/privacy", () => response));
+
+    // WHEN
+    const result = await updateRespectDnt("site-1", false, "key-3");
+
+    // THEN
+    expect(result).toEqual({ ok: false, error, keepKey });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

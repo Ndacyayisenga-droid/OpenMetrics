@@ -764,6 +764,7 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             final JsonNode initial = json(send("GET", privacy(site), owner, null));
             assertThat(initial.get("excluded_paths").size()).as("paths by default").isZero();
             assertThat(initial.get("excluded_ip_ranges").size()).as("ranges by default").isZero();
+            assertThat(initial.get("respect_dnt").asBoolean()).as("Do-Not-Track honoured by default").isFalse();
 
             // WHEN
             final HttpResponse<String> response = send("PATCH", privacy(site), owner, """
@@ -775,7 +776,7 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
             assertThat(JSON.writeValueAsString(json(response))).as("stored exclusions").isEqualTo(
                     "{\"excluded_paths\":[\"/admin/**\",\"/preview/*\"],\"excluded_ip_ranges\":[\"203.0.113.0/24\","
-                            + "\"192.0.2.7/32\",\"2001:db8:1234::/48\"]}");
+                            + "\"192.0.2.7/32\",\"2001:db8:1234::/48\"],\"respect_dnt\":false}");
             assertThat(json(send("GET", privacy(site), owner, null))).as("read back").isEqualTo(json(response));
             final String key = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data")
                     .get(0).get("key").asString();
@@ -809,6 +810,32 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("""
                     SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action = 'site.exclusions_changed'
                     """, Integer.class, site)).as("audit records, none for the request without changes").isEqualTo(2);
+        }
+
+        @Test
+        void shouldHonourDoNotTrackOnRequestAndKeepTheExclusions() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            send("PATCH", privacy(site), owner, "{\"excluded_paths\":[\"/admin\"]}");
+
+            // WHEN
+            final JsonNode on = json(send("PATCH", privacy(site), owner, "{\"respect_dnt\":true}"));
+            final JsonNode again = json(send("PATCH", privacy(site), owner, "{\"respect_dnt\":true,\"excluded_ip_ranges\":null}"));
+
+            // THEN
+            assertThat(on.get("respect_dnt").asBoolean()).as("Do-Not-Track honoured").isTrue();
+            assertThat(on.get("excluded_paths").get(0).asString()).as("paths kept").isEqualTo("/admin");
+            assertThat(again).as("a request without changes").isEqualTo(on);
+            final String key = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data")
+                    .get(0).get("key").asString();
+            assertThat(lookup.resolve(key).orElseThrow().respectDnt()).as("resolved key honours it").isTrue();
+            assertThat(jdbc.queryForList("""
+                    SELECT action || ' ' || details::text FROM audit_log
+                    WHERE target_type = 'site' AND target_id = ?::uuid AND action LIKE 'site.%_changed' ORDER BY occurred_at
+                    """, String.class, site)).as("audit records").containsExactly(
+                            "site.exclusions_changed {\"paths\": \"1\", \"ip_ranges\": \"0\"}",
+                            "site.respect_dnt_changed {\"respect_dnt\": \"true\"}");
+            assertProblem(send("PATCH", privacy(site), owner, "{\"respect_dnt\":\"yes\"}"), 400, "bad_request");
         }
 
         @Test

@@ -122,6 +122,20 @@ describe("init", () => {
     ]);
   });
 
+  it("passes dnt on: a browser with Global Privacy Control sends nothing", async () => {
+    // GIVEN
+    const lib = await load("https://shop.example.com/");
+    Object.defineProperty(page.win.navigator, "globalPrivacyControl", { value: true, configurable: true });
+
+    // WHEN
+    lib.init({ ...OPTIONS, dnt: true });
+    lib.track("signup");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // THEN
+    expect(page.fetch).not.toHaveBeenCalled();
+  });
+
   it("tracks only the listed extensions", async () => {
     // GIVEN
     const lib = await load("https://shop.example.com/");

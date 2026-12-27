@@ -137,3 +137,25 @@ describe("script tag", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("data-key"));
   });
 });
+
+describe("data-dnt", () => {
+  afterEach(() => {
+    delete (navigator as { doNotTrack?: string }).doNotTrack;
+  });
+
+  it.each([
+    ["with", { "data-dnt": "" }, 0],
+    ["without", {}, 1],
+  ])("%s the attribute, a browser with Do-Not-Track on sends %s pageviews", async (_, attributes, pageviews) => {
+    // GIVEN
+    Object.defineProperty(navigator, "doNotTrack", { value: "1", configurable: true });
+    scriptTag({ src: "https://cdn.example.net/om.js", "data-key": "om_pk_abc", ...attributes });
+
+    // WHEN
+    await import("../src/index");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // THEN
+    expect(fetch).toHaveBeenCalledTimes(pageviews);
+  });
+});

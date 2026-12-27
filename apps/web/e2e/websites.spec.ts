@@ -83,6 +83,16 @@ test("opens a website's settings and asks before rotating its key", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("websitesPage.title"));
 });
 
+test("shows whether a website honours Do-Not-Track and saves the switch", async ({ page }) => {
+  // The mock API answers both the read and the change with the contract's example, which honours Do-Not-Track.
+  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
+  const toggle = page.getByRole("switch", { name: t("dnt.label") });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(page.getByText(t("dnt.on"))).toBeVisible();
+  expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
+});
+
 test("shows a website's exclusions and saves a changed list", async ({ page }) => {
   // The mock API answers with the contract's example: /admin/** and /preview/*, an IPv4 and an IPv6 range.
   await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();

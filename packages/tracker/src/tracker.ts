@@ -59,6 +59,11 @@ export interface TrackerOptions {
   notFound?: boolean;
   /** Sends `scroll_depth` when leaving a page the visitor scrolled at least a quarter of (`data-scroll`). */
   scroll?: boolean;
+  /**
+   * Sends nothing from a browser with Do-Not-Track or Global Privacy Control on (`data-dnt`), for a site that honours
+   * them (the site's privacy setting `respect_dnt`, which also makes ingest drop requests with those headers).
+   */
+  dnt?: boolean;
 }
 
 /** The file extensions `data-downloads` tracks when it has no value. */
@@ -99,13 +104,14 @@ export const MAX_BODY_BYTES = 32768;
  * which stops it in a browser where the owner or the site set it on request.
  */
 export function createTracker(
-  { key, api, win = window, outbound, downloads, notFound, scroll }: TrackerOptions,
+  { key, api, win = window, outbound, downloads, notFound, scroll, dnt }: TrackerOptions,
   /** Reports sends, answers and retries; only the debug build passes it (`DEBUG`). */
   debug?: Debug,
 ): Tracker {
   const doc = win.document;
   const loc = win.location;
   const hist = win.history;
+  const nav = win.navigator as Navigator & { globalPrivacyControl?: boolean };
   // Trailing slashes are trimmed with a loop: a regular expression could backtrack (ReDoS).
   while (api.endsWith("/")) api = api.slice(0, -1);
   const endpoint = api + "/t/v1/events?key=" + encodeURIComponent(key);
@@ -123,11 +129,12 @@ export function createTracker(
   const body = (events: TrackedEvent[]) => JSON.stringify({ events });
 
   const deliver = (event: TrackedEvent, attempt: number): void => {
-    // An excluded or opted-out browser sends nothing (IGNORE). Checked on every send, so it applies at once.
-    // Local storage can throw (blocked storage, sandboxed frames); then the flag cannot be set either.
+    // An excluded or opted-out browser sends nothing (IGNORE), nor one with Do-Not-Track or Global Privacy Control
+    // on when the site honours them. Checked on every send, so a change applies at once. Local storage can throw
+    // (blocked storage, sandboxed frames); then the flag cannot be set either.
     try {
-      if (win.localStorage.getItem(IGNORE)) {
-        if (DEBUG && debug) debug.ignored(event);
+      if ((dnt && (nav.doNotTrack == "1" || nav.globalPrivacyControl)) || win.localStorage[IGNORE]) {
+        if (DEBUG && debug) debug.ignored(event, !!(dnt && (nav.doNotTrack == "1" || nav.globalPrivacyControl)));
         return;
       }
     } catch {}
@@ -172,7 +179,7 @@ export function createTracker(
     const send = () => {
       if (batch.length) {
         if (DEBUG && debug) debug.sending(batch, null);
-        win.navigator.sendBeacon(endpoint, body(batch));
+        nav.sendBeacon(endpoint, body(batch));
       }
       batch = [];
     };
@@ -190,9 +197,10 @@ export function createTracker(
     beacon(events);
   };
 
-  // An event of the script itself, for the page at `url`; its names and properties need no checks.
-  const send = (name: string, url: string, properties?: Properties) => {
-    const event: TrackedEvent = { event_id: uuidv7(), name, url };
+  // Sends an event for the page at `url`, with its properties unless there are none, and the `referrer` or `revenue`
+  // in `extra` (falsy for none). One builder for all events keeps the script within its size budget.
+  const send = (name: string, url: string, properties?: Properties | null, extra?: Partial<TrackedEvent> | false | "") => {
+    const event: TrackedEvent = Object.assign({ event_id: uuidv7(), name, url }, extra);
     if (properties) event.properties = properties;
     deliver(event, 0);
   };
@@ -217,9 +225,7 @@ export function createTracker(
     sendDepth();
     depth = sentDepth = 0;
     lastUrl = loc.href;
-    const event: TrackedEvent = { event_id: uuidv7(), name: "pageview", url: loc.href };
-    if (referrer) event.referrer = referrer;
-    deliver(event, 0);
+    send("pageview", loc.href, null, referrer && { referrer });
   };
 
   // pushState and popstate are navigations. replaceState counts only when the path changes,
@@ -291,10 +297,7 @@ export function createTracker(
       console.warn(`Open Metrics: event "${name}" not sent: ${mistake}.`);
       return false;
     }
-    const event: TrackedEvent = { event_id: uuidv7(), name, url: loc.href };
-    if (properties) event.properties = properties;
-    if (revenue) event.revenue = { amount: revenue.amount, currency: revenue.currency };
-    deliver(event, 0);
+    send(name, loc.href, properties, revenue && { revenue: { amount: revenue.amount, currency: revenue.currency } });
     return true;
   };
 

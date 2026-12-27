@@ -42,6 +42,7 @@ track("signup", { plan: "pro" });
 | `data-downloads` | No | Opt-in. Sends `file_download` for clicks on links to files, with `url` as above. Without a value: the extensions of `DOWNLOADS` in `src/tracker.ts`; with a value, only those (`"pdf,zip,csv"`). A file on another host is a download, not an outbound link |
 | `data-404` | No | Opt-in. Sends `404` with the property `path` after the first pageview when the browser reports the page's status as 404 (`PerformanceNavigationTiming.responseStatus`: Chromium and Firefox, not Safari) |
 | `data-scroll` | No | Opt-in. Sends `scroll_depth` with the property `depth` (25, 50, 75 or 100, the deepest quarter of the page seen) when the visitor leaves a page they scrolled: page hidden or closed, or a single-page-app navigation. Once per page and depth; nothing below a quarter or without scrolling |
+| `data-dnt` | No | Sends nothing from a browser with Do-Not-Track (`navigator.doNotTrack == "1"`) or Global Privacy Control (`navigator.globalPrivacyControl`) on. The snippet has it when the site honours the signals (site setting `respect_dnt`, off by default), which also makes ingest drop requests with the `DNT: 1` or `Sec-GPC: 1` header. With the npm package: `init({ dnt: true })` |
 
 The opt-in events are custom events with names the script sets. Like every event other than a pageview they are engagement events (docs/ARCHITECTURE.md section 6.4): a visit with one is not a bounce, and a `scroll_depth` sent on leaving makes the visit longer.
 
@@ -101,6 +102,8 @@ While the browser's local storage holds a non-empty `openmetrics_ignore` for the
   Opt out of analytics
 </button>
 ```
+
+A site can also honour the browser signals Do-Not-Track and Global Privacy Control: see `data-dnt` above.
 
 Clearing the site's data in the browser removes the key. If the browser blocks local storage for the page, the key cannot be set and the script keeps sending. The debug build logs every event it does not send because of the key. Excluding pages and IP ranges, such as an office network, is a site setting that ingest applies (feature T10).
 

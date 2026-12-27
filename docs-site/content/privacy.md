@@ -85,6 +85,22 @@ browser at once:
 
 The script only reads this flag; it is written only when you or your visitor asks.
 
+## Do-Not-Track and Global Privacy Control
+
+Some browsers tell websites that their user doesn't want to be tracked: Do-Not-Track, and its successor Global Privacy
+Control, which Firefox, Brave and DuckDuckGo support. Open Metrics counts visits without cookies or personal data;
+whether you have to honour these signals depends on the law that applies to you. They are ignored by default. To honour
+them, turn on **Do-Not-Track and Global Privacy Control** in a website's settings:
+
+- Events from a browser that sends either signal are dropped as they arrive: never stored, never shown in reports and
+  never billed. Changes apply within a minute.
+- The tracking snippet gets `data-dnt`, so the script sends nothing at all from such a browser. Copy the snippet again
+  after turning the setting on. A snippet without it still works: the browser sends the signal with every request, and
+  the events are dropped on arrival.
+- A first-party proxy has to forward the `DNT` and `Sec-GPC` headers; the proxy examples do.
+
+Your visitor numbers then drop by the share of visitors with a signal on.
+
 ## Deleting data
 
 When you remove a website or delete your account, the data disappears from the app at once, is deleted from the

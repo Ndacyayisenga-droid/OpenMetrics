@@ -25,6 +25,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mockito;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -108,6 +110,28 @@ class TrackingControllerTests {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            DNT,     1,   true
+            Sec-GPC, 1,   true
+            DNT,     ' 1', true
+            DNT,     0,   false
+            Sec-GPC, 0,   false
+            DNT,     yes, false
+            X-Other, 1,   false
+            """)
+    void shouldRecognizeDoNotTrackAndGpcHeaders(final String header, final String value, final boolean signal) {
+        // GIVEN
+        final MockHttpServletRequest request = request();
+        request.addHeader(header, value);
+
+        // WHEN
+        final boolean recognized = TrackingController.privacySignal(request);
+
+        // THEN
+        assertThat(recognized).as("signal of %s: '%s'", header, value).isEqualTo(signal);
     }
 
     private static MockHttpServletRequest request() {

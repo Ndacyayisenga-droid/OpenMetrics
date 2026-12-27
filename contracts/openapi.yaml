@@ -748,9 +748,10 @@ paths:
       summary: Get a site's privacy settings
       description: |
         The site's exclusions: the page paths and client IP ranges whose events ingest drops
-        before storage (feature T10). Excluded events are acknowledged to the sender like stored
-        ones, so that it does not send them again, but they are never stored, metered or billed,
-        and the client address is only compared, never stored or logged.
+        before storage (feature T10), and whether it honours the Do-Not-Track and Global Privacy
+        Control signals of browsers (feature T11). Excluded events are acknowledged to the sender
+        like stored ones, so that it does not send them again, but they are never stored, metered
+        or billed, and the client address is only compared, never stored or logged.
       x-required-role: viewer
       responses:
         "200":
@@ -796,6 +797,10 @@ paths:
           matched by the client address (or the visitor address a first-party proxy forwards),
           server events by their `context.ip`; server events without it are never excluded by
           address.
+        - `respect_dnt`: off by default. When on, ingest drops every event of a request with the
+          header `DNT: 1` or `Sec-GPC: 1`, and the tracking snippet gets `data-dnt`, with which
+          the tracking script sends nothing from a browser that has Do-Not-Track or Global
+          Privacy Control on. A first-party proxy forwards both headers unchanged.
       x-required-role: admin
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
@@ -811,6 +816,10 @@ paths:
                 value:
                   excluded_paths: ["/admin/**", "/preview/*"]
                   excluded_ip_ranges: ["203.0.113.0/24", "2001:db8:1234::/48"]
+              signals:
+                summary: Honour Do-Not-Track and Global Privacy Control
+                value:
+                  respect_dnt: true
       responses:
         "200":
           description: The updated privacy settings.
@@ -4619,7 +4628,7 @@ components:
       maxLength: 49
     SitePrivacy:
       type: object
-      required: [excluded_paths, excluded_ip_ranges]
+      required: [excluded_paths, excluded_ip_ranges, respect_dnt]
       properties:
         excluded_paths:
           type: array
@@ -4632,8 +4641,13 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/ExcludedIpRange"
+        respect_dnt:
+          description: |
+            Whether ingest drops the events of browsers that send Do-Not-Track or Global Privacy
+            Control. Off for a new site.
+          type: boolean
     SitePrivacyUpdate:
-      description: A list left out (or `null`) stays as it is; a list sent replaces it.
+      description: A member left out (or `null`) stays as it is; a list sent replaces the list stored.
       type: object
       minProperties: 1
       additionalProperties: false
@@ -4648,6 +4662,8 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/ExcludedIpRange"
+        respect_dnt:
+          type: [boolean, "null"]
 
     ObservedPropertyType:
       description: A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
@@ -7365,10 +7381,11 @@ components:
         spikes:
           - { date: "2026-12-19", events: 14820, expected: 2640, ratio: 5.6, peak_hour: 3, peak_hour_events: 11904 }
     SitePrivacy:
-      summary: A shop that excludes its admin pages and its office network
+      summary: A shop that excludes its admin pages and its office network, and honours Do-Not-Track
       value:
         excluded_paths: ["/admin/**", "/preview/*"]
         excluded_ip_ranges: ["203.0.113.0/24", "2001:db8:1234::/48"]
+        respect_dnt: true
     ObservedEventList:
       summary: The event names of a shop
       value:

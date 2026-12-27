@@ -450,3 +450,76 @@ describe("opt-out flag", () => {
     expect(b.fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Do-Not-Track and Global Privacy Control", () => {
+  /** A browser whose navigator reports the given signals. */
+  function signalling(signals: { doNotTrack?: string | null; globalPrivacyControl?: boolean }) {
+    const b = browser();
+    for (const [name, value] of Object.entries(signals)) Object.defineProperty(b.win.navigator, name, { value, configurable: true });
+    return b;
+  }
+
+  async function run(b: ReturnType<typeof browser>, dnt: boolean) {
+    const tracker = createTracker({ key: KEY, api: "https://ingest.example.com", win: b.win, dnt });
+    tracker.pageview();
+    expect(tracker.track("signup")).toBe(true);
+    b.hide("pagehide");
+    await vi.runAllTimersAsync();
+  }
+
+  it.each([
+    ["Do-Not-Track", { doNotTrack: "1" }],
+    ["Global Privacy Control", { globalPrivacyControl: true }],
+  ])("sends nothing from a browser with %s on when the site honours it", async (_, signals) => {
+    // GIVEN
+    const b = signalling(signals);
+
+    // WHEN
+    await run(b, true);
+
+    // THEN
+    expect(b.fetch).not.toHaveBeenCalled();
+    expect(b.sendBeacon).not.toHaveBeenCalled();
+  });
+
+  it("sends as usual from such a browser when the site does not honour the signals", async () => {
+    // GIVEN
+    const b = signalling({ doNotTrack: "1", globalPrivacyControl: true });
+
+    // WHEN
+    await run(b, false);
+
+    // THEN
+    expect(b.fetched().map((event) => event.name)).toEqual(["pageview", "signup"]);
+  });
+
+  it.each([
+    ["no signal", { doNotTrack: null, globalPrivacyControl: false }],
+    ["Do-Not-Track off", { doNotTrack: "0" }],
+  ])("sends as usual from a browser with %s when the site honours the signals", async (_, signals) => {
+    // GIVEN
+    const b = signalling(signals);
+
+    // WHEN
+    await run(b, true);
+
+    // THEN
+    expect(b.fetched().map((event) => event.name)).toEqual(["pageview", "signup"]);
+  });
+
+  it("honours the signals in a browser that blocks local storage", async () => {
+    // GIVEN
+    const b = signalling({ globalPrivacyControl: true });
+    Object.defineProperty(b.win, "localStorage", {
+      get: () => {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    });
+
+    // WHEN
+    await run(b, true);
+
+    // THEN
+    expect(b.fetch).not.toHaveBeenCalled();
+  });
+});
