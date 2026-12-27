@@ -44,6 +44,32 @@ async function verificationCode(email: string): Promise<string> {
   return code!;
 }
 
+/** An email as Mailpit's API gives it. */
+export type Email = { ID: string; Subject: string; Text: string; HTML: string; From: { Address: string } };
+
+/** The latest email to this address, waiting for it to arrive in Mailpit. */
+export async function emailTo(address: string): Promise<Email> {
+  let email: Email | undefined;
+  await expect
+    .poll(
+      async () => {
+        const search = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`);
+        const { messages } = (await search.json()) as { messages: { ID: string }[] };
+        if (!messages.length) return false;
+        email = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${messages[0].ID}`)).json()) as Email;
+        return true;
+      },
+      { message: `email to ${address}`, timeout: 30_000 },
+    )
+    .toBe(true);
+  return email!;
+}
+
+/** The headers of an email, each with its values. */
+export async function emailHeaders(email: Email): Promise<Record<string, string[]>> {
+  return (await (await fetch(`${MAILPIT_URL}/api/v1/message/${email.ID}/headers`)).json()) as Record<string, string[]>;
+}
+
 /**
  * Signs up a new user through the web app's sign-in page and Zitadel's hosted registration (password, email
  * verification code from Mailpit). New users have no website, so the web app sends them to the onboarding.

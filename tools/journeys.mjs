@@ -131,6 +131,11 @@ try {
       OPENMETRICS_CLICKHOUSE_URL: `jdbc:clickhouse://localhost:${PORTS.clickhouseHttp}/openmetrics`,
       OPENMETRICS_IDENTITY_ISSUER: zitadelUrl,
       OPENMETRICS_IDENTITY_AUDIENCE: identity.AUTH_ZITADEL_PROJECT_ID,
+      // Email goes to the journeys' Mailpit; the test email at startup is the transactional-email journey's.
+      SPRING_MAIL_HOST: "localhost",
+      SPRING_MAIL_PORT: String(PORTS.mailpitSmtp),
+      OPENMETRICS_MAIL_FROM: "Open Metrics <no-reply@journeys.test>",
+      OPENMETRICS_MAIL_TEST_TO: "operator@journeys.test",
     },
   });
   const nextServer = start("web", "pnpm", ["exec", "next", "start", "--port", String(PORTS.web)], {

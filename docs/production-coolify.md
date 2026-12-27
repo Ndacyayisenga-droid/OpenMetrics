@@ -58,7 +58,7 @@ The first deployment takes several minutes, because Zitadel initialises its inst
 
 ## Email
 
-Zitadel sends verification codes and password resets through **Brevo** (EU, free plan: 300 emails a day), as `Open Metrics <noreply@open-metrics.com>`.
+Zitadel sends verification codes and password resets through **Brevo** (EU, free plan: 300 emails a day), as `Open Metrics <noreply@open-metrics.com>`. The backend sends its transactional email (exports, deletions, scheduled reports) through the same provider and sender: its entrypoint turns `SMTP_HOST` (`host:port`), `SMTP_USER` and `SMTP_PASSWORD` into `SPRING_MAIL_*`, with STARTTLS required. Until `SMTP_HOST` and `SMTP_PASSWORD` are set, its emails go to Mailpit too. The free plan's daily limit counts both.
 
 - **Domain:** `open-metrics.com` is authenticated in Brevo with four DNS records in Cloudflare (*DNS only*): the TXT `brevo-code:…` on the root, the CNAMEs `brevo1._domainkey` and `brevo2._domainkey` (DKIM), and the TXT `_dmarc` (`p=none`, reports to Brevo).
 - **Settings in Coolify:** `SMTP_HOST` (`smtp-relay.brevo.com:587`), `SMTP_USER` (the login on Brevo's *SMTP & API* page) and `SMTP_PASSWORD` (an SMTP key generated on the same page). On each deployment `zitadel-setup` adds the provider, sets its password and activates it ([`deploy/zitadel/setup.mjs`](../deploy/zitadel/setup.mjs)). Without `SMTP_PASSWORD` the emails stay in Mailpit.

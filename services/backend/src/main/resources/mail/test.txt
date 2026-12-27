@@ -1,0 +1,5 @@
+Hello,
+
+this is a test email from Open Metrics. If you can read it, the server's email settings work: exports, deletions and scheduled reports can reach their recipients.
+
+You received it because an operator set openmetrics.mail.test-to to this address. Nothing needs to be done.

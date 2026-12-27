@@ -21,6 +21,14 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  # The SMTP server of transactional email (the Mail module, docs/production.md "Email"): SPRING_MAIL_HOST, _PORT,
+  # _USERNAME, _PASSWORD. Without a host no email is sent. The timeouts keep a slow server from holding a worker.
+  mail:
+    default-encoding: UTF-8
+    properties:
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 30000
+      "[mail.smtp.writetimeout]": 30000
 
 server:
   port: 8080
@@ -129,6 +137,11 @@ openmetrics:
   usage:
     # Time between two runs of the usage metering job (UsageMetering, worker role).
     metering-interval: 1h
+  # Transactional email (MailProperties): the sender and how often a delivery is tried (with the job runner's
+  # backoff). Override with OPENMETRICS_MAIL_FROM, ...; OPENMETRICS_MAIL_TEST_TO sends a test email at startup.
+  mail:
+    from: "Open Metrics <no-reply@localhost>"
+    max-attempts: 8
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as

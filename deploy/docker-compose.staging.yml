@@ -213,12 +213,26 @@ services:
       # Traefik reaches the backend from the Docker network Coolify creates for the application (a private range
       # that may change on redeploy), so X-Forwarded-For is trusted from private addresses only.
       OPENMETRICS_INGEST_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
+      # Transactional email (docs/production-coolify.md, "Email"): the provider Zitadel uses once SMTP_HOST (host:port)
+      # and SMTP_PASSWORD are set, which the entrypoint turns into SPRING_MAIL_*; until then Mailpit.
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      OPENMETRICS_MAIL_FROM: Open Metrics (staging) <${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}>
     # The API audience is the Zitadel project ID, which zitadel-setup writes to the bootstrap volume.
     entrypoint:
       - sh
       - -c
       - >-
         export OPENMETRICS_IDENTITY_AUDIENCE="$$(sed -n 's/^AUTH_ZITADEL_PROJECT_ID=//p' /zitadel/bootstrap/web.env)"
+        && if [ -n "$$SMTP_HOST" ] && [ -n "$$SMTP_PASSWORD" ]; then
+        export SPRING_MAIL_HOST="$${SMTP_HOST%%:*}" SPRING_MAIL_PORT=587 SPRING_MAIL_USERNAME="$$SMTP_USER"
+        SPRING_MAIL_PASSWORD="$$SMTP_PASSWORD" SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true
+        SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED=true;
+        case "$$SMTP_HOST" in *:*) export SPRING_MAIL_PORT="$${SMTP_HOST##*:}";; esac;
+        fi
         && exec java -XX:MaxRAMPercentage=60 --enable-native-access=ALL-UNNAMED org.springframework.boot.loader.launch.JarLauncher
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
