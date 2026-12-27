@@ -39,7 +39,7 @@ A web analytics service. A website owner (our customer) adds a small script to t
 | Referrer host and path | The previous page, also without its query string |
 | Channel | Derived from the referrer and UTM parameters (direct, search, social, …) |
 | Country | Two-letter country code |
-| Region, city | English names of the region and city. Empty with the deployed country database; stored only after a switch to a city-level database (section 9). Approximate: often the provider's location |
+| Region, city | English names of the region and city. Empty with the deployed country database; stored only after a switch to a city-level database (section 9). Approximate: often the provider's location. A site can store fewer (location precision, feature P8): country and region only, or country only; the finer fields then stay empty |
 | Browser, browser version, OS, OS version, device type | Parsed from the user agent |
 | Properties, revenue | Whatever the site sends with custom events. The installation guide tells customers not to send personal data (names, email addresses, phone numbers, user IDs); the software cannot enforce this |
 | Bot flag | Known bots are stored but left out of every metric and of usage |

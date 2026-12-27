@@ -19,6 +19,7 @@ const data: LocationData = {
       { value: null, visitors: 400, pageviews: 410, share: 25 },
     ],
   },
+  notCollected: [],
 };
 
 describe("LocationsTab", () => {
@@ -71,5 +72,23 @@ describe("LocationsTab", () => {
 
     // THEN
     expect(screen.getByText(/They need a city-level GeoIP database/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [["region", "city"] as const, ["Countries"], "This website stores the country only"],
+    [["city"] as const, ["Countries", "Regions"], "This website stores no cities"],
+  ])("leaves out the dimensions the website no longer collects and says why (%s)", (notCollected, tabs, reason) => {
+    // WHEN
+    render(<LocationsTab data={{ ...data, notCollected: [...notCollected] }} />, { wrapper: NuqsTestingAdapter });
+
+    // THEN
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(tabs);
+    expect(screen.getByText(new RegExp(reason))).toBeInTheDocument();
+  });
+
+  it("explains nothing about precision when every dimension is collected", () => {
+    render(<LocationsTab data={data} />, { wrapper: NuqsTestingAdapter });
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(screen.queryByText(/This website stores/)).not.toBeInTheDocument();
   });
 });

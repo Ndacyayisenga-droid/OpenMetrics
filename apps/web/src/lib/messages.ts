@@ -463,8 +463,16 @@ export const messages = {
   "siteSettings.retention": "Data retention",
   "siteSettings.retentionValue": "{months} months",
   "siteSettings.retentionValueOne": "1 month",
-  "siteSettings.location": "Location precision",
-  "siteSettings.locationValue": "Country",
+  "locationPrecision.title": "Location precision",
+  "locationPrecision.text": "How precisely the location of a visit is stored, looked up from the visitor’s IP address, which is never stored. A change applies to new visits; reports then hide what is no longer collected.",
+  "locationPrecision.city": "City",
+  "locationPrecision.cityHint": "Country, region and city",
+  "locationPrecision.region": "Region",
+  "locationPrecision.regionHint": "Country and region, no city",
+  "locationPrecision.country": "Country only",
+  "locationPrecision.countryHint": "No region or city",
+  "locationPrecision.saved": "Saved. New visits are stored with this precision.",
+  "locationPrecision.saveFailed": "The location precision could not be saved. Try again.",
   "siteSettings.ipAddresses": "IP addresses",
   "siteSettings.ipAddressesValue": "Never stored",
   "siteSettings.cookies": "Cookies",
@@ -1043,6 +1051,10 @@ export const messages = {
   "locations.unknown": "Unknown",
   "locations.precision":
     "Locations are looked up from the visitor’s IP address, which is never stored. They are approximate: a region or city is often where the visitor’s network provider is.",
+  "locations.countryOnly":
+    "This website stores the country only, so regions and cities are not shown. You can change this in the website’s settings, under Location precision; it applies to new visits.",
+  "locations.noCities":
+    "This website stores no cities, so they are not shown. You can change this in the website’s settings, under Location precision; it applies to new visits.",
   "locations.noRegions":
     "No regions or cities for this period. They need a city-level GeoIP database on the server; with a country database, only countries are shown.",
   "acquisition.direct": "Direct",

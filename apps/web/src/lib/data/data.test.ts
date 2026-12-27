@@ -323,6 +323,31 @@ describe("data functions on the mock source", () => {
       "Nairobi, Nairobi County, Kenya",
       "Toronto, Ontario, Canada",
     ]);
+    expect(data.notCollected).toEqual([]);
+  });
+
+  it("load Reports → Locations with the dimensions the site no longer collects", async () => {
+    // GIVEN a site that stores the country only: the API marks region and city as not collected
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/breakdown", ({ request }) => {
+        const dimension = new URL(request.url).searchParams.get("dimension")!;
+        return HttpResponse.json({
+          site_id: siteId,
+          environment: "production",
+          range: { from: "2026-12-25", to: "2026-12-31", timezone: "Europe/Berlin" },
+          dimension,
+          ...(dimension === "country" ? {} : { not_collected: true }),
+          rows: [],
+          next_cursor: null,
+        });
+      }),
+    );
+
+    // WHEN
+    const data = await getLocationData(siteId, { range: "7d" });
+
+    // THEN
+    expect(data.notCollected).toEqual(["region", "city"]);
   });
 
   it("load Reports → Engagement: the visit metrics with their change, and the pages in each order", async () => {
