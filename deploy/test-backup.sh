@@ -158,13 +158,19 @@ lose_everything() {
   volumes="${project}_postgres-data ${project}_clickhouse-data ${project}_clickhouse-backups"
   # A one-off `compose run --rm backup` container can still be on its way out (an `s3 cp` cut short
   # by `head` above, for example) and keep a volume in use; remove whatever still holds one.
+  # A removal already in progress refuses another one, so retry until each volume is gone.
   for volume in $volumes; do
-    holders="$(docker ps -aq --filter "volume=$volume")"
-    # shellcheck disable=SC2086 # one id per word
-    [ -z "$holders" ] || docker rm -f $holders >/dev/null
+    attempt=0
+    while docker volume inspect "$volume" >/dev/null 2>&1; do
+      holders="$(docker ps -aq --filter "volume=$volume")"
+      # shellcheck disable=SC2086 # one id per word
+      [ -z "$holders" ] || docker rm -f $holders >/dev/null 2>&1 || true
+      docker volume rm "$volume" >/dev/null 2>&1 && break
+      attempt=$((attempt + 1))
+      [ "$attempt" -le 30 ] || fail "the volume $volume is still in use"
+      sleep 1
+    done
   done
-  # shellcheck disable=SC2086 # one volume per word
-  docker volume rm $volumes >/dev/null
   compose up -d --wait postgres clickhouse
   clickhouse_ready
 }
