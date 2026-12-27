@@ -112,6 +112,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+        <!-- Transactional email over SMTP (mail module); off until spring.mail.host is set. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- Ingest's short-lived tracking-key cache (version from the Spring Boot BOM). -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>

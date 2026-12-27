@@ -47,7 +47,7 @@ Coolify stores the settings as environment variables of the application. The sec
 | `ZITADEL_ADMIN_PASSWORD`, `ZITADEL_ADMIN_EMAIL` | The first-instance admin (login name `admin@openmetrics.auth.staging.open-metrics.com`) |
 | `ZITADEL_LOGIN_COOKIE_SECRET` | Session cookie secret of the Zitadel login UI |
 | `MAILPIT_UI_AUTH` | `user:password` for the Mailpit web UI |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Optional; a real mail provider for Zitadel's emails, as in production (Brevo: `smtp-relay.brevo.com:587`, the login and an SMTP key from Brevo's *SMTP & API* page; [production-coolify.md](production-coolify.md), "Email"). `zitadel-setup` adds and activates it on the next deployment once `SMTP_HOST` and `SMTP_PASSWORD` are set; without them every email stays in Mailpit |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Optional; a real mail provider for Zitadel's emails, as in production (Brevo: `smtp-relay.brevo.com:587`, the login and an SMTP key from Brevo's *SMTP & API* page; [production-coolify.md](production-coolify.md), "Email"). `zitadel-setup` adds and activates it on the next deployment once `SMTP_HOST` and `SMTP_PASSWORD` are set, and the backend sends its transactional email through it too; without them every email stays in Mailpit |
 | `SERVICE_PASSWORD_CLICKHOUSE` | ClickHouse `openmetrics` user. Coolify generates it on the first deployment and keeps it; nobody sets it |
 | `API_MOCKING` | Empty or unset (the default): the pages use the backend. `enabled`: the pages show the contract fixtures |
 | `WEB_DOMAIN`, `AUTH_DOMAIN`, `API_DOMAIN` | Optional; default to `staging.open-metrics.com`, `auth.staging.open-metrics.com` and `api.staging.open-metrics.com`. The tracking snippet in the app sends events to `https://$API_DOMAIN` |

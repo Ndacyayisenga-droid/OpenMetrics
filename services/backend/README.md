@@ -274,6 +274,8 @@ The backend is a modular monolith (docs/ARCHITECTURE.md, section 5.3). Each modu
 | `usage` | Usage ledger: metering job and reconciliation |
 | `privacy` | Retention enforcement, deletion lifecycle, salts |
 | `audit` | Audit records |
+| `jobs` | Job runner: queue, worker, retries |
+| `mail` | Transactional email: templates, delivery through an `email` job ([Email](#email)) |
 
 Rules, verified by [Spring Modulith](https://spring.io/projects/spring-modulith) in `ModuleBoundaryTests`:
 
@@ -287,6 +289,15 @@ Rules, verified by [Spring Modulith](https://spring.io/projects/spring-modulith)
 The generated module overview (table and Mermaid diagram) is [docs/modules.md](docs/modules.md). `ModuleDocumentationTests` rewrites it when the modules change, and fails on CI when the committed file is out of date. The same test writes the Spring Modulith PlantUML diagrams and module canvases to `target/spring-modulith-docs`.
 
 To add a module: create the package with a `package-info.java` (`@ApplicationModule`, `@NullMarked`), add a package-private `<Name>Configuration` annotated with `@EnabledForRoles` and `@ComponentScan`, add it to the module lists in `ModuleBoundaryTests` and `RoleWiringTests`, and run `./mvnw test` to regenerate `docs/modules.md`.
+
+## Email
+
+The `mail` module sends transactional email: `Mailer.send(to, EmailTemplate.X, variables)` enqueues an `email` job, which the worker delivers over SMTP with retries, as a plain-text and an HTML part.
+
+- **Templates:** add a constant to `EmailTemplate` (subject and variable names) and two files in `src/main/resources/mail`: `<name>.txt` and `<name>.html` (the HTML goes into `layout.html`). Placeholders are `{{name}}`; `EmailTemplatesTests` renders every template and fails on a placeholder without a variable.
+- **Unsubscribe:** pass an unsubscribe URL for email the recipient did not ask for each time (scheduled reports). It goes into both bodies and the `List-Unsubscribe` headers.
+- **Settings:** `spring.mail.*` (`SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`) for the server, `openmetrics.mail.from`, `reply-to` and `max-attempts`. `pnpm dev:all` sends to the stack's Mailpit (<http://localhost:8025>). Without a host nothing is sent.
+- **Checking a server:** set `OPENMETRICS_MAIL_TEST_TO=<address>` and start the backend: it sends a test email. Remove the setting afterwards.
 
 ## Audit records
 

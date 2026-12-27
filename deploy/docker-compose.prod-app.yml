@@ -77,6 +77,14 @@ services:
       OPENMETRICS_OPERATIONS_ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
       OPENMETRICS_OPERATIONS_ENVIRONMENT: production
       OPENMETRICS_OPERATIONS_RELEASE: ${IMAGE_TAG}
+      # Transactional email (docs/production.md, "Email"); off while SMTP_HOST is unset.
+      SPRING_MAIL_HOST: ${SMTP_HOST:-}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SMTP_USER:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-true}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: ${SMTP_STARTTLS:-true}
+      OPENMETRICS_MAIL_FROM: ${MAIL_FROM:-Open Metrics <no-reply@localhost>}
       # Safe here because Caddy does not route /actuator: it is reachable only on the Docker network.
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics,prometheus,errortracking
     networks:

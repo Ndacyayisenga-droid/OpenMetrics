@@ -15,6 +15,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup`, `keys` | none |
 | Jobs | `jobs` | app, worker | any | none |
 | API keys | `keys` | app, ingest | any | none |
+| Mail | `mail` | app, worker | any | none |
 | Operations | `operations` | app, ingest, worker | any | none |
 | Organizations | `organizations` | app | any | none |
 | Privacy | `privacy` | app, ingest, worker | any | `salts` |
@@ -35,6 +36,7 @@ flowchart LR
     ingest["Ingest"]
     jobs["Jobs"]
     keys["API keys"]
+    mail["Mail"]
     operations["Operations"]
     organizations["Organizations"]
     privacy["Privacy"]
@@ -61,6 +63,7 @@ flowchart LR
     keys --> audit
     keys --> identity
     keys --> organizations
+    mail --> jobs
     organizations --> api
     organizations --> identity
     privacy --> api

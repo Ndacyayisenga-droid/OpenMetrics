@@ -243,12 +243,26 @@ services:
       OPENMETRICS_OPERATIONS_ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
       OPENMETRICS_OPERATIONS_ENVIRONMENT: production
       OPENMETRICS_OPERATIONS_RELEASE: ${SOURCE_COMMIT:-}
+      # Transactional email (docs/production-coolify.md, "Email"): the provider Zitadel uses once SMTP_HOST (host:port)
+      # and SMTP_PASSWORD are set, which the entrypoint turns into SPRING_MAIL_*; until then Mailpit.
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      OPENMETRICS_MAIL_FROM: Open Metrics <${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}>
     # The API audience is the Zitadel project ID, which zitadel-setup writes to the bootstrap volume.
     entrypoint:
       - sh
       - -c
       - >-
         export OPENMETRICS_IDENTITY_AUDIENCE="$$(sed -n 's/^AUTH_ZITADEL_PROJECT_ID=//p' /zitadel/bootstrap/web.env)"
+        && if [ -n "$$SMTP_HOST" ] && [ -n "$$SMTP_PASSWORD" ]; then
+        export SPRING_MAIL_HOST="$${SMTP_HOST%%:*}" SPRING_MAIL_PORT=587 SPRING_MAIL_USERNAME="$$SMTP_USER"
+        SPRING_MAIL_PASSWORD="$$SMTP_PASSWORD" SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true
+        SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED=true;
+        case "$$SMTP_HOST" in *:*) export SPRING_MAIL_PORT="$${SMTP_HOST##*:}";; esac;
+        fi
         && exec java -XX:MaxRAMPercentage=60 --enable-native-access=ALL-UNNAMED org.springframework.boot.loader.launch.JarLauncher
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro

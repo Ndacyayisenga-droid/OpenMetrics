@@ -86,6 +86,19 @@ ZITADEL_URL=https://<instance>.zitadel.cloud WEB_URL=https://<DOMAIN> \
 
 Run it again after changing `DOMAIN`. It keeps the client secret unless `ROTATE_SECRET=1` is set.
 
+## Email
+
+The backend sends transactional email (finished exports, deletions, scheduled reports) through an SMTP provider, for example Brevo (`smtp-relay.brevo.com`, port 587, an SMTP key as the password). Without `SMTP_HOST` it sends nothing and logs a warning for each email. The Coolify deployment uses the provider Zitadel uses ([production-coolify.md](production-coolify.md), "Email").
+
+The sender's domain must prove that the provider may send for it, or mailbox providers put the emails into spam or refuse them:
+
+- **SPF:** a TXT record on the domain that includes the provider (Brevo: `v=spf1 include:spf.brevo.com ~all`). A domain has one SPF record: add the provider to the existing one.
+- **DKIM:** the provider's signing keys, usually CNAME records such as `brevo1._domainkey` and `brevo2._domainkey`. The provider shows them when the domain is added.
+- **DMARC:** a TXT record on `_dmarc.<domain>`. Start with `v=DMARC1; p=none; rua=mailto:<reports address>`, read the reports, then move to `p=quarantine`.
+- **Sender:** `MAIL_FROM`, for example `Open Metrics <no-reply@<domain>>`, on the authenticated domain.
+
+To check the settings, set `OPENMETRICS_MAIL_TEST_TO=<your address>` for one start of the backend: it sends a test email with a plain-text and an HTML part. Check the received message's headers for `spf=pass`, `dkim=pass` and `dmarc=pass`, then remove the setting. A delivery that fails is retried for about an hour; the last failure fails the job and is reported to error tracking.
+
 ## Secrets
 
 No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the server, owned by the deploy user (below) with mode 600, and are also kept in the team's password manager. `docker compose` refuses to start when a required setting is missing.
@@ -97,6 +110,7 @@ No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the ser
 | `AUTH_ZITADEL_*`, `AUTH_SECRET` | `deploy/zitadel/setup.mjs` (above) |
 | `BACKUP_S3_*`, `BACKUP_AGE_RECIPIENT` | The backup bucket's access key and the age public key ([backups.md](backups.md), "Setting it up"); the age private key is kept off the server |
 | `ERROR_TRACKING_DSN` | Optional: the DSN of the error-tracking project ([operations.md](operations.md), "Error tracking") |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | The email provider's SMTP login and the sender (below, "Email") |
 
 The server pulls the images from GHCR. While the packages are private, log in once with a token that has only `read:packages`: `docker login ghcr.io -u <user>` on the server, with the token as the password.
 

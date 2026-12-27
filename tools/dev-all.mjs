@@ -227,7 +227,15 @@ process.on("SIGTERM", () => stop(0));
 console.log(bold("Starting the backend and the web app…"));
 run("backend", windows ? "mvnw.cmd" : "./mvnw", ["-q", "spring-boot:run"], {
   cwd: join(root, "services", "backend"),
-  env: { ...process.env, SERVER_PORT: String(backendPort), OPENMETRICS_IDENTITY_AUDIENCE: identityAudience(), ...geoipDatabase() },
+  env: {
+    // Email goes to the stack's Mailpit (http://localhost:8025), unless the environment names another server.
+    SPRING_MAIL_HOST: "localhost",
+    SPRING_MAIL_PORT: "1025",
+    ...process.env,
+    SERVER_PORT: String(backendPort),
+    OPENMETRICS_IDENTITY_AUDIENCE: identityAudience(),
+    ...geoipDatabase(),
+  },
 });
 run("web", "pnpm", ["--filter", "@openmetrics/web", "dev"], { cwd: root, env: { ...process.env, PORT: String(webPort) } });
 await waitUntilReady();
