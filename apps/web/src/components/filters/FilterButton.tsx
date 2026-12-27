@@ -1,22 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useFilters } from "@/components/filters/use-filters";
 import type { FilterDimension } from "@/lib/filters";
 import { t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-/**
- * A breakdown value that filters by itself when clicked (click-to-filter). Its text stays its accessible name, so a
- * row reads as before; the title says what clicking does.
- */
-export function FilterButton({
-  dimension,
-  value,
-  label,
-  className,
-  children,
-}: {
+type FilterButtonProps = {
   dimension: FilterDimension;
   /** The value as the stats API has it, for example a country code. */
   value: string;
@@ -24,7 +14,29 @@ export function FilterButton({
   label: string;
   className?: string;
   children?: ReactNode;
-}) {
+};
+
+const ReadOnly = createContext(false);
+
+/**
+ * Shows breakdown values as plain text inside it, for pages without filters such as a shared dashboard, where a filter
+ * in the URL would do nothing.
+ */
+export function NoFilters({ children }: { children: ReactNode }) {
+  return <ReadOnly.Provider value>{children}</ReadOnly.Provider>;
+}
+
+/**
+ * A breakdown value that filters by itself when clicked (click-to-filter). Its text stays its accessible name, so a
+ * row reads as before; the title says what clicking does.
+ */
+export function FilterButton(props: FilterButtonProps) {
+  const readOnly = useContext(ReadOnly);
+  if (readOnly) return <span className={cn("max-w-full truncate", props.className)}>{props.children ?? props.label}</span>;
+  return <Filtering {...props} />;
+}
+
+function Filtering({ dimension, value, label, className, children }: FilterButtonProps) {
   const { select } = useFilters();
   return (
     <button

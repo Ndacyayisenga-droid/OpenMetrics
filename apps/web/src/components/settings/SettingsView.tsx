@@ -12,6 +12,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
+import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
+import type { Schemas } from "@openmetrics/api-client";
 import type { SettingsTab } from "@/components/settings/tabs";
 import type { AuditPage } from "@/lib/data/audit-log";
 import type { DataManagement } from "@/lib/data/data-management";
@@ -27,6 +29,7 @@ const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "privacy", labelKey: "settingsPage.tabPrivacy" },
   { value: "data", labelKey: "settingsPage.tabData" },
   { value: "audit", labelKey: "settingsPage.tabAudit" },
+  { value: "sharing", labelKey: "settingsPage.tabSharing" },
   { value: "team", labelKey: "settingsPage.tabTeam" },
   { value: "integrations", labelKey: "settingsPage.tabIntegrations" },
   { value: "notifications", labelKey: "settingsPage.tabNotifications" },
@@ -158,6 +161,7 @@ export function SettingsView({
   privacy,
   data,
   audit,
+  sharing,
   tab = "general",
 }: {
   account: AccountProfile;
@@ -167,6 +171,8 @@ export function SettingsView({
   data?: DataManagement;
   /** The organization's audit log for owners and admins: its first page, or null when it could not be loaded. */
   audit?: { organizationId: string; canRead: boolean; firstPage: AuditPage | null };
+  /** The current website's shared links for owners and admins (`null` when they could not be loaded). */
+  sharing?: { siteId: string; links: readonly Schemas["SharedLink"][] | null };
   tab?: SettingsTab;
 }) {
   return (
@@ -199,6 +205,14 @@ export function SettingsView({
           organizationId={audit?.organizationId}
           initial={audit?.firstPage ?? null}
           canRead={audit?.canRead ?? false}
+        />
+      </TabsContent>
+      <TabsContent value="sharing">
+        <SharingSettings
+          siteId={privacy?.siteId}
+          siteName={privacy?.name}
+          links={sharing?.links ?? null}
+          canManage={privacy?.canManage ?? false}
         />
       </TabsContent>
       <TabsContent value="team">

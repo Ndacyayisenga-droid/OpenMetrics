@@ -6,6 +6,7 @@ import { settingsTab } from "@/components/settings/tabs";
 import { firstAuditPage } from "@/lib/data/audit-actions";
 import { getDataManagement } from "@/lib/data/data-management";
 import { getAccountProfile } from "@/lib/data/me";
+import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
 import { loadSiteParam } from "@/lib/search-params";
@@ -38,10 +39,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     privacy: settings.privacy,
     canManage,
   };
+  const sharing = site && canManage ? { siteId: site.id, links: await getSharedLinks(site.id) } : undefined;
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} tab={settingsTab(tab)} />
     </PageShell>
   );
 }
