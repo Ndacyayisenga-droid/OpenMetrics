@@ -33,8 +33,10 @@ counted once by `event_id`.
 | `last_month` | The whole previous calendar month |
 | `custom` | `from` to `to`, both included; both are required |
 
-Data older than the retention period (24 months) is never returned, so `from` cannot be
-earlier than that. `to` cannot be after today. The response repeats the resolved range.
+Data older than the site's retention period (`retention_months` of the site, 24 months by
+default) is never returned: a preset range that reaches further back is cut to it, and a
+custom `from` cannot be earlier than that. `to` cannot be after today. The response repeats
+the resolved range.
 Queries that would read too much data return `422 query_too_expensive`; if ClickHouse is
 unavailable they return `503 service_unavailable`.
 

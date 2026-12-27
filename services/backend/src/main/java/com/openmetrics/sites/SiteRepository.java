@@ -60,7 +60,8 @@ class SiteRepository {
      */
     Optional<StoredSite> find(final UUID organizationId, final UUID siteId) {
         return withDetails(jdbc.query("""
-                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, created_at, updated_at
+                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+                       created_at, updated_at
                 FROM sites WHERE id = ? AND organization_id = ? AND status = 'active'
                 """, SiteRepository::site, siteId, organizationId)).stream().findFirst();
     }
@@ -77,14 +78,16 @@ class SiteRepository {
     List<StoredSite> list(final UUID organizationId, final @Nullable UUID afterId, final int limit) {
         if (afterId == null) {
             return withDetails(jdbc.query("""
-                    SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, created_at, updated_at
+                    SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+                       created_at, updated_at
                     FROM sites WHERE organization_id = ? AND status = 'active'
                     ORDER BY lower(name), id
                     LIMIT ?
                     """, SiteRepository::site, organizationId, limit));
         }
         return withDetails(jdbc.query("""
-                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, created_at, updated_at
+                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+                       created_at, updated_at
                 FROM sites
                 WHERE organization_id = ? AND status = 'active'
                   AND (lower(name), id) > (SELECT lower(a.name), a.id FROM sites a
@@ -156,15 +159,17 @@ class SiteRepository {
      * @param timezone the new timezone
      * @param reportingCurrency the new reporting currency
      * @param personalDataGuard the new personal-data guard, {@code warn} or {@code block}
+     * @param retentionMonths the new retention period in months: 1, 3, 6, 12 or 24
      * @return when the change took effect (the site's new {@code updated_at})
      */
     Instant update(final UUID siteId, final String name, final String timezone, final String reportingCurrency,
-            final String personalDataGuard) {
+            final String personalDataGuard, final int retentionMonths) {
         return Objects.requireNonNull(jdbc.queryForObject("""
-                UPDATE sites SET name = ?, timezone = ?, reporting_currency = ?, personal_data_guard = ?
+                UPDATE sites SET name = ?, timezone = ?, reporting_currency = ?, personal_data_guard = ?,
+                       retention_months = ?
                 WHERE id = ? RETURNING updated_at
                 """, (row, rowNumber) -> row.getTimestamp("updated_at").toInstant(), name, timezone,
-                reportingCurrency, personalDataGuard, siteId));
+                reportingCurrency, personalDataGuard, retentionMonths, siteId));
     }
 
     /**
@@ -352,6 +357,7 @@ class SiteRepository {
                 row.getString("timezone"),
                 row.getString("reporting_currency"),
                 row.getString("personal_data_guard"),
+                row.getInt("retention_months"),
                 List.of(),
                 List.of(),
                 row.getTimestamp("created_at").toInstant(),
@@ -367,13 +373,15 @@ class SiteRepository {
      * @param timezone the IANA timezone
      * @param reportingCurrency the ISO 4217 code revenue is reported in
      * @param personalDataGuard {@code warn} or {@code block}
+     * @param retentionMonths how many months of data are kept
      * @param hostnames the allowed hostnames, sorted
      * @param environments the names of the site's environments, sorted
      * @param createdAt when the site was created
      * @param updatedAt when the site or its hostnames last changed
      */
     record StoredSite(UUID id, UUID organizationId, String name, String timezone, String reportingCurrency,
-            String personalDataGuard, List<String> hostnames, List<String> environments, Instant createdAt, Instant updatedAt) {
+            String personalDataGuard, int retentionMonths, List<String> hostnames, List<String> environments,
+            Instant createdAt, Instant updatedAt) {
 
         StoredSite {
             hostnames = List.copyOf(hostnames);
@@ -382,7 +390,7 @@ class SiteRepository {
 
         StoredSite withDetails(final List<String> newHostnames, final List<String> newEnvironments) {
             return new StoredSite(id, organizationId, name, timezone, reportingCurrency, personalDataGuard,
-                    newHostnames, newEnvironments, createdAt, updatedAt);
+                    retentionMonths, newHostnames, newEnvironments, createdAt, updatedAt);
         }
     }
 

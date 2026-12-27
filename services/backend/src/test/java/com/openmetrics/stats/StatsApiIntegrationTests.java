@@ -209,6 +209,29 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldHideDataOlderThanTheSitesRetention() throws IOException, InterruptedException {
+        // GIVEN the site's events are 100 days old, and it now keeps one month
+        assertThat(ok("aggregate", custom(first, second)).get("results").get("pageviews").get("value").asLong())
+                .as("pageviews while the site keeps 24 months").isEqualTo(4);
+        jdbc.update("UPDATE sites SET retention_months = 1 WHERE id = ?", site.siteId());
+        final LocalDate firstKept = LocalDate.now(StatsDataset.BERLIN).minusMonths(1);
+
+        // WHEN
+        final JsonNode preset = ok("aggregate", "range=90d");
+        final HttpResponse<String> custom = stats("aggregate", custom(first, second));
+
+        // THEN a preset range is cut to the retention period and shows none of the old events
+        assertThat(preset.get("range").get("from").asString()).as("from, cut").isEqualTo(firstKept.toString());
+        assertThat(preset.get("results").get("pageviews").get("value").asLong()).as("pageviews").isZero();
+        // and a custom range before it is refused
+        assertThat(custom.statusCode()).as(custom.body()).isEqualTo(422);
+        final JsonNode error = json(custom).get("errors").get(0);
+        assertThat(error.get("pointer").asString()).isEqualTo("#/query/from");
+        assertThat(error.get("detail").asString()).isEqualTo("from cannot be before " + firstKept
+                + ": data is kept for 1 month.");
+    }
+
+    @Test
     void shouldReturnTheComparisonWithTheSameMetricsAsItsOwnRange() throws IOException, InterruptedException {
         // WHEN: the second day compared with the first, the previous period of one day
         final JsonNode aggregate = ok("aggregate", custom(second, second)

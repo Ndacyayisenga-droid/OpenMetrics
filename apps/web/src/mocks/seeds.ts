@@ -49,6 +49,7 @@ const site: Schemas["Site"] = {
   timezone,
   reporting_currency: "EUR",
   personal_data_guard: "warn",
+  retention_months: 24,
   hostnames: ["open-metrics.com"],
   environments: ["production", "staging"],
   created_at: "2026-12-10T09:00:00Z",

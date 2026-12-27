@@ -452,6 +452,52 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
         }
 
         @Test
+        void shouldKeepTwentyFourMonthsByDefaultAndChangeTheRetention() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            assertThat(json(send("GET", "/api/v1/sites/" + site, owner, null)).get("retention_months").asInt())
+                    .as("retention by default").isEqualTo(24);
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", "/api/v1/sites/" + site, owner,
+                    "{\"retention_months\":3}");
+
+            // THEN
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            assertThat(json(response).get("retention_months").asInt()).isEqualTo(3);
+            assertThat(json(response).get("personal_data_guard").asString()).as("guard, unchanged").isEqualTo("warn");
+            assertThat(json(send("GET", "/api/v1/sites/" + site, owner, null)).get("retention_months").asInt())
+                    .as("read back").isEqualTo(3);
+            assertThat(jdbc.queryForMap("""
+                    SELECT actor_type, details->>'from_months' AS old_months, details->>'to_months' AS new_months,
+                           details->>'effective_at' IS NOT NULL AS has_time
+                    FROM audit_log
+                    WHERE target_type = 'site' AND target_id = ?::uuid AND action = 'site.retention_changed'
+                    """, site)).as("audit record")
+                    .containsEntry("actor_type", "user")
+                    .containsEntry("old_months", "24")
+                    .containsEntry("new_months", "3")
+                    .containsEntry("has_time", true);
+        }
+
+        @Test
+        void shouldRefuseARetentionThatIsNotOffered() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+
+            // WHEN / THEN
+            for (final String value : List.of("0", "2", "36", "-1")) {
+                assertProblem(send("PATCH", "/api/v1/sites/" + site, owner, "{\"retention_months\":" + value + "}"),
+                        422, "validation_failed");
+            }
+            assertThat(json(send("GET", "/api/v1/sites/" + site, owner, null)).get("retention_months").asInt())
+                    .as("unchanged").isEqualTo(24);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action = 'site.retention_changed'
+                    """, Integer.class, site)).as("no audit record").isZero();
+        }
+
+        @Test
         void shouldNotRecordAnUnchangedTimezone() throws IOException, InterruptedException {
             // GIVEN
             final String site = createdSite("Shop", "shop.example.com");

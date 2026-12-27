@@ -7,6 +7,7 @@ import com.openmetrics.api.SitesApi;
 import com.openmetrics.api.model.DeletionRequest;
 import com.openmetrics.api.model.PersonalDataGuard;
 import com.openmetrics.api.model.ReportingCurrency;
+import com.openmetrics.api.model.RetentionMonths;
 import com.openmetrics.api.model.Site;
 import com.openmetrics.api.model.SiteCreate;
 import com.openmetrics.api.model.SitePage;
@@ -73,7 +74,8 @@ class SitesController implements SitesApi {
         return ResponseEntity.ok(site(sites.update(userProfiles.current().id(), siteId, siteUpdate.name(),
                 siteUpdate.timezone(),
                 siteUpdate.reportingCurrency() == null ? null : siteUpdate.reportingCurrency().getValue(),
-                siteUpdate.personalDataGuard() == null ? null : siteUpdate.personalDataGuard().getValue())));
+                siteUpdate.personalDataGuard() == null ? null : siteUpdate.personalDataGuard().getValue(),
+                siteUpdate.retentionMonths() == null ? null : siteUpdate.retentionMonths().getValue())));
     }
 
     @Override
@@ -88,7 +90,8 @@ class SitesController implements SitesApi {
     private static Site site(final StoredSite site) {
         return new Site(site.id(), site.organizationId(), site.name(), site.timezone(),
                 ReportingCurrency.fromValue(site.reportingCurrency()),
-                PersonalDataGuard.fromValue(site.personalDataGuard()), site.hostnames(), site.environments(),
+                PersonalDataGuard.fromValue(site.personalDataGuard()), RetentionMonths.fromValue(site.retentionMonths()),
+                site.hostnames(), site.environments(),
                 site.createdAt().atOffset(ZoneOffset.UTC), site.updatedAt().atOffset(ZoneOffset.UTC));
     }
 }

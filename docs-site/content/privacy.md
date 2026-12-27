@@ -10,7 +10,8 @@ Open Metrics is built to learn as little about your visitors as possible while s
 - **Less detail in addresses.** Query strings are removed from page addresses, except the five `utm_` campaign
   parameters.
 - **Location stops at the city.** Never coordinates, postal codes or street addresses.
-- **Data is deleted after 24 months.**
+- **Data is deleted after 24 months,** or sooner if you choose a shorter retention period for a website (1, 3, 6
+  or 12 months). Older data disappears from reports at once and is deleted within a day.
 - **Servers in the European Union.**
 
 ## How visitors are counted without cookies
@@ -35,6 +36,9 @@ is what daily visitor counts need, but the same person can't be followed from on
 | Daily visitor hash | 24 months |
 | Event name, properties, revenue | As you send them: 24 months |
 | IP address, full browser text | **Never stored** |
+
+24 months is the default retention period. If a website keeps less, everything in this table is kept for that
+shorter period instead.
 
 ## What you are responsible for
 
