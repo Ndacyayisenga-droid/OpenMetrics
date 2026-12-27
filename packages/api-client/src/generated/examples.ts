@@ -2086,6 +2086,57 @@ export const operationExamples = {
       } satisfies JsonBody<"rotateApiKey", 200>,
     },
   },
+  listAuditRecords: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/audit-log",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "data": {
+        "data": [
+          {
+            "id": "0193bd10-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "occurred_at": "2026-12-20T10:15:00Z",
+            "actor": {
+              "type": "user",
+              "id": "0193b9e0-1a2b-7c3d-8e4f-5a6b7c8d9e00",
+              "name": "Ada Lovelace"
+            },
+            "action": "site.retention_changed",
+            "target": {
+              "type": "site",
+              "id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01"
+            },
+            "details": {
+              "from": "24",
+              "to": "6"
+            },
+            "request_id": "01JFH2W8YQ7Z5M3N4P6R8T0V2X"
+          },
+          {
+            "id": "0193bd0f-1a2b-7c3d-8e4f-5a6b7c8d9e02",
+            "occurred_at": "2026-12-20T09:01:12Z",
+            "actor": {
+              "type": "system",
+              "id": null,
+              "name": null
+            },
+            "action": "export.succeeded",
+            "target": {
+              "type": "export",
+              "id": "0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+            },
+            "details": {
+              "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+              "rows": "184213"
+            },
+            "request_id": null
+          }
+        ],
+        "next_cursor": null
+      } satisfies JsonBody<"listAuditRecords", 200>,
+    },
+  },
   listDeletionRequests: {
     method: "get",
     path: "/api/v1/sites/{site_id}/deletion-requests",
@@ -2550,6 +2601,7 @@ export type OperationSuccessBody = {
   createApiKey: JsonBody<"createApiKey", 201>;
   revokeApiKey: never;
   rotateApiKey: JsonBody<"rotateApiKey", 200>;
+  listAuditRecords: JsonBody<"listAuditRecords", 200>;
   listDeletionRequests: JsonBody<"listDeletionRequests", 200>;
   createDeletionRequest: JsonBody<"createDeletionRequest", 202>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;

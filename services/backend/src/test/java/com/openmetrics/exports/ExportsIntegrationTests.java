@@ -140,6 +140,9 @@ class ExportsIntegrationTests extends AbstractIntegrationTest {
                     """, user);
             jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
             jdbc.update("""
+                    DELETE FROM audit_log WHERE organization_id IN (SELECT organization_id FROM memberships
+                                                                    WHERE user_id = ?)""", user);
+            jdbc.update("""
                     DELETE FROM organizations WHERE id IN (SELECT organization_id FROM memberships WHERE user_id = ?)
                     """, user);
         }
@@ -201,6 +204,10 @@ class ExportsIntegrationTests extends AbstractIntegrationTest {
         assertThat(page.get("data").get(0).get("id").asString()).isEqualTo(id);
         assertThat(jdbc.queryForList("SELECT action FROM audit_log WHERE target_id = ? ORDER BY id", String.class,
                 site)).contains("export.requested");
+        // AND its outcome and the link are audited once each, however often the export was read
+        send("GET", "/api/v1/exports/" + id, owner, null);
+        assertThat(jdbc.queryForList("SELECT action FROM audit_log WHERE target_id = ? ORDER BY id", String.class,
+                UUID.fromString(id))).containsExactly("export.succeeded", "export.link_issued");
     }
 
     @Test
@@ -239,6 +246,8 @@ class ExportsIntegrationTests extends AbstractIntegrationTest {
         final JsonNode failed = awaitStatus(id, "failed");
         assertThat(failed.get("error").asString()).isEqualTo("too_large");
         assertThat(storage.list(ObjectStorage.sitePrefix(site))).isEmpty();
+        assertThat(jdbc.queryForList("SELECT action || ' ' || (details ->> 'error') FROM audit_log WHERE target_id = ?",
+                String.class, UUID.fromString(id))).containsExactly("export.failed too_large");
     }
 
     @Test

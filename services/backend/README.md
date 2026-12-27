@@ -336,6 +336,7 @@ auditLog.record(Actor.user(userId), "site.created", Target.of(organizationId, "s
 - **Details:** must not contain personal data, IP addresses or secrets. Audit records outlive the resources they describe, so site names and hostnames are left out too.
 - **Stored with each record:** the request's `X-Request-Id` and the transaction's time.
 - **Append-only:** rows in `audit_log` are never updated (a trigger refuses it).
+- **Repeated actions:** `recordOnce(actor, action, target, details, within)` writes a record unless the same actor took the action on the same target within `within`. It serializes concurrent calls with a transaction-scoped advisory lock. It is meant for actions that repeat while their effect lasts: a download link handed out on every read of an export is recorded once per user and export while a link stays valid.
 
 | Action | Target | Details | Recorded by |
 | --- | --- | --- | --- |
@@ -347,12 +348,20 @@ auditLog.record(Actor.user(userId), "site.created", Target.of(organizationId, "s
 | `export.requested` | `site` | `export_id`, `dataset`, `format`, and `schedule_id` for a scheduled export (actor: the system) | `exports` |
 | `export.cancelled` | `site` | `export_id` | `exports` (an open export cancelled through the API) |
 | `export.deleted` | `site` | `export_id` | `exports` (a ready file deleted through the API before it expired) |
+| `export.succeeded` | `export` | `site_id`, `rows` (actor: the system) | `exports` (`ExportRun`, with the file) |
+| `export.failed` | `export` | `site_id`, `error` (actor: the system) | `exports` (`ExportRun`: too large, or the last attempt failed) |
+| `export.link_issued` | `export` | `site_id` | `exports` (`recordOnce` when a read returns a download link, at most once per user and export per link validity) |
 | `export_schedule.created` | `site` | `schedule_id`, `frequency` | `exports` |
 | `export_schedule.deleted` | `site` | `schedule_id` | `exports` |
 | `import.created` | `site` | `import_id`, `source`, `environment` | `imports` |
 | `import.started` | `site` | `import_id` | `imports` |
 | `import.cancelled` | `site` | `import_id` | `imports` |
 | `import.succeeded` | `site` | `import_id`, `imported_rows` (actor: the system) | `imports` |
+| `import.failed` | `site` | `import_id`, `error` (actor: the system) | `imports` (`ImportRun`) |
+
+The rows above are a selection: retention and privacy settings, environments, API keys, schemas, goals, funnels, segments and annotations are recorded too. The web app has a label for every action, and `apps/web/src/components/settings/audit/action-labels.test.ts` fails when a new action has none.
+
+**Reading the audit log:** `listAuditRecords` (`GET /api/v1/organizations/{id}/audit-log`, `AuditLogController`, `app` role) returns an organization's records newest first, to owners and admins (`OrganizationRole.canReadAuditLog`). Viewers get `403`; members of other organizations get `404`. It filters by `action` (an action, or its first part for all of its actions), `target_type`, `target_id`, `actor_id` and a `from`/`to` time range. Pages are sorted by ID, which is a UUIDv7 and so follows the order of writing. The cursor is the last ID of the previous page, read through the index `audit_log (organization_id, id DESC)` (V37). The actor's name is the user's display name or email, read when the list is requested; it is null for the system, staff and deleted accounts. Tests: `AuditLogApiIntegrationTests`, `AuditLogIntegrationTests` (`recordOnce`), and a case in `TenantIsolationIntegrationTests`.
 
 `DeletionRequests` loads only in the `app` and `worker` roles, the roles where the audit module runs. The ingest role never requests deletions.
 

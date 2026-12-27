@@ -121,6 +121,9 @@ class ImportsIntegrationTests extends AbstractIntegrationTest {
                     """, user);
             jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
             jdbc.update("""
+                    DELETE FROM audit_log WHERE organization_id IN (SELECT organization_id FROM memberships
+                                                                    WHERE user_id = ?)""", user);
+            jdbc.update("""
                     DELETE FROM organizations WHERE id IN (SELECT organization_id FROM memberships WHERE user_id = ?)
                     """, user);
         }
@@ -233,6 +236,10 @@ class ImportsIntegrationTests extends AbstractIntegrationTest {
         assertThat(clickHouse.queryForObject("SELECT count() FROM import_staging WHERE import_id = toUUID(?)",
                 Long.class, id)).isZero();
         assertThat(storage.size(ObjectStorage.sitePrefix(site) + "imports/" + id)).isEmpty();
+        assertThat(jdbc.queryForList("""
+                SELECT action || ' ' || (details ->> 'error') FROM audit_log
+                WHERE target_id = ? AND details ->> 'import_id' = ? AND actor_type = 'system'""", String.class, site, id))
+                .containsExactly("import.failed invalid_rows");
     }
 
     @Test

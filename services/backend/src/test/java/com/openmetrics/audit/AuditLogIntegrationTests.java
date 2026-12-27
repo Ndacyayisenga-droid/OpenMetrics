@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.openmetrics.AbstractIntegrationTest;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -151,6 +152,49 @@ class AuditLogIntegrationTests extends AbstractIntegrationTest {
         assertThatThrownBy(() -> transactions.executeWithoutResult(status -> auditLog.record(Actor.system(),
                 longest + "b", new Target(organization, "site", null), Map.of())))
                 .as("101-character action").isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldRecordARepeatedActionOncePerActorAndTargetWithinThePeriod() {
+        // GIVEN
+        final UUID export = UUID.randomUUID();
+        final Target target = Target.of(organization, "export", export);
+        final Actor ada = Actor.user(UUID.randomUUID());
+        final Actor grace = Actor.user(UUID.randomUUID());
+
+        // WHEN
+        final boolean first = auditLog.recordOnce(ada, "export.link_issued", target, Map.of(), Duration.ofDays(1));
+        final boolean again = auditLog.recordOnce(ada, "export.link_issued", target, Map.of(), Duration.ofDays(1));
+        final boolean otherUser = auditLog.recordOnce(grace, "export.link_issued", target, Map.of(), Duration.ofDays(1));
+        final boolean otherTarget = auditLog.recordOnce(ada, "export.link_issued",
+                Target.of(organization, "export", UUID.randomUUID()), Map.of(), Duration.ofDays(1));
+
+        // THEN
+        assertThat(List.of(first, again, otherUser, otherTarget)).containsExactly(true, false, true, true);
+        assertThat(count()).isEqualTo(3);
+    }
+
+    @Test
+    void shouldRecordARepeatedActionAgainOnceThePeriodHasPassed() throws InterruptedException {
+        // GIVEN
+        final Target target = Target.of(organization, "export", UUID.randomUUID());
+        final Actor ada = Actor.user(UUID.randomUUID());
+        auditLog.recordOnce(ada, "export.link_issued", target, Map.of(), Duration.ofSeconds(1));
+
+        // WHEN
+        Thread.sleep(1_100);
+        final boolean again = auditLog.recordOnce(ada, "export.link_issued", target, Map.of(), Duration.ofSeconds(1));
+
+        // THEN
+        assertThat(again).isTrue();
+        assertThat(count()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldRefuseToRecordOnceWithoutATargetId() {
+        assertThatThrownBy(() -> auditLog.recordOnce(Actor.system(), "export.link_issued",
+                new Target(organization, "export", null), Map.of(), Duration.ofDays(1)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private int count() {

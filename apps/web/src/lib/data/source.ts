@@ -18,6 +18,7 @@ export type ExplorerEventsQuery = Query<"listEvents">;
 export type DiagnosticsQuery = Query<"listDiagnostics">;
 export type DataQualityQuery = Query<"getDataQuality">;
 export type TrafficSpikesQuery = Query<"listTrafficSpikes">;
+export type AuditQuery = Query<"listAuditRecords">;
 
 /**
  * Where the data functions get their data from. Every method returns contract types, so
@@ -192,6 +193,8 @@ export interface DataSource {
   startImport(importId: string, idempotencyKey: string): Promise<Schemas["Import"]>;
   /** Cancels an import that is not running. */
   deleteImport(importId: string, idempotencyKey: string): Promise<void>;
+  /** A page of the organization's audit records, newest first; owners and admins only. */
+  listAuditRecords(organizationId: string, query: AuditQuery): Promise<Schemas["AuditRecordPage"]>;
 }
 
 let source: DataSource | undefined;
