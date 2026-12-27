@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/node-v0.3.0...node-v0.3.1) (2026-12-27)
+
+
+### Miscellaneous Chores
+
+* **node:** Synchronize javascript-sdks versions
+
 ## [0.3.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/node-v0.2.0...node-v0.3.0) (2026-12-26)
 
 

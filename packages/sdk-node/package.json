@@ -1,6 +1,6 @@
 {
   "name": "@openmetrics/node",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Node.js server SDK for Open Metrics, the privacy-friendly analytics without cookies: batches with retries, a bounded buffer and flush on shutdown.",
   "license": "EPL-2.0",
   "repository": {
