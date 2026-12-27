@@ -55,6 +55,8 @@ jobs:
               - '.github/workflows/ci.yml'
             contracts:
               - 'contracts/**'
+              # Generated from reason-codes.yaml; validate.mjs checks that it is up to date.
+              - 'docs-site/content/problems.md'
               - 'docs/metrics.md'
               - 'package.json'
               - 'pnpm-lock.yaml'

@@ -33,7 +33,7 @@ Every `4xx` and `5xx` response has the content type `application/problem+json` a
 
 | Member | Required | Rule |
 | --- | --- | --- |
-| `type` | Yes | `type_base` from the catalogue followed by the code. The URI is stable: it never changes for a code and will point to the code's documentation page. |
+| `type` | Yes | `type_base` from the catalogue followed by the code. The URI is stable: it never changes for a code, and it opens the code's section of https://docs.open-metrics.com/problems/ (generated from this catalogue by `scripts/problems-page.mjs`). |
 | `title` | Yes | The `title` from the catalogue. It is the same for every occurrence of the code. |
 | `status` | Yes | Equals the HTTP status of the response. |
 | `code` | Yes | The reason code, equal to the last segment of `type`. Clients switch on this member. |

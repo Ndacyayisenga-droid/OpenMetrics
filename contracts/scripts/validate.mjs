@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
+import { PAGE, problemsPage } from "./problems-page.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const readJson = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
@@ -346,6 +347,18 @@ if (JSON.stringify(pointMetrics) !== JSON.stringify([...(apiSchemas.TimeseriesMe
 const used = JSON.stringify(api.paths);
 for (const name of Object.keys(api.components?.examples ?? {})) {
   if (!used.includes(`"#/components/examples/${name}"`)) fail(`openapi.yaml: example ${name} is not used`);
+}
+
+// The problem details "type" of each code links to its section of docs-site/content/problems.md.
+checks++;
+let page = "";
+try {
+  page = readFileSync(PAGE, "utf8");
+} catch {
+  // reported below
+}
+if (page !== problemsPage(catalogue)) {
+  fail("docs-site/content/problems.md is not up to date: run node scripts/problems-page.mjs");
 }
 
 // --- Result --------------------------------------------------------------------------------

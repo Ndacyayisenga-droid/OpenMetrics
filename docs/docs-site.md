@@ -13,6 +13,10 @@ operations documentation.
 - Copy facts from their source, not from memory: the SDK READMEs in `packages/`, the in-app guides
   (`apps/web/src/app/(docs)`), the metric glossary ([metrics.md](metrics.md)) and the reason codes
   (`contracts/reason-codes.yaml`). When those change, change the page too.
+- `content/problems.md`, the error codes, is generated from `contracts/reason-codes.yaml`: change the catalogue and
+  run `node contracts/scripts/problems-page.mjs`. The contract check fails when the page is out of date. The
+  problem details `type` of each code (`https://docs.open-metrics.com/problems/<code>`) is redirected by the
+  Caddyfile to the code's section, `/problems/#<code>`.
 - Addresses: the examples use the early-access service (`https://staging.open-metrics.com`,
   `https://api.staging.open-metrics.com`). Replace them everywhere when production runs again.
 
