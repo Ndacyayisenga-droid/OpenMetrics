@@ -82,3 +82,22 @@ test("opens a website's settings and asks before rotating its key", async ({ pag
   await page.getByRole("link", { name: t("siteSettings.back") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("websitesPage.title"));
 });
+
+test("shows a website's exclusions and saves a changed list", async ({ page }) => {
+  // The mock API answers with the contract's example: /admin/** and /preview/*, an IPv4 and an IPv6 range.
+  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
+  const pages = page.getByLabel(t("exclusions.paths"));
+  await expect(pages).toHaveValue("/admin/**\n/preview/*");
+  await expect(page.getByLabel(t("exclusions.ranges"))).toHaveValue("203.0.113.0/24\n2001:db8:1234::/48");
+
+  const card = page.locator("form").filter({ has: pages });
+  await pages.fill("/admin/**\nstaging");
+  await card.getByRole("button", { name: t("siteSettings.save") }).click();
+  await expect(card.getByText(t("exclusions.invalidPaths", { lines: "2" }))).toBeVisible();
+  await expect(pages).toHaveAttribute("aria-invalid", "true");
+
+  await pages.fill("/admin/**\n/staging/**");
+  await card.getByRole("button", { name: t("siteSettings.save") }).click();
+  await expect(card.getByRole("status")).toHaveText(t("exclusions.saved"));
+  expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
+});

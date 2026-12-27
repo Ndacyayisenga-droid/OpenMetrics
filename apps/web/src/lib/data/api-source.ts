@@ -151,6 +151,17 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    getSitePrivacy: (siteId) =>
+      callBackend(client.GET("/api/v1/sites/{site_id}/privacy", { params: { path: { site_id: siteId } } })),
+
+    updateSitePrivacy: (siteId, update, idempotencyKey) =>
+      callBackend(
+        client.PATCH("/api/v1/sites/{site_id}/privacy", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: update,
+        }),
+      ),
+
     listAnnotations: async (siteId) =>
       (await callBackend(client.GET("/api/v1/sites/{site_id}/annotations", { params: { path: { site_id: siteId } } })))
         .data,

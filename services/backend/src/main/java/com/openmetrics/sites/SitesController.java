@@ -11,8 +11,11 @@ import com.openmetrics.api.model.RetentionMonths;
 import com.openmetrics.api.model.Site;
 import com.openmetrics.api.model.SiteCreate;
 import com.openmetrics.api.model.SitePage;
+import com.openmetrics.api.model.SitePrivacy;
+import com.openmetrics.api.model.SitePrivacyUpdate;
 import com.openmetrics.api.model.SiteUpdate;
 import com.openmetrics.identity.UserProfiles;
+import com.openmetrics.sites.SiteRepository.StoredExclusions;
 import com.openmetrics.sites.SiteRepository.StoredSite;
 import java.net.URI;
 import java.time.Instant;
@@ -61,6 +64,22 @@ class SitesController implements SitesApi {
                 siteCreate.timezone(), siteCreate.reportingCurrency() == null ? ReportingCurrency.EUR.getValue()
                         : siteCreate.reportingCurrency().getValue(), List.copyOf(siteCreate.hostnames()));
         return ResponseEntity.created(URI.create("/api/v1/sites/" + site.id())).body(site(site));
+    }
+
+    @Override
+    public ResponseEntity<SitePrivacy> getSitePrivacy(final UUID siteId) {
+        return ResponseEntity.ok(privacy(sites.exclusions(userProfiles.current().id(), siteId)));
+    }
+
+    @Override
+    public ResponseEntity<SitePrivacy> updateSitePrivacy(final UUID siteId, final SitePrivacyUpdate update,
+            final @Nullable String idempotencyKey) {
+        return ResponseEntity.ok(privacy(sites.updateExclusions(userProfiles.current().id(), siteId,
+                update.excludedPaths(), update.excludedIpRanges())));
+    }
+
+    private static SitePrivacy privacy(final StoredExclusions exclusions) {
+        return new SitePrivacy(exclusions.paths(), exclusions.ranges());
     }
 
     @Override

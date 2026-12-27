@@ -329,8 +329,12 @@ class TrackingController {
         final List<ValidatedEvent> accepted = new ArrayList<>(events.size());
         final List<EventIssueDTO> rejected = new ArrayList<>();
         final List<EventIssueDTO> warnings = new ArrayList<>();
+        long excluded = 0;
+        final InetAddress visitor = client;
         for (int index = 0; index < events.size(); index++) {
             switch (EventValidator.validate(events.get(index), index, receivedAt, server)) {
+                case EventValidator.Result.Accepted valid when excluded(site, valid.event(), server, visitor) ->
+                    excluded++;
                 case EventValidator.Result.Accepted valid -> {
                     // The event_id as sent (it may be in upper case), like the validator's issues.
                     final String eventId = events.get(index).get("event_id").asString();
@@ -346,7 +350,7 @@ class TrackingController {
             }
         }
         final EventSource source = EventSource.of(site);
-        if (accepted.isEmpty()) {
+        if (accepted.isEmpty() && excluded == 0) {
             counts.count(source, receivedAt, new IngestCounts.Counts(0, 0, 0, rejected.size()));
             diagnostics.write(source, receivedAt, diagnostics(events, rejected, List.of()));
             final ProblemDetail problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "events_rejected",
@@ -371,11 +375,30 @@ class TrackingController {
             bots = enriched.stream().filter(event -> event.agent().bot()).count();
         }
         counts.count(source, receivedAt, new IngestCounts.Counts(unseen.size() - bots, bots,
-                accepted.size() - unseen.size(), rejected.size()));
+                accepted.size() - unseen.size(), rejected.size(), excluded));
         diagnostics.write(source, receivedAt, diagnostics(events, rejected, warnings));
+        // Excluded events are acknowledged like stored ones, so that clients do not send them again.
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new TrackingAcceptedDTO(accepted.size(), rejected, warnings));
+                .body(new TrackingAcceptedDTO(accepted.size() + (int) excluded, rejected, warnings));
+    }
+
+    /**
+     * Whether the site excludes a valid event (docs/ARCHITECTURE.md feature T10): its page path matches an excluded
+     * pattern, or its client address is in an excluded range. The address of a browser event is the client's (or the
+     * visitor's address a first-party proxy forwarded); that of a server event is its {@code context.ip}, and a server
+     * event without one is not matched by address. The address is only compared, never kept.
+     */
+    private static boolean excluded(final ResolvedTrackingKey site, final ValidatedEvent event, final boolean server,
+            final InetAddress client) {
+        if (site.exclusions().isEmpty()) {
+            return false;
+        }
+        final @Nullable InetAddress address = server
+                ? (event.context() == null ? null : event.context().ip())
+                : client;
+        return site.exclusions().excludes(event.url() == null ? null : PageUrls.page(event.url()).pathname(),
+                address);
     }
 
     /** What the checks after protocol validation decided for one event. */

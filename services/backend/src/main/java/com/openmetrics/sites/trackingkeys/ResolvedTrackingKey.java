@@ -16,9 +16,11 @@ import java.util.UUID;
  * @param timezone the site's IANA timezone, for the events' local date
  * @param validationMode how the environment's events are checked against the site's event schemas
  * @param personalDataGuard what happens to events whose property values look like personal data
+ * @param exclusions the site's excluded paths and IP ranges, compiled
  */
 public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environmentId, String environment,
-        Set<String> hostnames, String timezone, ValidationMode validationMode, PersonalDataGuard personalDataGuard) {
+        Set<String> hostnames, String timezone, ValidationMode validationMode, PersonalDataGuard personalDataGuard,
+        Exclusions.Matcher exclusions) {
 
     /**
      * Creates a resolved key.
@@ -31,6 +33,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
      * @param timezone the timezone
      * @param validationMode the environment's validation mode
      * @param personalDataGuard the site's personal-data guard
+     * @param exclusions the site's exclusions
      */
     public ResolvedTrackingKey {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
@@ -41,5 +44,25 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
         Objects.requireNonNull(timezone, "timezone must not be null");
         Objects.requireNonNull(validationMode, "validationMode must not be null");
         Objects.requireNonNull(personalDataGuard, "personalDataGuard must not be null");
+        Objects.requireNonNull(exclusions, "exclusions must not be null");
+    }
+
+    /**
+     * Creates a resolved key of a site without exclusions.
+     *
+     * @param organizationId the organization
+     * @param siteId the site
+     * @param environmentId the environment
+     * @param environment the environment's name
+     * @param hostnames the allowed hostnames
+     * @param timezone the timezone
+     * @param validationMode the environment's validation mode
+     * @param personalDataGuard the site's personal-data guard
+     */
+    public ResolvedTrackingKey(final UUID organizationId, final UUID siteId, final UUID environmentId,
+            final String environment, final Set<String> hostnames, final String timezone,
+            final ValidationMode validationMode, final PersonalDataGuard personalDataGuard) {
+        this(organizationId, siteId, environmentId, environment, hostnames, timezone, validationMode,
+                personalDataGuard, Exclusions.NONE.matcher());
     }
 }

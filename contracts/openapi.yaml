@@ -739,6 +739,112 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/privacy:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: getSitePrivacy
+      tags: [Sites]
+      summary: Get a site's privacy settings
+      description: |
+        The site's exclusions: the page paths and client IP ranges whose events ingest drops
+        before storage (feature T10). Excluded events are acknowledged to the sender like stored
+        ones, so that it does not send them again, but they are never stored, metered or billed,
+        and the client address is only compared, never stored or logged.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's privacy settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePrivacy"
+              examples:
+                default:
+                  $ref: "#/components/examples/SitePrivacy"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateSitePrivacy
+      tags: [Sites]
+      summary: Update a site's privacy settings
+      description: |
+        Changes only the members sent; a list sent replaces the list stored. Ingest applies a
+        change within a minute (its tracking key cache). Duplicates are dropped, and IP ranges
+        are stored in canonical CIDR notation: `10.1.2.3/8` becomes `10.0.0.0/8`, and a single
+        address `192.0.2.7` becomes `192.0.2.7/32`. Each change is recorded in the audit log.
+
+        - `excluded_paths`: patterns of page paths, matched against the whole path of an event's
+          `url` (without query string or fragment), case-sensitively. They start with `/`; `*`
+          stands for any characters within one path segment and `**` for any characters
+          including `/`; a trailing `/**` also matches the path without it. For example
+          `/admin/**` excludes `/admin` and every page under it, and `/preview/*` excludes
+          `/preview/a` but neither `/preview` nor `/preview/a/b`. Events without `url` are
+          never excluded by path.
+        - `excluded_ip_ranges`: IPv4 or IPv6 ranges in CIDR notation. Browser events are
+          matched by the client address (or the visitor address a first-party proxy forwards),
+          server events by their `context.ip`; server events without it are never excluded by
+          address.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePrivacyUpdate"
+            examples:
+              exclusions:
+                summary: Exclude the admin pages and the office network
+                value:
+                  excluded_paths: ["/admin/**", "/preview/*"]
+                  excluded_ip_ranges: ["203.0.113.0/24", "2001:db8:1234::/48"]
+      responses:
+        "200":
+          description: The updated privacy settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePrivacy"
+              examples:
+                default:
+                  $ref: "#/components/examples/SitePrivacy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/hostnames:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -4500,6 +4606,49 @@ components:
           items:
             $ref: "#/components/schemas/TrafficSpike"
 
+    ExcludedPathPattern:
+      description: A pattern of page paths; see `updateSitePrivacy`.
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: "^/[^\\s?#]*$"
+    ExcludedIpRange:
+      description: An IPv4 or IPv6 range in CIDR notation, or a single address.
+      type: string
+      minLength: 2
+      maxLength: 49
+    SitePrivacy:
+      type: object
+      required: [excluded_paths, excluded_ip_ranges]
+      properties:
+        excluded_paths:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ExcludedPathPattern"
+        excluded_ip_ranges:
+          description: In canonical CIDR notation.
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ExcludedIpRange"
+    SitePrivacyUpdate:
+      description: A list left out (or `null`) stays as it is; a list sent replaces it.
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        excluded_paths:
+          type: [array, "null"]
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ExcludedPathPattern"
+        excluded_ip_ranges:
+          type: [array, "null"]
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ExcludedIpRange"
+
     ObservedPropertyType:
       description: A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
       type: string
@@ -7215,6 +7364,11 @@ components:
         to: "2026-12-26"
         spikes:
           - { date: "2026-12-19", events: 14820, expected: 2640, ratio: 5.6, peak_hour: 3, peak_hour_events: 11904 }
+    SitePrivacy:
+      summary: A shop that excludes its admin pages and its office network
+      value:
+        excluded_paths: ["/admin/**", "/preview/*"]
+        excluded_ip_ranges: ["203.0.113.0/24", "2001:db8:1234::/48"]
     ObservedEventList:
       summary: The event names of a shop
       value:

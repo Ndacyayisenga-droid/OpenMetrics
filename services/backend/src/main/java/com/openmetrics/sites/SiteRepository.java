@@ -1,6 +1,7 @@
 package com.openmetrics.sites;
 
 import com.openmetrics.sites.trackingkeys.ValidationMode;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -136,6 +137,52 @@ class SiteRepository {
                 "INSERT INTO environments (site_id, name) VALUES (?, ?) RETURNING id", UUID.class, siteId, PRODUCTION));
         jdbc.update("INSERT INTO tracking_keys (environment_id, key) VALUES (?, ?)", environmentId, trackingKey);
         return siteId;
+    }
+
+    /**
+     * The exclusions of an active site, as stored.
+     *
+     * @param siteId the site
+     * @return the path patterns and the IP ranges in canonical notation, in the order they were sent
+     */
+    StoredExclusions exclusions(final UUID siteId) {
+        return jdbc.queryForObject("""
+                SELECT excluded_paths, excluded_ip_ranges FROM sites WHERE id = ?
+                """, (row, number) -> new StoredExclusions(
+                        List.of((String[]) row.getArray("excluded_paths").getArray()),
+                        List.of((String[]) row.getArray("excluded_ip_ranges").getArray())), siteId);
+    }
+
+    /**
+     * Replaces the exclusions of a site. A locked site is expected ({@link #lock}).
+     *
+     * @param siteId the site
+     * @param exclusions the new exclusions
+     */
+    void updateExclusions(final UUID siteId, final StoredExclusions exclusions) {
+        jdbc.update(connection -> {
+            final PreparedStatement statement = connection.prepareStatement("""
+                    UPDATE sites SET excluded_paths = ?, excluded_ip_ranges = ? WHERE id = ?
+                    """);
+            statement.setArray(1, connection.createArrayOf("text", exclusions.paths().toArray()));
+            statement.setArray(2, connection.createArrayOf("text", exclusions.ranges().toArray()));
+            statement.setObject(3, siteId);
+            return statement;
+        });
+    }
+
+    /**
+     * A site's exclusions as stored.
+     *
+     * @param paths the path patterns as written
+     * @param ranges the IP ranges in canonical CIDR notation
+     */
+    record StoredExclusions(List<String> paths, List<String> ranges) {
+
+        StoredExclusions {
+            paths = List.copyOf(paths);
+            ranges = List.copyOf(ranges);
+        }
     }
 
     /**

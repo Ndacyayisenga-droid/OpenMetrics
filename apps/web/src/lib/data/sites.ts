@@ -62,11 +62,19 @@ function readable<T>(result: PromiseSettledResult<T>): T | undefined {
  * (the API answers `404 not_found` for sites of other organizations as for deleted ones).
  */
 export const getSiteSettings = cache(
-  async (siteId: string): Promise<{ site: Schemas["Site"]; trackingKeys: Schemas["TrackingKey"][] } | undefined> => {
+  async (
+    siteId: string,
+  ): Promise<
+    { site: Schemas["Site"]; trackingKeys: Schemas["TrackingKey"][]; privacy: Schemas["SitePrivacy"] } | undefined
+  > => {
     const source = await getDataSource();
     try {
-      const [site, trackingKeys] = await Promise.all([source.getSite(siteId), source.listTrackingKeys(siteId)]);
-      return { site, trackingKeys };
+      const [site, trackingKeys, privacy] = await Promise.all([
+        source.getSite(siteId),
+        source.listTrackingKeys(siteId),
+        source.getSitePrivacy(siteId),
+      ]);
+      return { site, trackingKeys, privacy };
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_found") return undefined;
       throw error;

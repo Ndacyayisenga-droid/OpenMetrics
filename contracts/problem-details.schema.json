@@ -129,7 +129,7 @@
       "required": ["accepted", "rejected", "warnings"],
       "properties": {
         "accepted": {
-          "description": "Number of events accepted, including retries of events that were already accepted (section 7.4). accepted + rejected.length equals the number of events sent.",
+          "description": "Number of events accepted, including retries of events that were already accepted (section 7.4) and events the site excludes by path or IP range, which are acknowledged but never stored (feature T10). accepted + rejected.length equals the number of events sent.",
           "type": "integer",
           "minimum": 1
         },

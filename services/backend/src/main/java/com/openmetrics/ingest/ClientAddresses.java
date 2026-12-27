@@ -1,5 +1,6 @@
 package com.openmetrics.ingest;
 
+import com.openmetrics.AddressRange;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.Inet4Address;
 import java.net.InetAddress;

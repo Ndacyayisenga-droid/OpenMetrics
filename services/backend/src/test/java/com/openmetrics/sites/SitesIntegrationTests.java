@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.sites.trackingkeys.Exclusions;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.TrackingKeyLookup;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,6 +18,7 @@ import java.sql.Timestamp;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -744,6 +747,110 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertProblem(send("DELETE", "/api/v1/sites/" + site + "/hostnames/shop.example.com", owner, null), 409, "conflict");
             assertProblem(send("DELETE", "/api/v1/sites/" + site + "/hostnames/other.example.com", owner, null), 404,
                     "not_found");
+        }
+    }
+
+    @Nested
+    class Privacy {
+
+        private String privacy(final String site) {
+            return "/api/v1/sites/" + site + "/privacy";
+        }
+
+        @Test
+        void shouldExcludeNothingByDefaultAndStoreNormalizedExclusions() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final JsonNode initial = json(send("GET", privacy(site), owner, null));
+            assertThat(initial.get("excluded_paths").size()).as("paths by default").isZero();
+            assertThat(initial.get("excluded_ip_ranges").size()).as("ranges by default").isZero();
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", privacy(site), owner, """
+                    {"excluded_paths": ["/admin/**", "/preview/*", "/admin/**"],
+                     "excluded_ip_ranges": ["203.0.113.9/24", "192.0.2.7", "2001:DB8:1234:0:0:0:0:1/48", "203.0.113.0/24"]}
+                    """, "Idempotency-Key", UUID.randomUUID().toString());
+
+            // THEN
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            assertThat(JSON.writeValueAsString(json(response))).as("stored exclusions").isEqualTo(
+                    "{\"excluded_paths\":[\"/admin/**\",\"/preview/*\"],\"excluded_ip_ranges\":[\"203.0.113.0/24\","
+                            + "\"192.0.2.7/32\",\"2001:db8:1234::/48\"]}");
+            assertThat(json(send("GET", privacy(site), owner, null))).as("read back").isEqualTo(json(response));
+            final String key = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data")
+                    .get(0).get("key").asString();
+            final Exclusions.Matcher exclusions = lookup.resolve(key).orElseThrow().exclusions();
+            assertThat(exclusions.excludes("/admin", null)).as("resolved key excludes /admin").isTrue();
+            assertThat(exclusions.excludes("/pricing", InetAddress.ofLiteral("203.0.113.200")))
+                    .as("resolved key excludes the office network").isTrue();
+            assertThat(exclusions.excludes("/pricing", InetAddress.ofLiteral("198.51.100.1")))
+                    .as("resolved key keeps other visits").isFalse();
+            assertThat(jdbc.queryForList("""
+                    SELECT details::text FROM audit_log
+                    WHERE target_type = 'site' AND target_id = ?::uuid AND action = 'site.exclusions_changed'
+                    """, String.class, site)).as("audit records, without addresses")
+                    .containsExactly("{\"paths\": \"2\", \"ip_ranges\": \"3\"}");
+        }
+
+        @Test
+        void shouldChangeOnlyTheListsSent() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            send("PATCH", privacy(site), owner, "{\"excluded_paths\":[\"/admin\"],\"excluded_ip_ranges\":[\"10.0.0.0/8\"]}");
+
+            // WHEN
+            final JsonNode cleared = json(send("PATCH", privacy(site), owner, "{\"excluded_paths\":[]}"));
+            final JsonNode unchanged = json(send("PATCH", privacy(site), owner, "{\"excluded_paths\":[]}"));
+
+            // THEN
+            assertThat(cleared.get("excluded_paths").size()).as("paths cleared").isZero();
+            assertThat(cleared.get("excluded_ip_ranges").get(0).asString()).as("ranges kept").isEqualTo("10.0.0.0/8");
+            assertThat(unchanged).as("a request without changes").isEqualTo(cleared);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM audit_log WHERE target_id = ?::uuid AND action = 'site.exclusions_changed'
+                    """, Integer.class, site)).as("audit records, none for the request without changes").isEqualTo(2);
+        }
+
+        @Test
+        void shouldRefuseInvalidAndTooManyExclusions() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final String fiftyOne = JSON.writeValueAsString(Map.of("excluded_ip_ranges",
+                    IntStream.range(0, 51).mapToObj(i -> "10.0." + i + ".0/24").toList()));
+
+            // WHEN
+            final HttpResponse<String> invalid = send("PATCH", privacy(site), owner, """
+                    {"excluded_paths": ["/ok", "/a***"], "excluded_ip_ranges": ["office", "10.0.0.0/33", "10.0.0"]}
+                    """);
+
+            // THEN
+            assertProblem(invalid, 422, "validation_failed");
+            assertThat(json(invalid).get("errors").valueStream().map(error -> error.get("pointer").asString()).toList())
+                    .as("pointers").containsExactly("/excluded_paths/1", "/excluded_ip_ranges/0",
+                            "/excluded_ip_ranges/1", "/excluded_ip_ranges/2");
+            assertProblem(send("PATCH", privacy(site), owner, "{\"excluded_paths\":[\"admin\"]}"), 422,
+                    "validation_failed");
+            assertProblem(send("PATCH", privacy(site), owner, fiftyOne), 422, "validation_failed");
+            assertProblem(send("PATCH", privacy(site), owner, "{}"), 422, "validation_failed");
+            assertThat(json(send("GET", privacy(site), owner, null)).get("excluded_ip_ranges").size())
+                    .as("nothing stored").isZero();
+        }
+
+        @Test
+        void shouldLetViewersReadAndOnlyAdminsChange() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            final String viewer = member("viewer");
+            final String stranger = signedUp("Mallory");
+            final String body = "{\"excluded_paths\":[\"/admin\"]}";
+
+            // THEN
+            assertThat(send("GET", privacy(site), viewer, null).statusCode()).as("viewer reads").isEqualTo(200);
+            assertProblem(send("PATCH", privacy(site), viewer, body), 403, "forbidden");
+            assertProblem(send("GET", privacy(site), stranger, null), 404, "not_found");
+            assertProblem(send("PATCH", privacy(site), stranger, body), 404, "not_found");
+            assertThat(send("PATCH", privacy(site), member("admin"), body).statusCode()).as("admin changes")
+                    .isEqualTo(200);
         }
     }
 }

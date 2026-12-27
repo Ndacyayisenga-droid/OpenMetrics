@@ -660,6 +660,8 @@ The **observed-properties catalogue** records which property paths and types wer
 | 6 (with Redpanda) | The event is written to a replicated log (`acks=all`) | Single-node failure of ClickHouse or of a broker; ClickHouse outages (ingest keeps accepting) | Loss of the whole cluster or region beyond backups |
 | 6 (with ClickHouse replication, without Redpanda) | Insert confirmed on a quorum of replicas (`insert_quorum`) | Single replica failure | Cluster-wide outage (ingest returns `503`) |
 
+Events a site excludes by path or IP range (feature T10, Phase 4) are acknowledged in `accepted` like stored events, so that clients do not resend them, but they are dropped before storage and only counted (`ingest_daily_counts.excluded_events`); they are never metered or billed.
+
 Phase 1's backup schedule defines the remaining risk: nightly backups give a **recovery point of up to 24 hours** for a disk or host loss. More frequent incremental backups will be evaluated against their cost. This is stated in the documentation and in the SLA once there is one.
 
 **When ClickHouse is unavailable** (Phase 1–5), ingest returns `503 Service Unavailable` with `Retry-After` and accepts nothing. It does not buffer in memory, because a buffered event acknowledged with `202` could be lost on restart, which would break the definition above.
@@ -695,6 +697,7 @@ A browser tracking key is public. Anyone can copy it and send events with it, so
 - **Rate limits** per key and per client IP, held in memory, with IPs held only as a keyed hash using a per-process secret.
 - **Bot filtering:** user-agent lists, headless-browser signals, and events without a plausible browser context.
 - **Plan quotas:** a hard ceiling per site and day prevents unlimited injection from causing unlimited cost.
+- **Exclusions (Phase 4, #339):** `getSitePrivacy` and `updateSitePrivacy` (`/api/v1/sites/{id}/privacy`, admin) keep up to 50 excluded path patterns (`*` within a segment, `**` across segments, a trailing `/**` also matching the bare path) and 50 IP ranges (stored in canonical CIDR notation) per site in `sites.excluded_paths` and `sites.excluded_ip_ranges`. Ingest reads them with the tracking key (`ResolvedTrackingKey.exclusions`, cached for the key cache's minute) and drops a valid event whose path or client address matches before the schema and personal-data checks, so its payload never reaches storage or diagnostics. Browser events are matched by the client address (or the address a first-party proxy forwards), server events by `context.ip`. The address is only compared in memory; the audit log records only how many entries there are.
 - **Visibility and repair:** traffic spikes are flagged, and customers can delete a time range of data (Phase 4, see
   section 9.2 and the traffic spike flags under feature D10).
 - Server-side ingestion uses **secret keys** (Phase 3), which are real authentication.

@@ -48,6 +48,14 @@ export interface DataSource {
   ): Promise<Schemas["TrackingKey"]>;
   /** Requests the deletion of the signed-in user's account, which is blocked at once. */
   deleteMe(idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
+  /** The site's privacy settings: its excluded paths and IP ranges. */
+  getSitePrivacy(siteId: string): Promise<Schemas["SitePrivacy"]>;
+  /** Replaces the lists sent; the same `idempotencyKey` with the same input applies it once. */
+  updateSitePrivacy(
+    siteId: string,
+    update: Schemas["SitePrivacyUpdate"],
+    idempotencyKey: string,
+  ): Promise<Schemas["SitePrivacy"]>;
   /** Requests the deletion of a site; the site disappears at once. */
   deleteSite(siteId: string, idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   getInstallation(siteId: string): Promise<Schemas["Installation"]>;

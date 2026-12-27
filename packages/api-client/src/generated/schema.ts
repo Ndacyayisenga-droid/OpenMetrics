@@ -169,6 +169,54 @@ export interface paths {
         patch: operations["updateSite"];
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a site's privacy settings
+         * @description The site's exclusions: the page paths and client IP ranges whose events ingest drops
+         *     before storage (feature T10). Excluded events are acknowledged to the sender like stored
+         *     ones, so that it does not send them again, but they are never stored, metered or billed,
+         *     and the client address is only compared, never stored or logged.
+         */
+        get: operations["getSitePrivacy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a site's privacy settings
+         * @description Changes only the members sent; a list sent replaces the list stored. Ingest applies a
+         *     change within a minute (its tracking key cache). Duplicates are dropped, and IP ranges
+         *     are stored in canonical CIDR notation: `10.1.2.3/8` becomes `10.0.0.0/8`, and a single
+         *     address `192.0.2.7` becomes `192.0.2.7/32`. Each change is recorded in the audit log.
+         *
+         *     - `excluded_paths`: patterns of page paths, matched against the whole path of an event's
+         *       `url` (without query string or fragment), case-sensitively. They start with `/`; `*`
+         *       stands for any characters within one path segment and `**` for any characters
+         *       including `/`; a trailing `/**` also matches the path without it. For example
+         *       `/admin/**` excludes `/admin` and every page under it, and `/preview/*` excludes
+         *       `/preview/a` but neither `/preview` nor `/preview/a/b`. Events without `url` are
+         *       never excluded by path.
+         *     - `excluded_ip_ranges`: IPv4 or IPv6 ranges in CIDR notation. Browser events are
+         *       matched by the client address (or the visitor address a first-party proxy forwards),
+         *       server events by their `context.ip`; server events without it are never excluded by
+         *       address.
+         */
+        patch: operations["updateSitePrivacy"];
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/hostnames": {
         parameters: {
             query?: never;
@@ -1948,6 +1996,20 @@ export interface components {
             /** @description The flagged dates, oldest first. */
             spikes: components["schemas"]["TrafficSpike"][];
         };
+        /** @description A pattern of page paths; see `updateSitePrivacy`. */
+        ExcludedPathPattern: string;
+        /** @description An IPv4 or IPv6 range in CIDR notation, or a single address. */
+        ExcludedIpRange: string;
+        SitePrivacy: {
+            excluded_paths: components["schemas"]["ExcludedPathPattern"][];
+            /** @description In canonical CIDR notation. */
+            excluded_ip_ranges: components["schemas"]["ExcludedIpRange"][];
+        };
+        /** @description A list left out (or `null`) stays as it is; a list sent replaces it. */
+        SitePrivacyUpdate: {
+            excluded_paths?: components["schemas"]["ExcludedPathPattern"][] | null;
+            excluded_ip_ranges?: components["schemas"]["ExcludedIpRange"][] | null;
+        };
         /**
          * @description A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
          * @enum {string}
@@ -3579,6 +3641,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Site"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["IdempotencyKeyInUse"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSitePrivacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site's privacy settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePrivacy"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateSitePrivacy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SitePrivacyUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated privacy settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePrivacy"];
                 };
             };
             400: components["responses"]["BadRequest"];

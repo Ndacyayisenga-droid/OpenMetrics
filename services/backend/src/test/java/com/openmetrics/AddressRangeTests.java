@@ -1,4 +1,4 @@
-package com.openmetrics.ingest;
+package com.openmetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,5 +42,23 @@ class AddressRangeTests {
         "fc00::/129", "10.0.0/8", "127.1", "010.0.0.0/8", "10.0.0.256", "fe80::1%eth0/64", "10.0.0.0/", "/8"})
     void shouldRefuseWhatIsNoAddressRange(final String range) {
         assertThatThrownBy(() -> AddressRange.parse(range)).as(range).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "10.1.2.3/8, 10.0.0.0/8",
+        "192.0.2.7, 192.0.2.7/32",
+        "0.0.0.0/0, 0.0.0.0/0",
+        "2001:DB8::/32, 2001:db8::/32",
+        "2001:db8:0:0:1:0:0:1, 2001:db8::1:0:0:1/128",
+        "2001:0:0:1:0:0:0:1, 2001:0:0:1::1/128",
+        "fe80::1:2/64, fe80::/64",
+        "::1, ::1/128",
+        "::, ::/128",
+        "1:2:3:4:5:6:7:8, 1:2:3:4:5:6:7:8/128",
+        "1:0:3:4:5:6:7:8, 1:0:3:4:5:6:7:8/128",
+    })
+    void shouldWriteTheCanonicalNotation(final String range, final String canonical) {
+        assertThat(AddressRange.parse(range).cidr()).as("canonical notation of %s", range).isEqualTo(canonical);
     }
 }
