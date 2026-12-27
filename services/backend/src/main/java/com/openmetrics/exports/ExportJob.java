@@ -33,11 +33,12 @@ import org.jspecify.annotations.Nullable;
  * @param requestedAt when it was created
  * @param finishedAt when it succeeded, failed or was cancelled
  * @param expiresAt when the file is (or was) deleted
+ * @param scheduleId the schedule that created it, or {@code null}
  */
 record ExportJob(UUID id, UUID organizationId, UUID siteId, @Nullable UUID requestedBy, String dataset, String format,
         @Nullable String environment, LocalDate from, LocalDate to, String status, @Nullable String error,
         @Nullable Long rows, @Nullable Long sizeBytes, Instant requestedAt, @Nullable Instant finishedAt,
-        @Nullable Instant expiresAt) {
+        @Nullable Instant expiresAt, @Nullable UUID scheduleId) {
 
     ExportJob {
         Objects.requireNonNull(id, "id must not be null");
@@ -82,7 +83,8 @@ record ExportJob(UUID id, UUID organizationId, UUID siteId, @Nullable UUID reque
     Export toApi(final @Nullable URI downloadUrl, final @Nullable Instant downloadExpiresAt) {
         return new Export(id, siteId, ExportDataset.fromValue(dataset), ExportFormat.fromValue(format), environment,
                 from, to, Export.StatusEnum.fromValue(status), error == null ? null : Export.ErrorEnum.fromValue(error),
-                rows, sizeBytes, utc(requestedAt), utc(finishedAt), utc(expiresAt), downloadUrl, utc(downloadExpiresAt));
+                rows, sizeBytes, utc(requestedAt), utc(finishedAt), utc(expiresAt), downloadUrl, utc(downloadExpiresAt),
+                scheduleId);
     }
 
     private static @Nullable OffsetDateTime utc(final @Nullable Instant instant) {

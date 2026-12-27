@@ -309,6 +309,7 @@ Owners and admins export a site's raw events or sessions of a date range as CSV 
 - **Files:** `sites/<site id>/exports/<export id>.<csv|parquet>`, kept for `openmetrics.exports.retention` (7 days) and then deleted by `ExportCleanup`. Site deletion removes everything under `sites/<site id>/` (the `object_storage` store). The API hands out SigV4 presigned links valid for `link-validity` (24 hours), never after the file is gone.
 - **Limits:** at most `max-open-per-organization` (2) queued or running exports per organization (`409 conflict`). Without object storage, creating an export answers `409 conflict`.
 - **Email:** the requester gets the `export-ready` email with a link (Mail module).
+- **Schedules:** `/api/v1/sites/{site_id}/export-schedules`, at most 5 per site (`409 conflict`). `ExportScheduling` runs every `schedule-interval` (5 minutes) in the worker role and turns each due schedule into an export of the last whole day, week (Monday to Sunday) or calendar month before the run day, in the site's timezone (`ExportPeriods`). The next run is at 06:00 local time on the day after the current period ends. A schedule waits while its organization has the most open exports. The export email goes to the schedule's creator.
 - **Locally:** `pnpm dev:all` uses the stack's S3 gateway (`object-storage`, <http://localhost:9100>, access key `openmetrics`, secret `openmetrics-dev-secret`, bucket `openmetrics-exports`). Tests run the same gateway in a container (`TestObjectStorage`).
 
 ## Audit records
@@ -334,9 +335,11 @@ auditLog.record(Actor.user(userId), "site.created", Target.of(organizationId, "s
 | `tracking_key.rotated` | `site` | `environment`, `previous_key_grace_hours` (never the keys) | `sites` |
 | `deletion_request.created` | `deletion_request` | `scope`, `site_id`, `delete_by` | `privacy` (`DeletionRequests`, so every deletion request is recorded, whoever makes it) |
 | `deletion_request.status_changed` | `deletion_request` | `from`, `to` | `privacy` (`DeletionRequests.move`, for every state change; the actor is the system for the jobs) |
-| `export.requested` | `site` | `export_id`, `dataset`, `format` | `exports` |
+| `export.requested` | `site` | `export_id`, `dataset`, `format`, and `schedule_id` for a scheduled export (actor: the system) | `exports` |
 | `export.cancelled` | `site` | `export_id` | `exports` (an open export cancelled through the API) |
 | `export.deleted` | `site` | `export_id` | `exports` (a ready file deleted through the API before it expired) |
+| `export_schedule.created` | `site` | `schedule_id`, `frequency` | `exports` |
+| `export_schedule.deleted` | `site` | `schedule_id` | `exports` |
 
 `DeletionRequests` loads only in the `app` and `worker` roles, the roles where the audit module runs. The ingest role never requests deletions.
 

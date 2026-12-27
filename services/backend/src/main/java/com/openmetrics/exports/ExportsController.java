@@ -7,6 +7,8 @@ import com.openmetrics.api.ExportsApi;
 import com.openmetrics.api.model.Export;
 import com.openmetrics.api.model.ExportCreate;
 import com.openmetrics.api.model.ExportPage;
+import com.openmetrics.api.model.ExportScheduleCreate;
+import com.openmetrics.api.model.ExportScheduleList;
 import com.openmetrics.identity.UserProfiles;
 import java.net.URI;
 import java.time.Clock;
@@ -63,6 +65,25 @@ class ExportsController implements ExportsApi {
     @Override
     public ResponseEntity<Void> deleteExport(final UUID exportId, final @Nullable String idempotencyKey) {
         exports.delete(userProfiles.current().id(), exportId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<com.openmetrics.api.model.ExportSchedule> createExportSchedule(final UUID siteId,
+            final ExportScheduleCreate exportScheduleCreate, final @Nullable String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(exports.createSchedule(userProfiles.current().id(), siteId, exportScheduleCreate).toApi());
+    }
+
+    @Override
+    public ResponseEntity<ExportScheduleList> listExportSchedules(final UUID siteId) {
+        return ResponseEntity.ok(new ExportScheduleList(exports.listSchedules(userProfiles.current().id(), siteId)
+                .stream().map(ExportSchedule::toApi).toList()));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteExportSchedule(final UUID exportScheduleId, final @Nullable String idempotencyKey) {
+        exports.deleteSchedule(userProfiles.current().id(), exportScheduleId);
         return ResponseEntity.noContent().build();
     }
 

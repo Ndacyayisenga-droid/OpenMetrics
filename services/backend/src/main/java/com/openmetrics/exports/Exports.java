@@ -5,11 +5,11 @@ import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.api.model.ExportCreate;
+import com.openmetrics.api.model.ExportScheduleCreate;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.audit.AuditLog;
 import com.openmetrics.audit.Target;
 import com.openmetrics.jobs.JobQueue;
-import com.openmetrics.jobs.JobRequest;
 import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.OrganizationNotFoundException;
 import com.openmetrics.organizations.OrganizationRole;
@@ -45,6 +45,9 @@ class Exports {
     /** How long an ended export stays in the list. */
     static final Duration VISIBLE_AFTER_END = Duration.ofDays(30);
 
+    /** The most schedules a site has. */
+    static final int MAX_SCHEDULES = 5;
+
     private final ExportRepository exports;
 
     private final SiteAccess sites;
@@ -59,11 +62,15 @@ class Exports {
 
     private final ExportsProperties properties;
 
+    private final ExportQueue queue;
+
+    private final ScheduleRepository schedules;
+
     private final Clock clock;
 
     Exports(final ExportRepository exports, final SiteAccess sites, final Authorization authorization,
             final ObjectStorage storage, final JobQueue jobs, final AuditLog audit, final ExportsProperties properties,
-            final Clock clock) {
+            final ExportQueue queue, final ScheduleRepository schedules, final Clock clock) {
         this.exports = Objects.requireNonNull(exports, "exports must not be null");
         this.sites = Objects.requireNonNull(sites, "sites must not be null");
         this.authorization = Objects.requireNonNull(authorization, "authorization must not be null");
@@ -71,6 +78,8 @@ class Exports {
         this.jobs = Objects.requireNonNull(jobs, "jobs must not be null");
         this.audit = Objects.requireNonNull(audit, "audit must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
+        this.queue = Objects.requireNonNull(queue, "queue must not be null");
+        this.schedules = Objects.requireNonNull(schedules, "schedules must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -109,13 +118,8 @@ class Exports {
             throw new ExportConflictException("The organization already has " + properties.maxOpenPerOrganization()
                     + " exports in progress. Wait until one has finished, or cancel one.");
         }
-        final ExportJob export = exports.insert(site.organizationId(), siteId, userId, body.dataset().getValue(),
-                body.format().getValue(), body.environment(), body.from(), body.to());
-        jobs.enqueue(JobRequest.of(JOB_TYPE, Map.of("export_id", export.id().toString()))
-                .withKey(JOB_TYPE + ":" + export.id()));
-        audit.record(Actor.user(userId), "export.requested", new Target(site.organizationId(), "site", siteId),
-                Map.of("export_id", export.id().toString(), "dataset", export.dataset(), "format", export.format()));
-        return export;
+        return queue.queue(Actor.user(userId), site.organizationId(), siteId, userId, body.dataset().getValue(),
+                body.format().getValue(), body.environment(), body.from(), body.to(), null);
     }
 
     /**
@@ -175,6 +179,75 @@ class Exports {
             if (exports.expire(exportId, now)) {
                 audit.record(Actor.user(userId), "export.deleted", target, Map.of("export_id", exportId.toString()));
             }
+        }
+    }
+
+    /**
+     * Creates a schedule; its first run is after the current period ends.
+     *
+     * @param userId an owner or admin of the site's organization; gets the email of each run
+     * @param siteId the site
+     * @param body what to export and how often
+     * @return the schedule
+     * @throws ValidationFailedException if the environment is unknown
+     * @throws ExportConflictException if the site has {@value #MAX_SCHEDULES} schedules, or exports are not set up
+     */
+    @Transactional
+    ExportSchedule createSchedule(final UUID userId, final UUID siteId, final ExportScheduleCreate body) {
+        final SiteAccess.ReadableSite site = sites.readable(userId, siteId);
+        authorize(userId, site.organizationId());
+        if (body.environment() != null && !sites.hasEnvironment(site, body.environment())) {
+            throw new ValidationFailedException(new FieldError("/environment", "not_found",
+                    "The site has no such environment."));
+        }
+        if (!storage.enabled()) {
+            throw new ExportConflictException("Exports are not set up on this server: it has no object storage.");
+        }
+        if (schedules.lockAndCount(siteId) >= MAX_SCHEDULES) {
+            throw new ExportConflictException("The site already has " + MAX_SCHEDULES + " export schedules.");
+        }
+        final String frequency = body.frequency().getValue();
+        final ExportSchedule schedule = schedules.insert(site.organizationId(), siteId, userId,
+                body.dataset().getValue(), body.format().getValue(), body.environment(), frequency,
+                ExportPeriods.nextRun(frequency, ZoneId.of(site.timezone()), clock.instant()));
+        audit.record(Actor.user(userId), "export_schedule.created", new Target(site.organizationId(), "site", siteId),
+                Map.of("schedule_id", schedule.id().toString(), "frequency", frequency));
+        return schedule;
+    }
+
+    /**
+     * Returns a site's schedules, oldest first.
+     *
+     * @param userId an owner or admin of the site's organization
+     * @param siteId the site
+     * @return the schedules
+     */
+    List<ExportSchedule> listSchedules(final UUID userId, final UUID siteId) {
+        final SiteAccess.ReadableSite site = sites.readable(userId, siteId);
+        authorize(userId, site.organizationId());
+        return schedules.list(siteId);
+    }
+
+    /**
+     * Deletes a schedule; the exports it created stay.
+     *
+     * @param userId an owner or admin of the site's organization
+     * @param scheduleId the schedule
+     * @throws ExportNotFoundException if it does not exist or the user cannot see its site
+     */
+    @Transactional
+    void deleteSchedule(final UUID userId, final UUID scheduleId) {
+        final ExportSchedule schedule = schedules.find(scheduleId).orElseThrow(ExportNotFoundException::new);
+        try {
+            sites.readable(userId, schedule.siteId());
+        } catch (final RuntimeException exception) {
+            throw new ExportNotFoundException();
+        }
+        authorize(userId, schedule.organizationId());
+        if (schedules.delete(scheduleId)) {
+            audit.record(Actor.user(userId), "export_schedule.deleted",
+                    new Target(schedule.organizationId(), "site", schedule.siteId()),
+                    Map.of("schedule_id", scheduleId.toString()));
         }
     }
 

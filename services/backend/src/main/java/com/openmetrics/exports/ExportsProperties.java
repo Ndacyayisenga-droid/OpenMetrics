@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxRows the most rows of one export; a larger one fails with {@code too_large}
  * @param maxOpenPerOrganization how many exports of an organization may be queued or running at once
  * @param cleanupInterval how often expired files are deleted
+ * @param scheduleInterval how often due schedules are looked for
  */
 @ConfigurationProperties("openmetrics.exports")
 public record ExportsProperties(
@@ -19,7 +20,8 @@ public record ExportsProperties(
         @DefaultValue("7d") Duration retention,
         @DefaultValue("50000000") long maxRows,
         @DefaultValue("2") int maxOpenPerOrganization,
-        @DefaultValue("1h") Duration cleanupInterval) {
+        @DefaultValue("1h") Duration cleanupInterval,
+        @DefaultValue("5m") Duration scheduleInterval) {
 
     /**
      * Checks the settings.
@@ -29,6 +31,7 @@ public record ExportsProperties(
      * @param maxRows at least 1
      * @param maxOpenPerOrganization at least 1
      * @param cleanupInterval positive
+     * @param scheduleInterval positive
      */
     public ExportsProperties {
         if (linkValidity.compareTo(Duration.ofMinutes(1)) < 0 || linkValidity.compareTo(Duration.ofDays(7)) > 0) {
@@ -41,8 +44,9 @@ public record ExportsProperties(
             throw new IllegalArgumentException("openmetrics.exports.max-rows and max-open-per-organization must be "
                     + "positive");
         }
-        if (cleanupInterval.isNegative() || cleanupInterval.isZero()) {
-            throw new IllegalArgumentException("openmetrics.exports.cleanup-interval must be positive");
+        if (cleanupInterval.isNegative() || cleanupInterval.isZero() || scheduleInterval.isNegative()
+                || scheduleInterval.isZero()) {
+            throw new IllegalArgumentException("openmetrics.exports.cleanup-interval and schedule-interval must be positive");
         }
     }
 }
