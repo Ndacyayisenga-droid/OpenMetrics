@@ -132,4 +132,9 @@ that carried an email address by mistake: choose an environment, a range of date
 or a combination. Deleting an environment (other than production) removes it, its tracking key and its events
 in the same way. The matching events disappear from reports within a few minutes, with the same 7 and 30 days as
 above. Only events received before you asked are deleted, and a deletion cannot be undone. Owners and admins can do
-this with the Management API (`POST /api/v1/sites/{site_id}/deletion-requests`); a page in the app follows.
+this in **Settings → Data**, which shows what will be deleted before asking for confirmation and lists each deletion
+with its state and when it was completed, or with the Management API
+(`POST /api/v1/sites/{site_id}/deletion-requests`).
+
+**Settings → Data** also exports a website's raw events or sessions as CSV or Parquet, once or every day, week or
+month, and [imports](use/import-data.md) data from Google Analytics 4 or CSV files.

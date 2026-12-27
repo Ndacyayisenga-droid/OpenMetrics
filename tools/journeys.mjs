@@ -41,6 +41,7 @@ const stackEnv = {
   MAILPIT_UI_PORT: String(PORTS.mailpitUi),
   MAILPIT_SMTP_PORT: String(PORTS.mailpitSmtp),
   OBJECT_STORAGE_PORT: String(PORTS.objectStorage),
+  OBJECT_STORAGE_CORS_ORIGIN: `http://localhost:${PORTS.web}`,
 };
 const compose = ["compose", "-f", join(root, "deploy", "docker-compose.yml")];
 
@@ -157,6 +158,7 @@ try {
       AUTH_URL: webUrl,
       BACKEND_URL: backendUrl,
       TRACKING_API_URL: backendUrl,
+      OBJECT_STORAGE_URL: `http://localhost:${PORTS.objectStorage}`,
       TZ: "UTC",
     },
   });

@@ -41,6 +41,7 @@ async function handle(request: NextRequest) {
   const policy = contentSecurityPolicy({
     development: process.env.NODE_ENV === "development",
     issuer: process.env.AUTH_ZITADEL_ISSUER,
+    objectStorage: process.env.OBJECT_STORAGE_URL,
   });
   const response = await guard(request);
   response.headers.set("Content-Security-Policy", policy);

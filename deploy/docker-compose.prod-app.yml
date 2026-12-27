@@ -35,6 +35,8 @@ services:
       # TRACKER_CDN_URL names a CDN in front of it (docs/production.md, "Tracker CDN").
       TRACKING_API_URL: https://${DOMAIN}
       TRACKER_CDN_URL: ${TRACKER_CDN_URL:-}
+      # Where the browser uploads files to import (Settings → Data), allowed by the Content Security Policy.
+      OBJECT_STORAGE_URL: ${EXPORTS_S3_ENDPOINT:-}
       # Server errors go to the backend's error-tracking project (docs/operations.md); off while it is unset.
       ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
       ERROR_TRACKING_ENVIRONMENT: production

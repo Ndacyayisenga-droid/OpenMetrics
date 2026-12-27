@@ -243,5 +243,9 @@ run("backend", windows ? "mvnw.cmd" : "./mvnw", ["-q", "spring-boot:run"], {
     ...geoipDatabase(),
   },
 });
-run("web", "pnpm", ["--filter", "@openmetrics/web", "dev"], { cwd: root, env: { ...process.env, PORT: String(webPort) } });
+// The browser uploads files to import to the stack's object storage, which the Content Security Policy must allow.
+run("web", "pnpm", ["--filter", "@openmetrics/web", "dev"], {
+  cwd: root,
+  env: { OBJECT_STORAGE_URL: "http://localhost:9100", ...process.env, PORT: String(webPort) },
+});
 await waitUntilReady();

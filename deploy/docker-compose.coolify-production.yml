@@ -303,6 +303,8 @@ services:
       # Where the tracking snippet shown in the app sends events, and where it loads the script from.
       TRACKING_API_URL: https://${API_DOMAIN:-api.open-metrics.com}
       TRACKER_CDN_URL: ${TRACKER_CDN_URL:-}
+      # Where the browser uploads files to import (Settings → Data), allowed by the Content Security Policy.
+      OBJECT_STORAGE_URL: ${EXPORTS_S3_ENDPOINT:-}
       ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
       ERROR_TRACKING_ENVIRONMENT: production
       ERROR_TRACKING_RELEASE: ${SOURCE_COMMIT:-}

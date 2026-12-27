@@ -169,6 +169,29 @@ export interface DataSource {
     criteria: Schemas["DeletionCriteria"],
     idempotencyKey: string,
   ): Promise<Schemas["DeletionRequest"]>;
+  /** The site's newest data deletions (at most 100): the open ones, and those that ended less than 90 days ago. */
+  listDeletionRequests(siteId: string): Promise<Schemas["DeletionRequest"][]>;
+  /** The site's newest exports (at most 100). */
+  listExports(siteId: string): Promise<Schemas["Export"][]>;
+  /** Queues an export; owners and admins only. */
+  createExport(siteId: string, body: Schemas["ExportCreate"], idempotencyKey: string): Promise<Schemas["Export"]>;
+  /** Cancels a queued or running export, or deletes the file of a finished one. */
+  deleteExport(exportId: string, idempotencyKey: string): Promise<void>;
+  listExportSchedules(siteId: string): Promise<Schemas["ExportSchedule"][]>;
+  createExportSchedule(
+    siteId: string,
+    body: Schemas["ExportScheduleCreate"],
+    idempotencyKey: string,
+  ): Promise<Schemas["ExportSchedule"]>;
+  deleteExportSchedule(scheduleId: string, idempotencyKey: string): Promise<void>;
+  /** The site's newest imports (at most 100). */
+  listImports(siteId: string): Promise<Schemas["Import"][]>;
+  /** Creates an import awaiting its upload; the answer carries the upload link. */
+  createImport(siteId: string, body: Schemas["ImportCreate"], idempotencyKey: string): Promise<Schemas["Import"]>;
+  /** Queues an uploaded import. */
+  startImport(importId: string, idempotencyKey: string): Promise<Schemas["Import"]>;
+  /** Cancels an import that is not running. */
+  deleteImport(importId: string, idempotencyKey: string): Promise<void>;
 }
 
 let source: DataSource | undefined;

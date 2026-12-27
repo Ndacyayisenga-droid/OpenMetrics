@@ -189,6 +189,8 @@ services:
     environment:
       ROOT_ACCESS_KEY_ID: openmetrics
       ROOT_SECRET_ACCESS_KEY: openmetrics-dev-secret
+      # The web app's origin, which uploads files to import from the browser (Settings → Data).
+      VGW_CORS_ALLOW_ORIGIN: ${OBJECT_STORAGE_CORS_ORIGIN:-http://localhost:3000}
     entrypoint: ["sh", "-c"]
     command:
       - mkdir -p /data/openmetrics-exports && exec versitygw --quiet --health /health posix /data
