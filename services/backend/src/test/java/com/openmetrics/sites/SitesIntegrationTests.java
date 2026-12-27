@@ -6,6 +6,7 @@ import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import com.openmetrics.sites.trackingkeys.Exclusions;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.TrackingKeyLookup;
 import java.io.IOException;
@@ -776,7 +777,7 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
             assertThat(JSON.writeValueAsString(json(response))).as("stored exclusions").isEqualTo(
                     "{\"excluded_paths\":[\"/admin/**\",\"/preview/*\"],\"excluded_ip_ranges\":[\"203.0.113.0/24\","
-                            + "\"192.0.2.7/32\",\"2001:db8:1234::/48\"],\"respect_dnt\":false}");
+                            + "\"192.0.2.7/32\",\"2001:db8:1234::/48\"],\"respect_dnt\":false,\"location_precision\":\"city\"}");
             assertThat(json(send("GET", privacy(site), owner, null))).as("read back").isEqualTo(json(response));
             final String key = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data")
                     .get(0).get("key").asString();
@@ -836,6 +837,31 @@ class SitesIntegrationTests extends AbstractIntegrationTest {
                             "site.exclusions_changed {\"paths\": \"1\", \"ip_ranges\": \"0\"}",
                             "site.respect_dnt_changed {\"respect_dnt\": \"true\"}");
             assertProblem(send("PATCH", privacy(site), owner, "{\"respect_dnt\":\"yes\"}"), 400, "bad_request");
+        }
+
+        @Test
+        void shouldStoreTheLocationPrecisionAndGiveItToIngestAndStats() throws IOException, InterruptedException {
+            // GIVEN
+            final String site = createdSite("Shop", "shop.example.com");
+            assertThat(json(send("GET", privacy(site), owner, null)).get("location_precision").asString())
+                    .as("precision by default").isEqualTo("city");
+
+            // WHEN
+            final JsonNode country = json(send("PATCH", privacy(site), owner, "{\"location_precision\":\"country\"}"));
+
+            // THEN
+            assertThat(country.get("location_precision").asString()).as("stored precision").isEqualTo("country");
+            assertThat(country.get("respect_dnt").asBoolean()).as("other settings kept").isFalse();
+            final String key = json(send("GET", "/api/v1/sites/" + site + "/tracking-keys", owner, null)).get("data")
+                    .get(0).get("key").asString();
+            assertThat(lookup.resolve(key).orElseThrow().locationPrecision()).as("resolved key")
+                    .isEqualTo(LocationPrecision.COUNTRY);
+            assertThat(jdbc.queryForList("""
+                    SELECT details::text FROM audit_log
+                    WHERE target_id = ?::uuid AND action = 'site.location_precision_changed'
+                    """, String.class, site)).as("audit records").containsExactly("{\"location_precision\": \"country\"}");
+            assertProblem(send("PATCH", privacy(site), owner, "{\"location_precision\":\"street\"}"), 422,
+                    "validation_failed");
         }
 
         @Test

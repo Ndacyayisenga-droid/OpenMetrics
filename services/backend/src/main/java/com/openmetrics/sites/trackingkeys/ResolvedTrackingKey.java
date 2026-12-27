@@ -18,10 +18,11 @@ import java.util.UUID;
  * @param personalDataGuard what happens to events whose property values look like personal data
  * @param exclusions the site's excluded paths and IP ranges, compiled
  * @param respectDnt whether the site drops requests with the {@code DNT: 1} or {@code Sec-GPC: 1} header
+ * @param locationPrecision how precisely the site stores visitors' locations
  */
 public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environmentId, String environment,
         Set<String> hostnames, String timezone, ValidationMode validationMode, PersonalDataGuard personalDataGuard,
-        Exclusions.Matcher exclusions, boolean respectDnt) {
+        Exclusions.Matcher exclusions, boolean respectDnt, LocationPrecision locationPrecision) {
 
     /**
      * Creates a resolved key.
@@ -36,6 +37,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
      * @param personalDataGuard the site's personal-data guard
      * @param exclusions the site's exclusions
      * @param respectDnt whether the site honours Do-Not-Track and Global Privacy Control
+     * @param locationPrecision the site's location precision
      */
     public ResolvedTrackingKey {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
@@ -47,10 +49,12 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
         Objects.requireNonNull(validationMode, "validationMode must not be null");
         Objects.requireNonNull(personalDataGuard, "personalDataGuard must not be null");
         Objects.requireNonNull(exclusions, "exclusions must not be null");
+        Objects.requireNonNull(locationPrecision, "locationPrecision must not be null");
     }
 
     /**
-     * Creates a resolved key of a site without exclusions that does not honour Do-Not-Track.
+     * Creates a resolved key of a site with the default privacy settings: no exclusions, Do-Not-Track not honoured,
+     * locations stored down to the city.
      *
      * @param organizationId the organization
      * @param siteId the site
@@ -65,6 +69,6 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
             final String environment, final Set<String> hostnames, final String timezone,
             final ValidationMode validationMode, final PersonalDataGuard personalDataGuard) {
         this(organizationId, siteId, environmentId, environment, hostnames, timezone, validationMode,
-                personalDataGuard, Exclusions.NONE.matcher(), false);
+                personalDataGuard, Exclusions.NONE.matcher(), false, LocationPrecision.CITY);
     }
 }

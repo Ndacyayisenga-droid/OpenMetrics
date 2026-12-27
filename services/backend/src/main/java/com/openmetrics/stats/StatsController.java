@@ -417,9 +417,21 @@ class StatsController implements StatsApi {
                 new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset, filters),
                 key -> stats.breakdown(site, name, resolved, grouped, limit, offset, filters));
         return ResponseEntity.ok(new StatsBreakdown(site.siteId(), name, resolved(resolved), dimension,
-                page.rows().stream().map(row -> new BreakdownRow(row.value(), count(row.visitors()),
+                collected(site, grouped) ? null : Boolean.TRUE, page.rows().stream().map(row -> new BreakdownRow(row.value(), count(row.visitors()),
                         count(row.pageviews()))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more())));
+    }
+
+    /**
+     * Whether the site still stores a dimension: region and city depend on its location precision (feature P8).
+     * Events stored before a change keep their region and city, so the breakdown still shows them.
+     */
+    static boolean collected(final ReadableSite site, final com.openmetrics.stats.Dimension dimension) {
+        return switch (dimension) {
+            case REGION -> site.locationPrecision().keepsRegion();
+            case CITY -> site.locationPrecision().keepsCity();
+            default -> true;
+        };
     }
 
     @Override

@@ -239,7 +239,8 @@ export const operationExamples = {
           "203.0.113.0/24",
           "2001:db8:1234::/48"
         ],
-        "respect_dnt": true
+        "respect_dnt": true,
+        "location_precision": "country"
       } satisfies JsonBody<"getSitePrivacy", 200>,
     },
   },
@@ -258,7 +259,8 @@ export const operationExamples = {
           "203.0.113.0/24",
           "2001:db8:1234::/48"
         ],
-        "respect_dnt": true
+        "respect_dnt": true,
+        "location_precision": "country"
       } satisfies JsonBody<"updateSitePrivacy", 200>,
     },
   },

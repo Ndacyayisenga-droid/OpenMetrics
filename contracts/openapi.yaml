@@ -748,8 +748,9 @@ paths:
       summary: Get a site's privacy settings
       description: |
         The site's exclusions: the page paths and client IP ranges whose events ingest drops
-        before storage (feature T10), and whether it honours the Do-Not-Track and Global Privacy
-        Control signals of browsers (feature T11). Excluded events are acknowledged to the sender
+        before storage (feature T10), how precisely it stores visitors' locations (feature P8), and
+        whether it honours the Do-Not-Track and Global Privacy Control signals of browsers (feature
+        T11). Excluded events are acknowledged to the sender
         like stored ones, so that it does not send them again, but they are never stored, metered
         or billed, and the client address is only compared, never stored or logged.
       x-required-role: viewer
@@ -797,6 +798,9 @@ paths:
           matched by the client address (or the visitor address a first-party proxy forwards),
           server events by their `context.ip`; server events without it are never excluded by
           address.
+        - `location_precision`: `city` (the default) stores the country, region and city of new
+          events, `region` leaves the city empty and `country` leaves region and city empty. Events
+          stored before a change keep what they have.
         - `respect_dnt`: off by default. When on, ingest drops every event of a request with the
           header `DNT: 1` or `Sec-GPC: 1`, and the tracking snippet gets `data-dnt`, with which
           the tracking script sends nothing from a browser that has Do-Not-Track or Global
@@ -820,6 +824,10 @@ paths:
                 summary: Honour Do-Not-Track and Global Privacy Control
                 value:
                   respect_dnt: true
+              precision:
+                summary: Store the country only
+                value:
+                  location_precision: country
       responses:
         "200":
           description: The updated privacy settings.
@@ -1588,6 +1596,10 @@ paths:
 
         Region and city come from the visitor's IP address and are approximate: often the
         location of the network provider rather than the visitor (see the privacy documentation).
+
+        A site's location precision (`updateSitePrivacy`) can stop region and city from being
+        stored. A breakdown by a dimension the site no longer collects has `not_collected: true`;
+        its rows hold only events stored before the change.
       x-required-role: viewer
       security:
         - userSession: []
@@ -4628,7 +4640,7 @@ components:
       maxLength: 49
     SitePrivacy:
       type: object
-      required: [excluded_paths, excluded_ip_ranges, respect_dnt]
+      required: [excluded_paths, excluded_ip_ranges, respect_dnt, location_precision]
       properties:
         excluded_paths:
           type: array
@@ -4646,6 +4658,8 @@ components:
             Whether ingest drops the events of browsers that send Do-Not-Track or Global Privacy
             Control. Off for a new site.
           type: boolean
+        location_precision:
+          $ref: "#/components/schemas/LocationPrecision"
     SitePrivacyUpdate:
       description: A member left out (or `null`) stays as it is; a list sent replaces the list stored.
       type: object
@@ -4664,6 +4678,17 @@ components:
             $ref: "#/components/schemas/ExcludedIpRange"
         respect_dnt:
           type: [boolean, "null"]
+        location_precision:
+          oneOf:
+            - $ref: "#/components/schemas/LocationPrecision"
+            - type: "null"
+
+    LocationPrecision:
+      description: |
+        How precisely ingest stores where a visitor is: `city` stores the country, region and
+        city; `region` the country and region; `country` the country only. `city` for a new site.
+      type: string
+      enum: [city, region, country]
 
     ObservedPropertyType:
       description: A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
@@ -6008,6 +6033,11 @@ components:
           $ref: "#/components/schemas/ResolvedRange"
         dimension:
           $ref: "#/components/schemas/Dimension"
+        not_collected:
+          description: |
+            Present and `true` when the site no longer stores this dimension (`region` or `city`,
+            by its location precision); the rows then hold only events stored before the change.
+          type: boolean
         rows:
           type: array
           maxItems: 100
@@ -7381,11 +7411,12 @@ components:
         spikes:
           - { date: "2026-12-19", events: 14820, expected: 2640, ratio: 5.6, peak_hour: 3, peak_hour_events: 11904 }
     SitePrivacy:
-      summary: A shop that excludes its admin pages and its office network, and honours Do-Not-Track
+      summary: A shop that excludes its admin pages and its office network, honours Do-Not-Track and stores the country only
       value:
         excluded_paths: ["/admin/**", "/preview/*"]
         excluded_ip_ranges: ["203.0.113.0/24", "2001:db8:1234::/48"]
         respect_dnt: true
+        location_precision: country
     ObservedEventList:
       summary: The event names of a shop
       value:

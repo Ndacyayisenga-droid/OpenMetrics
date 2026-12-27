@@ -17,6 +17,7 @@ import com.openmetrics.api.model.SiteUpdate;
 import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.sites.SiteRepository.StoredPrivacy;
 import com.openmetrics.sites.SiteRepository.StoredSite;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import java.net.URI;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -75,11 +76,14 @@ class SitesController implements SitesApi {
     public ResponseEntity<SitePrivacy> updateSitePrivacy(final UUID siteId, final SitePrivacyUpdate update,
             final @Nullable String idempotencyKey) {
         return ResponseEntity.ok(privacy(sites.updatePrivacy(userProfiles.current().id(), siteId,
-                update.excludedPaths(), update.excludedIpRanges(), update.respectDnt())));
+                update.excludedPaths(), update.excludedIpRanges(), update.respectDnt(),
+                update.locationPrecision() == null ? null
+                        : LocationPrecision.fromApiName(update.locationPrecision().getValue()))));
     }
 
     private static SitePrivacy privacy(final StoredPrivacy privacy) {
-        return new SitePrivacy(privacy.paths(), privacy.ranges(), privacy.respectDnt());
+        return new SitePrivacy(privacy.paths(), privacy.ranges(), privacy.respectDnt(),
+                com.openmetrics.api.model.LocationPrecision.fromValue(privacy.locationPrecision().apiName()));
     }
 
     @Override

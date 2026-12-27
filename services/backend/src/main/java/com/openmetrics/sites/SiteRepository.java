@@ -1,6 +1,7 @@
 package com.openmetrics.sites;
 
 import com.openmetrics.sites.trackingkeys.ValidationMode;
+import com.openmetrics.sites.trackingkeys.LocationPrecision;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -61,7 +62,7 @@ class SiteRepository {
      */
     Optional<StoredSite> find(final UUID organizationId, final UUID siteId) {
         return withDetails(jdbc.query("""
-                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months, location_precision,
                        created_at, updated_at
                 FROM sites WHERE id = ? AND organization_id = ? AND status = 'active'
                 """, SiteRepository::site, siteId, organizationId)).stream().findFirst();
@@ -79,7 +80,7 @@ class SiteRepository {
     List<StoredSite> list(final UUID organizationId, final @Nullable UUID afterId, final int limit) {
         if (afterId == null) {
             return withDetails(jdbc.query("""
-                    SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+                    SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months, location_precision,
                        created_at, updated_at
                     FROM sites WHERE organization_id = ? AND status = 'active'
                     ORDER BY lower(name), id
@@ -87,7 +88,7 @@ class SiteRepository {
                     """, SiteRepository::site, organizationId, limit));
         }
         return withDetails(jdbc.query("""
-                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months,
+                SELECT id, organization_id, name, timezone, reporting_currency, personal_data_guard, retention_months, location_precision,
                        created_at, updated_at
                 FROM sites
                 WHERE organization_id = ? AND status = 'active'
@@ -143,16 +144,17 @@ class SiteRepository {
      * The privacy settings of an active site, as stored.
      *
      * @param siteId the site
-     * @return the path patterns and the IP ranges in canonical notation, in the order they were sent, and whether the
-     *     site honours Do-Not-Track
+     * @return the path patterns and the IP ranges in canonical notation, in the order they were sent, whether the
+     *     site honours Do-Not-Track, and its location precision
      */
     StoredPrivacy privacy(final UUID siteId) {
         return jdbc.queryForObject("""
-                SELECT excluded_paths, excluded_ip_ranges, respect_dnt FROM sites WHERE id = ?
+                SELECT excluded_paths, excluded_ip_ranges, respect_dnt, location_precision FROM sites WHERE id = ?
                 """, (row, number) -> new StoredPrivacy(
                         List.of((String[]) row.getArray("excluded_paths").getArray()),
                         List.of((String[]) row.getArray("excluded_ip_ranges").getArray()),
-                        row.getBoolean("respect_dnt")), siteId);
+                        row.getBoolean("respect_dnt"),
+                        LocationPrecision.fromApiName(row.getString("location_precision"))), siteId);
     }
 
     /**
@@ -164,12 +166,14 @@ class SiteRepository {
     void updatePrivacy(final UUID siteId, final StoredPrivacy privacy) {
         jdbc.update(connection -> {
             final PreparedStatement statement = connection.prepareStatement("""
-                    UPDATE sites SET excluded_paths = ?, excluded_ip_ranges = ?, respect_dnt = ? WHERE id = ?
+                    UPDATE sites SET excluded_paths = ?, excluded_ip_ranges = ?, respect_dnt = ?, location_precision = ?
+                    WHERE id = ?
                     """);
             statement.setArray(1, connection.createArrayOf("text", privacy.paths().toArray()));
             statement.setArray(2, connection.createArrayOf("text", privacy.ranges().toArray()));
             statement.setBoolean(3, privacy.respectDnt());
-            statement.setObject(4, siteId);
+            statement.setString(4, privacy.locationPrecision().apiName());
+            statement.setObject(5, siteId);
             return statement;
         });
     }
@@ -180,12 +184,15 @@ class SiteRepository {
      * @param paths the excluded path patterns as written
      * @param ranges the excluded IP ranges in canonical CIDR notation
      * @param respectDnt whether ingest drops requests with Do-Not-Track or Global Privacy Control
+     * @param locationPrecision how precisely ingest stores visitors' locations
      */
-    record StoredPrivacy(List<String> paths, List<String> ranges, boolean respectDnt) {
+    record StoredPrivacy(List<String> paths, List<String> ranges, boolean respectDnt,
+            LocationPrecision locationPrecision) {
 
         StoredPrivacy {
             paths = List.copyOf(paths);
             ranges = List.copyOf(ranges);
+            Objects.requireNonNull(locationPrecision, "locationPrecision must not be null");
         }
     }
 
@@ -425,6 +432,7 @@ class SiteRepository {
                 row.getString("reporting_currency"),
                 row.getString("personal_data_guard"),
                 row.getInt("retention_months"),
+                row.getString("location_precision"),
                 List.of(),
                 List.of(),
                 row.getTimestamp("created_at").toInstant(),
@@ -447,8 +455,8 @@ class SiteRepository {
      * @param updatedAt when the site or its hostnames last changed
      */
     record StoredSite(UUID id, UUID organizationId, String name, String timezone, String reportingCurrency,
-            String personalDataGuard, int retentionMonths, List<String> hostnames, List<String> environments,
-            Instant createdAt, Instant updatedAt) {
+            String personalDataGuard, int retentionMonths, String locationPrecision, List<String> hostnames,
+            List<String> environments, Instant createdAt, Instant updatedAt) {
 
         StoredSite {
             hostnames = List.copyOf(hostnames);
@@ -457,7 +465,7 @@ class SiteRepository {
 
         StoredSite withDetails(final List<String> newHostnames, final List<String> newEnvironments) {
             return new StoredSite(id, organizationId, name, timezone, reportingCurrency, personalDataGuard,
-                    retentionMonths, newHostnames, newEnvironments, createdAt, updatedAt);
+                    retentionMonths, locationPrecision, newHostnames, newEnvironments, createdAt, updatedAt);
         }
     }
 

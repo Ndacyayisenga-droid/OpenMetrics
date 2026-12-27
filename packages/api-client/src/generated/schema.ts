@@ -185,8 +185,9 @@ export interface paths {
         /**
          * Get a site's privacy settings
          * @description The site's exclusions: the page paths and client IP ranges whose events ingest drops
-         *     before storage (feature T10), and whether it honours the Do-Not-Track and Global Privacy
-         *     Control signals of browsers (feature T11). Excluded events are acknowledged to the sender
+         *     before storage (feature T10), how precisely it stores visitors' locations (feature P8), and
+         *     whether it honours the Do-Not-Track and Global Privacy Control signals of browsers (feature
+         *     T11). Excluded events are acknowledged to the sender
          *     like stored ones, so that it does not send them again, but they are never stored, metered
          *     or billed, and the client address is only compared, never stored or logged.
          */
@@ -214,6 +215,9 @@ export interface paths {
          *       matched by the client address (or the visitor address a first-party proxy forwards),
          *       server events by their `context.ip`; server events without it are never excluded by
          *       address.
+         *     - `location_precision`: `city` (the default) stores the country, region and city of new
+         *       events, `region` leaves the city empty and `country` leaves region and city empty. Events
+         *       stored before a change keep what they have.
          *     - `respect_dnt`: off by default. When on, ingest drops every event of a request with the
          *       header `DNT: 1` or `Sec-GPC: 1`, and the tracking snippet gets `data-dnt`, with which
          *       the tracking script sends nothing from a browser that has Do-Not-Track or Global
@@ -589,6 +593,10 @@ export interface paths {
          *
          *     Region and city come from the visitor's IP address and are approximate: often the
          *     location of the network provider rather than the visitor (see the privacy documentation).
+         *
+         *     A site's location precision (`updateSitePrivacy`) can stop region and city from being
+         *     stored. A breakdown by a dimension the site no longer collects has `not_collected: true`;
+         *     its rows hold only events stored before the change.
          */
         get: operations["getStatsBreakdown"];
         put?: never;
@@ -2014,13 +2022,21 @@ export interface components {
              *     Control. Off for a new site.
              */
             respect_dnt: boolean;
+            location_precision: components["schemas"]["LocationPrecision"];
         };
         /** @description A member left out (or `null`) stays as it is; a list sent replaces the list stored. */
         SitePrivacyUpdate: {
             excluded_paths?: components["schemas"]["ExcludedPathPattern"][] | null;
             excluded_ip_ranges?: components["schemas"]["ExcludedIpRange"][] | null;
             respect_dnt?: boolean | null;
+            location_precision?: components["schemas"]["LocationPrecision"] | null;
         };
+        /**
+         * @description How precisely ingest stores where a visitor is: `city` stores the country, region and
+         *     city; `region` the country and region; `country` the country only. `city` for a new site.
+         * @enum {string}
+         */
+        LocationPrecision: "city" | "region" | "country";
         /**
          * @description A type seen in a property's values; `null` for a null value, `[]` for an array of that type.
          * @enum {string}
@@ -2781,6 +2797,11 @@ export interface components {
             environment: components["schemas"]["EnvironmentName"];
             range: components["schemas"]["ResolvedRange"];
             dimension: components["schemas"]["Dimension"];
+            /**
+             * @description Present and `true` when the site no longer stores this dimension (`region` or `city`,
+             *     by its location precision); the rows then hold only events stored before the change.
+             */
+            not_collected?: boolean;
             rows: components["schemas"]["BreakdownRow"][];
             next_cursor: components["schemas"]["NextCursor"];
         };

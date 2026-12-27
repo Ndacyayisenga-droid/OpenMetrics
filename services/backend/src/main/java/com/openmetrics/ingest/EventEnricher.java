@@ -60,7 +60,7 @@ class EventEnricher {
         Objects.requireNonNull(client, "client must not be null");
         Objects.requireNonNull(events, "events must not be null");
         final UserAgents.Agent agent = userAgents.parse(userAgent);
-        final Locations.Location location = locations.of(client);
+        final Locations.Location location = locations.of(client).at(site.locationPrecision());
         final ZoneId zone = zone(site.timezone());
         // The events of a request share their receive time, so there is one local date and one hash per request.
         final Map<LocalDate, Long> visitors = new HashMap<>();
@@ -102,7 +102,8 @@ class EventEnricher {
             final @Nullable InetAddress ip = context == null ? null : context.ip();
             final @Nullable String userAgent = context == null ? null : context.userAgent();
             final UserAgents.Agent agent = userAgent == null ? UNKNOWN_AGENT : userAgents.parse(userAgent);
-            final Locations.Location location = ip == null ? Locations.Location.UNKNOWN : locations.of(ip);
+            final Locations.Location location = ip == null ? Locations.Location.UNKNOWN
+                    : locations.of(ip).at(site.locationPrecision());
             final long visitorId = visitorIds.of(site.siteId(), zone, event.receivedAt(), ip == null ? connection : ip,
                     userAgent);
             final PageUrls.Page page = PageUrls.page(event.url());
