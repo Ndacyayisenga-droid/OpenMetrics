@@ -164,6 +164,12 @@ openmetrics:
   mail:
     from: "Open Metrics <no-reply@localhost>"
     max-attempts: 8
+  # Scheduled email reports (ReportScheduleProperties): the web app's address for the links in the emails
+  # (OPENMETRICS_REPORTS_APP_URL), how long a confirmation link works, and how often due schedules are looked for.
+  reports:
+    app-url: http://localhost:3000
+    confirmation-validity: 14d
+    schedule-interval: 5m
   # The identity provider whose access tokens /api/** accepts (IdentityProperties, docs/identity.md).
   # The defaults match the local Zitadel; override with OPENMETRICS_IDENTITY_ISSUER, _AUDIENCE, ...
   # The audience is the Zitadel project ID: `pnpm identity:setup` writes it to apps/web/.env.local as

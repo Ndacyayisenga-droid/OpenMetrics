@@ -12,7 +12,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * The errors of the Reports API (contracts/openapi.yaml, Reports tag) and of a report's numbers; only for
  * {@link ReportsController} and {@link StatsController}.
  */
-@RestControllerAdvice(assignableTypes = {ReportsController.class, StatsController.class})
+@RestControllerAdvice(assignableTypes = {ReportsController.class, StatsController.class,
+        ReportEmailsController.class})
 class ReportsExceptionHandler {
 
     @ExceptionHandler(ReportNotFoundException.class)

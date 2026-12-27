@@ -301,6 +301,10 @@ The `mail` module sends transactional email: `Mailer.send(to, EmailTemplate.X, v
 - **Settings:** `spring.mail.*` (`SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`) for the server, `openmetrics.mail.from`, `reply-to` and `max-attempts`. `pnpm dev:all` sends to the stack's Mailpit (<http://localhost:8025>). Without a host nothing is sent.
 - **Checking a server:** set `OPENMETRICS_MAIL_TEST_TO=<address>` and start the backend: it sends a test email. Remove the setting afterwards.
 
+## Scheduled email reports
+
+Owners and admins schedule a standard or custom report by email (`/api/v1/sites/{site_id}/report-schedules`, contract tag *Reports*). The worker (`ReportScheduling`) looks for due schedules every `openmetrics.reports.schedule-interval` (5 minutes) and sends the last day, week or month to every active recipient, once per period. Members get the emails while they are members; other addresses confirm first. The links in the emails point to the web app at `openmetrics.reports.app-url` (`OPENMETRICS_REPORTS_APP_URL`), whose pages call the public operations under `/api/v1/public/`, the only API paths that need no access token (`IdentitySecurityConfiguration`). The audit log records `report_schedule.created`, `.updated` and `.deleted`.
+
 ## Exports
 
 Owners and admins export a site's raw events or sessions of a date range as CSV or Parquet (`/api/v1/sites/{site_id}/exports`, contract tag *Exports*).

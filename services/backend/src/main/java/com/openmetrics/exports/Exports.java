@@ -3,6 +3,7 @@ package com.openmetrics.exports;
 import com.openmetrics.FieldError;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
+import com.openmetrics.SchedulePeriods;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.api.model.ExportCreate;
 import com.openmetrics.api.model.ExportScheduleCreate;
@@ -209,7 +210,7 @@ class Exports {
         final String frequency = body.frequency().getValue();
         final ExportSchedule schedule = schedules.insert(site.organizationId(), siteId, userId,
                 body.dataset().getValue(), body.format().getValue(), body.environment(), frequency,
-                ExportPeriods.nextRun(frequency, ZoneId.of(site.timezone()), clock.instant()));
+                SchedulePeriods.nextRun(frequency, ZoneId.of(site.timezone()), clock.instant()));
         audit.record(Actor.user(userId), "export_schedule.created", new Target(site.organizationId(), "site", siteId),
                 Map.of("schedule_id", schedule.id().toString(), "frequency", frequency));
         return schedule;

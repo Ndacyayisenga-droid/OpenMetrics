@@ -200,6 +200,11 @@ tags:
       queries, with the same cost limits, as the matching Stats API operation. A site has at
       most 100 reports, with names unique regardless of case. Every member can save a report;
       members change and delete their own, admins and owners any.
+  - name: Report emails
+    description: |
+      Links of scheduled report emails (ARCHITECTURE.md A18), for people who may have no
+      account: confirming an address that is not a member's, and unsubscribing. They need no
+      sign-in; the token of the link is the authorization.
   - name: Annotations
     description: |
       Notes on a site's charts, such as a release or a campaign, each on one day. The day is a
@@ -2987,6 +2992,300 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/sites/{site_id}/report-schedules:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listReportSchedules
+      tags: [Reports]
+      summary: List a site's scheduled email reports
+      description: The site's report schedules with their recipients, oldest first.
+      x-required-role: admin
+      responses:
+        "200":
+          description: The schedules.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportScheduleList"
+              examples:
+                data:
+                  $ref: "#/components/examples/ReportScheduleList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createReportSchedule
+      tags: [Reports]
+      summary: Schedule an email report
+      description: |
+        Emails a standard report (a tab of Reports: `standard_report`) or a custom report
+        (`report_id`) after every past period: `daily` the previous day, `weekly` the previous
+        Monday to Sunday, `monthly` the previous calendar month, in the site's timezone, at
+        06:00 local time. Each email holds the report's key numbers for that period and a link
+        to the report. Every period is sent once, also across daylight-saving changes; after an
+        outage, only the latest period.
+
+        Recipients (1 to 10 addresses): members of the site's organization get the emails
+        while they are members. Anyone else first gets a confirmation email and receives the
+        reports only after confirming (`confirmReportEmails`). Every report email has an
+        unsubscribe link (`unsubscribeReportEmails`). A site has at most 20 schedules
+        (`409 conflict`).
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportScheduleInput"
+            examples:
+              weekly:
+                summary: The overview every week, to a member and a partner
+                value:
+                  standard_report: overview
+                  report_id: null
+                  frequency: weekly
+                  recipients: [ana@example.com, partner@example.org]
+      responses:
+        "201":
+          description: The schedule was created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+              examples:
+                weekly:
+                  $ref: "#/components/examples/ReportSchedule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/report-schedules/{report_schedule_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - $ref: "#/components/parameters/ReportScheduleId"
+    put:
+      operationId: updateReportSchedule
+      tags: [Reports]
+      summary: Change a scheduled email report
+      description: |
+        Replaces the schedule's report, frequency and recipients. Recipients that stay keep
+        their state; new ones are added as when creating; removed ones get no more emails. A
+        recipient who unsubscribed stays unsubscribed when sent again. A new frequency starts
+        with its next period.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportScheduleInput"
+            examples:
+              monthly:
+                summary: Monthly instead
+                value:
+                  standard_report: overview
+                  report_id: null
+                  frequency: monthly
+                  recipients: [ana@example.com, partner@example.org]
+      responses:
+        "200":
+          description: The changed schedule.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+              examples:
+                weekly:
+                  $ref: "#/components/examples/ReportSchedule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteReportSchedule
+      tags: [Reports]
+      summary: Stop a scheduled email report
+      description: Deletes the schedule and its recipients; no more emails are sent.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The schedule was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/public/report-emails/confirm:
+    post:
+      operationId: confirmReportEmails
+      tags: [Report emails]
+      summary: Confirm receiving a scheduled report
+      description: |
+        Confirms an address that is not a member's, with the token of the confirmation email's
+        link, so the schedule's reports are sent to it. Confirming again changes nothing. A
+        confirmation link works for 14 days; an unknown or expired token answers `404`.
+      security:
+        - {}
+      x-required-role: anyone
+      x-idempotency: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportEmailToken"
+            examples:
+              token:
+                summary: The token of the link
+                value:
+                  token: 3q2-7wEAAAAx9mJkZy0yQmV0dGVyVG9rZW5IZXJl
+      responses:
+        "200":
+          description: The address now gets the reports.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportEmailSubscription"
+              examples:
+                confirmed:
+                  $ref: "#/components/examples/ReportEmailConfirmed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/public/report-emails/unsubscribe:
+    post:
+      operationId: unsubscribeReportEmails
+      tags: [Report emails]
+      summary: Stop receiving a scheduled report
+      description: |
+        Stops a schedule's emails to an address, with the token of an email's unsubscribe link.
+        Unsubscribing again changes nothing, and an admin who adds the address to the schedule
+        again does not resume the emails. An unknown token answers `404`.
+      security:
+        - {}
+      x-required-role: anyone
+      x-idempotency: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportEmailToken"
+            examples:
+              token:
+                summary: The token of the link
+                value:
+                  token: 9fK2xQ7LmN4pR8sT1vW3yZ5bC6dE0gH2jK4mN6pQ8rS
+      responses:
+        "200":
+          description: The address gets no more of these reports.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportEmailSubscription"
+              examples:
+                unsubscribed:
+                  $ref: "#/components/examples/ReportEmailUnsubscribed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/segments:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -5075,6 +5374,14 @@ components:
       schema:
         $ref: "#/components/schemas/Id"
       example: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+    ReportScheduleId:
+      name: report_schedule_id
+      in: path
+      required: true
+      description: The report schedule's ID.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
     ReportId:
       name: report_id
       in: path
@@ -6791,6 +7098,139 @@ components:
       type: string
       enum: [warn, block]
       examples: [warn]
+
+    StandardReport:
+      description: A tab of Reports, as a scheduled email (ARCHITECTURE.md A18).
+      type: string
+      enum: [overview, acquisition, engagement, locations, conversions]
+
+    ReportScheduleInput:
+      description: Exactly one of `standard_report` and `report_id`.
+      type: object
+      additionalProperties: false
+      required: [frequency, recipients]
+      properties:
+        standard_report:
+          oneOf:
+            - $ref: "#/components/schemas/StandardReport"
+            - type: "null"
+        report_id:
+          description: A custom report of the site.
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        frequency:
+          $ref: "#/components/schemas/ExportFrequency"
+        recipients:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            format: email
+            maxLength: 254
+
+    ReportRecipient:
+      type: object
+      required: [email, status]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        status:
+          description: |
+            `active`: gets the emails (a member of the organization, or a confirmed address).
+            `pending`: was sent a confirmation email and gets nothing until confirming.
+            `unsubscribed`: stopped the emails with an email's link.
+          type: string
+          enum: [active, pending, unsubscribed]
+
+    ReportSchedule:
+      description: A scheduled email report of a site.
+      type: object
+      required: [id, site_id, standard_report, report_id, report_name, frequency, recipients, next_run_at,
+                 last_sent_at, created_at, updated_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        site_id:
+          $ref: "#/components/schemas/Id"
+        standard_report:
+          oneOf:
+            - $ref: "#/components/schemas/StandardReport"
+            - type: "null"
+        report_id:
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        report_name:
+          description: The custom report's name, or the tab's name.
+          type: string
+          maxLength: 60
+        frequency:
+          $ref: "#/components/schemas/ExportFrequency"
+        recipients:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/ReportRecipient"
+        next_run_at:
+          description: When the next email is sent.
+          type: string
+          format: date-time
+        last_sent_at:
+          description: When the last email was sent, or null before the first.
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    ReportScheduleList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ReportSchedule"
+
+    ReportEmailToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          description: The token of the email's link.
+          type: string
+          minLength: 20
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]+$"
+
+    ReportEmailSubscription:
+      description: What the address gets, after confirming or unsubscribing.
+      type: object
+      required: [email, site_name, report_name, frequency, status]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        site_name:
+          type: string
+          maxLength: 100
+        report_name:
+          type: string
+          maxLength: 60
+        frequency:
+          $ref: "#/components/schemas/ExportFrequency"
+        status:
+          type: string
+          enum: [active, unsubscribed]
 
     ReportingCurrency:
       description: |
@@ -8722,6 +9162,72 @@ components:
             visitors: 11
           - source: newsletter
             visitors: 4
+    ReportSchedule:
+      summary: The overview every week
+      value:
+        id: 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        standard_report: overview
+        report_id: null
+        report_name: Overview
+        frequency: weekly
+        recipients:
+          - email: ana@example.com
+            status: active
+          - email: partner@example.org
+            status: pending
+        next_run_at: "2027-01-04T05:00:00Z"
+        last_sent_at: null
+        created_at: "2026-12-28T09:00:00Z"
+        updated_at: "2026-12-28T09:00:00Z"
+    ReportScheduleList:
+      summary: A weekly overview and a monthly custom report
+      value:
+        data:
+          - id: 0193bd70-2e3f-7a4b-8c5d-6e7f8a9b0c1d
+            site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+            standard_report: overview
+            report_id: null
+            report_name: Overview
+            frequency: weekly
+            recipients:
+              - email: ana@example.com
+                status: active
+              - email: partner@example.org
+                status: pending
+            next_run_at: "2027-01-04T05:00:00Z"
+            last_sent_at: null
+            created_at: "2026-12-28T09:00:00Z"
+            updated_at: "2026-12-28T09:00:00Z"
+          - id: 0193bd71-3f4a-7b5c-8d6e-7f8a9b0c1d2e
+            site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+            standard_report: null
+            report_id: 0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+            report_name: Visitors by country
+            frequency: monthly
+            recipients:
+              - email: ana@example.com
+                status: active
+            next_run_at: "2027-01-01T05:00:00Z"
+            last_sent_at: "2026-12-01T05:00:12Z"
+            created_at: "2026-11-20T14:00:00Z"
+            updated_at: "2026-11-20T14:00:00Z"
+    ReportEmailConfirmed:
+      summary: Confirmed
+      value:
+        email: partner@example.org
+        site_name: example.com
+        report_name: Overview
+        frequency: weekly
+        status: active
+    ReportEmailUnsubscribed:
+      summary: Unsubscribed
+      value:
+        email: partner@example.org
+        site_name: example.com
+        report_name: Overview
+        frequency: weekly
+        status: unsubscribed
     Report:
       summary: A custom report
       value:

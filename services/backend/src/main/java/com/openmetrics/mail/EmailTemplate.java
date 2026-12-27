@@ -16,7 +16,15 @@ public enum EmailTemplate {
 
     /** An export the recipient asked for is ready (Exports module). */
     EXPORT_READY("Your export of {{site_name}} is ready", Set.of("site_name", "dataset", "format", "period", "rows",
-            "download_url", "link_expires", "file_expires"));
+            "download_url", "link_expires", "file_expires")),
+
+    /** A scheduled report's numbers for its last period (Stats module, feature A18); sent with an unsubscribe link. */
+    SCHEDULED_REPORT("{{report_name}} of {{site_name}}: {{period}}", Set.of("site_name", "report_name", "period",
+            "summary", "report_url", "frequency")),
+
+    /** Asks an address that is not a member's to confirm before it gets a scheduled report (feature A18). */
+    REPORT_CONFIRMATION("Confirm the {{report_name}} report of {{site_name}}", Set.of("site_name", "report_name",
+            "frequency", "confirm_url", "link_expires"));
 
     private final String subject;
 

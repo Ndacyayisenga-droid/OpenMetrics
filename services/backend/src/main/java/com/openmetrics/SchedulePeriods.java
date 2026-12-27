@@ -1,4 +1,4 @@
-package com.openmetrics.exports;
+package com.openmetrics;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -8,16 +8,16 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 
 /**
- * The periods of scheduled exports, in the site's timezone: a day, a week from Monday to Sunday, or a calendar month.
- * A run exports the period that ended before its day, and runs at {@link #RUN_TIME} local time, when the nightly
- * rollups (sessions) of the period's last day are built.
+ * The periods of schedules (scheduled exports and email reports), in the site's timezone: a day, a week from Monday
+ * to Sunday, or a calendar month. A run covers the period that ended before its day, and runs at {@link #RUN_TIME}
+ * local time, when the nightly rollups (sessions) of the period's last day are built.
  */
-final class ExportPeriods {
+public final class SchedulePeriods {
 
     /** The local time of day a schedule runs. */
-    static final LocalTime RUN_TIME = LocalTime.of(6, 0);
+    public static final LocalTime RUN_TIME = LocalTime.of(6, 0);
 
-    private ExportPeriods() {
+    private SchedulePeriods() {
     }
 
     /**
@@ -26,11 +26,11 @@ final class ExportPeriods {
      * @param from the first date
      * @param to the last date
      */
-    record Period(LocalDate from, LocalDate to) {
+    public record Period(LocalDate from, LocalDate to) {
     }
 
     /** The period of a frequency that contains a date. */
-    static Period containing(final String frequency, final LocalDate date) {
+    public static Period containing(final String frequency, final LocalDate date) {
         return switch (frequency) {
             case "daily" -> new Period(date, date);
             case "weekly" -> {
@@ -46,7 +46,7 @@ final class ExportPeriods {
      * The period a run on a local date exports: the last one that ended before that date. A run that is late, after
      * an outage, still exports a whole period.
      */
-    static Period exportedOn(final String frequency, final LocalDate runDate) {
+    public static Period exportedOn(final String frequency, final LocalDate runDate) {
         return containing(frequency, containing(frequency, runDate).from().minusDays(1));
     }
 
@@ -58,7 +58,7 @@ final class ExportPeriods {
      * @param now the moment
      * @return the next run
      */
-    static Instant nextRun(final String frequency, final ZoneId zone, final Instant now) {
+    public static Instant nextRun(final String frequency, final ZoneId zone, final Instant now) {
         final LocalDate today = LocalDate.ofInstant(now, zone);
         return containing(frequency, today).to().plusDays(1).atTime(RUN_TIME).atZone(zone).toInstant();
     }

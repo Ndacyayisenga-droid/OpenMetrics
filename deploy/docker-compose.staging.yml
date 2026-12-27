@@ -221,6 +221,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OPENMETRICS_MAIL_FROM: Open Metrics (staging) <${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}>
+      # The web app, for the links in scheduled report emails.
+      OPENMETRICS_REPORTS_APP_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
       # Data exports (docs/production.md, "Object storage"); off until EXPORTS_S3_* are set.
       OPENMETRICS_STORAGE_ENDPOINT: ${EXPORTS_S3_ENDPOINT:-}
       OPENMETRICS_STORAGE_REGION: ${EXPORTS_S3_REGION:-us-east-1}

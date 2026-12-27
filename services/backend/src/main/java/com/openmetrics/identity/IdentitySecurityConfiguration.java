@@ -47,6 +47,10 @@ import tools.jackson.databind.json.JsonMapper;
  * else, including a public tracking key sent as a bearer token, is answered with {@code 401} and the
  * reason code {@code unauthenticated}. The signing keys are fetched on the first request, so the
  * backend starts even while the identity provider is unreachable.
+ *
+ * <p>The exception are the public operations under {@link #PUBLIC_API} (role {@code anyone} in the contract): the
+ * links of emails, for people who may have no account, authorized by the token they carry. They need no access token
+ * and no CSRF protection: the API sets no cookies, so a forged request has nothing to use.
  */
 @Configuration(proxyBeanMethods = false)
 class IdentitySecurityConfiguration {
@@ -55,6 +59,9 @@ class IdentitySecurityConfiguration {
 
     /** Claims that OpenID Connect Core defines for ID tokens only. */
     private static final List<String> ID_TOKEN_CLAIMS = List.of("azp", "at_hash", "c_hash", "nonce");
+
+    /** The paths of the public operations, which need no sign-in (contracts/scripts/validate.mjs). */
+    static final String PUBLIC_API = "/api/v1/public/";
 
     @Bean
     @Order(1)
@@ -81,7 +88,10 @@ class IdentitySecurityConfiguration {
         };
         return http
                 .securityMatcher("/api/**")
-                .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(PUBLIC_API + "**").permitAll()
+                        .anyRequest().authenticated())
+                .csrf(csrf -> csrf.ignoringRequestMatchers(PUBLIC_API + "**"))
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.decoder(jwtDecoder))
                         .authenticationEntryPoint(unauthenticated)

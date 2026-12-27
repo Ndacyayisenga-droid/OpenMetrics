@@ -32,7 +32,7 @@ import org.springframework.stereotype.Repository;
  * with {@link QueryTooExpensiveException}; any other failure is a {@link DataAccessException}.
  */
 @Repository
-@OnlyInRoles(Role.APP)
+@OnlyInRoles({Role.APP, Role.WORKER})
 class StatsRepository {
 
     /** ClickHouse's error codes for a query over a limit: rows, time, memory, bytes, rows or bytes. */

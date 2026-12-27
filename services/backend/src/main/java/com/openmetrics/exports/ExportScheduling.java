@@ -3,6 +3,7 @@ package com.openmetrics.exports;
 import com.openmetrics.Jobs;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
+import com.openmetrics.SchedulePeriods;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.storage.ObjectStorage;
 import java.time.Clock;
@@ -22,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Turns due export schedules into exports: each run exports the period that ended before its day
- * ({@link ExportPeriods}) and moves the schedule to its next run. While the organization has
+ * ({@link SchedulePeriods}) and moves the schedule to its next run. While the organization has
  * {@link ExportsProperties#maxOpenPerOrganization()} open exports, the run waits for the next look. A schedule whose
  * runs were missed (the worker was down) runs once, for the latest period.
  */
@@ -104,12 +105,12 @@ class ExportScheduling {
             LOG.info("Export schedule {} waits: its organization has the most open exports", schedule.id());
             return null;
         }
-        final ExportPeriods.Period period = ExportPeriods.exportedOn(schedule.frequency(),
+        final SchedulePeriods.Period period = SchedulePeriods.exportedOn(schedule.frequency(),
                 LocalDate.ofInstant(now, zone));
         final ExportJob export = queue.queue(Actor.system(), schedule.organizationId(), schedule.siteId(),
                 schedule.createdBy(), schedule.dataset(), schedule.format(), schedule.environment(), period.from(),
                 period.to(), schedule.id());
-        schedules.advance(schedule.id(), ExportPeriods.nextRun(schedule.frequency(), zone, now), export.id());
+        schedules.advance(schedule.id(), SchedulePeriods.nextRun(schedule.frequency(), zone, now), export.id());
         return export;
     }
 }

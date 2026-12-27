@@ -88,7 +88,7 @@ Run it again after changing `DOMAIN`. It keeps the client secret unless `ROTATE_
 
 ## Email
 
-The backend sends transactional email (finished exports, deletions, scheduled reports) through an SMTP provider, for example Brevo (`smtp-relay.brevo.com`, port 587, an SMTP key as the password). Without `SMTP_HOST` it sends nothing and logs a warning for each email. The Coolify deployment uses the provider Zitadel uses ([production-coolify.md](production-coolify.md), "Email").
+The backend sends transactional email (finished exports, deletions, scheduled reports) through an SMTP provider, for example Brevo (`smtp-relay.brevo.com`, port 587, an SMTP key as the password). Without `SMTP_HOST` it sends nothing and logs a warning for each email. The Coolify deployment uses the provider Zitadel uses ([production-coolify.md](production-coolify.md), "Email"). The links in scheduled report emails (the report, confirming, unsubscribing) point to `https://<DOMAIN>`: the Compose file sets `OPENMETRICS_REPORTS_APP_URL` from it.
 
 The sender's domain must prove that the provider may send for it, or mailbox providers put the emails into spam or refuse them:
 
