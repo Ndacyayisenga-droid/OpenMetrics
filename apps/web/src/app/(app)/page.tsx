@@ -4,7 +4,6 @@ import { BrowsersCard } from "@/components/dashboard/BrowsersCard";
 import { CountryCard } from "@/components/dashboard/CountryCard";
 import { DevicesCard } from "@/components/dashboard/DevicesCard";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { StatusIndicator } from "@/components/dashboard/StatusIndicator";
 import { TopPagesCard } from "@/components/dashboard/TopPagesCard";
 import { TrafficOverviewCard } from "@/components/dashboard/TrafficOverviewCard";
 import { VisitorsNow } from "@/components/dashboard/VisitorsNow";
@@ -83,15 +82,12 @@ async function Dashboard({
           title={t("dashboard.welcome", { name: user.name })}
           subtitle={data.range ? rangeCaption(data.range) : t("dashboard.subtitle")}
           actions={
-            <>
-              {site && <VisitorsNow
-                  key={`${site.id}:${query.environment ?? ""}`}
-                  siteId={site.id}
-                  environment={query.environment}
-                  initial={visitorsNow}
-                />}
-              <StatusIndicator />
-            </>
+            site && <VisitorsNow
+                key={`${site.id}:${query.environment ?? ""}`}
+                siteId={site.id}
+                environment={query.environment}
+                initial={visitorsNow}
+              />
           }
         />
         <FilterBar siteId={site?.id} segments={segments} />
