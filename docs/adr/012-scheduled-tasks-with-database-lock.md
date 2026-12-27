@@ -19,7 +19,7 @@ Options considered: a message broker with consumers; a job runner from the start
 - **Phase 1–3:** background work runs as **Spring `@Scheduled` tasks** inside the backend, each guarded by a **lock in PostgreSQL**, so only one instance runs a given task at a time. The lock is implemented with **ShedLock** (JDBC provider, lock table created by a Flyway migration), with `lockAtMostFor` set per task so a crashed instance cannot hold a lock forever.
 - Every task is **idempotent** and safe to re-run (for example the rollup recomputes the last 7 days), logs its start, end and outcome, and reports failures to error tracking.
 - Tasks belong to the module that owns the data (`privacy`, `stats`, `usage`) and run in the `all` role in Phase 1; with separate roles they run in `worker` ([ADR 003](003-spring-boot-modular-monolith.md)).
-- **Phase 4:** when work beyond simple scheduled tasks arrives, a **PostgreSQL-backed job runner** (for example JobRunr or db-scheduler, chosen then) is introduced behind a job boundary ([ADR 006](006-abstractions-around-real-responsibilities.md)), with retries and a visible job history.
+- **Phase 4:** when work beyond simple scheduled tasks arrives, a **PostgreSQL-backed job runner** (chosen in [ADR 021](021-job-runner.md): a small runner of our own) is introduced behind a job boundary ([ADR 006](006-abstractions-around-real-responsibilities.md)), with retries and a visible job history.
 - **No message broker for jobs.** Redpanda is reserved for the event stream when its triggers are reached ([ADR 005](005-eventwriter-boundary.md)).
 
 ## Consequences
