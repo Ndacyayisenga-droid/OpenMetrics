@@ -455,10 +455,11 @@ class ReportsIntegrationTests extends AbstractIntegrationTest {
             final Map<String, Object> definition = new LinkedHashMap<>(definition("breakdown", "country",
                     List.of("visitors", "pageviews"), "bar"));
             definition.put("limit", 2);
+            definition.put("filters", List.of(EVERY_PAGE));
 
             // WHEN
             final JsonNode results = saveAndRun(definition);
-            final JsonNode standard = stats("breakdown", "range=30d&dimension=country&limit=2");
+            final JsonNode standard = stats("breakdown", "range=30d&dimension=country&limit=2&filter=" + EVERY_PAGE);
 
             // THEN
             assertThat(results.get("breakdown")).as("the report's rows").isEqualTo(standard);
@@ -473,11 +474,12 @@ class ReportsIntegrationTests extends AbstractIntegrationTest {
             final Map<String, Object> definition = new LinkedHashMap<>(definition("breakdown", "page",
                     List.of("pageviews"), "table"));
             definition.put("range", Map.of("preset", "custom", "from", day, "to", day));
+            definition.put("filters", List.of(EVERY_PAGE));
 
             // WHEN
             final JsonNode results = saveAndRun(definition);
             final JsonNode standard = stats("breakdown", "range=custom&from=" + day + "&to=" + day
-                    + "&dimension=page&limit=10");
+                    + "&dimension=page&limit=10&filter=" + EVERY_PAGE);
 
             // THEN
             assertThat(results.get("breakdown")).as("the report's rows").isEqualTo(standard);
