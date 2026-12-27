@@ -2,8 +2,10 @@ package com.openmetrics.stats;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.openmetrics.FieldError;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
+import com.openmetrics.ValidationFailedException;
 import com.openmetrics.api.StatsApi;
 import com.openmetrics.api.model.AggregateMetric;
 import com.openmetrics.api.model.AggregateResults;
@@ -26,6 +28,8 @@ import com.openmetrics.api.model.LiveSource;
 import com.openmetrics.api.model.PageRow;
 import com.openmetrics.api.model.PageSort;
 import com.openmetrics.api.model.RangePreset;
+import com.openmetrics.api.model.ReportDefinition;
+import com.openmetrics.api.model.ReportResults;
 import com.openmetrics.api.model.ReportingCurrency;
 import com.openmetrics.api.model.ResolvedRange;
 import com.openmetrics.api.model.RevenueCurrencyTotal;
@@ -153,6 +157,8 @@ class StatsController implements StatsApi {
 
     private final FunnelRepository funnels;
 
+    private final ReportRepository reports;
+
     private final Clock clock;
 
     private final Cache<AggregateKey, Map<Metric, @Nullable Number>> totals = cache();
@@ -176,17 +182,19 @@ class StatsController implements StatsApi {
 
     @Autowired
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
-            final GoalRepository goals, final FunnelRepository funnels) {
-        this(userProfiles, siteAccess, stats, goals, funnels, Clock.systemUTC());
+            final GoalRepository goals, final FunnelRepository funnels, final ReportRepository reports) {
+        this(userProfiles, siteAccess, stats, goals, funnels, reports, Clock.systemUTC());
     }
 
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
-            final GoalRepository goals, final FunnelRepository funnels, final Clock clock) {
+            final GoalRepository goals, final FunnelRepository funnels, final ReportRepository reports,
+            final Clock clock) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
         this.stats = Objects.requireNonNull(stats, "stats must not be null");
         this.goals = Objects.requireNonNull(goals, "goals must not be null");
         this.funnels = Objects.requireNonNull(funnels, "funnels must not be null");
+        this.reports = Objects.requireNonNull(reports, "reports must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -216,10 +224,15 @@ class StatsController implements StatsApi {
         final @Nullable StatsRange comparison = comparison(site, resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
         final Set<Metric> asked = metrics(metrics, AggregateMetric::getValue, Metric.AGGREGATE);
-        return ResponseEntity.ok(new StatsAggregate(site.siteId(), name, resolved(resolved),
+        return ResponseEntity.ok(aggregate(site, name, resolved, comparison, asked, filters));
+    }
+
+    private StatsAggregate aggregate(final ReadableSite site, final String name, final StatsRange resolved,
+            final @Nullable StatsRange comparison, final Set<Metric> asked, final Filters filters) {
+        return new StatsAggregate(site.siteId(), name, resolved(resolved),
                 results(totals(site, name, resolved, asked, filters), asked),
                 comparison == null ? null : new StatsAggregateComparison(resolved(comparison),
-                        results(totals(site, name, comparison, asked, filters), asked))));
+                        results(totals(site, name, comparison, asked, filters), asked)));
     }
 
     @Override
@@ -347,12 +360,18 @@ class StatsController implements StatsApi {
         final Filters filters = Filters.parse(filter);
         final Interval length = Interval.parse(interval);
         final Set<Metric> asked = metrics(metrics, TimeseriesMetric::getValue, Metric.TIMESERIES);
+        return ResponseEntity.ok(timeseries(site, name, resolved, comparison, length, asked, filters));
+    }
+
+    private StatsTimeseries timeseries(final ReadableSite site, final String name, final StatsRange resolved,
+            final @Nullable StatsRange comparison, final Interval length, final Set<Metric> asked,
+            final Filters filters) {
         final Instant now = clock.instant();
-        return ResponseEntity.ok(new StatsTimeseries(site.siteId(), name, resolved(resolved),
+        return new StatsTimeseries(site.siteId(), name, resolved(resolved),
                 StatsTimeseries.IntervalEnum.valueOf(length.name()),
                 timeseriesPoints(site, name, resolved, length, asked, filters, now),
                 comparison == null ? null : new StatsTimeseriesComparison(resolved(comparison),
-                        timeseriesPoints(site, name, comparison, length, asked, filters, now))));
+                        timeseriesPoints(site, name, comparison, length, asked, filters, now)));
     }
 
     private List<TimeseriesPoint> timeseriesPoints(final ReadableSite site, final String name, final StatsRange range,
@@ -412,14 +431,61 @@ class StatsController implements StatsApi {
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
         final com.openmetrics.stats.Dimension grouped = com.openmetrics.stats.Dimension.parse(dimension.getValue());
-        final long offset = RowCursor.offset(cursor);
+        return ResponseEntity.ok(breakdown(site, name, resolved, grouped, limit, RowCursor.offset(cursor), filters));
+    }
+
+    private StatsBreakdown breakdown(final ReadableSite site, final String name, final StatsRange resolved,
+            final com.openmetrics.stats.Dimension grouped, final int limit, final long offset, final Filters filters) {
         final StatsRepository.Page<StatsRepository.Row> page = breakdowns.get(
                 new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset, filters),
                 key -> stats.breakdown(site, name, resolved, grouped, limit, offset, filters));
-        return ResponseEntity.ok(new StatsBreakdown(site.siteId(), name, resolved(resolved), dimension,
-                collected(site, grouped) ? null : Boolean.TRUE, page.rows().stream().map(row -> new BreakdownRow(row.value(), count(row.visitors()),
-                        count(row.pageviews()))).toList(),
-                RowCursor.next(offset, page.rows().size(), page.more())));
+        return new StatsBreakdown(site.siteId(), name, resolved(resolved), Dimension.fromValue(grouped.apiName()),
+                collected(site, grouped) ? null : Boolean.TRUE, page.rows().stream().map(row -> new BreakdownRow(
+                        row.value(), count(row.visitors()), count(row.pageviews()))).toList(),
+                RowCursor.next(offset, page.rows().size(), page.more()));
+    }
+
+    @Override
+    public ResponseEntity<ReportResults> getReportResults(final UUID siteId, final UUID reportId) {
+        final ReadableSite site = readable(siteId);
+        final ReportRepository.StoredReport report = reports.find(site.siteId(), reportId)
+                .orElseThrow(() -> new ReportNotFoundException("No report with this ID."));
+        return ResponseEntity.ok(report(site, report.spec(), Reports.DEFINITION, report.id(), report.name()));
+    }
+
+    @Override
+    public ResponseEntity<ReportResults> previewReport(final UUID siteId, final ReportDefinition reportDefinition,
+            final @Nullable String idempotencyKey) {
+        final ReadableSite site = readable(siteId);
+        final ReportSpec spec = ReportDefinitions.read(reportDefinition, "",
+                environment -> siteAccess.hasEnvironment(site, environment));
+        return ResponseEntity.ok(report(site, spec, "", null, null));
+    }
+
+    /**
+     * Runs a report as the Stats API operation of its type, through the same methods, cache and query limits, so its
+     * numbers are that operation's for the same parameters.
+     */
+    private ReportResults report(final ReadableSite site, final ReportSpec spec, final String pointer,
+            final @Nullable UUID reportId, final @Nullable String reportName) {
+        final String name = spec.environment();
+        if (!ENVIRONMENT.equals(name) && !siteAccess.hasEnvironment(site, name)) {
+            throw new ValidationFailedException(new FieldError(pointer + "/environment", "out_of_range",
+                    "The site has no environment with this name."));
+        }
+        final StatsRange resolved = ReportDefinitions.range(spec, site, clock, pointer);
+        final Filters filters = Filters.parse(spec.filters(), pointer + "/filters");
+        final ReportDefinition definition = ReportDefinitions.write(spec);
+        return switch (spec.type()) {
+            case TOTALS -> new ReportResults(reportId, reportName, definition,
+                    aggregate(site, name, resolved, null, spec.metricSet(), filters), null, null);
+            case TIMESERIES -> new ReportResults(reportId, reportName, definition, null,
+                    timeseries(site, name, resolved, null, Objects.requireNonNull(spec.interval()),
+                            spec.metricSet(), filters), null);
+            case BREAKDOWN -> new ReportResults(reportId, reportName, definition, null, null,
+                    breakdown(site, name, resolved, Objects.requireNonNull(spec.dimension()),
+                            Objects.requireNonNull(spec.limit()), 0, filters));
+        };
     }
 
     /**

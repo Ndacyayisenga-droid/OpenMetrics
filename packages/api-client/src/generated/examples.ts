@@ -1032,6 +1032,115 @@ export const operationExamples = {
       } satisfies JsonBody<"getStatsRevenue", 200>,
     },
   },
+  getReportResults: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/stats/reports/{report_id}",
+    status: 200,
+    apiKey: true,
+    examples: {
+      "countries": {
+        "report_id": "0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+        "name": "Visitors by country",
+        "definition": {
+          "type": "breakdown",
+          "dimension": "country",
+          "metrics": [
+            "visitors",
+            "pageviews"
+          ],
+          "filters": [
+            "page:contains:/docs"
+          ],
+          "range": {
+            "preset": "30d"
+          },
+          "environment": "production",
+          "limit": 10,
+          "chart": "bar"
+        },
+        "breakdown": {
+          "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          "environment": "production",
+          "range": {
+            "preset": "30d",
+            "from": "2026-11-28",
+            "to": "2026-12-27",
+            "timezone": "Europe/Berlin",
+            "days": 30
+          },
+          "dimension": "country",
+          "rows": [
+            {
+              "value": "DE",
+              "visitors": 412,
+              "pageviews": 1290
+            },
+            {
+              "value": "US",
+              "visitors": 187,
+              "pageviews": 455
+            },
+            {
+              "value": null,
+              "visitors": 12,
+              "pageviews": 20
+            }
+          ],
+          "next_cursor": null
+        }
+      } satisfies JsonBody<"getReportResults", 200>,
+    },
+  },
+  previewReport: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/stats/report-preview",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "countries": {
+        "definition": {
+          "type": "breakdown",
+          "dimension": "country",
+          "metrics": [
+            "visitors",
+            "pageviews"
+          ],
+          "filters": [],
+          "range": {
+            "preset": "30d"
+          },
+          "environment": "production",
+          "limit": 10,
+          "chart": "bar"
+        },
+        "breakdown": {
+          "site_id": "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+          "environment": "production",
+          "range": {
+            "preset": "30d",
+            "from": "2026-11-28",
+            "to": "2026-12-27",
+            "timezone": "Europe/Berlin",
+            "days": 30
+          },
+          "dimension": "country",
+          "rows": [
+            {
+              "value": "DE",
+              "visitors": 530,
+              "pageviews": 1810
+            },
+            {
+              "value": "US",
+              "visitors": 241,
+              "pageviews": 602
+            }
+          ],
+          "next_cursor": null
+        }
+      } satisfies JsonBody<"previewReport", 200>,
+    },
+  },
   getStatsFunnel: {
     method: "get",
     path: "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}",
@@ -1311,6 +1420,165 @@ export const operationExamples = {
   deleteAnnotation: {
     method: "delete",
     path: "/api/v1/sites/{site_id}/annotations/{annotation_id}",
+    status: 204,
+    apiKey: false,
+  },
+  listReports: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/reports",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "reports": {
+        "data": [
+          {
+            "id": "0193ba61-2d3e-7f4a-8b5c-6d7e8f9a0b1c",
+            "name": "Daily visits",
+            "definition": {
+              "type": "timeseries",
+              "interval": "day",
+              "metrics": [
+                "visits",
+                "bounce_rate"
+              ],
+              "filters": [],
+              "range": {
+                "preset": "30d"
+              },
+              "environment": "production",
+              "chart": "line"
+            },
+            "editable": false,
+            "created_at": "2026-12-26T14:00:00Z",
+            "updated_at": "2026-12-26T14:00:00Z"
+          },
+          {
+            "id": "0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+            "name": "Visitors by country",
+            "definition": {
+              "type": "breakdown",
+              "dimension": "country",
+              "metrics": [
+                "visitors",
+                "pageviews"
+              ],
+              "filters": [
+                "page:contains:/docs"
+              ],
+              "range": {
+                "preset": "30d"
+              },
+              "environment": "production",
+              "limit": 10,
+              "chart": "bar"
+            },
+            "editable": true,
+            "created_at": "2026-12-27T09:30:00Z",
+            "updated_at": "2026-12-27T09:30:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listReports", 200>,
+    },
+  },
+  createReport: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/reports",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "countries": {
+        "id": "0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+        "name": "Visitors by country",
+        "definition": {
+          "type": "breakdown",
+          "dimension": "country",
+          "metrics": [
+            "visitors",
+            "pageviews"
+          ],
+          "filters": [
+            "page:contains:/docs"
+          ],
+          "range": {
+            "preset": "30d"
+          },
+          "environment": "production",
+          "limit": 10,
+          "chart": "bar"
+        },
+        "editable": true,
+        "created_at": "2026-12-27T09:30:00Z",
+        "updated_at": "2026-12-27T09:30:00Z"
+      } satisfies JsonBody<"createReport", 201>,
+    },
+  },
+  getReport: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/reports/{report_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "countries": {
+        "id": "0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+        "name": "Visitors by country",
+        "definition": {
+          "type": "breakdown",
+          "dimension": "country",
+          "metrics": [
+            "visitors",
+            "pageviews"
+          ],
+          "filters": [
+            "page:contains:/docs"
+          ],
+          "range": {
+            "preset": "30d"
+          },
+          "environment": "production",
+          "limit": 10,
+          "chart": "bar"
+        },
+        "editable": true,
+        "created_at": "2026-12-27T09:30:00Z",
+        "updated_at": "2026-12-27T09:30:00Z"
+      } satisfies JsonBody<"getReport", 200>,
+    },
+  },
+  updateReport: {
+    method: "put",
+    path: "/api/v1/sites/{site_id}/reports/{report_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "countries": {
+        "id": "0193ba60-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+        "name": "Visitors by country",
+        "definition": {
+          "type": "breakdown",
+          "dimension": "country",
+          "metrics": [
+            "visitors",
+            "pageviews"
+          ],
+          "filters": [
+            "page:contains:/docs"
+          ],
+          "range": {
+            "preset": "30d"
+          },
+          "environment": "production",
+          "limit": 10,
+          "chart": "bar"
+        },
+        "editable": true,
+        "created_at": "2026-12-27T09:30:00Z",
+        "updated_at": "2026-12-27T09:30:00Z"
+      } satisfies JsonBody<"updateReport", 200>,
+    },
+  },
+  deleteReport: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/reports/{report_id}",
     status: 204,
     apiKey: false,
   },
@@ -2566,6 +2834,8 @@ export type OperationSuccessBody = {
   getStatsLive: JsonBody<"getStatsLive", 200>;
   getStatsConversions: JsonBody<"getStatsConversions", 200>;
   getStatsRevenue: JsonBody<"getStatsRevenue", 200>;
+  getReportResults: JsonBody<"getReportResults", 200>;
+  previewReport: JsonBody<"previewReport", 200>;
   getStatsFunnel: JsonBody<"getStatsFunnel", 200>;
   listGoals: JsonBody<"listGoals", 200>;
   createGoal: JsonBody<"createGoal", 201>;
@@ -2579,6 +2849,11 @@ export type OperationSuccessBody = {
   createAnnotation: JsonBody<"createAnnotation", 201>;
   updateAnnotation: JsonBody<"updateAnnotation", 200>;
   deleteAnnotation: never;
+  listReports: JsonBody<"listReports", 200>;
+  createReport: JsonBody<"createReport", 201>;
+  getReport: JsonBody<"getReport", 200>;
+  updateReport: JsonBody<"updateReport", 200>;
+  deleteReport: never;
   listSegments: JsonBody<"listSegments", 200>;
   createSegment: JsonBody<"createSegment", 201>;
   deleteSegment: never;

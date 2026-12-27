@@ -14,6 +14,7 @@ export const STATS_OPERATIONS = [
   { id: "getStatsPages", path: "/api/v1/sites/{site_id}/stats/pages", description: "Pages with entries, exits and time on page" },
   { id: "getStatsConversions", path: "/api/v1/sites/{site_id}/stats/conversions", description: "Conversions of the site's goals" },
   { id: "getStatsFunnel", path: "/api/v1/sites/{site_id}/stats/funnels/{funnel_id}", description: "A funnel's visitors per step" },
+  { id: "getReportResults", path: "/api/v1/sites/{site_id}/stats/reports/{report_id}", description: "A saved custom report's numbers" },
   { id: "getStatsRevenue", path: "/api/v1/sites/{site_id}/stats/revenue", description: "Revenue in the reporting currency" },
   { id: "getStatsRealtime", path: "/api/v1/sites/{site_id}/stats/realtime", description: "Visitors in the last 5 minutes" },
   { id: "getStatsLive", path: "/api/v1/sites/{site_id}/stats/live", description: "The last 30 minutes, minute by minute" },
