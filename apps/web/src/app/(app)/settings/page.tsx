@@ -3,6 +3,7 @@ import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import type { SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { settingsTab } from "@/components/settings/tabs";
+import { firstAuditPage } from "@/lib/data/audit-actions";
 import { getDataManagement } from "@/lib/data/data-management";
 import { getAccountProfile } from "@/lib/data/me";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
@@ -23,18 +24,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     site ? getSiteSettings(site.id) : undefined,
     site ? getDataManagement(site) : undefined,
   ]);
+  const canManage = MANAGING_ROLES.includes(organization?.role ?? "");
+  const audit = organization && {
+    organizationId: organization.id,
+    canRead: canManage,
+    firstPage: canManage ? await firstAuditPage(organization.id) : null,
+  };
   const privacy: SitePrivacySettings | undefined = settings && {
     siteId: settings.site.id,
     name: settings.site.name,
     retentionMonths: settings.site.retention_months,
     hostnames: settings.site.hostnames,
     privacy: settings.privacy,
-    canManage: MANAGING_ROLES.includes(organization?.role ?? ""),
+    canManage,
   };
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

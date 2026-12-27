@@ -43,7 +43,7 @@ class ExportsController implements ExportsApi {
             final @Nullable String idempotencyKey) {
         final ExportJob export = exports.create(userProfiles.current().id(), siteId, exportCreate);
         return ResponseEntity.status(HttpStatus.ACCEPTED).location(URI.create("/api/v1/exports/" + export.id()))
-                .body(toApi(export));
+                .body(toApi(userProfiles.current().id(), export));
     }
 
     @Override
@@ -54,12 +54,15 @@ class ExportsController implements ExportsApi {
         final List<ExportJob> rows = exports.list(userProfiles.current().id(), siteId, afterId, limit + 1);
         final List<ExportJob> page = rows.subList(0, Math.min(limit, rows.size()));
         final String nextCursor = rows.size() > limit ? new PageCursor(page.getLast().id(), now).encode() : null;
-        return ResponseEntity.ok(new ExportPage(page.stream().map(this::toApi).toList(), nextCursor));
+        final UUID userId = userProfiles.current().id();
+        return ResponseEntity.ok(new ExportPage(page.stream().map(export -> toApi(userId, export)).toList(),
+                nextCursor));
     }
 
     @Override
     public ResponseEntity<Export> getExport(final UUID exportId) {
-        return ResponseEntity.ok(toApi(exports.get(userProfiles.current().id(), exportId)));
+        final UUID userId = userProfiles.current().id();
+        return ResponseEntity.ok(toApi(userId, exports.get(userId, exportId)));
     }
 
     @Override
@@ -87,8 +90,8 @@ class ExportsController implements ExportsApi {
         return ResponseEntity.noContent().build();
     }
 
-    private Export toApi(final ExportJob export) {
-        final Exports.Link link = exports.link(export);
+    private Export toApi(final UUID userId, final ExportJob export) {
+        final Exports.Link link = exports.link(userId, export);
         return export.toApi(link == null ? null : link.url(), link == null ? null : link.expiresAt());
     }
 }

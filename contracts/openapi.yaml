@@ -177,6 +177,10 @@ tags:
       P6). An export runs in the background; when it is ready, the requester gets an email and
       the export a download link that expires. Files are deleted 7 days after they are ready,
       and with the site.
+  - name: Audit log
+    description: |
+      The organization's audit records (ARCHITECTURE.md P9): who did what to which resource,
+      and when. Records are append-only.
   - name: Imports
     description: |
       Imports of history from Google Analytics 4 and CSV files (ARCHITECTURE.md P7). The file is
@@ -3734,6 +3738,100 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/organizations/{organization_id}/audit-log:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listAuditRecords
+      tags: [Audit log]
+      summary: List an organization's audit records
+      description: |
+        Who did what to which resource of the organization, and when, newest first: changes to
+        sites, retention and privacy settings, API keys, exports and their download links,
+        imports, deletion requests and the steps of their processing. A record exists exactly
+        when the action took effect. Records name the actor and the resource by ID; `details`
+        never holds personal data, IP addresses or secrets.
+
+        Filter with `action` (an action such as `export.requested`, or its first part, such as
+        `export`, for all of its actions), `target_type` and `target_id`, `actor_id`, and a
+        time range. Owners and admins only.
+      x-required-role: admin
+      parameters:
+        - name: action
+          in: query
+          required: false
+          description: An action, or the part before its first dot for all of its actions.
+          schema:
+            type: string
+            pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+            maxLength: 100
+          example: export
+        - name: target_type
+          in: query
+          required: false
+          description: Only records about this kind of resource, for example `site` or `deletion_request`.
+          schema:
+            type: string
+            pattern: "^[a-z][a-z0-9_]*$"
+            maxLength: 50
+        - name: target_id
+          in: query
+          required: false
+          description: Only records about this resource.
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: actor_id
+          in: query
+          required: false
+          description: Only records of this user.
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: from
+          in: query
+          required: false
+          description: Only records from this time on.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Only records before this time.
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of audit records.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditRecordPage"
+              examples:
+                data:
+                  $ref: "#/components/examples/AuditRecordPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/deletion-requests:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -6608,6 +6706,74 @@ components:
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
 
+    AuditRecord:
+      description: One action, as it took effect.
+      type: object
+      required: [id, occurred_at, actor, action, target, details, request_id]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        occurred_at:
+          $ref: "#/components/schemas/Timestamp"
+        actor:
+          $ref: "#/components/schemas/AuditActor"
+        action:
+          description: Dotted and in the past tense, for example `site.retention_changed` or `export.link_issued`.
+          type: string
+          maxLength: 100
+        target:
+          $ref: "#/components/schemas/AuditTarget"
+        details:
+          description: "What changed, as text values, for example `{\"from\": \"24\", \"to\": \"6\"}`."
+          type: object
+          additionalProperties:
+            type: string
+        request_id:
+          description: The `X-Request-Id` of the request that took the action; null for background jobs.
+          type: [string, "null"]
+
+    AuditActor:
+      description: Who took the action.
+      type: object
+      required: [type, id, name]
+      properties:
+        type:
+          description: "`user`, `staff` (support, with the organization's consent) or `system` (a background job)."
+          type: string
+          enum: [user, staff, system]
+        id:
+          description: The user or staff member; null for the system.
+          type: [string, "null"]
+          format: uuid
+        name:
+          description: The user's display name or email; null for the system, staff and deleted accounts.
+          type: [string, "null"]
+
+    AuditTarget:
+      description: The resource acted on.
+      type: object
+      required: [type, id]
+      properties:
+        type:
+          description: The kind of resource, for example `site`, `export`, `api_key` or `deletion_request`.
+          type: string
+        id:
+          description: The resource; null when the action concerns the kind of resource as a whole.
+          type: [string, "null"]
+          format: uuid
+
+    AuditRecordPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/AuditRecord"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
     ImportCreate:
       description: The file to import.
       type: object
@@ -7621,6 +7787,39 @@ components:
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
 
   examples:
+    AuditRecordPage:
+      summary: Two audit records
+      value:
+        data:
+          - id: 0193bd10-1a2b-7c3d-8e4f-5a6b7c8d9e01
+            occurred_at: "2026-12-20T10:15:00Z"
+            actor:
+              type: user
+              id: 0193b9e0-1a2b-7c3d-8e4f-5a6b7c8d9e00
+              name: Ada Lovelace
+            action: site.retention_changed
+            target:
+              type: site
+              id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+            details:
+              from: "24"
+              to: "6"
+            request_id: 01JFH2W8YQ7Z5M3N4P6R8T0V2X
+          - id: 0193bd0f-1a2b-7c3d-8e4f-5a6b7c8d9e02
+            occurred_at: "2026-12-20T09:01:12Z"
+            actor:
+              type: system
+              id: null
+              name: null
+            action: export.succeeded
+            target:
+              type: export
+              id: 0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+            details:
+              site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+              rows: "184213"
+            request_id: null
+        next_cursor: null
     ImportAwaitingUpload:
       summary: An import awaiting its file
       value:

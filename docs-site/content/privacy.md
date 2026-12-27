@@ -138,3 +138,11 @@ with its state and when it was completed, or with the Management API
 
 **Settings → Data** also exports a website's raw events or sessions as CSV or Parquet, once or every day, week or
 month, and [imports](use/import-data.md) data from Google Analytics 4 or CSV files.
+
+## Audit log
+
+Every change to a website's settings, keys and data is recorded: retention and privacy settings, exports and each
+download link handed out, imports, and deletions with each step of their processing. A record says who acted (a
+member, or Open Metrics itself for background work), on what, when, and what changed. It holds no other personal
+data. Records cannot be changed. Owners and admins read them in **Settings → Audit log**, or with the Management API
+(`GET /api/v1/organizations/{organization_id}/audit-log`).

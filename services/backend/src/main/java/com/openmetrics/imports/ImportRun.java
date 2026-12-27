@@ -113,20 +113,31 @@ class ImportRun implements JobHandler {
             run(found);
         } catch (final Failure failure) {
             staging.clear(id);
-            imports.fail(id, failure.error, failure.getMessage(), failure.rows, failure.rowErrors,
-                    failure.rowErrorCount, clock.instant());
+            failed(found, failure.error, failure.getMessage(), failure.rows, failure.rowErrors,
+                    failure.rowErrorCount);
             storage.delete(found.objectKey());
             LOG.info("Import {} failed: {}", id, failure.error);
         } catch (final RuntimeException exception) {
             if (job.lastAttempt()) {
                 staging.clear(id);
                 staging.removeImported(id);
-                imports.fail(id, "internal", "The import failed. Nothing was imported; try again later.", null,
-                        List.of(), 0, clock.instant());
+                failed(found, "internal", "The import failed. Nothing was imported; try again later.", null,
+                        List.of(), 0);
                 storage.delete(found.objectKey());
             }
             throw exception;
         }
+    }
+
+    /** Fails a queued or running import and audits it ({@code import.failed}); otherwise leaves it as it is. */
+    private void failed(final ImportJob job, final String error, final String detail, final @Nullable Long rows,
+            final List<ImportJob.RowError> rowErrors, final long rowErrorCount) {
+        transactions.executeWithoutResult(status -> {
+            if (imports.fail(job.id(), error, detail, rows, rowErrors, rowErrorCount, clock.instant())) {
+                audit.record(Actor.system(), "import.failed", new Target(job.organizationId(), "site", job.siteId()),
+                        Map.of("import_id", job.id().toString(), "error", error));
+            }
+        });
     }
 
     private void run(final ImportJob job) {

@@ -3,6 +3,9 @@ package com.openmetrics.exports;
 import com.openmetrics.ClickHouse;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
+import com.openmetrics.audit.Actor;
+import com.openmetrics.audit.AuditLog;
+import com.openmetrics.audit.Target;
 import com.openmetrics.jobs.Job;
 import com.openmetrics.jobs.JobHandler;
 import com.openmetrics.mail.EmailTemplate;
@@ -21,13 +24,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Runs an {@code export} job: counts the rows, has ClickHouse write them to object storage in the export's format
  * ({@code INSERT INTO FUNCTION s3}, streamed, so the backend never holds the data), records the file and emails the
  * requester. An export with more than {@link ExportsProperties#maxRows()} rows fails with {@code too_large}. A failed
  * attempt is retried by the job runner, overwriting the partial file; the last failure fails the export with
- * {@code internal}. An export cancelled while it ran keeps no file.
+ * {@code internal}. An export cancelled while it ran keeps no file. The outcome is audited ({@code export.succeeded} or
+ * {@code export.failed}, by the system) in the transaction that records it.
  */
 @Component
 @OnlyInRoles(Role.WORKER)
@@ -50,14 +56,22 @@ class ExportRun implements JobHandler {
 
     private final Clock clock;
 
+    private final AuditLog audit;
+
+    private final TransactionTemplate transactions;
+
     ExportRun(final ExportRepository exports, @ClickHouse final DataSource clickHouse, final ObjectStorage storage,
-            final Mailer mailer, final ExportsProperties properties, final Clock clock) {
+            final Mailer mailer, final ExportsProperties properties, final Clock clock, final AuditLog audit,
+            final PlatformTransactionManager transactionManager) {
         this.exports = Objects.requireNonNull(exports, "exports must not be null");
         this.clickHouse = new JdbcTemplate(Objects.requireNonNull(clickHouse, "clickHouse must not be null"));
         this.storage = Objects.requireNonNull(storage, "storage must not be null");
         this.mailer = Objects.requireNonNull(mailer, "mailer must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.audit = Objects.requireNonNull(audit, "audit must not be null");
+        this.transactions = new TransactionTemplate(Objects.requireNonNull(transactionManager,
+                "transactionManager must not be null"));
     }
 
     @Override
@@ -72,7 +86,7 @@ class ExportRun implements JobHandler {
             run(id);
         } catch (final RuntimeException exception) {
             if (job.lastAttempt()) {
-                exports.fail(id, "internal", clock.instant());
+                failed(id, "internal");
             }
             throw exception;
         }
@@ -86,7 +100,7 @@ class ExportRun implements JobHandler {
         }
         final long rows = Objects.requireNonNull(clickHouse.queryForObject(ExportQueries.count(export), Long.class));
         if (rows > properties.maxRows()) {
-            exports.fail(id, "too_large", clock.instant());
+            failed(id, "too_large");
             LOG.info("Export {} has {} rows, more than {}: failed as too large", id, rows, properties.maxRows());
             return;
         }
@@ -95,13 +109,35 @@ class ExportRun implements JobHandler {
         final long size = storage.size(key).orElseThrow(
                 () -> new IllegalStateException("ClickHouse wrote no file for export " + id));
         final Instant now = clock.instant();
-        if (!exports.succeed(id, rows, size, now, now.plus(properties.retention()))) {
+        final boolean succeeded = Boolean.TRUE.equals(transactions.execute(status -> {
+            if (!exports.succeed(id, rows, size, now, now.plus(properties.retention()))) {
+                return false;
+            }
+            audit.record(Actor.system(), "export.succeeded", target(export),
+                    Map.of("site_id", export.siteId().toString(), "rows", Long.toString(rows)));
+            return true;
+        }));
+        if (!succeeded) {
             storage.delete(key);
             LOG.info("Export {} was cancelled while it ran: its file is deleted", id);
             return;
         }
         LOG.info("Export {} is ready: {} rows, {} bytes", id, rows, size);
         notifyRequester(Objects.requireNonNull(exports.find(id).orElse(null)), now);
+    }
+
+    /** Fails an open export and audits it; an export that is no longer open is left as it is. */
+    private void failed(final UUID id, final String error) {
+        transactions.executeWithoutResult(status -> {
+            if (exports.fail(id, error, clock.instant())) {
+                exports.find(id).ifPresent(export -> audit.record(Actor.system(), "export.failed", target(export),
+                        Map.of("site_id", export.siteId().toString(), "error", error)));
+            }
+        });
+    }
+
+    private static Target target(final ExportJob export) {
+        return Target.of(export.organizationId(), "export", export.id());
     }
 
     private void notifyRequester(final ExportJob export, final Instant now) {

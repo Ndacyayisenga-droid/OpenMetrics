@@ -74,6 +74,18 @@ public enum OrganizationRole {
     }
 
     /**
+     * Whether the role may read the organization's audit records.
+     *
+     * @return {@code true} for owners and admins
+     */
+    public boolean canReadAuditLog() {
+        return switch (this) {
+            case OWNER, ADMIN -> true;
+            case VIEWER -> false;
+        };
+    }
+
+    /**
      * Whether the role may manage the organization itself: rename or delete it, manage its members and delete
      * its sites.
      *

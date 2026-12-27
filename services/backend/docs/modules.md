@@ -50,6 +50,9 @@ flowchart LR
     stats["Stats"]
     storage["Object storage"]
     usage["Usage"]
+    audit --> api
+    audit --> identity
+    audit --> organizations
     diagnostics --> api
     diagnostics --> identity
     diagnostics --> sites

@@ -252,13 +252,22 @@ class Exports {
     }
 
     /**
-     * Returns a fresh download link of a succeeded export whose file still exists.
+     * Returns a fresh download link of a succeeded export whose file still exists, for a user. Handing out the link is
+     * audited ({@code export.link_issued}) once per user and export while a link stays valid, so lists that are read
+     * again and again do not fill the audit log.
      *
+     * @param userId the user who gets the link
      * @param export the export
      * @return the link and when it stops working, or {@code null}
      */
-    @Nullable Link link(final ExportJob export) {
-        return link(export, storage, properties, clock.instant());
+    @Nullable Link link(final UUID userId, final ExportJob export) {
+        final Link link = link(export, storage, properties, clock.instant());
+        if (link != null) {
+            audit.recordOnce(Actor.user(userId), "export.link_issued",
+                    Target.of(export.organizationId(), "export", export.id()),
+                    Map.of("site_id", export.siteId().toString()), properties.linkValidity());
+        }
+        return link;
     }
 
     /**

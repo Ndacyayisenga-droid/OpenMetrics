@@ -1622,6 +1622,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List an organization's audit records
+         * @description Who did what to which resource of the organization, and when, newest first: changes to
+         *     sites, retention and privacy settings, API keys, exports and their download links,
+         *     imports, deletion requests and the steps of their processing. A record exists exactly
+         *     when the action took effect. Records name the actor and the resource by ID; `details`
+         *     never holds personal data, IP addresses or secrets.
+         *
+         *     Filter with `action` (an action such as `export.requested`, or its first part, such as
+         *     `export`, for all of its actions), `target_type` and `target_id`, `actor_id`, and a
+         *     time range. Owners and admins only.
+         */
+        get: operations["listAuditRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/deletion-requests": {
         parameters: {
             query?: never;
@@ -3019,6 +3053,50 @@ export interface components {
         };
         ExportPage: {
             data: components["schemas"]["Export"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description One action, as it took effect. */
+        AuditRecord: {
+            id: components["schemas"]["Id"];
+            occurred_at: components["schemas"]["Timestamp"];
+            actor: components["schemas"]["AuditActor"];
+            /** @description Dotted and in the past tense, for example `site.retention_changed` or `export.link_issued`. */
+            action: string;
+            target: components["schemas"]["AuditTarget"];
+            /** @description What changed, as text values, for example `{"from": "24", "to": "6"}`. */
+            details: {
+                [key: string]: string;
+            };
+            /** @description The `X-Request-Id` of the request that took the action; null for background jobs. */
+            request_id: string | null;
+        };
+        /** @description Who took the action. */
+        AuditActor: {
+            /**
+             * @description `user`, `staff` (support, with the organization's consent) or `system` (a background job).
+             * @enum {string}
+             */
+            type: "user" | "staff" | "system";
+            /**
+             * Format: uuid
+             * @description The user or staff member; null for the system.
+             */
+            id: string | null;
+            /** @description The user's display name or email; null for the system, staff and deleted accounts. */
+            name: string | null;
+        };
+        /** @description The resource acted on. */
+        AuditTarget: {
+            /** @description The kind of resource, for example `site`, `export`, `api_key` or `deletion_request`. */
+            type: string;
+            /**
+             * Format: uuid
+             * @description The resource; null when the action concerns the kind of resource as a whole.
+             */
+            id: string | null;
+        };
+        AuditRecordPage: {
+            data: components["schemas"]["AuditRecord"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
         /** @description The file to import. */
@@ -6764,6 +6842,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAuditRecords: {
+        parameters: {
+            query?: {
+                /**
+                 * @description An action, or the part before its first dot for all of its actions.
+                 * @example export
+                 */
+                action?: string;
+                /** @description Only records about this kind of resource, for example `site` or `deletion_request`. */
+                target_type?: string;
+                /** @description Only records about this resource. */
+                target_id?: components["schemas"]["Id"];
+                /** @description Only records of this user. */
+                actor_id?: components["schemas"]["Id"];
+                /** @description Only records from this time on. */
+                from?: string;
+                /** @description Only records before this time. */
+                to?: string;
+                /** @description Maximum number of items on the page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of audit records. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRecordPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidQuery"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

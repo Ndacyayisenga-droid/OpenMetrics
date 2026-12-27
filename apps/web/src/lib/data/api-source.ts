@@ -478,5 +478,12 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       );
     },
+
+    listAuditRecords: (organizationId, query) =>
+      callBackend(
+        client.GET("/api/v1/organizations/{organization_id}/audit-log", {
+          params: { path: { organization_id: organizationId }, query },
+        }),
+      ),
   };
 }
