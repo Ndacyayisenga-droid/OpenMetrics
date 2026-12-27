@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/react-v0.3.1...react-v0.4.0) (2026-12-27)
+
+
+### Miscellaneous Chores
+
+* **react:** Synchronize javascript-sdks versions
+
 ## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/react-v0.3.0...react-v0.3.1) (2026-12-27)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/next-v0.3.1...next-v0.4.0) (2026-12-27)
+
+
+### Miscellaneous Chores
+
+* **next:** Synchronize javascript-sdks versions
+
 ## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/next-v0.3.0...next-v0.3.1) (2026-12-27)
 
 

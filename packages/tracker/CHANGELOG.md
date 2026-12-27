@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/tracker-v0.3.1...tracker-v0.4.0) (2026-12-27)
+
+
+### Features
+
+* **privacy:** honour Do-Not-Track and Global Privacy Control (site option) ([#364](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/364)) ([de2d1d0](https://github.com/Ndacyayisenga-droid/OpenMetrics/commit/de2d1d083a6223cf8ea5b28490d5e907aa0ee076))
+* **tracker:** leave out own visits and opted-out visitors with a local storage flag ([#362](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/362)) ([177f295](https://github.com/Ndacyayisenga-droid/OpenMetrics/commit/177f2954e3045e9f8630e4fcc56798f50a6d0a62))
+* **web:** complete Settings → Privacy ([#366](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/366)) ([aee4ca7](https://github.com/Ndacyayisenga-droid/OpenMetrics/commit/aee4ca72e41cde70e8630755bd5c8671943e0475))
+
 ## [0.3.1](https://github.com/Ndacyayisenga-droid/OpenMetrics/compare/tracker-v0.3.0...tracker-v0.3.1) (2026-12-27)
 
 
