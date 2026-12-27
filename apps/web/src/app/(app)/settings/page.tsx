@@ -1,17 +1,38 @@
 import type { Metadata } from "next";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
+import type { SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SettingsView } from "@/components/settings/SettingsView";
+import { settingsTab } from "@/components/settings/tabs";
 import { getAccountProfile } from "@/lib/data/me";
+import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
+import { loadSiteParam } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("settingsPage.title") };
 
-export default async function SettingsPage() {
-  const account = await getAccountProfile();
+/** Owners and admins change a site's settings (the API's `canManageSite`); unknown roles count as viewers. */
+const MANAGING_ROLES: readonly string[] = ["owner", "admin"];
+
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const { tab } = await searchParams;
+  const site = await getCurrentSite((await loadSiteParam(searchParams)).site);
+  const [account, organization, settings] = await Promise.all([
+    getAccountProfile(),
+    getCurrentOrganization(),
+    site ? getSiteSettings(site.id) : undefined,
+  ]);
+  const privacy: SitePrivacySettings | undefined = settings && {
+    siteId: settings.site.id,
+    name: settings.site.name,
+    retentionMonths: settings.site.retention_months,
+    hostnames: settings.site.hostnames,
+    privacy: settings.privacy,
+    canManage: MANAGING_ROLES.includes(organization?.role ?? ""),
+  };
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} />
+      <SettingsView account={account} privacy={privacy} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

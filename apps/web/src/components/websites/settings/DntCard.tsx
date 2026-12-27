@@ -11,7 +11,7 @@ import { useIdempotencyKey } from "@/lib/use-idempotency-key";
  * Whether the website honours the browser signals Do-Not-Track and Global Privacy Control (feature T11). The switch
  * saves at once; it shows the stored setting, so a failed save leaves it as it was.
  */
-export function DntCard({ siteId, respectDnt }: { siteId: string; respectDnt: boolean }) {
+export function DntCard({ siteId, respectDnt, readOnly = false }: { siteId: string; respectDnt: boolean; readOnly?: boolean }) {
   const [saved, setSaved] = useState(respectDnt);
   const [status, setStatus] = useState<{ ok: boolean; message: MessageKey } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -41,7 +41,7 @@ export function DntCard({ siteId, respectDnt }: { siteId: string; respectDnt: bo
           <label htmlFor="respect-dnt" className="text-sm">
             {t("dnt.label")}
           </label>
-          <Switch id="respect-dnt" checked={saved} disabled={pending} onCheckedChange={onChange} aria-describedby="respect-dnt-text" />
+          <Switch id="respect-dnt" checked={saved} disabled={pending || readOnly} onCheckedChange={onChange} aria-describedby="respect-dnt-text" />
         </div>
         <p id="respect-dnt-text" className="text-muted-foreground">
           {t("dnt.text")}

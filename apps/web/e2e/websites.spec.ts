@@ -83,41 +83,10 @@ test("opens a website's settings and asks before rotating its key", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("websitesPage.title"));
 });
 
-test("shows whether a website honours Do-Not-Track and saves the switch", async ({ page }) => {
-  // The mock API answers both the read and the change with the contract's example, which honours Do-Not-Track.
+test("links from a website's settings to its privacy settings", async ({ page }) => {
   await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
-  const toggle = page.getByRole("switch", { name: t("dnt.label") });
-  await expect(toggle).toBeChecked();
-  await toggle.click();
-  await expect(page.getByText(t("dnt.on"))).toBeVisible();
-  expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
-});
-
-test("shows a website's location precision and saves a choice", async ({ page }) => {
-  // The mock API answers both the read and the change with the contract's example, which stores the country only.
-  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
-  const group = page.getByRole("group", { name: t("locationPrecision.title") });
-  await expect(group.getByRole("radio", { name: new RegExp(`^${t("locationPrecision.country")}`) })).toBeChecked();
-  // A click, not check(): the mock stores nothing, so the answer keeps "country" selected.
-  await group.getByRole("radio", { name: new RegExp(`^${t("locationPrecision.region")}`) }).click();
-  await expect(group.getByRole("status")).toHaveText(t("locationPrecision.saved"));
-});
-
-test("shows a website's exclusions and saves a changed list", async ({ page }) => {
-  // The mock API answers with the contract's example: /admin/** and /preview/*, an IPv4 and an IPv6 range.
-  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
-  const pages = page.getByLabel(t("exclusions.paths"));
-  await expect(pages).toHaveValue("/admin/**\n/preview/*");
-  await expect(page.getByLabel(t("exclusions.ranges"))).toHaveValue("203.0.113.0/24\n2001:db8:1234::/48");
-
-  const card = page.locator("form").filter({ has: pages });
-  await pages.fill("/admin/**\nstaging");
-  await card.getByRole("button", { name: t("exclusions.save") }).click();
-  await expect(card.getByText(t("exclusions.invalidPaths", { lines: "2" }))).toBeVisible();
-  await expect(pages).toHaveAttribute("aria-invalid", "true");
-
-  await pages.fill("/admin/**\n/staging/**");
-  await card.getByRole("button", { name: t("exclusions.save") }).click();
-  await expect(card.getByRole("status")).toHaveText(t("exclusions.saved"));
-  expect(await blockingViolations(page, "main"), "serious or critical axe violations on the settings").toEqual([]);
+  await page.getByRole("link", { name: t("privacySettings.manage") }).click();
+  await expect(page).toHaveURL(/\/settings\?site=[0-9a-f-]{36}&tab=privacy$/);
+  await expect(page.getByRole("tab", { name: t("settingsPage.tabPrivacy"), selected: true })).toBeVisible();
+  await expect(page.getByText(t("privacySettings.site", { name: "Open Metrics" }))).toBeVisible();
 });

@@ -3,7 +3,7 @@ import { Panel } from "@/components/common/Panel";
 import { t, type MessageKey } from "@/lib/messages";
 
 // The site's retention period comes from the API (`retention_months`, docs/ARCHITECTURE.md section 9.1); the other
-// rows are the same for every site. The location precision has a card of its own (LocationPrecisionCard).
+// rows are the same for every site. Settings → Privacy changes the retention and the other privacy settings.
 const rows: [MessageKey, MessageKey][] = [
   ["siteSettings.ipAddresses", "siteSettings.ipAddressesValue"],
   ["siteSettings.cookies", "siteSettings.cookiesValue"],
@@ -13,7 +13,14 @@ const rows: [MessageKey, MessageKey][] = [
 const DEFAULT_RETENTION_MONTHS = 24;
 
 /** The privacy settings that apply to the site, read-only. */
-export function PrivacyCard({ retentionMonths = DEFAULT_RETENTION_MONTHS }: { retentionMonths?: number }) {
+export function PrivacyCard({
+  retentionMonths = DEFAULT_RETENTION_MONTHS,
+  manageHref,
+}: {
+  retentionMonths?: number;
+  /** Settings → Privacy for this site, where the settings are changed. */
+  manageHref?: string;
+}) {
   const retention =
     retentionMonths === 1
       ? t("siteSettings.retentionValueOne")
@@ -33,9 +40,16 @@ export function PrivacyCard({ retentionMonths = DEFAULT_RETENTION_MONTHS }: { re
           </div>
         ))}
       </dl>
-      <Link href="/docs/privacy" className="mt-3 inline-block text-[13px] text-link underline underline-offset-2">
-        {t("siteSettings.privacyDocs")}
-      </Link>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+        {manageHref && (
+          <Link href={manageHref} className="text-link underline underline-offset-2">
+            {t("privacySettings.manage")}
+          </Link>
+        )}
+        <Link href="/docs/privacy" className="text-link underline underline-offset-2">
+          {t("siteSettings.privacyDocs")}
+        </Link>
+      </div>
     </Panel>
   );
 }

@@ -6,6 +6,7 @@ import {
   addEnvironment,
   removeAllowedHostname,
   rotateTrackingKey,
+  updateRetention,
   updateWebsite,
 } from "@/lib/data/site-settings-actions";
 
@@ -251,5 +252,39 @@ describe("addEnvironment", () => {
     server.use(http.post("*/api/v1/sites/:site_id/environments", () => problem(403, "forbidden")));
 
     expect(await addEnvironment("site-1", "staging", "key-10")).toMatchObject({ ok: false, error: "siteSettings.forbidden" });
+  });
+});
+
+describe("updateRetention", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("sends only retention_months with the Idempotency-Key", async () => {
+    // GIVEN
+    let sent: Recorded | undefined;
+    server.use(
+      http.patch("*/api/v1/sites/:site_id", async ({ request, params }) => {
+        sent = await record(request, params);
+        return HttpResponse.json({});
+      }),
+    );
+
+    // WHEN
+    const result = await updateRetention("site-1", 3, "key-9");
+
+    // THEN
+    expect(result).toEqual({ ok: true });
+    expect(sent).toEqual({ body: { retention_months: 3 }, key: "key-9", params: { site_id: "site-1" } });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("explains a refused change", async () => {
+    // GIVEN
+    server.use(http.patch("*/api/v1/sites/:site_id", () => problem(503, "service_unavailable")));
+
+    // WHEN
+    const result = await updateRetention("site-1", 1, "key-10");
+
+    // THEN
+    expect(result).toMatchObject({ ok: false, error: "retention.saveFailed" });
   });
 });

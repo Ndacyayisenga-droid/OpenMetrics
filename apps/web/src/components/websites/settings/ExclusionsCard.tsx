@@ -34,7 +34,18 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((val
  * The website's excluded page paths and IP ranges (feature T10): one entry per line. Only changed lists are sent; the
  * stored lists come back normalized (duplicates dropped, ranges in canonical notation) and replace the text.
  */
-export function ExclusionsCard({ siteId, paths: savedPaths, ranges: savedRanges }: { siteId: string; paths: string[]; ranges: string[] }) {
+export function ExclusionsCard({
+  siteId,
+  paths: savedPaths,
+  ranges: savedRanges,
+  readOnly = false,
+}: {
+  siteId: string;
+  paths: string[];
+  ranges: string[];
+  /** For members who may not change the site: the lists are shown, not editable. */
+  readOnly?: boolean;
+}) {
   const [saved, setSaved] = useState({ paths: savedPaths, ranges: savedRanges });
   const [text, setText] = useState({ paths: savedPaths.join("\n"), ranges: savedRanges.join("\n") });
   const [errors, setErrors] = useState<Partial<Record<List, MessageKey | { lines: number[] }>>>({});
@@ -68,7 +79,7 @@ export function ExclusionsCard({ siteId, paths: savedPaths, ranges: savedRanges 
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || !changed) return;
+    if (pending || !changed || readOnly) return;
     setDone(false);
     setFormError(null);
     if (!checked()) return;
@@ -114,6 +125,7 @@ export function ExclusionsCard({ siteId, paths: savedPaths, ranges: savedRanges 
               id={`exclusions-${list}`}
               value={text[list]}
               onChange={(e) => edit(list, e.target.value)}
+              readOnly={readOnly}
               placeholder={list === "paths" ? "/admin/**" : "203.0.113.0/24"}
               spellCheck={false}
               autoCapitalize="off"
@@ -133,14 +145,16 @@ export function ExclusionsCard({ siteId, paths: savedPaths, ranges: savedRanges 
             )}
           </div>
         ))}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending || !changed} className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700">
-            {pending ? t("siteSettings.saving") : t("exclusions.save")}
-          </Button>
-          <p role="status" className="text-[13px] text-emerald-700">
-            {done ? t("exclusions.saved") : ""}
-          </p>
-        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={pending || !changed} className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700">
+              {pending ? t("siteSettings.saving") : t("exclusions.save")}
+            </Button>
+            <p role="status" className="text-[13px] text-emerald-700">
+              {done ? t("exclusions.saved") : ""}
+            </p>
+          </div>
+        )}
         <p role="alert" className={cn("text-[13px] text-destructive", !formError && "sr-only")}>
           {formError ? t(formError) : ""}
         </p>

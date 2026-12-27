@@ -9,15 +9,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PrivacyCard } from "@/components/websites/settings/PrivacyCard";
+import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
+import type { SettingsTab } from "@/components/settings/tabs";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 
-// Only the account and delete-account cards are backed by the API so far; see the TODOs in src/lib/data/mock-only.ts.
+// The account, delete-account and privacy settings are backed by the API; see the TODOs in src/lib/data/mock-only.ts.
 const { teamMembers, integrations, notificationSettings } = settingsMocks;
 
-const tabs: { value: string; labelKey: MessageKey }[] = [
+const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
   { value: "privacy", labelKey: "settingsPage.tabPrivacy" },
   { value: "team", labelKey: "settingsPage.tabTeam" },
@@ -146,9 +147,18 @@ function NotificationsCard() {
   );
 }
 
-export function SettingsView({ account }: { account: AccountProfile }) {
+export function SettingsView({
+  account,
+  privacy,
+  tab = "general",
+}: {
+  account: AccountProfile;
+  /** The current website's privacy settings, or undefined without a website. */
+  privacy?: SitePrivacySettings;
+  tab?: SettingsTab;
+}) {
   return (
-    <Tabs defaultValue="general" className="gap-6">
+    <Tabs defaultValue={tab} className="gap-6">
       <TabsList variant="line" className="h-10 w-full justify-start gap-8 overflow-x-auto border-b border-border px-0">
         {tabs.map((tab) => (
           <TabsTrigger
@@ -162,13 +172,12 @@ export function SettingsView({ account }: { account: AccountProfile }) {
       </TabsList>
       <TabsContent value="general" className="grid gap-5 xl:grid-cols-2">
         <AccountCard account={account} />
-        <PrivacyCard />
         <div className="xl:col-span-2">
           <DeleteAccountCard />
         </div>
       </TabsContent>
-      <TabsContent value="privacy" className="grid gap-5 xl:grid-cols-2">
-        <PrivacyCard />
+      <TabsContent value="privacy">
+        <PrivacySettings settings={privacy} />
       </TabsContent>
       <TabsContent value="team">
         <TeamCard />
