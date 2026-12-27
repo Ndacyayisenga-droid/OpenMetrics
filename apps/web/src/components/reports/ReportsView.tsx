@@ -12,9 +12,11 @@ import { TrafficOverviewCard } from "@/components/dashboard/TrafficOverviewCard"
 import { goalTarget, RateCell } from "@/components/goals/GoalsView";
 import { AcquisitionTab, channelSlices } from "@/components/reports/AcquisitionTab";
 import { CustomReports } from "@/components/reports/CustomReports";
+import { EmailReports } from "@/components/reports/EmailReports";
 import { EngagementTab } from "@/components/reports/EngagementTab";
 import { LocationsTab } from "@/components/reports/LocationsTab";
 import { RevenuePanel } from "@/components/reports/RevenuePanel";
+import { REPORTS_TABS } from "@/components/reports/tabs";
 import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
@@ -26,17 +28,8 @@ import type {
   OverviewData,
   RevenueData,
 } from "@/lib/data/types";
-import { formatNumber, t, type MessageKey } from "@/lib/messages";
+import { formatNumber, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
-
-const tabs: { value: string; labelKey: MessageKey }[] = [
-  { value: "overview", labelKey: "reportsPage.tabOverview" },
-  { value: "acquisition", labelKey: "reportsPage.tabAcquisition" },
-  { value: "engagement", labelKey: "reportsPage.tabEngagement" },
-  { value: "locations", labelKey: "reportsPage.tabLocations" },
-  { value: "conversions", labelKey: "reportsPage.tabConversions" },
-  { value: "custom", labelKey: "reportsPage.tabCustom" },
-];
 
 /** Reports → Conversions: each goal's conversions and conversion rate in the range, with the filters. */
 function ConversionsTab({ data }: { data: GoalsData }) {
@@ -85,7 +78,7 @@ const tabClass = "flex-none px-0 text-sm font-normal data-active:text-violet-600
 
 /**
  * The Reports tabs, all with the site's data for the range and filters: Overview, Acquisition, Engagement, Locations
- * and Conversions; and Custom, the site's saved custom reports and the builder.
+ * and Conversions; Custom, the site's saved custom reports and the builder; and, for owners and admins, Email reports.
  */
 export function ReportsView({
   siteId,
@@ -97,6 +90,9 @@ export function ReportsView({
   conversions,
   revenue,
   reports = [],
+  tab = "overview",
+  reportId,
+  schedules,
 }: {
   /** The site, to show and change annotations on the Overview's traffic chart; none without a site. */
   siteId?: string;
@@ -109,15 +105,27 @@ export function ReportsView({
   revenue: RevenueData;
   /** The site's custom reports, sorted by name. */
   reports?: readonly Schemas["Report"][];
+  /** The tab shown first (`reportsTab` in ./tabs.ts). */
+  tab?: string;
+  /** The custom report opened first, as the links in report emails give it. */
+  reportId?: string;
+  /**
+   * The site's email report schedules for owners and admins (`null` when they could not be loaded); without them,
+   * for other members, there is no Email reports tab.
+   */
+  schedules?: readonly Schemas["ReportSchedule"][] | null;
 }) {
+  const emails = siteId !== undefined && schedules !== undefined;
   return (
-    <Tabs defaultValue="overview" className="gap-6">
+    <Tabs defaultValue={tab} className="gap-6">
       <TabsList variant="line" className="h-10 w-full justify-start gap-8 overflow-x-auto border-b border-border px-0">
-        {tabs.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value} className={tabClass}>
-            {t(tab.labelKey)}
-          </TabsTrigger>
-        ))}
+        {REPORTS_TABS
+          .filter((entry) => entry.value !== "email" || emails)
+          .map((entry) => (
+            <TabsTrigger key={entry.value} value={entry.value} className={tabClass}>
+              {t(entry.labelKey)}
+            </TabsTrigger>
+          ))}
       </TabsList>
 
       <TabsContent value="overview" className="flex flex-col gap-5">
@@ -158,8 +166,14 @@ export function ReportsView({
       </TabsContent>
 
       <TabsContent value="custom">
-        <CustomReports siteId={siteId} reports={reports} />
+        <CustomReports siteId={siteId} reports={reports} initialReportId={reportId} />
       </TabsContent>
+
+      {emails && (
+        <TabsContent value="email">
+          <EmailReports siteId={siteId} schedules={schedules} reports={reports} />
+        </TabsContent>
+      )}
     </Tabs>
   );
 }

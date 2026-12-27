@@ -16,3 +16,16 @@ export async function getReports(siteId: string | undefined): Promise<Schemas["R
     throw error;
   }
 }
+
+/**
+ * The site's email report schedules for Reports → Email reports, which only owners and admins see; `null` when the
+ * backend cannot read them (a server error), so the tab says so and the other tabs still show.
+ */
+export async function getReportSchedules(siteId: string): Promise<Schemas["ReportSchedule"][] | null> {
+  try {
+    return await (await getDataSource()).listReportSchedules(siteId);
+  } catch (error) {
+    if (error instanceof ApiError && error.status >= 500) return null;
+    throw error;
+  }
+}

@@ -34,6 +34,7 @@ nav = [
     "use/event-quality.md",
     "use/metrics.md",
     "use/custom-reports.md",
+    "use/email-reports.md",
     "use/import-data.md",
   ] },
   { "Developers" = [

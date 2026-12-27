@@ -138,6 +138,27 @@ export interface DataSource {
   ): Promise<Schemas["Report"]>;
   /** Deletes a report; its creator, admins and owners only. */
   deleteReport(siteId: string, reportId: string, idempotencyKey: string): Promise<void>;
+  /** The site's email report schedules, with each recipient's status; owners and admins only. */
+  listReportSchedules(siteId: string): Promise<Schemas["ReportSchedule"][]>;
+  /** Schedules a report by email; addresses that are not members get a confirmation email first. */
+  createReportSchedule(
+    siteId: string,
+    schedule: Schemas["ReportScheduleInput"],
+    idempotencyKey: string,
+  ): Promise<Schemas["ReportSchedule"]>;
+  /** Replaces a schedule's report, frequency and recipients. */
+  updateReportSchedule(
+    siteId: string,
+    scheduleId: string,
+    schedule: Schemas["ReportScheduleInput"],
+    idempotencyKey: string,
+  ): Promise<Schemas["ReportSchedule"]>;
+  /** Stops a schedule. */
+  deleteReportSchedule(siteId: string, scheduleId: string, idempotencyKey: string): Promise<void>;
+  /** Confirms an address with the token of its confirmation email; no session needed. */
+  confirmReportEmails(token: string): Promise<Schemas["ReportEmailSubscription"]>;
+  /** Stops a schedule's emails to an address with the token of its unsubscribe link; no session needed. */
+  unsubscribeReportEmails(token: string): Promise<Schemas["ReportEmailSubscription"]>;
   /** The numbers of an unsaved definition, as the matching Stats API operation gives them (`previewReport`). */
   previewReport(
     siteId: string,
@@ -217,6 +238,7 @@ export interface DataSource {
 }
 
 let source: DataSource | undefined;
+let publicSource: DataSource | undefined;
 
 /**
  * The data source: the backend at `BACKEND_URL` with the signed-in user's access token, through the
@@ -237,6 +259,22 @@ export async function getDataSource(): Promise<DataSource> {
     source = createApiSource(client);
   }
   return source;
+}
+
+/**
+ * The data source for the pages anyone may open, such as the links in report emails: the same backend, never with an
+ * access token, so a signed-in visitor's expired session cannot fail a call that needs none.
+ */
+export async function getPublicDataSource(): Promise<DataSource> {
+  await connection();
+  if (!publicSource) {
+    const client =
+      process.env.API_MOCKING === "enabled"
+        ? createBackendClient({ baseUrl: "http://api.mock", fetch: (await import("@/mocks/fetch")).mockFetch })
+        : createBackendClient({ baseUrl: backendUrl() });
+    publicSource = createApiSource(client);
+  }
+  return publicSource;
 }
 
 /** The signed-in user's access token, read from the session cookie of the current request. */
