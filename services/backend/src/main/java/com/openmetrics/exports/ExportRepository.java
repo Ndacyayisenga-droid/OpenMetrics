@@ -20,7 +20,7 @@ class ExportRepository {
 
     private static final String COLUMNS = """
             id, organization_id, site_id, requested_by, dataset, format, environment, from_date, to_date, status, error,
-            rows, size_bytes, requested_at, finished_at, expires_at""";
+            rows, size_bytes, requested_at, finished_at, expires_at, schedule_id""";
 
     private static final RowMapper<ExportJob> ROW = ExportRepository::map;
 
@@ -31,14 +31,15 @@ class ExportRepository {
     }
 
     /** Creates a queued export. */
-    ExportJob insert(final UUID organizationId, final UUID siteId, final UUID requestedBy, final String dataset,
-            final String format, final @Nullable String environment, final LocalDate from, final LocalDate to) {
+    ExportJob insert(final UUID organizationId, final UUID siteId, final @Nullable UUID requestedBy,
+            final String dataset, final String format, final @Nullable String environment, final LocalDate from,
+            final LocalDate to, final @Nullable UUID scheduleId) {
         return Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO export_jobs (organization_id, site_id, requested_by, dataset, format, environment, from_date,
-                                         to_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                         to_date, schedule_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 RETURNING""" + " " + COLUMNS, ROW, organizationId, siteId, requestedBy, dataset, format, environment,
-                from, to));
+                from, to, scheduleId));
     }
 
     Optional<ExportJob> find(final UUID id) {
@@ -138,7 +139,8 @@ class ExportRepository {
                 row.getString("dataset"), row.getString("format"), row.getString("environment"),
                 row.getObject("from_date", LocalDate.class), row.getObject("to_date", LocalDate.class),
                 row.getString("status"), row.getString("error"), noRows ? null : rows, noSize ? null : size,
-                instant(row, "requested_at"), instant(row, "finished_at"), instant(row, "expires_at"));
+                instant(row, "requested_at"), instant(row, "finished_at"), instant(row, "expires_at"),
+                row.getObject("schedule_id", UUID.class));
     }
 
     private static @Nullable Instant instant(final ResultSet row, final String column) throws SQLException {

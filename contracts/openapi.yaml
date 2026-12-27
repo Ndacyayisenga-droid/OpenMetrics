@@ -4045,6 +4045,7 @@ paths:
                         expires_at: "2027-01-09T09:01:12Z"
                         download_url: https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f.csv?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=0f1e
                         download_expires_at: "2027-01-03T09:05:00Z"
+                        schedule_id: null
                     next_cursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -4125,6 +4126,155 @@ paths:
       responses:
         "204":
           description: The export is cancelled, or its file deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/export-schedules:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    post:
+      operationId: createExportSchedule
+      tags: [Exports]
+      summary: Schedule a recurring export
+      description: |
+        Exports the site's data of every past period on its own: `daily` the previous day,
+        `weekly` the previous Monday to Sunday, `monthly` the previous calendar month, in the
+        site's timezone. Each run creates an ordinary export at 06:00 local time after its period
+        ended, and its creator gets the usual email with a download link. A run is postponed
+        while the organization has 2 open exports.
+
+        A site has at most 5 schedules (`409 conflict`); `409 conflict` too when this server
+        has no object storage for exports.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportScheduleCreate"
+            examples:
+              weekly:
+                summary: Every week's events as Parquet
+                value:
+                  dataset: events
+                  format: parquet
+                  frequency: weekly
+      responses:
+        "201":
+          description: The schedule was created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportSchedule"
+              examples:
+                weekly:
+                  $ref: "#/components/examples/ExportScheduleWeekly"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listExportSchedules
+      tags: [Exports]
+      summary: List a site's export schedules
+      description: The site's export schedules, oldest first.
+      x-required-role: admin
+      responses:
+        "200":
+          description: The schedules.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportScheduleList"
+              examples:
+                data:
+                  summary: One weekly schedule
+                  value:
+                    data:
+                      - id: 0193bc30-4d5e-7f6a-8b7c-9d0e1f2a3b4c
+                        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        dataset: events
+                        format: parquet
+                        environment: null
+                        frequency: weekly
+                        next_run_at: "2027-01-04T05:00:00Z"
+                        last_export_id: null
+                        created_at: "2027-01-02T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/export-schedules/{export_schedule_id}:
+    parameters:
+      - name: export_schedule_id
+        in: path
+        required: true
+        description: The schedule's ID.
+        schema:
+          $ref: "#/components/schemas/Id"
+        example: 0193bc30-4d5e-7f6a-8b7c-9d0e1f2a3b4c
+    delete:
+      operationId: deleteExportSchedule
+      tags: [Exports]
+      summary: Stop a recurring export
+      description: |
+        Deletes the schedule. Exports it already created are kept until they expire.
+      x-required-role: admin
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The schedule was deleted.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -6096,7 +6246,7 @@ components:
     Export:
       type: object
       required: [id, site_id, dataset, format, environment, from, to, status, error, rows, size_bytes,
-        requested_at, finished_at, expires_at, download_url, download_expires_at]
+        requested_at, finished_at, expires_at, download_url, download_expires_at, schedule_id]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -6152,6 +6302,11 @@ components:
         download_expires_at:
           type: [string, "null"]
           format: date-time
+        schedule_id:
+          description: The schedule that created the export, or null for one created through the API.
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
 
     ExportPage:
       type: object
@@ -6164,6 +6319,68 @@ components:
             $ref: "#/components/schemas/Export"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
+
+    ExportScheduleCreate:
+      description: What to export, and how often.
+      type: object
+      additionalProperties: false
+      required: [dataset, format, frequency]
+      properties:
+        dataset:
+          $ref: "#/components/schemas/ExportDataset"
+        format:
+          $ref: "#/components/schemas/ExportFormat"
+        environment:
+          description: Only this environment. Without it, every environment.
+          allOf:
+            - $ref: "#/components/schemas/EnvironmentName"
+        frequency:
+          $ref: "#/components/schemas/ExportFrequency"
+
+    ExportFrequency:
+      description: "`daily`: the previous day. `weekly`: the previous Monday to Sunday. `monthly`: the previous calendar month."
+      type: string
+      enum: [daily, weekly, monthly]
+
+    ExportSchedule:
+      type: object
+      required: [id, site_id, dataset, format, environment, frequency, next_run_at, last_export_id, created_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        site_id:
+          $ref: "#/components/schemas/Id"
+        dataset:
+          $ref: "#/components/schemas/ExportDataset"
+        format:
+          $ref: "#/components/schemas/ExportFormat"
+        environment:
+          description: The environment, or null for every environment.
+          type: [string, "null"]
+        frequency:
+          $ref: "#/components/schemas/ExportFrequency"
+        next_run_at:
+          description: When the next export is created.
+          type: string
+          format: date-time
+        last_export_id:
+          description: The export the last run created, or null before the first run.
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+
+    ExportScheduleList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/ExportSchedule"
 
     AggregateMetric:
       description: A metric of docs/metrics.md that can be totalled over a range.
@@ -6983,6 +7200,18 @@ components:
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
 
   examples:
+    ExportScheduleWeekly:
+      summary: A weekly schedule
+      value:
+        id: 0193bc30-4d5e-7f6a-8b7c-9d0e1f2a3b4c
+        site_id: 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        dataset: events
+        format: parquet
+        environment: null
+        frequency: weekly
+        next_run_at: "2027-01-04T05:00:00Z"
+        last_export_id: null
+        created_at: "2027-01-02T09:00:00Z"
     ExportQueued:
       summary: A queued export
       value:
@@ -7002,6 +7231,7 @@ components:
         expires_at: null
         download_url: null
         download_expires_at: null
+        schedule_id: null
     ExportSucceeded:
       summary: A ready export
       value:
@@ -7021,6 +7251,7 @@ components:
         expires_at: "2027-01-09T09:01:12Z"
         download_url: https://storage.example.com/openmetrics-exports/sites/0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01/exports/0193bc20-1a2b-7c3d-8e4f-5a6b7c8d9e0f.parquet?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=0f1e
         download_expires_at: "2027-01-03T09:05:00Z"
+        schedule_id: null
     ApiKeyList:
       summary: Two keys
       value:

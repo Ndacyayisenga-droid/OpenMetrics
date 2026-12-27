@@ -135,7 +135,8 @@ class ExportsIntegrationTests extends AbstractIntegrationTest {
                 TestIdentityProvider.ISSUER);
         for (final UUID user : users) {
             jdbc.update("""
-                    DELETE FROM jobs WHERE key IN (SELECT 'export:' || id FROM export_jobs WHERE requested_by = ?)
+                    DELETE FROM jobs WHERE key IN (SELECT 'export:' || x.id FROM export_jobs x
+                        JOIN memberships m ON m.organization_id = x.organization_id WHERE m.user_id = ?)
                     """, user);
             jdbc.update("DELETE FROM audit_log WHERE actor_id = ?", user);
             jdbc.update("""
@@ -349,6 +350,110 @@ class ExportsIntegrationTests extends AbstractIntegrationTest {
     }
 
     /** The file and the source query hold the same rows: none is missing on either side. */
+    @Test
+    void shouldExportTheLastPeriodOfADueSchedule(@Autowired final ExportScheduling scheduling) throws Exception {
+        // GIVEN a daily schedule of all environments, and events of yesterday and today
+        final LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        final Instant now = Instant.now();
+        event(site, "production", today.minusDays(1), "pageview", now, null, null);
+        event(site, "staging", today.minusDays(1), "signup", now, null, null);
+        event(site, "production", today.minusDays(2), "pageview", now, null, null);
+        event(site, "production", today, "pageview", now, null, null);
+        final HttpResponse<String> created = send("POST", "/api/v1/sites/" + site + "/export-schedules", owner,
+                JSON.writeValueAsString(Map.of("dataset", "events", "format", "csv", "frequency", "daily")));
+        assertThat(created.statusCode()).as("status code of %s", created.body()).isEqualTo(201);
+        final JsonNode schedule = json(created);
+        final String scheduleId = schedule.get("id").asString();
+        assertThat(schedule.get("next_run_at").asString()).isEqualTo(today.plusDays(1) + "T06:00:00Z");
+        assertThat(schedule.get("environment").isNull()).isTrue();
+        assertThat(schedule.get("last_export_id").isNull()).isTrue();
+        assertThat(scheduling.runDue()).as("a schedule that is not due").isZero();
+
+        // WHEN it is due
+        jdbc.update("UPDATE export_schedules SET next_run_at = now() - interval '1 minute' WHERE id = ?::uuid",
+                scheduleId);
+        final int runs = scheduling.runDue();
+
+        // THEN it exports yesterday, and runs again tomorrow
+        assertThat(runs).isEqualTo(1);
+        final JsonNode listed = json(send("GET", "/api/v1/sites/" + site + "/export-schedules", owner, null))
+                .get("data").get(0);
+        assertThat(listed.get("next_run_at").asString()).isEqualTo(today.plusDays(1) + "T06:00:00Z");
+        final String id = listed.get("last_export_id").asString();
+        final JsonNode done = awaitStatus(id, "succeeded");
+        assertThat(done.get("schedule_id").asString()).isEqualTo(scheduleId);
+        assertThat(done.get("from").asString()).isEqualTo(today.minusDays(1).toString());
+        assertThat(done.get("to").asString()).isEqualTo(today.minusDays(1).toString());
+        assertThat(done.get("rows").asLong()).isEqualTo(2);
+        assertThat(awaitEmail(ownerEmail).get("Subject").asString()).isEqualTo("Your export of Shop is ready");
+        assertThat(scheduling.runDue()).as("a second run").isZero();
+        assertThat(jdbc.queryForList("SELECT action FROM audit_log WHERE target_id = ? ORDER BY id", String.class,
+                site)).contains("export_schedule.created", "export.requested");
+    }
+
+    @Test
+    void shouldWaitWhileTheOrganizationHasTheMostOpenExports(@Autowired final ExportScheduling scheduling)
+            throws Exception {
+        // GIVEN a due schedule, and two running exports
+        final String scheduleId = json(send("POST", "/api/v1/sites/" + site + "/export-schedules", owner,
+                JSON.writeValueAsString(Map.of("dataset", "sessions", "format", "parquet", "frequency", "weekly"))))
+                .get("id").asString();
+        jdbc.update("UPDATE export_schedules SET next_run_at = now() - interval '1 minute' WHERE id = ?::uuid",
+                scheduleId);
+        for (int i = 0; i < 2; i++) {
+            jdbc.update("""
+                    INSERT INTO export_jobs (organization_id, site_id, dataset, format, from_date, to_date, status)
+                    VALUES (?, ?, 'events', 'csv', ?, ?, 'running')""", organization, site, first, first);
+        }
+
+        // WHEN
+        final int runs = scheduling.runDue();
+
+        // THEN it stays due, without an export
+        assertThat(runs).isZero();
+        assertThat(jdbc.queryForObject("SELECT next_run_at < now() FROM export_schedules WHERE id = ?::uuid",
+                Boolean.class, scheduleId)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM export_jobs WHERE schedule_id = ?::uuid",
+                Integer.class, scheduleId)).isZero();
+    }
+
+    @Test
+    void shouldLimitAndCheckSchedules() throws Exception {
+        // GIVEN
+        final String viewer = member("viewer");
+        final String admin = member("admin");
+        final String stranger = signedUp("user-" + UUID.randomUUID(), "Mallory");
+        final String path = "/api/v1/sites/" + site + "/export-schedules";
+        final String valid = JSON.writeValueAsString(Map.of("dataset", "events", "format", "csv",
+                "environment", "staging", "frequency", "monthly"));
+
+        // THEN
+        assertFieldError(send("POST", path, owner, JSON.writeValueAsString(Map.of("dataset", "events",
+                "format", "csv", "frequency", "hourly"))), "/frequency");
+        assertFieldError(send("POST", path, owner, JSON.writeValueAsString(Map.of("dataset", "events",
+                "format", "csv", "frequency", "daily", "environment", "qa"))), "/environment");
+        assertProblem(send("POST", path, viewer, valid), 403, "forbidden");
+        assertProblem(send("POST", path, stranger, valid), 404, "not_found");
+        assertProblem(send("GET", path, viewer, null), 403, "forbidden");
+        final List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            final HttpResponse<String> response = send("POST", path, i == 0 ? admin : owner, valid);
+            assertThat(response.statusCode()).as("schedule %d: %s", i, response.body()).isEqualTo(201);
+            ids.add(json(response).get("id").asString());
+        }
+        assertProblem(send("POST", path, owner, valid), 409, "conflict");
+        assertThat(json(send("GET", path, owner, null)).get("data")).hasSize(5);
+        assertProblem(send("DELETE", "/api/v1/export-schedules/" + ids.get(0), viewer, null), 403, "forbidden");
+        assertProblem(send("DELETE", "/api/v1/export-schedules/" + ids.get(0), stranger, null), 404, "not_found");
+        assertThat(send("DELETE", "/api/v1/export-schedules/" + ids.get(0), admin, null).statusCode())
+                .isEqualTo(204);
+        assertProblem(send("DELETE", "/api/v1/export-schedules/" + ids.get(0), owner, null), 404, "not_found");
+        assertThat(json(send("GET", path, owner, null)).get("data")).hasSize(4);
+        assertThat(send("POST", path, owner, valid).statusCode()).isEqualTo(201);
+        assertThat(jdbc.queryForList("SELECT action FROM audit_log WHERE target_id = ? ORDER BY id", String.class,
+                site)).contains("export_schedule.deleted");
+    }
+
     private void assertSameRows(final String source, final String key, final String format) {
         final List<Map<String, Object>> columns = clickHouse.queryForList("DESCRIBE (" + source + ")");
         final String structure = columns.stream().map(column -> column.get("name") + " " + column.get("type"))

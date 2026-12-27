@@ -149,6 +149,8 @@ openmetrics:
     max-rows: 50000000
     max-open-per-organization: 2
     cleanup-interval: 1h
+    # How often due export schedules are turned into exports (ExportScheduling).
+    schedule-interval: 5m
   # Transactional email (MailProperties): the sender and how often a delivery is tried (with the job runner's
   # backoff). Override with OPENMETRICS_MAIL_FROM, ...; OPENMETRICS_MAIL_TEST_TO sends a test email at startup.
   mail:

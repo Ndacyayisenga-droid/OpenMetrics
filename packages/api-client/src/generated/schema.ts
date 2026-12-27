@@ -1791,6 +1791,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{site_id}/export-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a site's export schedules
+         * @description The site's export schedules, oldest first.
+         */
+        get: operations["listExportSchedules"];
+        put?: never;
+        /**
+         * Schedule a recurring export
+         * @description Exports the site's data of every past period on its own: `daily` the previous day,
+         *     `weekly` the previous Monday to Sunday, `monthly` the previous calendar month, in the
+         *     site's timezone. Each run creates an ordinary export at 06:00 local time after its period
+         *     ended, and its creator gets the usual email with a download link. A run is postponed
+         *     while the organization has 2 open exports.
+         *
+         *     A site has at most 5 schedules (`409 conflict`); `409 conflict` too when this server
+         *     has no object storage for exports.
+         */
+        post: operations["createExportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-schedules/{export_schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The schedule's ID.
+                 * @example 0193bc30-4d5e-7f6a-8b7c-9d0e1f2a3b4c
+                 */
+                export_schedule_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop a recurring export
+         * @description Deletes the schedule. Exports it already created are kept until they expire.
+         */
+        delete: operations["deleteExportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2835,10 +2898,46 @@ export interface components {
             download_url: string | null;
             /** Format: date-time */
             download_expires_at: string | null;
+            /** @description The schedule that created the export, or null for one created through the API. */
+            schedule_id: components["schemas"]["Id"] | null;
         };
         ExportPage: {
             data: components["schemas"]["Export"][];
             next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description What to export, and how often. */
+        ExportScheduleCreate: {
+            dataset: components["schemas"]["ExportDataset"];
+            format: components["schemas"]["ExportFormat"];
+            /** @description Only this environment. Without it, every environment. */
+            environment?: components["schemas"]["EnvironmentName"];
+            frequency: components["schemas"]["ExportFrequency"];
+        };
+        /**
+         * @description `daily`: the previous day. `weekly`: the previous Monday to Sunday. `monthly`: the previous calendar month.
+         * @enum {string}
+         */
+        ExportFrequency: "daily" | "weekly" | "monthly";
+        ExportSchedule: {
+            id: components["schemas"]["Id"];
+            site_id: components["schemas"]["Id"];
+            dataset: components["schemas"]["ExportDataset"];
+            format: components["schemas"]["ExportFormat"];
+            /** @description The environment, or null for every environment. */
+            environment: string | null;
+            frequency: components["schemas"]["ExportFrequency"];
+            /**
+             * Format: date-time
+             * @description When the next export is created.
+             */
+            next_run_at: string;
+            /** @description The export the last run created, or null before the first run. */
+            last_export_id: components["schemas"]["Id"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExportScheduleList: {
+            data: components["schemas"]["ExportSchedule"][];
         };
         /**
          * @description A metric of docs/metrics.md that can be totalled over a range.
@@ -6723,6 +6822,127 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The export is cancelled, or its file deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listExportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportScheduleList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The site's ID.
+                 * @example 0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportScheduleCreate"];
+            };
+        };
+        responses: {
+            /** @description The schedule was created. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportSchedule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The schedule's ID.
+                 * @example 0193bc30-4d5e-7f6a-8b7c-9d0e1f2a3b4c
+                 */
+                export_schedule_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule was deleted. */
             204: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];

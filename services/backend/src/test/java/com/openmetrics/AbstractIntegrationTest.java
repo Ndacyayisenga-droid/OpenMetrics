@@ -59,5 +59,7 @@ public abstract class AbstractIntegrationTest {
         // runs it.
         registry.add("openmetrics.privacy.retention-scheduling-interval", () -> "365d");
         registry.add("openmetrics.privacy.retention-scheduling-initial-delay", () -> "365d");
+        // And the export schedules: ExportsIntegrationTests runs them.
+        registry.add("openmetrics.exports.schedule-interval", () -> "365d");
     }
 }
