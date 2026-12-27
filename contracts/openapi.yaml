@@ -33,9 +33,14 @@ info:
 
     | Role | Can |
     | --- | --- |
-    | `viewer` | Read the organization, its sites and their settings; save segments and add annotations, and change or delete their own |
-    | `admin` | Also create sites and change site settings, hostnames, tracking keys, goals and funnels; delete any segment and change or delete any annotation |
+    | `viewer` | Read the organization, its sites and their settings; save reports and segments and add annotations, and change or delete their own |
+    | `editor` | Also create, change and delete goals, funnels and report schedules, and change or delete any report, segment or annotation |
+    | `admin` | Also create sites and change site settings, hostnames, environments, tracking keys, event schemas, API keys and shared links; read the audit log; delete, export and import data |
     | `owner` | Also delete sites |
+
+    When acting on what another member saved needs a higher role than the operation's
+    `x-required-role` (changing or deleting someone else's report, segment or annotation), the
+    operation names that role in `x-others-role`.
 
     `self` means the operation acts only on the caller's own account. A caller who is not a
     member of the organization gets `404 not_found`, never `403`, so that resources of other
@@ -191,7 +196,7 @@ tags:
       Saved filter combinations of a site, shared by everyone who can read it. A segment holds
       the `filter` values of the Stats API (see the Stats tag); applying it means sending them
       with the stats requests. A site has at most 50 segments, with names unique regardless of
-      case. Every member can save a segment; members delete their own, admins and owners any.
+      case. Every member can save a segment; members delete their own, editors, admins and owners any.
   - name: Reports
     description: |
       Custom reports of a site (ARCHITECTURE.md A17): saved combinations of a report type,
@@ -199,7 +204,7 @@ tags:
       who can read the site. Their numbers come from `getReportResults`, which runs the same
       queries, with the same cost limits, as the matching Stats API operation. A site has at
       most 100 reports, with names unique regardless of case. Every member can save a report;
-      members change and delete their own, admins and owners any.
+      members change and delete their own, editors, admins and owners any.
   - name: Report emails
     description: |
       Links of scheduled report emails (ARCHITECTURE.md A18), for people who may have no
@@ -220,7 +225,7 @@ tags:
       Notes on a site's charts, such as a release or a campaign, each on one day. The day is a
       date in the site's timezone, so an annotation shows on the day it names in every chart,
       also after the timezone changes. A site has at most 500 annotations. Every member can add
-      annotations and change or delete their own; admins and owners change and delete any.
+      annotations and change or delete their own; editors, admins and owners change and delete any.
   - name: Goals
     description: |
       The goals of a site: what counts as a conversion. A goal is one of
@@ -234,8 +239,8 @@ tags:
       `count_by` chooses what a conversion is: a visit (`visits`, the default) or a visitor
       (`visitors`). Visitors are counted per day like everywhere else (see the metric glossary),
       so over several days a visitor who converts on two of them counts twice. A site has at
-      most 20 goals, with names unique regardless of case. Every member can list goals; admins
-      and owners create, change and delete them. The conversions are in
+      most 20 goals, with names unique regardless of case. Every member can list goals;
+      editors, admins and owners create, change and delete them. The conversions are in
       `GET /api/v1/sites/{site_id}/stats/conversions`.
   - name: Funnels
     description: |
@@ -251,7 +256,7 @@ tags:
       order, each a different and later event of the visit than the one before; other events
       may come in between. Events with the same timestamp are taken in the order of their
       `event_id`. A site has at most 20 funnels, with names unique regardless of case. Every
-      member can list funnels; admins and owners create, change and delete them. The visits at
+      member can list funnels; editors, admins and owners create, change and delete them. The visits at
       each step are in `GET /api/v1/sites/{site_id}/stats/funnels/{funnel_id}`.
 
   - name: API keys
@@ -2246,7 +2251,7 @@ paths:
         A `pageview` goal needs `path` and no `event_name`; an `event` or `revenue` goal needs
         `event_name` and no `path`. Returns `409 conflict` if the site already has a goal with
         this name, regardless of case, or already has 20.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -2322,7 +2327,7 @@ paths:
         a `count_by` left out becomes `visits`. Conversions are always computed from the events,
         so past numbers follow the new definition. Returns `409 conflict` if another goal of the
         site has this name, regardless of case.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -2377,7 +2382,7 @@ paths:
       tags: [Goals]
       summary: Delete a goal
       description: Deletes the goal; its conversions are no longer reported. The events stay.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
@@ -2443,7 +2448,7 @@ paths:
         A `pageview` step needs `path` and no `event_name`; an `event` step needs `event_name`
         and no `path`. Returns `409 conflict` if the site already has a funnel with this name,
         regardless of case, or already has 20.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -2511,7 +2516,7 @@ paths:
         creating it. Funnels are always computed from the events, so past numbers follow the new
         steps. Returns `409 conflict` if another funnel of the site has this name, regardless of
         case.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -2568,7 +2573,7 @@ paths:
       tags: [Funnels]
       summary: Delete a funnel
       description: Deletes the funnel; the events stay.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
@@ -2695,9 +2700,10 @@ paths:
       tags: [Annotations]
       summary: Change an annotation
       description: |
-        Changes the date, the text or both. Members change the annotations they added; admins and
-        owners change any. A viewer changing another member's annotation gets `403 forbidden`.
+        Changes the date, the text or both. Members change the annotations they added; editors,
+        admins and owners change any. A viewer changing another member's annotation gets `403 forbidden`.
       x-required-role: viewer
+      x-others-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -2747,9 +2753,10 @@ paths:
       tags: [Annotations]
       summary: Delete an annotation
       description: |
-        Members delete the annotations they added; admins and owners delete any. A viewer deleting
+        Members delete the annotations they added; editors, admins and owners delete any. A viewer deleting
         another member's annotation gets `403 forbidden`.
       x-required-role: viewer
+      x-others-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
@@ -2911,9 +2918,10 @@ paths:
       description: |
         Replaces the report's name and definition with the ones sent, under the same rules as
         saving it; renaming sends the same definition with the new name. Members change the
-        reports they saved, admins and owners any (`403 forbidden` otherwise). Returns
+        reports they saved, editors, admins and owners any (`403 forbidden` otherwise). Returns
         `409 conflict` if another report of the site has this name, regardless of case.
       x-required-role: viewer
+      x-others-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -2974,9 +2982,10 @@ paths:
       tags: [Reports]
       summary: Delete a custom report
       description: |
-        Deletes the report; the events stay. Members delete the reports they saved, admins and
+        Deletes the report; the events stay. Members delete the reports they saved, editors, admins and
         owners any (`403 forbidden` otherwise).
       x-required-role: viewer
+      x-others-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
@@ -3010,7 +3019,7 @@ paths:
       tags: [Reports]
       summary: List a site's scheduled email reports
       description: The site's report schedules with their recipients, oldest first.
-      x-required-role: admin
+      x-required-role: editor
       responses:
         "200":
           description: The schedules.
@@ -3053,7 +3062,7 @@ paths:
         reports only after confirming (`confirmReportEmails`). Every report email has an
         unsubscribe link (`unsubscribeReportEmails`). A site has at most 20 schedules
         (`409 conflict`).
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -3117,7 +3126,7 @@ paths:
         their state; new ones are added as when creating; removed ones get no more emails. A
         recipient who unsubscribed stays unsubscribed when sent again. A new frequency starts
         with its next period.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       requestBody:
@@ -3170,7 +3179,7 @@ paths:
       tags: [Reports]
       summary: Stop a scheduled email report
       description: Deletes the schedule and its recipients; no more emails are sent.
-      x-required-role: admin
+      x-required-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
@@ -3640,9 +3649,10 @@ paths:
       tags: [Segments]
       summary: Delete a saved segment
       description: |
-        Members delete the segments they saved; admins and owners delete any. A viewer deleting
+        Members delete the segments they saved; editors, admins and owners delete any. A viewer deleting
         another member's segment gets `403 forbidden`.
       x-required-role: viewer
+      x-others-role: editor
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
       responses:
@@ -5843,9 +5853,9 @@ components:
       examples: ["2026-12-13T09:30:00Z"]
 
     Role:
-      description: A member's role in an organization. Phase 5 adds `editor`; clients must accept unknown roles and treat them like `viewer`.
+      description: A member's role in an organization, from the most to the least access. Clients must accept unknown roles and treat them like `viewer`.
       type: string
-      enum: [owner, admin, viewer]
+      enum: [owner, admin, editor, viewer]
 
     User:
       description: The application profile of a user. Passwords, MFA and sign-in methods are managed by the identity provider.

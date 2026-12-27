@@ -14,6 +14,7 @@ import { getSegments } from "@/lib/data/segments";
 import { getCurrentOrganization, getCurrentSite } from "@/lib/data/sites";
 import { getAcquisitionForRange, getEngagementForRange, getLocationsForRange, getOverviewForRange } from "@/lib/data/stats";
 import { t } from "@/lib/messages";
+import { roleAccess } from "@/lib/roles";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
 import {
@@ -31,9 +32,6 @@ import {
 } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: t("reportsPage.title") };
-
-/** Owners and admins schedule email reports (the API's `listReportSchedules`); unknown roles count as members. */
-const MANAGING_ROLES: readonly string[] = ["owner", "admin"];
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const { tab, report } = await searchParams;
@@ -72,7 +70,8 @@ async function Reports({
   reportId: string | undefined;
 }) {
   const [site, organization] = await Promise.all([getCurrentSite(selected), getCurrentOrganization()]);
-  const canSchedule = site !== undefined && MANAGING_ROLES.includes(organization?.role ?? "");
+  // Owners, admins and editors schedule email reports (the API's `listReportSchedules`).
+  const canSchedule = site !== undefined && roleAccess(organization?.role).canEditAnalysis;
   const query = forSite(requested, site);
   const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations, reports, schedules] = await Promise.all([
     getOverviewForRange(site, query, compare),

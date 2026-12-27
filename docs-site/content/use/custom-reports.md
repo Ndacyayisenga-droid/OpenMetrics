@@ -24,7 +24,7 @@ The preview updates as you go. Its numbers are the ones the other reports and th
 - **Save as a copy** saves the report under a new name, for example to try a variation.
 - **Delete** removes the report for everyone. The data it shows stays.
 
-Everyone on the team can save reports. You can change and delete the reports you saved; admins and owners can change and delete all of them. Saving, changing and deleting a report is recorded in the audit log.
+Everyone on the team can save reports. You can change and delete the reports you saved; editors, admins and owners can change and delete all of them. Saving, changing and deleting a report is recorded in the audit log.
 
 ## Read a report from your own tools
 

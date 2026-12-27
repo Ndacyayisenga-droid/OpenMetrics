@@ -42,8 +42,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Scheduled email reports (feature A18; contracts/openapi.yaml, Reports and Report emails tags). Owners and admins
- * schedule a standard or custom report for up to 10 addresses. Members of the organization get the emails while they
+ * Scheduled email reports (feature A18; contracts/openapi.yaml, Reports and Report emails tags). Owners, admins and
+ * editors schedule a standard or custom report for up to 10 addresses. Members of the organization get the emails while they
  * are members; anyone else is sent a confirmation email first and gets nothing until confirming. Every report email
  * can be unsubscribed. {@link ReportScheduling} sends the emails.
  */
@@ -98,15 +98,15 @@ class ReportSchedules {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
-    /** The site's schedules; for owners and admins. */
+    /** The site's schedules; for owners, admins and editors. */
     List<StoredSchedule> list(final UUID userId, final UUID siteId) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         return schedules.list(siteId, site.organizationId());
     }
 
     @Transactional
     StoredSchedule create(final UUID userId, final UUID siteId, final ReportScheduleInput input) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         final Checked checked = check(site, input);
         schedules.lock(siteId);
         if (schedules.count(siteId) >= MAX_SCHEDULES) {
@@ -125,7 +125,7 @@ class ReportSchedules {
     @Transactional
     StoredSchedule update(final UUID userId, final UUID siteId, final UUID scheduleId,
             final ReportScheduleInput input) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         final StoredSchedule existing = schedules.find(siteId, scheduleId, site.organizationId())
                 .orElseThrow(() -> new ReportNotFoundException(NOT_FOUND));
         final Checked checked = check(site, input);
@@ -144,7 +144,7 @@ class ReportSchedules {
 
     @Transactional
     void delete(final UUID userId, final UUID siteId, final UUID scheduleId) {
-        final ReadableSite site = manageable(userId, siteId);
+        final ReadableSite site = editable(userId, siteId);
         if (!schedules.delete(siteId, scheduleId)) {
             throw new ReportNotFoundException(NOT_FOUND);
         }
@@ -207,10 +207,10 @@ class ReportSchedules {
                 .orElseThrow(() -> new ReportNotFoundException(NOT_FOUND));
     }
 
-    private ReadableSite manageable(final UUID userId, final UUID siteId) {
+    private ReadableSite editable(final UUID userId, final UUID siteId) {
         final ReadableSite site = siteAccess.readable(userId, siteId);
-        if (!siteAccess.manageable(userId, siteId)) {
-            throw new ReportForbiddenException("Only owners and admins schedule email reports.");
+        if (!siteAccess.editable(userId, siteId)) {
+            throw new ReportForbiddenException("Only owners, admins and editors schedule email reports.");
         }
         return site;
     }

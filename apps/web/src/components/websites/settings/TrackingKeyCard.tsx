@@ -220,7 +220,16 @@ function AddEnvironmentDialog({ siteId, environments }: { siteId: string; enviro
 }
 
 /** The site's tracking keys, one per environment, with copy and rotate, and a way to add an environment. */
-export function TrackingKeyCard({ siteId, trackingKeys }: { siteId: string; trackingKeys: readonly Schemas["TrackingKey"][] }) {
+export function TrackingKeyCard({
+  siteId,
+  trackingKeys,
+  canManage,
+}: {
+  siteId: string;
+  trackingKeys: readonly Schemas["TrackingKey"][];
+  /** Whether the caller's role may rotate keys and add environments (`roleAccess().canManageSite`). */
+  canManage: boolean;
+}) {
   return (
     <Panel title={t("siteSettings.trackingKey")}>
       <p className="-mt-2 mb-4 text-[13px] text-muted-foreground">{t("siteSettings.trackingKeyText")}</p>
@@ -243,15 +252,19 @@ export function TrackingKeyCard({ siteId, trackingKeys }: { siteId: string; trac
                 })}
               </p>
             )}
-            <div>
-              <RotateDialog siteId={siteId} environment={trackingKey.environment} />
-            </div>
+            {canManage && (
+              <div>
+                <RotateDialog siteId={siteId} environment={trackingKey.environment} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <div className="mt-5 border-t border-border/70 pt-5">
-        <AddEnvironmentDialog siteId={siteId} environments={trackingKeys.map((key) => key.environment)} />
-      </div>
+      {canManage && (
+        <div className="mt-5 border-t border-border/70 pt-5">
+          <AddEnvironmentDialog siteId={siteId} environments={trackingKeys.map((key) => key.environment)} />
+        </div>
+      )}
     </Panel>
   );
 }

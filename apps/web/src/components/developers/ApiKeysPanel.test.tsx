@@ -27,14 +27,22 @@ const REPORTING: Schemas["ApiKey"] = {
 };
 const SECRET = "om_sk_Xe5Rt1YuvW6xY7zA8bC9dE0fG1hI2jK3lM4nO5pQ";
 
-const renderPanel = (keys: Schemas["ApiKey"][] = [CHECKOUT, REPORTING]) =>
-  render(<ApiKeysPanel organizationId="org-1" keys={keys} />);
+const renderPanel = (keys: Schemas["ApiKey"][] = [CHECKOUT, REPORTING], canManage = true) =>
+  render(<ApiKeysPanel organizationId="org-1" keys={keys} canManage={canManage} />);
 
 describe("ApiKeysPanel", () => {
   beforeEach(() => {
     actions.createApiKey.mockReset().mockResolvedValue({ ok: true, key: CHECKOUT, secret: SECRET });
     actions.rotateApiKey.mockReset().mockResolvedValue({ ok: true, key: CHECKOUT, secret: SECRET });
     actions.revokeApiKey.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  it("shows other members the keys without the controls to change them", () => {
+    renderPanel([CHECKOUT, REPORTING], false);
+
+    expect(within(screen.getByRole("list", { name: "API keys" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Only owners and admins of the organization can create, rotate or revoke keys.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("lists each key with its prefix, scopes and last use, never a secret", () => {

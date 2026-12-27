@@ -7,9 +7,10 @@ import { FilterBar } from "@/components/filters/FilterBar";
 import { FunnelsView } from "@/components/funnels/FunnelsView";
 import { getFunnelsForRange } from "@/lib/data/funnels";
 import { getSegments } from "@/lib/data/segments";
-import { getCurrentSite } from "@/lib/data/sites";
+import { getCurrentOrganization, getCurrentSite } from "@/lib/data/sites";
 import { toFilterQuery } from "@/lib/filters";
 import { t } from "@/lib/messages";
+import { roleAccess } from "@/lib/roles";
 import {
   forSite,
   loadEnvironmentParam,
@@ -49,7 +50,7 @@ async function Funnels({
   query: RangeQuery;
   funnel: string | null;
 }) {
-  const site = await getCurrentSite(selected);
+  const [site, organization] = await Promise.all([getCurrentSite(selected), getCurrentOrganization()]);
   const query = forSite(requested, site);
   const [data, segments] = await Promise.all([getFunnelsForRange(site, query, funnel), getSegments(site?.id)]);
   if (!data) return <InvalidRange path="/funnels" selected={selected} />;
@@ -58,6 +59,7 @@ async function Funnels({
     <PageShell>
       <FunnelsView
         siteId={site?.id ?? null}
+        canEdit={roleAccess(organization?.role).canEditAnalysis}
         data={data}
         subtitle={data.range ? rangeCaption(data.range) : t("funnelsPage.subtitle")}
         filters={<FilterBar siteId={site?.id} segments={segments} />}

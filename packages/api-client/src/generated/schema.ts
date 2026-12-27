@@ -1111,7 +1111,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an annotation
-         * @description Members delete the annotations they added; admins and owners delete any. A viewer deleting
+         * @description Members delete the annotations they added; editors, admins and owners delete any. A viewer deleting
          *     another member's annotation gets `403 forbidden`.
          */
         delete: operations["deleteAnnotation"];
@@ -1119,8 +1119,8 @@ export interface paths {
         head?: never;
         /**
          * Change an annotation
-         * @description Changes the date, the text or both. Members change the annotations they added; admins and
-         *     owners change any. A viewer changing another member's annotation gets `403 forbidden`.
+         * @description Changes the date, the text or both. Members change the annotations they added; editors,
+         *     admins and owners change any. A viewer changing another member's annotation gets `403 forbidden`.
          */
         patch: operations["updateAnnotation"];
         trace?: never;
@@ -1185,14 +1185,14 @@ export interface paths {
          * Change a custom report
          * @description Replaces the report's name and definition with the ones sent, under the same rules as
          *     saving it; renaming sends the same definition with the new name. Members change the
-         *     reports they saved, admins and owners any (`403 forbidden` otherwise). Returns
+         *     reports they saved, editors, admins and owners any (`403 forbidden` otherwise). Returns
          *     `409 conflict` if another report of the site has this name, regardless of case.
          */
         put: operations["updateReport"];
         post?: never;
         /**
          * Delete a custom report
-         * @description Deletes the report; the events stay. Members delete the reports they saved, admins and
+         * @description Deletes the report; the events stay. Members delete the reports they saved, editors, admins and
          *     owners any (`403 forbidden` otherwise).
          */
         delete: operations["deleteReport"];
@@ -1496,7 +1496,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a saved segment
-         * @description Members delete the segments they saved; admins and owners delete any. A viewer deleting
+         * @description Members delete the segments they saved; editors, admins and owners delete any. A viewer deleting
          *     another member's segment gets `403 forbidden`.
          */
         delete: operations["deleteSegment"];
@@ -2403,10 +2403,10 @@ export interface components {
          */
         Timestamp: string;
         /**
-         * @description A member's role in an organization. Phase 5 adds `editor`; clients must accept unknown roles and treat them like `viewer`.
+         * @description A member's role in an organization, from the most to the least access. Clients must accept unknown roles and treat them like `viewer`.
          * @enum {string}
          */
-        Role: "owner" | "admin" | "viewer";
+        Role: "owner" | "admin" | "editor" | "viewer";
         /** @description The application profile of a user. Passwords, MFA and sign-in methods are managed by the identity provider. */
         User: {
             id: components["schemas"]["Id"];

@@ -303,7 +303,7 @@ The `mail` module sends transactional email: `Mailer.send(to, EmailTemplate.X, v
 
 ## Scheduled email reports
 
-Owners and admins schedule a standard or custom report by email (`/api/v1/sites/{site_id}/report-schedules`, contract tag *Reports*). The worker (`ReportScheduling`) looks for due schedules every `openmetrics.reports.schedule-interval` (5 minutes) and sends the last day, week or month to every active recipient, once per period. Members get the emails while they are members; other addresses confirm first. The links in the emails point to the web app at `openmetrics.reports.app-url` (`OPENMETRICS_REPORTS_APP_URL`), whose pages call the public operations under `/api/v1/public/`, the API paths that need no access token (`IdentitySecurityConfiguration`). The audit log records `report_schedule.created`, `.updated` and `.deleted`.
+Owners, admins and editors schedule a standard or custom report by email (`/api/v1/sites/{site_id}/report-schedules`, contract tag *Reports*). The worker (`ReportScheduling`) looks for due schedules every `openmetrics.reports.schedule-interval` (5 minutes) and sends the last day, week or month to every active recipient, once per period. Members get the emails while they are members; other addresses confirm first. The links in the emails point to the web app at `openmetrics.reports.app-url` (`OPENMETRICS_REPORTS_APP_URL`), whose pages call the public operations under `/api/v1/public/`, the API paths that need no access token (`IdentitySecurityConfiguration`). The audit log records `report_schedule.created`, `.updated` and `.deleted`.
 
 ## Shared dashboards
 

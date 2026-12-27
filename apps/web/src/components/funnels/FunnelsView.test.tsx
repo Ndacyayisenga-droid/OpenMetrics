@@ -44,11 +44,11 @@ const DATA: FunnelsData = {
 
 const EMPTY: FunnelsData = { range: null, funnels: [], selected: null };
 
-function renderView(data: FunnelsData = DATA, siteId: string | null = "site-1") {
+function renderView(data: FunnelsData = DATA, siteId: string | null = "site-1", canEdit = true) {
   const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
   render(
     <NuqsTestingAdapter onUrlUpdate={onUrlUpdate}>
-      <FunnelsView siteId={siteId} data={data} subtitle="Last 30 days" />
+      <FunnelsView siteId={siteId} data={data} subtitle="Last 30 days" canEdit={canEdit} />
     </NuqsTestingAdapter>,
   );
   return { lastFunnel: () => onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("funnel") };
@@ -110,6 +110,22 @@ describe("FunnelsView", () => {
 
   it("offers no changes without a site", () => {
     renderView(EMPTY, null);
+    expect(screen.queryByRole("button", { name: "New funnel" })).not.toBeInTheDocument();
+  });
+
+  it("shows viewers the selected funnel without the controls to change it", () => {
+    renderView(DATA, "site-1", false);
+
+    expect(screen.getByText("Only owners, admins and editors of the organization can change funnels.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New funnel" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Delete / })).not.toBeInTheDocument();
+  });
+
+  it("shows viewers an empty state without a button to create a funnel", () => {
+    renderView(EMPTY, "site-1", false);
+
+    expect(screen.getByText("No funnels yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New funnel" })).not.toBeInTheDocument();
   });
 
@@ -262,7 +278,7 @@ describe("FunnelsView", () => {
     await user.click(save);
     await within(dialog).findByText("The funnel could not be saved. Try again.");
     await user.click(save);
-    await within(dialog).findByText("Only owners and admins can change funnels.");
+    await within(dialog).findByText("Only owners, admins and editors can change funnels.");
     await user.click(save);
 
     // THEN

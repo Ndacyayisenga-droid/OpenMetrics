@@ -113,6 +113,11 @@ class SiteService {
         return authorize(userId, siteId, OrganizationRole::canReadSite).role().canManageSite();
     }
 
+    /** Whether the user may change the site's analysis; a site the user may not read is {@code 404}. */
+    boolean canEditAnalysis(final UUID userId, final UUID siteId) {
+        return authorize(userId, siteId, OrganizationRole::canReadSite).role().canEditAnalysis();
+    }
+
     /**
      * Changes the name, timezone, reporting currency, personal-data guard and retention sent. A changed timezone
      * applies from now on (section 6.3) and is recorded in the audit log with the time it took effect; so are a

@@ -107,7 +107,7 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/devel
         </Panel>
       </section>
 
-      {apiKeys && <ApiKeysPanel organizationId={apiKeys.organizationId} keys={apiKeys.keys} />}
+      {apiKeys && <ApiKeysPanel organizationId={apiKeys.organizationId} keys={apiKeys.keys} canManage={apiKeys.canManage} />}
     </PageShell>
   );
 }

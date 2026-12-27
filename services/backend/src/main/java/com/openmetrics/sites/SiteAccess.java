@@ -71,8 +71,23 @@ public class SiteAccess {
     }
 
     /**
-     * Returns whether the user may manage a site they can read: change its settings, or delete what other members
-     * saved for it.
+     * Returns whether the user may change the analysis of a site they can read: its goals, funnels and report
+     * schedules, and what other members saved for it (reports, segments, annotations).
+     *
+     * @param userId the user
+     * @param siteId the site
+     * @return {@code true} for owners, admins and editors of the site's organization
+     * @throws RuntimeException mapped to {@code 404 not_found} if the user may not read the site
+     */
+    public boolean editable(final UUID userId, final UUID siteId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        Objects.requireNonNull(siteId, "siteId must not be null");
+        return sites.canEditAnalysis(userId, siteId);
+    }
+
+    /**
+     * Returns whether the user may manage a site they can read: change its settings, keys, sharing and event
+     * schemas.
      *
      * @param userId the user
      * @param siteId the site

@@ -18,10 +18,18 @@ const shop: Website = {
   eventsThisMonth: 1234,
 };
 
-function renderView(sites: Website[], { site, onUrlUpdate }: { site?: string; onUrlUpdate?: OnUrlUpdateFunction } = {}) {
+function renderView(
+  sites: Website[],
+  {
+    site,
+    onUrlUpdate,
+    canAdd = true,
+    canRemove = true,
+  }: { site?: string; onUrlUpdate?: OnUrlUpdateFunction; canAdd?: boolean; canRemove?: boolean } = {},
+) {
   return render(
     <NuqsTestingAdapter searchParams={site ? { site } : {}} onUrlUpdate={onUrlUpdate}>
-      <WebsitesView sites={sites} />
+      <WebsitesView sites={sites} canAdd={canAdd} canRemove={canRemove} />
     </NuqsTestingAdapter>,
   );
 }
@@ -49,6 +57,30 @@ describe("WebsitesView", () => {
     expect(screen.getAllByRole("link", { name: "View Analytics" }).map((link) => link.getAttribute("href"))).toEqual([
       "/?site=site-2",
     ]);
+  });
+
+  it("offers admins adding but not removing", () => {
+    renderView([shop], { canRemove: false });
+
+    expect(screen.getAllByRole("button", { name: "Add Website" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "More actions for shop.example.com" })).not.toBeInTheDocument();
+  });
+
+  it("offers editors and viewers neither adding nor removing", () => {
+    renderView([shop], { canAdd: false, canRemove: false });
+
+    expect(screen.getByRole("heading", { name: "shop.example.com" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Website" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More actions for shop.example.com" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Add Another Website" })).not.toBeInTheDocument();
+  });
+
+  it("tells editors and viewers without websites who can add one", () => {
+    renderView([], { canAdd: false, canRemove: false });
+
+    expect(screen.getByRole("heading", { name: "No websites yet" })).toBeInTheDocument();
+    expect(screen.getByText(/Ask an owner or admin of your organization/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Website" })).not.toBeInTheDocument();
   });
 
   it("removes a website after confirmation and clears it from the URL", async () => {
