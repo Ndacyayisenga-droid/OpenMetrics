@@ -37,8 +37,9 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 # --- GeoIP: the DB-IP country database, pinned by release and checksum (#50). ---
 # DB-IP Country Lite, CC BY 4.0 (https://db-ip.com/db/lite.php): pages that show country data
-# link to https://db-ip.com. A new release comes out each month; to update, change both
-# arguments (the SHA-256 of the .mmdb.gz) and run `pnpm geoip:download`, which reads them here.
+# link to https://db-ip.com. A new release comes out each month: .github/workflows/geoip-update.yml opens a pull
+# request that changes both arguments (the SHA-256 of the .mmdb.gz); by hand, `node tools/geoip-update.mjs`.
+# `pnpm geoip:download` reads them here for local runs.
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS geoip
 ARG DBIP_RELEASE=2026-12
 ARG DBIP_SHA256=377db6bea7629904eace4bfc84291d1bf9008bc05c71a1b24af2ffa37b10c521

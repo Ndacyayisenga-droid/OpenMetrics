@@ -1,0 +1,103 @@
+# DB-IP country database (issues.md entry 20): DB-IP publishes a new Country Lite release each month, and no
+# Dependabot ecosystem covers it. On the 3rd and the 10th of each month this moves services/backend/Dockerfile to the
+# current month's release (tools/geoip-update.mjs: downloaded, checked, pinned by its SHA-256), builds the image's
+# geoip stage with it, and opens a pull request. Nothing happens when the release is pinned already, when DB-IP has
+# not published it yet, or when its pull request is open.
+#
+# A pull request opened with GITHUB_TOKEN does not start CI: close and reopen it to run the checks before merging.
+# Pull requests that change the update run its tests instead.
+name: GeoIP update
+
+on:
+  schedule:
+    - cron: '17 6 3,10 * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/geoip-update*.mjs'
+      - '.github/workflows/geoip-update.yml'
+
+concurrency:
+  group: geoip-update-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the GeoIP update
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node --test tools/geoip-update.test.mjs
+
+  update:
+    name: Pin this month's DB-IP release
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download, check and pin the release
+        id: pin
+        run: node tools/geoip-update.mjs
+
+      - name: Skip when its pull request is open
+        id: open
+        if: steps.pin.outputs.updated == 'true'
+        env:
+          BRANCH: chore/geoip-${{ steps.pin.outputs.release }}
+        run: |
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "The pull request for $BRANCH is open already."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The image's ADD checks the checksum again, as every image build will.
+      - name: Build the image's geoip stage
+        if: steps.pin.outputs.updated == 'true' && steps.open.outputs.skip != 'true'
+        run: docker build --target geoip -f services/backend/Dockerfile .
+
+      - name: Open the pull request
+        if: steps.pin.outputs.updated == 'true' && steps.open.outputs.skip != 'true'
+        env:
+          RELEASE: ${{ steps.pin.outputs.release }}
+          BRANCH: chore/geoip-${{ steps.pin.outputs.release }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -q -m "chore(backend): update the DB-IP country database to $RELEASE." services/backend/Dockerfile
+          git push -q --force origin "$BRANCH"
+          cat > body.md <<BODY
+          ## Summary
+
+          Moves the backend image to DB-IP Country Lite $RELEASE: \`DBIP_RELEASE\` and \`DBIP_SHA256\` in
+          \`services/backend/Dockerfile\`. Opened by the GeoIP update workflow (issues.md entry 20).
+
+          The release was downloaded and checked (a MaxMind DB of the type DBIP-Country-Lite) and the image's
+          geoip stage built with it.
+
+          ## Before merging
+
+          This pull request was opened with \`GITHUB_TOKEN\`, which does not start CI. **Close and reopen it**
+          to run the checks, including the backend image's smoke test, then merge when they pass. Locally,
+          \`pnpm geoip:download\` fetches the new file.
+          BODY
+          gh pr create --base main --head "$BRANCH" --title "chore(backend): update the DB-IP country database to $RELEASE" --body-file body.md
