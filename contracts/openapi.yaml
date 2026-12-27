@@ -5193,6 +5193,7 @@ components:
         events_last_24_hours:
           description: Events accepted in the last 24 hours, bots excluded.
           type: integer
+          format: int64
           minimum: 0
         checked_at:
           $ref: "#/components/schemas/Timestamp"
@@ -5351,6 +5352,7 @@ components:
       properties:
         value:
           type: integer
+          format: int64
           minimum: 0
 
     StatsTimeseries:
@@ -5395,15 +5397,19 @@ components:
           format: date-time
         pageviews:
           type: integer
+          format: int64
           minimum: 0
         visitors:
           type: integer
+          format: int64
           minimum: 0
         custom_events:
           type: integer
+          format: int64
           minimum: 0
         visits:
           type: integer
+          format: int64
           minimum: 0
         bounce_rate:
           description: |
@@ -5443,9 +5449,11 @@ components:
           maxLength: 2048
         visitors:
           type: integer
+          format: int64
           minimum: 0
         pageviews:
           type: integer
+          format: int64
           minimum: 0
 
     StatsEvents:
@@ -5478,9 +5486,11 @@ components:
         custom_events:
           description: Distinct events with this name.
           type: integer
+          format: int64
           minimum: 0
         visitors:
           type: integer
+          format: int64
           minimum: 0
 
     PageSort:
@@ -5519,6 +5529,7 @@ components:
         entries:
           description: Visits whose first pageview was this page.
           type: integer
+          format: int64
           minimum: 0
         bounce_rate:
           description: Share of the entries that bounced, to three decimal places; null without entries.
@@ -5528,10 +5539,12 @@ components:
         exits:
           description: Visits whose last pageview was this page.
           type: integer
+          format: int64
           minimum: 0
         pageviews:
           description: Pageviews of this page in the visits.
           type: integer
+          format: int64
           minimum: 0
         time_on_page:
           description: Average seconds to the next pageview of the same visit; null if no pageview has one.
@@ -5545,6 +5558,7 @@ components:
         visitors_now:
           description: Distinct visitors with at least one event in the window.
           type: integer
+          format: int64
           minimum: 0
         window_minutes:
           description: Length of the window. Always 5 in Phase 1.
@@ -5561,6 +5575,7 @@ components:
         visitors_now:
           description: Distinct visitors with at least one event in the last `window_minutes`.
           type: integer
+          format: int64
           minimum: 0
         window_minutes:
           description: Length of the window of `visitors_now`.
@@ -5606,10 +5621,12 @@ components:
           $ref: "#/components/schemas/Timestamp"
         pageviews:
           type: integer
+          format: int64
           minimum: 0
         visitors:
           description: Distinct visitors with an event in the minute.
           type: integer
+          format: int64
           minimum: 0
 
     LivePage:
@@ -5621,9 +5638,11 @@ components:
           type: string
         visitors:
           type: integer
+          format: int64
           minimum: 0
         pageviews:
           type: integer
+          format: int64
           minimum: 0
 
     LiveSource:
@@ -5635,6 +5654,7 @@ components:
           type: [string, "null"]
         visitors:
           type: integer
+          format: int64
           minimum: 0
 
     UsageCounts:
@@ -5644,14 +5664,17 @@ components:
         billable_events:
           description: Events accepted and stored, excluding bots and duplicates.
           type: integer
+          format: int64
           minimum: 0
         duplicate_events:
           description: Events sent again with an `event_id` that was already counted. Not billed.
           type: integer
+          format: int64
           minimum: 0
         rejected_events:
           description: Events the Tracking API rejected. Not billed and not stored.
           type: integer
+          format: int64
           minimum: 0
 
     Usage:

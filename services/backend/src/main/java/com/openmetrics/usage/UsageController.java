@@ -120,8 +120,8 @@ class UsageController implements UsageApi {
                         site.name())).toList());
     }
 
-    /** A count as the contract's integer: never negative (an adjustment can take a day below zero). */
-    private static Integer count(final long value) {
-        return Math.toIntExact(Math.max(0, value));
+    /** A count as the contract's 64-bit integer: never negative (an adjustment can take a day below zero). */
+    private static Long count(final long value) {
+        return Math.max(0, value);
     }
 }

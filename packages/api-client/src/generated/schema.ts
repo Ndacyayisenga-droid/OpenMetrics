@@ -2348,7 +2348,10 @@ export interface components {
              * @description When the most recent event was accepted, or null.
              */
             last_event_at: string | null;
-            /** @description Events accepted in the last 24 hours, bots excluded. */
+            /**
+             * Format: int64
+             * @description Events accepted in the last 24 hours, bots excluded.
+             */
             events_last_24_hours: number;
             checked_at: components["schemas"]["Timestamp"];
         };
@@ -2459,6 +2462,7 @@ export interface components {
             };
         };
         CountResult: {
+            /** Format: int64 */
             value: number;
         };
         StatsTimeseries: {
@@ -2481,9 +2485,13 @@ export interface components {
              * @description Start of the interval in the site's local time, with its UTC offset.
              */
             start: string;
+            /** Format: int64 */
             pageviews?: number;
+            /** Format: int64 */
             visitors?: number;
+            /** Format: int64 */
             custom_events?: number;
+            /** Format: int64 */
             visits?: number;
             /**
              * @description The share of the interval's visits whose only event is one pageview, from 0 to 1,
@@ -2502,7 +2510,9 @@ export interface components {
         BreakdownRow: {
             /** @description The dimension value, or null for none or unknown (see `getStatsBreakdown`). */
             value: string | null;
+            /** Format: int64 */
             visitors: number;
+            /** Format: int64 */
             pageviews: number;
         };
         StatsEvents: {
@@ -2515,8 +2525,12 @@ export interface components {
         EventRow: {
             /** @description The event name, as sent by the tracker or SDK (tracking protocol, `name`). */
             name: string;
-            /** @description Distinct events with this name. */
+            /**
+             * Format: int64
+             * @description Distinct events with this name.
+             */
             custom_events: number;
+            /** Format: int64 */
             visitors: number;
         };
         /**
@@ -2536,19 +2550,31 @@ export interface components {
         PageRow: {
             /** @description URL path without query string, for example `/pricing`. */
             page: string;
-            /** @description Visits whose first pageview was this page. */
+            /**
+             * Format: int64
+             * @description Visits whose first pageview was this page.
+             */
             entries: number;
             /** @description Share of the entries that bounced, to three decimal places; null without entries. */
             bounce_rate: number | null;
-            /** @description Visits whose last pageview was this page. */
+            /**
+             * Format: int64
+             * @description Visits whose last pageview was this page.
+             */
             exits: number;
-            /** @description Pageviews of this page in the visits. */
+            /**
+             * Format: int64
+             * @description Pageviews of this page in the visits.
+             */
             pageviews: number;
             /** @description Average seconds to the next pageview of the same visit; null if no pageview has one. */
             time_on_page: number | null;
         };
         StatsRealtime: {
-            /** @description Distinct visitors with at least one event in the window. */
+            /**
+             * Format: int64
+             * @description Distinct visitors with at least one event in the window.
+             */
             visitors_now: number;
             /**
              * @description Length of the window. Always 5 in Phase 1.
@@ -2559,7 +2585,10 @@ export interface components {
             as_of: components["schemas"]["Timestamp"];
         };
         StatsLive: {
-            /** @description Distinct visitors with at least one event in the last `window_minutes`. */
+            /**
+             * Format: int64
+             * @description Distinct visitors with at least one event in the last `window_minutes`.
+             */
             visitors_now: number;
             /**
              * @description Length of the window of `visitors_now`.
@@ -2589,27 +2618,43 @@ export interface components {
         LiveMinute: {
             /** @description Start of the minute. */
             minute: components["schemas"]["Timestamp"];
+            /** Format: int64 */
             pageviews: number;
-            /** @description Distinct visitors with an event in the minute. */
+            /**
+             * Format: int64
+             * @description Distinct visitors with an event in the minute.
+             */
             visitors: number;
         };
         LivePage: {
             /** @description The pathname. */
             page: string;
+            /** Format: int64 */
             visitors: number;
+            /** Format: int64 */
             pageviews: number;
         };
         LiveSource: {
             /** @description The UTM source or referring domain; `null` for direct traffic. */
             source: string | null;
+            /** Format: int64 */
             visitors: number;
         };
         UsageCounts: {
-            /** @description Events accepted and stored, excluding bots and duplicates. */
+            /**
+             * Format: int64
+             * @description Events accepted and stored, excluding bots and duplicates.
+             */
             billable_events: number;
-            /** @description Events sent again with an `event_id` that was already counted. Not billed. */
+            /**
+             * Format: int64
+             * @description Events sent again with an `event_id` that was already counted. Not billed.
+             */
             duplicate_events: number;
-            /** @description Events the Tracking API rejected. Not billed and not stored. */
+            /**
+             * Format: int64
+             * @description Events the Tracking API rejected. Not billed and not stored.
+             */
             rejected_events: number;
         };
         Usage: {
