@@ -83,8 +83,8 @@ export default function GuaranteesPage() {
       <h3>Deleting part of a website&apos;s data</h3>
       <p>
         Owners and admins can delete the events of an environment, a range of dates, an event name or a property value, or a
-        combination of these, for example spoofed traffic or an email address sent by mistake. For now this is done with the
-        Management API; a page in the app follows. The matching events disappear
+        combination of these, for example spoofed traffic or an email address sent by mistake, in Settings → Data. The matching
+        events disappear
         from every page within about a minute, and the daily totals of those days are computed again without them. They are
         deleted from the databases within 7 days, and a check confirms that none is left. Only events received before the
         request are deleted, and the request cannot be cancelled.
@@ -95,7 +95,7 @@ export default function GuaranteesPage() {
         accepting it.
       </p>
 
-      <h3>What is kept, and why</h3>
+      <h3 id="kept">What deletion does not reach, and why</h3>
       <ul>
         <li>
           The counts used for invoices (billable events per day and website) are kept, because billing records must be kept by
@@ -103,14 +103,28 @@ export default function GuaranteesPage() {
         </li>
         <li>
           Backups are not edited. Deleted data stays in them until they expire, within 30 days, and is not used in the meantime.
+          If a backup is ever restored, every deletion made after it is carried out again, and every retention period lowered
+          after it is set again, before the service runs, so nothing you deleted comes back.
+        </li>
+        <li>
+          Exported files are deleted from our storage 7 days after they are ready, or when the website is removed, and their
+          download links stop working then. Copies already downloaded are outside our control, and a deletion does not change
+          files exported before it.
+        </li>
+        <li>Emails already sent, such as scheduled reports, stay in the recipients&apos; inboxes.</li>
+        <li>
+          The audit log keeps a record of each deletion and its steps, without the deleted property value. The value is kept
+          with the deletion for 35 days after it completes, so that a restore can delete the same events again, and is then
+          cleared.
         </li>
       </ul>
 
-      <h3>Retention</h3>
+      <h3 id="retention">Retention</h3>
       <p>
         Without a deletion, events and daily totals are deleted automatically 24 months after the day they belong to, or
-        sooner if the website keeps less: its owner can choose 1, 3, 6 or 12 months in the website&apos;s settings. Data
-        older than that is hidden from reports at once and deleted from live systems within a day.{" "}
+        sooner if the website keeps less: owners and admins can choose 1, 3, 6 or 12 months in Settings → Privacy. Data
+        older than that is hidden from reports at once and deleted from live systems within a day. Raising the period again
+        keeps only the data that still exists, and imports only accept days within it.{" "}
         <Link href="/docs/privacy">Privacy and data processing</Link> lists what is stored.
       </p>
     </Prose>

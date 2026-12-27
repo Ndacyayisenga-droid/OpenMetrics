@@ -20,7 +20,8 @@ members see the imports.
 3. **Start** it: `POST /api/v1/imports/{import_id}/start`. Follow its progress with
    `GET /api/v1/imports/{import_id}`.
 
-Owners and admins can import. See the [API reference](../developers/api-reference.md) (tag *Imports*).
+Owners and admins can import, signed in: API keys can't import yet. The operations are under the tag *Imports* of
+the [OpenAPI contract](https://github.com/Ndacyayisenga-droid/OpenMetrics/blob/main/contracts/openapi.yaml).
 
 An import **fails without adding anything** when a row is invalid. It then lists the first 100 bad rows with their
 row number, the field and the reason, so you can fix the file and import it again.

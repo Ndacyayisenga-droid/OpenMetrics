@@ -36,6 +36,12 @@ nav = [
     "use/custom-reports.md",
     "use/email-reports.md",
     "use/share-dashboards.md",
+  ] },
+  { "Your data" = [
+    "data/guarantees.md",
+    "data/retention.md",
+    "data/delete-data.md",
+    "data/export-data.md",
     "use/import-data.md",
   ] },
   { "Developers" = [

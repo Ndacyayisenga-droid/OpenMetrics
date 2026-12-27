@@ -42,6 +42,13 @@ test("shows the website's exports, schedules, imports and deletions without seri
   expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
 });
 
+test("links to the guarantees for deleted data and exported files", async ({ page }) => {
+  await expect(page.getByRole("link", { name: t("dataDeletions.docs") })).toHaveAttribute("href", "/docs/guarantees#deletion");
+  await page.getByRole("link", { name: t("dataExports.docs") }).click();
+  await expect(page).toHaveURL(/\/docs\/guarantees#kept$/);
+  await expect(page.locator("#kept")).toHaveText(/What deletion does not reach/);
+});
+
 test("queues an export and adds a schedule", async ({ page }) => {
   const exportForm = page.getByRole("form", { name: t("dataExports.formLabel") });
   await exportForm.getByLabel(t("dataExports.format")).selectOption("parquet");

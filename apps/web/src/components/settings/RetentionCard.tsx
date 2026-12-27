@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { Panel } from "@/components/common/Panel";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,12 @@ export function RetentionCard({
   return (
     <Panel title={t("retention.title")}>
       <form onSubmit={onSubmit} className="flex flex-col gap-3 text-[13px]">
-        <p className="text-muted-foreground">{t("retention.text")}</p>
+        <p className="text-muted-foreground">
+          {t("retention.text")}{" "}
+          <Link href="/docs/guarantees#retention" className="text-link underline underline-offset-2">
+            {t("retention.docs")}
+          </Link>
+        </p>
         <Label htmlFor="retention-months" className="font-normal">
           {t("retention.label")}
         </Label>

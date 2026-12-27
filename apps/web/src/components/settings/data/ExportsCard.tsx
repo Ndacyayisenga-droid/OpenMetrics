@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Schemas } from "@openmetrics/api-client";
 import { Download } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
@@ -47,7 +48,12 @@ export function ExportsCard({
   return (
     <Panel title={t("dataExports.title")}>
       <div className="flex flex-col gap-5 text-[13px]">
-        <p className="text-muted-foreground">{t("dataExports.text")}</p>
+        <p className="text-muted-foreground">
+          {t("dataExports.text")}{" "}
+          <Link href="/docs/guarantees#kept" className="text-link underline underline-offset-2">
+            {t("dataExports.docs")}
+          </Link>
+        </p>
         {canManage && <ExportForm siteId={siteId} today={today} environments={environments} />}
         <ExportList exports={exports} canManage={canManage} />
       </div>
