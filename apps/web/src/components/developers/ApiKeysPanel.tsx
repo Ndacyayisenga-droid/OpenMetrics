@@ -150,7 +150,8 @@ function CreateDialog({ organizationId }: { organizationId: string }) {
     <KeyDialog
       open={open}
       setOpen={setOpen}
-      pending={pending}
+      // The secret can show while the action's transition still refreshes the page; Done must close it then.
+      pending={pending && created === null}
       onClosed={() => {
         setName("");
         setScopes(["events:write"]);
@@ -282,7 +283,8 @@ function RotateDialog({ organizationId, apiKey }: { organizationId: string; apiK
     <KeyDialog
       open={open}
       setOpen={setOpen}
-      pending={pending}
+      // As in CreateDialog: once the new secret shows, Done closes the dialog even while the page refreshes.
+      pending={pending && secret === null}
       onClosed={() => {
         setGrace("keep");
         setError(null);
