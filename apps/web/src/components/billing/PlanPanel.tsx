@@ -1,8 +1,9 @@
 "use client";
 
 import type { Schemas } from "@openmetrics/api-client";
-import { Button } from "@/components/ui/button";
 import { useBillingRedirect } from "@/components/billing/use-billing-redirect";
+import { primaryButton } from "@/components/settings/data/shared";
+import { Button } from "@/components/ui/button";
 import { formatLongDate, t } from "@/lib/messages";
 
 export { navigation } from "@/components/billing/use-billing-redirect";
@@ -56,7 +57,7 @@ export function PlanPanel({ organizationId, billing }: { organizationId: string;
       {billing.enabled && billing.can_manage && live && (
         <div className="flex flex-col gap-2">
           <p className="text-[13px] text-muted-foreground">{t("billingPage.portalText")}</p>
-          <Button className="self-start" disabled={pending} onClick={() => go({ action: "portal" })}>
+          <Button className={`self-start ${primaryButton}`} disabled={pending} onClick={() => go({ action: "portal" })}>
             {t("billingPage.manage")}
           </Button>
         </div>

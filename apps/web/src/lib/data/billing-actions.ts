@@ -2,6 +2,7 @@
 
 import { ApiError } from "@openmetrics/api-client";
 import { unstable_rethrow } from "next/navigation";
+import { isBillingRedirect } from "@/lib/billing-redirect";
 import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
@@ -24,8 +25,7 @@ export async function openBillingPortal(organizationId: string, idempotencyKey: 
 async function redirect(call: () => Promise<{ url: string }>): Promise<BillingRedirectResult> {
   try {
     const { url } = await call();
-    // Only Stripe's own pages: anything else would be a backend fault, not a place to send the browser.
-    if (!/^https:\/\/([a-z0-9-]+\.)*stripe\.com\//.test(url)) return { ok: false, error: "billingPage.failed", keepKey: false };
+    if (!isBillingRedirect(url)) return { ok: false, error: "billingPage.failed", keepKey: false };
     return { ok: true, url };
   } catch (error) {
     unstable_rethrow(error);

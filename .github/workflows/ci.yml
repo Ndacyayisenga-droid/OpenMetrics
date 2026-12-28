@@ -134,6 +134,7 @@ jobs:
               - 'deploy/postgres/**'
               - 'deploy/zitadel/**'
               - 'tools/journeys.mjs'
+              - 'tools/stripe-stub*.mjs'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
@@ -286,6 +287,9 @@ jobs:
 
       - name: Install Playwright's Chromium
         run: pnpm --filter @openmetrics/web exec playwright install --with-deps chromium
+
+      - name: Stripe stub tests
+        run: node --test tools/stripe-stub.test.mjs
 
       - name: User journeys
         run: pnpm test:journeys

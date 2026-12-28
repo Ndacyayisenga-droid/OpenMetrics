@@ -5,10 +5,10 @@
 //    running `pnpm dev:all` is not touched, and configures its Zitadel (deploy/zitadel/setup.mjs) with an env
 //    file in a temporary directory.
 // 2. Builds the backend jar and the web app (JOURNEYS_SKIP_BUILD=1 reuses the last builds) and starts both: the
-//    backend on the stack's databases and Zitadel, the web app with `next start`, signed in with that Zitadel and
-//    reading from that backend.
+//    backend on the stack's databases and Zitadel, billing through a Stripe stub (tools/stripe-stub.mjs), the web app
+//    with `next start`, signed in with that Zitadel and reading from that backend.
 // 3. Runs Playwright with apps/web/playwright.journeys.config.ts; further arguments go to Playwright.
-// 4. Stops the web app and the backend and removes the stack with its volumes. The logs of both are in
+// 4. Stops the web app, the backend and the stub and removes the stack with its volumes. Their logs are in
 //    apps/web/journeys-logs/.
 //
 // No dependencies: Node.js built-ins only.
@@ -26,10 +26,11 @@ const web = join(root, "apps", "web");
 // Not in test-results-journeys: Playwright empties its output folder when it starts, which would remove the logs.
 const logs = join(web, "journeys-logs");
 
-const PORTS = { web: 3200, backend: 18080, postgres: 15432, clickhouseHttp: 18123, clickhouseNative: 19000, zitadel: 18081, mailpitUi: 18025, mailpitSmtp: 11025, objectStorage: 19100 };
+const PORTS = { web: 3200, backend: 18080, postgres: 15432, clickhouseHttp: 18123, clickhouseNative: 19000, zitadel: 18081, mailpitUi: 18025, mailpitSmtp: 11025, objectStorage: 19100, stripe: 12111 };
 const webUrl = `http://localhost:${PORTS.web}`;
 const backendUrl = `http://localhost:${PORTS.backend}`;
 const zitadelUrl = `http://localhost:${PORTS.zitadel}`;
+const stripeUrl = `http://localhost:${PORTS.stripe}`;
 
 // Every docker compose call below, also the ones setup.mjs makes, uses this project and these ports.
 const stackEnv = {
@@ -126,7 +127,18 @@ try {
     sh("pnpm", ["--filter", "@openmetrics/web", "build"], { cwd: root });
   }
 
-  step("Starting the backend and the web app");
+  step("Starting the Stripe stub, the backend and the web app");
+  // Billing goes to tools/stripe-stub.mjs, which plays Stripe's API, Checkout and customer portal for the billing
+  // journey and sends the webhook events signed with this secret.
+  const stripeWebhookSecret = `whsec_${randomBytes(24).toString("hex")}`;
+  const stripe = start("stripe", process.execPath, [join(root, "tools", "stripe-stub.mjs")], {
+    env: {
+      ...process.env,
+      STRIPE_STUB_PORT: String(PORTS.stripe),
+      STRIPE_STUB_WEBHOOK_URL: `${backendUrl}/api/v1/public/billing/stripe-events`,
+      STRIPE_STUB_WEBHOOK_SECRET: stripeWebhookSecret,
+    },
+  });
   // The deletion and retention runs happen every few seconds instead of daily or hourly, so the data management
   // journey sees a deletion complete and a lowered retention period enforced.
   const schedules = [
@@ -155,6 +167,13 @@ try {
       OPENMETRICS_MAIL_TEST_TO: "operator@journeys.test",
       // Invitation links point at the journeys' web app, so the team journey follows the link from the email.
       OPENMETRICS_TEAMS_APP_URL: webUrl,
+      // The billing journey's plan (it creates the plan) and the Stripe stub.
+      OPENMETRICS_BILLING_APP_URL: webUrl,
+      // The stub listens on IPv4 only; Java may resolve localhost to ::1 first.
+      OPENMETRICS_BILLING_STRIPE_API_URL: `http://127.0.0.1:${PORTS.stripe}`,
+      OPENMETRICS_BILLING_STRIPE_SECRET_KEY: "sk_test_journeys",
+      OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
+      OPENMETRICS_BILLING_PRICES: "journey_team:price_journey_team",
       // Exports go to the journeys' object storage; ClickHouse reaches it inside the Compose project.
       OPENMETRICS_STORAGE_ENDPOINT: `http://localhost:${PORTS.objectStorage}`,
       OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:7070",
@@ -175,10 +194,13 @@ try {
       AUTH_URL: webUrl,
       BACKEND_URL: backendUrl,
       TRACKING_API_URL: backendUrl,
+      // The Stripe stub's pages are where Billing may send the browser (src/lib/billing-redirect.ts).
+      BILLING_REDIRECT_TEST_ORIGIN: stripeUrl,
       OBJECT_STORAGE_URL: `http://localhost:${PORTS.objectStorage}`,
       TZ: "UTC",
     },
   });
+  await waitFor("stripe", `${stripeUrl}/health`, stripe);
   await waitFor("backend", `${backendUrl}/actuator/health/readiness`, backend);
   await waitFor("web", `${webUrl}/login`, nextServer);
 
