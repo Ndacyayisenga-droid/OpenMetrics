@@ -13,7 +13,7 @@ The app hides what your role can't change. If you need more access, ask an owner
 
 Any member can leave an organization. An organization always keeps at least one owner: the last owner can't leave, be removed or get another role until someone else is an owner too.
 
-An invitation is a link sent by email that's valid for 7 days. Only someone signed in with the invited address can accept it.
+To invite people or change roles, see [Team](team.md).
 
 ## With the API
 

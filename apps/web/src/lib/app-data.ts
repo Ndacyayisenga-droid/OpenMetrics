@@ -5,12 +5,6 @@
 
 // ── Settings ──────────────────────────────────────────────────────────────
 
-export const teamMembers = [
-  { name: "Noah Tayebwa", email: "noah@example.com", role: "Owner" },
-  { name: "Amara Okello", email: "amara@example.com", role: "Admin" },
-  { name: "Jonas Weber", email: "jonas@example.com", role: "Viewer" },
-];
-
 export const integrations = [
   { id: "slack", name: "Slack", description: "Get weekly reports and alerts in a channel.", connected: true },
   { id: "github", name: "GitHub", description: "Annotate charts with your releases.", connected: false },

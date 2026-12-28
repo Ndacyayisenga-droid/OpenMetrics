@@ -249,6 +249,26 @@ export interface DataSource {
   deleteImport(importId: string, idempotencyKey: string): Promise<void>;
   /** A page of the organization's audit records, newest first; owners and admins only. */
   listAuditRecords(organizationId: string, query: AuditQuery): Promise<Schemas["AuditRecordPage"]>;
+  /** The organization's members, owners first (Team tag). */
+  listMembers(organizationId: string): Promise<Schemas["Member"][]>;
+  /** Gives a member another role; owners and admins only. */
+  updateMember(organizationId: string, userId: string, role: Schemas["Role"], idempotencyKey: string): Promise<Schemas["Member"]>;
+  /** Removes a member from the organization; owners and admins only. */
+  removeMember(organizationId: string, userId: string, idempotencyKey: string): Promise<void>;
+  /** Ends the caller's own membership. */
+  leaveOrganization(organizationId: string, idempotencyKey: string): Promise<void>;
+  /** The organization's open invitations, newest first; owners and admins only. */
+  listInvitations(organizationId: string): Promise<Schemas["Invitation"][]>;
+  /** Invites an address; the backend emails the link. */
+  createInvitation(organizationId: string, invitation: Schemas["InvitationCreate"], idempotencyKey: string): Promise<Schemas["Invitation"]>;
+  /** Sends an invitation again with a new link, valid for another 7 days. */
+  resendInvitation(organizationId: string, invitationId: string, idempotencyKey: string): Promise<Schemas["Invitation"]>;
+  /** Ends an invitation; its link stops working. */
+  revokeInvitation(organizationId: string, invitationId: string, idempotencyKey: string): Promise<void>;
+  /** What an invitation link offers, for the signed-in user. */
+  describeInvitation(token: string): Promise<Schemas["InvitationPreview"]>;
+  /** Accepts an invitation as the signed-in user, whose verified email must be the invited address. */
+  acceptInvitation(token: string, idempotencyKey: string): Promise<Schemas["Organization"]>;
 }
 
 let source: DataSource | undefined;

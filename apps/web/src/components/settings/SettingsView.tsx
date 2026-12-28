@@ -1,6 +1,6 @@
 "use client";
 
-import { Blocks, ExternalLink, CodeXml, MessageSquare, Search, UserPlus, Webhook, type LucideIcon } from "lucide-react";
+import { Blocks, ExternalLink, CodeXml, MessageSquare, Search, Webhook, type LucideIcon } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { SampleDataBadge } from "@/components/common/SampleData";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
@@ -13,16 +13,18 @@ import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
+import { TeamSettings } from "@/components/settings/team/TeamSettings";
 import type { Schemas } from "@openmetrics/api-client";
 import type { SettingsTab } from "@/components/settings/tabs";
 import type { AuditPage } from "@/lib/data/audit-log";
 import type { DataManagement } from "@/lib/data/data-management";
+import type { Team } from "@/lib/data/team";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 
 // The account, delete-account and privacy settings are backed by the API; see the TODOs in src/lib/data/mock-only.ts.
-const { teamMembers, integrations, notificationSettings } = settingsMocks;
+const { integrations, notificationSettings } = settingsMocks;
 
 const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
@@ -84,38 +86,6 @@ function AccountCard({ account }: { account: AccountProfile }) {
   );
 }
 
-function TeamCard() {
-  return (
-    <Panel
-      title={t("settingsPage.team")}
-      action={
-        <span className="flex items-center gap-3">
-          <SampleDataBadge />
-          <Button variant="outline" className="h-8 font-normal">
-            <UserPlus className="size-4" aria-hidden />
-            {t("settingsPage.invite")}
-          </Button>
-        </span>
-      }
-    >
-      <ul className="divide-y divide-border">
-        {teamMembers.map((m) => (
-          <li key={m.email} className="flex items-center gap-4 py-3.5">
-            <Avatar className="size-9">
-              <AvatarFallback className="bg-violet-100 text-sm text-violet-700">{m.name.charAt(0)}</AvatarFallback>
-            </Avatar>
-            <div className="flex-1">
-              <p className="text-sm">{m.name}</p>
-              <p className="text-[13px] text-muted-foreground">{m.email}</p>
-            </div>
-            <Badge variant="outline" className="font-normal text-muted-foreground">{m.role}</Badge>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
-
 function IntegrationsCard() {
   return (
     <Panel title={t("settingsPage.integrations")} action={<SampleDataBadge />}>
@@ -162,6 +132,7 @@ export function SettingsView({
   data,
   audit,
   sharing,
+  team,
   tab = "general",
 }: {
   account: AccountProfile;
@@ -173,6 +144,8 @@ export function SettingsView({
   audit?: { organizationId: string; canRead: boolean; firstPage: AuditPage | null };
   /** The current website's shared links for owners and admins (`null` when they could not be loaded). */
   sharing?: { siteId: string; links: readonly Schemas["SharedLink"][] | null };
+  /** The organization's members and, for owners and admins, its open invitations; undefined without an organization. */
+  team?: Team;
   tab?: SettingsTab;
 }) {
   return (
@@ -216,7 +189,7 @@ export function SettingsView({
         />
       </TabsContent>
       <TabsContent value="team">
-        <TeamCard />
+        <TeamSettings team={team} />
       </TabsContent>
       <TabsContent value="integrations">
         <IntegrationsCard />

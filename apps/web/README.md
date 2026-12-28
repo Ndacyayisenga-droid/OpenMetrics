@@ -98,4 +98,4 @@ Onboarding (`/onboarding`) and API & SDKs show the selected site's snippet with 
 - `TRACKER_CDN_URL`: the origin of a pull CDN in front of the web app that delivers the script ([docs/production.md](../../docs/production.md), "Tracker CDN"). Without it the script comes from `AUTH_URL` (`http://localhost:3000` without it).
 - `TRACKING_API_URL`: the public origin of the backend, which receives the events (`data-api`). Development falls back to `BACKEND_URL` or `http://localhost:8080`. In production without it, the script sends to its own origin; with a CDN, the snippet names `AUTH_URL` instead.
 
-Data the contract does not cover yet (retention choices, team, integrations) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
+Data the contract does not cover yet (retention choices, integrations, notifications) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
