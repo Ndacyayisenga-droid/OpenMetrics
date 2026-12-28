@@ -1,7 +1,8 @@
 # Phase 5 validation: pricing and early-access conversion
 
-- **Status:** Prepared, **not yet conducted**. No interviews have been held, there is no price list, and there are no
-  paying organizations yet, so the conversion tables below are empty.
+- **Status:** Prepared, **not yet conducted**. No interviews have been held and there are no paying organizations
+  yet, so the conversion tables below are empty. The draft price list of [ADR 022](../adr/022-plans-limits-and-prices.md)
+  is what interviewees react to.
 - **Issue:** [#404](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/404), which depends on #382 (plans,
   limits and prices).
 - **Reference:** [ARCHITECTURE.md](../ARCHITECTURE.md), section 14.1 (Phase 5: pricing and willingness to pay).
@@ -90,7 +91,10 @@ read at least 30 days after its organizations were asked to choose a plan, becau
 
 | Plan | Allowances | Monthly price | Yearly price | Rests on | Decided on |
 | --- | --- | --- | --- | --- | --- |
-| — | — | Not decided (#382) | — | — | — |
+| Free | 10,000 events a month (1,000 in other environments), 2 members, 2 API keys, 1 shared link per site | €0 | — | ADR 022 draft; no interviews yet | Draft, 2026-12-29 |
+| Starter | 100,000 events (10,000), 5 members, 5 API keys, 10 shared links | €12 | €120 (planned) | ADR 022 draft; no interviews yet | Draft, 2026-12-29 |
+| Team | 1,000,000 events (100,000), 20 members, 20 API keys, 50 shared links, require 2FA | €49 | €490 (planned) | ADR 022 draft; no interviews yet | Draft, 2026-12-29 |
+| Business | 5,000,000 events (500,000), unlimited members and shared links, 50 API keys, require 2FA | €149 | €1,490 (planned) | ADR 022 draft; no interviews yet | Draft, 2026-12-29 |
 
 | Finding | Decision it informs | What changed and where |
 | --- | --- | --- |

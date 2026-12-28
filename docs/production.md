@@ -154,6 +154,14 @@ Subscriptions, invoices and VAT go through Stripe (docs/ARCHITECTURE.md section 
 
 Use the test mode's keys on staging. The trial's length is `OPENMETRICS_BILLING_TRIAL_DAYS` (14).
 
+The plans to sell and their prices are in [ADR 022](adr/022-plans-limits-and-prices.md): products **Starter** (€12), **Team** (€49) and **Business** (€149) a month, VAT excluded, so `STRIPE_PRICES=starter:price_…,team:price_…,business:price_…`. Free has no Stripe price. On the day the live prices work, start paid plans and give early-access organizations their 60 days' notice:
+
+```sh
+psql "$DATABASE_URL" -1 -f db/runbooks/start-paid-plans.sql   # Free becomes the default plan
+# 60 days later:
+psql "$DATABASE_URL" -1 -f db/runbooks/end-early-access.sql   # organizations still on early access move to Free
+```
+
 ## Secrets
 
 No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the server, owned by the deploy user (below) with mode 600, and are also kept in the team's password manager. `docker compose` refuses to start when a required setting is missing.

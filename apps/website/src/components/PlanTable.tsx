@@ -18,12 +18,24 @@ export function describe(entitlement: Entitlement | undefined, countable: boolea
   return entitlement.limit === null ? "Unlimited" : NUMBER.format(entitlement.limit);
 }
 
-/** The plans side by side, one row per feature. */
-export function PlanTable({ plans }: { plans: Plan[] }) {
+/**
+ * The plans side by side, one row per feature. With `prices` (plan id → price in words), a first row shows each
+ * plan's monthly price.
+ */
+export function PlanTable({
+  plans,
+  caption = "What each plan includes",
+  prices,
+}: {
+  plans: readonly Plan[];
+  caption?: string;
+  prices?: Readonly<Record<string, string>>;
+}) {
   return (
-    <div className="table-wrap">
+    // Focusable and named, so a table wider than a phone can be scrolled with the keyboard.
+    <div className="table-wrap" role="region" aria-label={caption} tabIndex={0}>
       <table>
-        <caption className="muted">What each plan includes</caption>
+        <caption className="muted">{caption}</caption>
         <thead>
           <tr>
             <th scope="col">Feature</th>
@@ -35,6 +47,14 @@ export function PlanTable({ plans }: { plans: Plan[] }) {
           </tr>
         </thead>
         <tbody>
+          {prices && (
+            <tr>
+              <th scope="row">Price per month</th>
+              {plans.map((plan) => (
+                <td key={plan.id}>{prices[plan.id] ?? "—"}</td>
+              ))}
+            </tr>
+          )}
           {ROWS.map((row) => (
             <tr key={row.feature}>
               <th scope="row">{row.label}</th>

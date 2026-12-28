@@ -139,15 +139,14 @@ openmetrics:
     metering-interval: 1h
     # Quotas (QuotaProperties, Quotas, QuotaLookup): the share of an event allowance that warns the owners, how
     # long events are still accepted above it, and the app address the emails link to
-    # (OPENMETRICS_USAGE_QUOTA_APP_URL). The share and the grace period are placeholders until #382 is decided.
+    # (OPENMETRICS_USAGE_QUOTA_APP_URL). The share and the grace period are ADR 022's limit policy.
     quota:
       app-url: http://localhost:3000
       soft-share: 0.8
       grace-period: 7d
   # Billing through Stripe (BillingProperties, StripeBilling; docs/production.md "Billing"). Off until
   # OPENMETRICS_BILLING_STRIPE_SECRET_KEY, OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET and OPENMETRICS_BILLING_PRICES
-  # (plan_id:price_id, comma-separated, in the order checkout offers them) are set. The trial's days are a placeholder
-  # until #382 is decided.
+  # (plan_id:price_id, comma-separated, in the order checkout offers them) are set. The trial's days are ADR 022's.
   billing:
     app-url: http://localhost:3000
     trial-days: 14
