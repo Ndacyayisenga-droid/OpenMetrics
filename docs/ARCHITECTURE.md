@@ -1443,7 +1443,7 @@ openmetrics/
 
 - **Trunk-based development** with short-lived branches and pull requests, even when working alone; CI must pass before merge.
 - **Rulesets on `main`:** pull request required, required status checks, linear history, squash merge, no force pushes. Required reviews and CODEOWNERS when contributors join.
-- **Conventional Commits** and **release-please** for versions and changelogs; images tagged with version and commit SHA; SBOMs and signatures from Phase 5.
+- **Conventional Commits** and **release-please** for versions and changelogs; images tagged with version and commit SHA; since #399 every published image has a CycloneDX SBOM and signed provenance and SBOM attestations, which staging verifies before deploying ([supply-chain.md](supply-chain.md)).
 - **Planning:** GitHub Issues with labels (`type:*`, `area:*`, `phase:*`), one GitHub Projects board, a milestone per phase. Each phase is broken into **vertical slices**: small, end-to-end, deployable changes. Phase 0 is the first set of issues once this document is approved.
 - **Working with AI coding assistants:** every slice starts from the contract and an issue with acceptance criteria. Generated code goes through the same tests, review checklist and security checks as hand-written code. ADRs record decisions so that context does not depend on chat history.
 
