@@ -45,7 +45,13 @@ export interface paths {
         delete: operations["deleteMe"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change the signed-in user's settings
+         * @description Changes the user's own settings. Today the language (`locale`), which the dashboard uses
+         *     when this browser has no language chosen, and which emails to the user are written in.
+         *     Sending the same settings again changes nothing.
+         */
+        patch: operations["updateMe"];
         trace?: never;
     };
     "/api/v1/me/notifications": {
@@ -4424,6 +4430,14 @@ export interface components {
             events_last_24_hours: number;
             checked_at: components["schemas"]["Timestamp"];
         };
+        /** @description The user's own settings to change; members left out stay as they are. */
+        UserUpdate: {
+            /**
+             * @description The language of the dashboard and of emails to the user. The app has English and German.
+             * @enum {string}
+             */
+            locale?: "en" | "de";
+        };
         /**
          * @description A request to delete data, processed in the background (docs/ARCHITECTURE.md, section
          *     9.2). Statuses: `requested`, `scheduled`, `running`, `verifying`, then `completed`;
@@ -5786,6 +5800,38 @@ export interface operations {
                 };
             };
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description The user's profile with the new settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

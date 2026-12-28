@@ -40,7 +40,9 @@ describe("proxy in fixture mode", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("lets the example user in", async () => {
-    expect((await proxy(request("/websites"))).headers.get("location")).toBeNull();
+    const response = await proxy(request("/websites"));
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/en/websites");
   });
 
   it("sends a signed-out browser to the sign-in page", async () => {
@@ -112,7 +114,7 @@ describe("proxy with the identity provider", () => {
     for (const path of ["/docs", "/docs/privacy"]) {
       const response = await proxy(request(path));
       expect(response.headers.get("location"), path).toBeNull();
-      expect(response.headers.get("x-middleware-next"), path).toBe("1");
+      expect(response.headers.get("x-middleware-rewrite"), path).toBe(`http://localhost:3000/en${path}`);
     }
     expect((await proxy(request("/docsearch"))).headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fdocsearch");
   });
@@ -124,10 +126,59 @@ describe("proxy with the identity provider", () => {
   });
 
   it("lets a valid session checked less than a minute ago through without asking the provider", async () => {
-    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 30 })));
+    const cookie = `${await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 30 })}; om_locale=en`;
+    const response = await proxy(request("/", cookie));
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  describe("language", () => {
+    const fresh = () => sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 30 });
+    const withLanguage = (path: string, cookie: string | undefined, acceptLanguage?: string) =>
+      new NextRequest(new URL(path, "http://localhost:3000"), {
+        headers: { ...(cookie ? { cookie } : {}), ...(acceptLanguage ? { "accept-language": acceptLanguage } : {}) },
+      });
+    const rewrite = (response: Response) => response.headers.get("x-middleware-rewrite");
+
+    it("renders a page in the language of the cookie, keeping its query", async () => {
+      const response = await proxy(withLanguage("/reports?tab=pages", `${await fresh()}; om_locale=de`, "en"));
+
+      expect(rewrite(response)).toBe("http://localhost:3000/de/reports?tab=pages");
+      expect(response.headers.get("location")).toBeNull();
+    });
+
+    it("renders a public page in the browser's language without a cookie", async () => {
+      expect(rewrite(await proxy(withLanguage("/docs", undefined, "de-CH, en;q=0.5")))).toBe("http://localhost:3000/de/docs");
+      expect(rewrite(await proxy(withLanguage("/docs/privacy", undefined, "fr")))).toBe("http://localhost:3000/en/docs/privacy");
+    });
+
+    it("copies the signed-in user's language into the cookie once", async () => {
+      // GIVEN
+      fetch.mockImplementation(async (url: string) =>
+        url.endsWith("/api/v1/me") ? Response.json({ locale: "de-DE" }) : idp()(url),
+      );
+
+      // WHEN
+      const response = await proxy(withLanguage("/settings", await fresh(), "en"));
+
+      // THEN
+      const me = fetch.mock.calls.find(([url]) => String(url).endsWith("/api/v1/me"));
+      expect(me?.[1]?.headers).toMatchObject({ Authorization: "Bearer access-1" });
+      expect(rewrite(response)).toBe("http://localhost:3000/de/settings");
+      expect(response.headers.get("set-cookie")).toMatch(/^om_locale=de; .*HttpOnly/i);
+    });
+
+    it("falls back to the browser's language when the account cannot be read, and asks again next time", async () => {
+      fetch.mockImplementation(async (url: string) =>
+        url.endsWith("/api/v1/me") ? new Response("down", { status: 503 }) : idp()(url),
+      );
+
+      const response = await proxy(withLanguage("/settings", await fresh(), "de"));
+
+      expect(rewrite(response)).toBe("http://localhost:3000/de/settings");
+      expect(response.headers.get("set-cookie") ?? "").not.toContain("om_locale");
+    });
   });
 
   it("checks a session once a minute and stores when it was checked", async () => {

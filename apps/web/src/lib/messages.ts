@@ -1,9 +1,22 @@
+import { cache, use } from "react";
+import { browserLocale } from "@/lib/i18n/browser-locale";
+import { LocaleContext } from "@/lib/i18n/locale-context";
+import { DEFAULT_LOCALE, INTL_LOCALES, type Locale } from "@/lib/i18n/locales";
+import { de } from "@/lib/messages.de";
+
 /**
- * Central store for all user-facing strings (i18n-ready).
- * Keys follow `page.section.element`. Use `t(key, params)` for placeholders.
+ * Central store for all user-facing strings, in English; the other languages are in messages.<locale>.ts with the
+ * same keys (a missing or extra key fails the typecheck). Keys follow `page.section.element`. Use `t(key, params)`
+ * for placeholders.
  */
 export const messages = {
   "app.name": "Open Metrics",
+  "app.description": "Privacy-friendly website analytics dashboard.",
+  "language.title": "Language",
+  "language.text": "The language of the dashboard. Without a choice, it follows your account's language, then your browser's.",
+  "language.label": "Language",
+  "language.save": "Save language",
+  "language.failed": "The language couldn't be saved. Try again.",
   "nav.dashboard": "Dashboard",
   "nav.live": "Live",
   "nav.websites": "Websites",
@@ -1940,23 +1953,67 @@ export const messages = {
 
 export type MessageKey = keyof typeof messages;
 
-export function t(key: MessageKey, params?: Record<string, string | number>): string {
-  const template: string = messages[key];
+/** The catalogue of each language. */
+export const catalogues: Record<Locale, Record<MessageKey, string>> = { en: messages, de };
+
+// The language of the current render. Server components share a process with other users' requests, so their
+// language lives in React's per-request cache, set by `initLocale` (src/lib/i18n/request-locale.ts). Client
+// components read it from `LocaleProvider`: through context while rendering on the server, as the browser's value
+// once in the browser.
+const requestLocale = cache((): { locale?: Locale } => ({}));
+
+/** Sets the language of the current server request; called by `initLocale` only. */
+export function setRequestLocale(locale: Locale): void {
+  requestLocale().locale = locale;
+}
+
+/** The language `t` and the formatters use in this render. */
+export function currentLocale(): Locale {
+  const store = requestLocale();
+  // React caches per request only while server components render: the same object twice means one is rendering.
+  if (store === requestLocale()) {
+    if (store.locale) return store.locale;
+    if (process.env.NODE_ENV !== "production") {
+      throw new Error("A server component used t() before its page, layout or generateMetadata awaited initLocale()");
+    }
+    return DEFAULT_LOCALE;
+  }
+  if (typeof window !== "undefined") return browserLocale.current;
+  // Outside Next.js (scripts and end-to-end tests that import the catalogue) nothing renders: English.
+  if (!process.env.NEXT_RUNTIME) return DEFAULT_LOCALE;
+  try {
+    // A client component rendering on the server: the language of its request, from LocaleProvider.
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- t() runs while a component renders
+    return use(LocaleContext) ?? DEFAULT_LOCALE;
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+}
+
+/** The text of `key` in `locale`, with each `{name}` replaced by its parameter. */
+export function translate(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
+  const template: string = catalogues[locale][key] ?? messages[key];
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
   );
 }
 
-const LOCALE = "en-US";
+/** The text of `key` in the current language, with each `{name}` replaced by its parameter. */
+export function t(key: MessageKey, params?: Record<string, string | number>): string {
+  return translate(currentLocale(), key, params);
+}
 
-export const formatNumber = (value: number): string => new Intl.NumberFormat(LOCALE).format(value);
+/** The locale numbers and dates are formatted in: the current language's. */
+const intl = (): string => INTL_LOCALES[currentLocale()];
+
+export const formatNumber = (value: number): string => new Intl.NumberFormat(intl()).format(value);
 
 export const formatCompact = (value: number): string =>
-  new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  new Intl.NumberFormat(intl(), { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 export const formatPercent = (value: number): string =>
-  new Intl.NumberFormat(LOCALE, {
+  new Intl.NumberFormat(intl(), {
     style: "percent",
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
@@ -1965,20 +2022,20 @@ export const formatPercent = (value: number): string =>
 /** An amount of money from its decimal string, for example "€1,234.50"; yen and other currencies without cents have none. */
 /** An amount in the currency's smallest unit (Stripe's), for example 5950 cents → "€59.50". */
 export const formatMinorUnits = (amount: number, currency: string): string => {
-  const format = new Intl.NumberFormat(LOCALE, { style: "currency", currency: currency.toUpperCase() });
+  const format = new Intl.NumberFormat(intl(), { style: "currency", currency: currency.toUpperCase() });
   return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 };
 
 export const formatMoney = (amount: string, currency: string): string =>
-  new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(Number(amount));
+  new Intl.NumberFormat(intl(), { style: "currency", currency }).format(Number(amount));
 
 export const formatShortDate = (iso: string): string =>
-  new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat(intl(), { month: "short", day: "numeric", timeZone: "UTC" }).format(
     new Date(iso),
   );
 
 export const formatLongDate = (iso: string): string =>
-  new Intl.DateTimeFormat(LOCALE, {
+  new Intl.DateTimeFormat(intl(), {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -1987,7 +2044,7 @@ export const formatLongDate = (iso: string): string =>
 
 /** "Dec 12, 10:00:05" for an instant, on the clock of a timezone (UTC unless one is given). */
 export const formatDateTime = (iso: string, timeZone = "UTC"): string =>
-  new Intl.DateTimeFormat(LOCALE, {
+  new Intl.DateTimeFormat(intl(), {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -1999,7 +2056,7 @@ export const formatDateTime = (iso: string, timeZone = "UTC"): string =>
 
 /** "14:05" (or "14:05:09" with seconds) for an instant, on the clock of a timezone. */
 export const formatClock = (iso: string, timeZone: string, seconds = false): string =>
-  new Intl.DateTimeFormat(LOCALE, {
+  new Intl.DateTimeFormat(intl(), {
     hour: "2-digit",
     minute: "2-digit",
     ...(seconds ? { second: "2-digit" } : {}),
@@ -2008,10 +2065,10 @@ export const formatClock = (iso: string, timeZone: string, seconds = false): str
   }).format(new Date(iso));
 
 export const formatMonth = (iso: string): string =>
-  new Intl.DateTimeFormat(LOCALE, { month: "short", timeZone: "UTC" }).format(new Date(iso));
+  new Intl.DateTimeFormat(intl(), { month: "short", timeZone: "UTC" }).format(new Date(iso));
 
 export const formatCurrency = (value: number, currency = "USD"): string =>
-  new Intl.NumberFormat(LOCALE, { style: "currency", currency, maximumFractionDigits: 0 }).format(
+  new Intl.NumberFormat(intl(), { style: "currency", currency, maximumFractionDigits: 0 }).format(
     value,
   );
 

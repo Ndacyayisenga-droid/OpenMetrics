@@ -6,7 +6,7 @@ import { niceTicks, TrendChart, type TrendSeries } from "@/components/common/Tre
 import type { EventPoint } from "@/lib/data/types";
 import { formatCompact, t } from "@/lib/messages";
 
-const series: TrendSeries[] = [{ key: "customEvents", label: t("eventsPage.customEvents"), color: "var(--chart-1)" }];
+const series: TrendSeries[] = [{ key: "customEvents", get label() { return t("eventsPage.customEvents"); }, color: "var(--chart-1)" }];
 
 /** Custom events per day, or per hour for a range of one day, in the site's timezone. */
 export function EventsTrendCard({ data }: { data: readonly EventPoint[] }) {

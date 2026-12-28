@@ -9,8 +9,8 @@ import type { RevenueData } from "@/lib/data/types";
 import { formatLongDate, formatMoney, formatNumber, t } from "@/lib/messages";
 
 const series: TrendSeries[] = [
-  { key: "gross", label: t("revenue.gross"), color: "var(--chart-1)" },
-  { key: "refunds", label: t("revenue.refunds"), color: "var(--chart-4)" },
+  { key: "gross", get label() { return t("revenue.gross"); }, color: "var(--chart-1)" },
+  { key: "refunds", get label() { return t("revenue.refunds"); }, color: "var(--chart-4)" },
 ];
 
 /**

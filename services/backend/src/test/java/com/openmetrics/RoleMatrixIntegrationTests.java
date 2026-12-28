@@ -80,6 +80,7 @@ class RoleMatrixIntegrationTests extends ContractOperationsIntegrationTest {
     /** Every operation of the contract, by operationId. */
     private static final Map<String, Access> ACCESS = Map.ofEntries(
             Map.entry("getMe", Access.self()),
+            Map.entry("updateMe", Access.self()),
             Map.entry("deleteMe", Access.self()),
             Map.entry("listOrganizations", Access.self()),
             Map.entry("createOrganization", Access.self()),

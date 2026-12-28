@@ -41,6 +41,7 @@ nav = [
     "use/organizations.md",
     "use/team.md",
     "use/account-security.md",
+    "use/language.md",
     "use/billing-usage.md",
   ] },
   { "Your data" = [

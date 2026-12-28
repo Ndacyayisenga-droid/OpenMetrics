@@ -30,6 +30,22 @@ export const operationExamples = {
       } satisfies JsonBody<"getMe", 200>,
     },
   },
+  updateMe: {
+    method: "patch",
+    path: "/api/v1/me",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "user": {
+        "id": "0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a",
+        "email": "ada@example.com",
+        "display_name": "Ada Lovelace",
+        "locale": "de",
+        "account_management_url": "https://auth.open-metrics.com/ui/console/users/me",
+        "created_at": "2026-12-13T09:00:00Z"
+      } satisfies JsonBody<"updateMe", 200>,
+    },
+  },
   deleteMe: {
     method: "delete",
     path: "/api/v1/me",
@@ -4179,6 +4195,7 @@ export const operationExamples = {
 /** The success body of every operation; `never` for operations without a body. */
 export type OperationSuccessBody = {
   getMe: JsonBody<"getMe", 200>;
+  updateMe: JsonBody<"updateMe", 200>;
   deleteMe: JsonBody<"deleteMe", 202>;
   listNotifications: JsonBody<"listNotifications", 200>;
   markNotificationsRead: never;

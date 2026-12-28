@@ -26,6 +26,7 @@ export type AuditQuery = Query<"listAuditRecords">;
  */
 export interface DataSource {
   getMe(): Promise<Schemas["User"]>;
+  updateMe(update: Schemas["UserUpdate"]): Promise<Schemas["User"]>;
   /** Creates another organization with the caller as its owner. */
   createOrganization(organization: Schemas["OrganizationCreate"], idempotencyKey: string): Promise<Schemas["Organization"]>;
   updateOrganization(organizationId: string, update: Schemas["OrganizationUpdate"], idempotencyKey: string): Promise<Schemas["Organization"]>;

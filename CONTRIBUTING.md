@@ -106,7 +106,7 @@ A change is done when it meets the checks in the pull request template. They com
 - New data stores are part of retention, deletion and backups.
 - New or changed metrics have a glossary definition and a golden-dataset test.
 - UI changes are keyboard accessible, labelled for screen readers and pass axe checks.
-- All user-facing strings are in the message catalogue (`messages.ts`).
+- All user-facing strings are in the message catalogue (`messages.ts`), with a German version in `messages.de.ts`.
 - User and API documentation are updated.
 
 ## Architecture decisions

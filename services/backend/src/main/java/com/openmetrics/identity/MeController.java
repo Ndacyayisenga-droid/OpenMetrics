@@ -5,6 +5,7 @@ import com.openmetrics.api.model.DeletionRequest;
 import com.openmetrics.api.model.Session;
 import com.openmetrics.api.model.SessionList;
 import com.openmetrics.api.model.User;
+import com.openmetrics.api.model.UserUpdate;
 import java.time.ZoneOffset;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -13,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The Me endpoints of the contract ({@link MeApi}): the signed-in user's profile, and the deletion of their account
+ * The Me endpoints of the contract ({@link MeApi}): the signed-in user's profile and settings (the language), the deletion of their account
  * through {@link AccountDeletion}, and their sessions at the identity provider through {@link AccountSessions}.
  */
 @RestController
@@ -37,14 +38,26 @@ class MeController implements MeApi {
 
     @Override
     public ResponseEntity<User> getMe() {
-        final UserProfile profile = userProfiles.current();
-        return ResponseEntity.ok(new User(
+        return ResponseEntity.ok(user(userProfiles.current()));
+    }
+
+    @Override
+    public ResponseEntity<User> updateMe(final UserUpdate userUpdate) {
+        UserProfile profile = userProfiles.current();
+        if (userUpdate.locale() != null) {
+            profile = userProfiles.updateLocale(profile.id(), userUpdate.locale().getValue());
+        }
+        return ResponseEntity.ok(user(profile));
+    }
+
+    private User user(final UserProfile profile) {
+        return new User(
                 profile.id(),
                 profile.email(),
                 profile.displayName(),
                 profile.locale(),
                 properties.accountManagementUrl(),
-                profile.createdAt().atOffset(ZoneOffset.UTC)));
+                profile.createdAt().atOffset(ZoneOffset.UTC));
     }
 
     @Override

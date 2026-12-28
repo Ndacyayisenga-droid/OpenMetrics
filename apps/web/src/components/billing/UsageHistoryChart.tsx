@@ -7,7 +7,7 @@ import type { UsageMonth } from "@/lib/data/types";
 import { formatCompact, formatMonth, formatNumber, t } from "@/lib/messages";
 
 const chartConfig = {
-  events: { label: t("billingPage.billableEvents"), color: "#8b5cf6" },
+  events: { get label() { return t("billingPage.billableEvents"); }, color: "#8b5cf6" },
 } satisfies ChartConfig;
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };

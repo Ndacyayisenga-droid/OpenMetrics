@@ -147,6 +147,29 @@ public class UserProfiles {
         return jdbc.update("UPDATE users SET disabled_at = now() WHERE id = ? AND disabled_at IS NULL", userId) == 1;
     }
 
+    /**
+     * Changes a user's language, which the dashboard falls back to and emails to the user are written in. The
+     * identity provider's locale no longer replaces it: that one is only taken when the profile is created.
+     *
+     * @param userId the user
+     * @param locale a language the app has, such as {@code de}
+     * @return the profile with the new language
+     * @throws IllegalArgumentException if the locale is not a language tag
+     * @throws IllegalStateException if there is no such user
+     */
+    public UserProfile updateLocale(final UUID userId, final String locale) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        Objects.requireNonNull(locale, "locale must not be null");
+        if (!LOCALE.matcher(locale).matches() || locale.length() > 35) {
+            throw new IllegalArgumentException("Not a language tag");
+        }
+        return jdbc.query("""
+                UPDATE users SET locale = ? WHERE id = ?
+                RETURNING id, email, display_name, locale, created_at, updated_at, disabled_at IS NOT NULL AS disabled
+                """, STORED, locale, userId).stream().findFirst().map(StoredProfile::profile)
+                .orElseThrow(() -> new IllegalStateException("No such user"));
+    }
+
     private Optional<StoredProfile> find(final String issuer, final String subject) {
         return jdbc.query("""
                 SELECT id, email, display_name, locale, created_at, updated_at, disabled_at IS NOT NULL AS disabled

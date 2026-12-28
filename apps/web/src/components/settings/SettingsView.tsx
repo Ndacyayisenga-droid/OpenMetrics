@@ -4,6 +4,7 @@ import { Blocks, ExternalLink, CodeXml, MessageSquare, Search, Webhook, type Luc
 import { Panel } from "@/components/common/Panel";
 import { SampleDataBadge } from "@/components/common/SampleData";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
+import { LanguageSettings } from "@/components/settings/language/LanguageSettings";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -154,6 +155,7 @@ export function SettingsView({
       </TabsList>
       <TabsContent value="general" className="grid gap-5 xl:grid-cols-2">
         <AccountCard account={account} />
+        <LanguageSettings />
         {security && <SecuritySettings security={security} />}
         {support && <SupportAccessSettings support={support} />}
         <div className="xl:col-span-2">

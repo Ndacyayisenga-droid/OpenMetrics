@@ -12,8 +12,8 @@ import type { ChartAnnotation, TrafficPoint } from "@/lib/data/types";
 import { formatCompact, formatNumber, formatShortDate, t } from "@/lib/messages";
 
 const chartConfig = {
-  visitors: { label: t("traffic.visitors"), color: "var(--chart-1)" },
-  pageviews: { label: t("traffic.pageviews"), color: "var(--chart-2)" },
+  visitors: { get label() { return t("traffic.visitors"); }, color: "var(--chart-1)" },
+  pageviews: { get label() { return t("traffic.pageviews"); }, color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
