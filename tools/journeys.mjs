@@ -135,6 +135,10 @@ try {
     "--openmetrics.privacy.deletion-verification-interval=5s",
     "--openmetrics.privacy.retention-scheduling-interval=10s",
     "--openmetrics.privacy.retention-scheduling-initial-delay=10s",
+    // Quotas are evaluated every few seconds and the grace period is short, so the quota journey sees the soft
+    // limit, the grace period and the hard limit in turn.
+    "--openmetrics.usage.metering-interval=5s",
+    "--openmetrics.usage.quota.grace-period=20s",
   ];
   const backend = start("backend", "java", ["-jar", join(root, "services", "backend", "target", "backend.jar"), ...schedules], {
     env: {
@@ -149,6 +153,8 @@ try {
       SPRING_MAIL_PORT: String(PORTS.mailpitSmtp),
       OPENMETRICS_MAIL_FROM: "Open Metrics <no-reply@journeys.test>",
       OPENMETRICS_MAIL_TEST_TO: "operator@journeys.test",
+      // Invitation links point at the journeys' web app, so the team journey follows the link from the email.
+      OPENMETRICS_TEAMS_APP_URL: webUrl,
       // Exports go to the journeys' object storage; ClickHouse reaches it inside the Compose project.
       OPENMETRICS_STORAGE_ENDPOINT: `http://localhost:${PORTS.objectStorage}`,
       OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT: "http://object-storage:7070",
@@ -180,7 +186,12 @@ try {
   try {
     sh("pnpm", ["exec", "playwright", "test", "-c", "playwright.journeys.config.ts", ...process.argv.slice(2)], {
       cwd: web,
-      env: { ...process.env, JOURNEYS_WEB_URL: webUrl, JOURNEYS_MAILPIT_URL: `http://localhost:${PORTS.mailpitUi}` },
+      env: {
+        ...process.env,
+        JOURNEYS_WEB_URL: webUrl,
+        JOURNEYS_BACKEND_URL: backendUrl,
+        JOURNEYS_MAILPIT_URL: `http://localhost:${PORTS.mailpitUi}`,
+      },
     });
     exitCode = 0;
   } catch {
