@@ -3,28 +3,31 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
-import { SnippetTabs } from "@/components/developers/CodeSnippets";
 import { CreateSiteStep } from "@/components/onboarding/CreateSiteStep";
+import { FrameworkGuide } from "@/components/onboarding/FrameworkGuide";
 import { InstallationCheck } from "@/components/onboarding/InstallationCheck";
+import { Troubleshooting } from "@/components/onboarding/Troubleshooting";
 import { Card } from "@/components/ui/card";
-import { checkInstallation } from "@/lib/data/onboarding-actions";
-import { getSites, getTrackingSnippets } from "@/lib/data/sites";
+import { checkInstallation, recentRejections } from "@/lib/data/onboarding-actions";
+import { getInstallGuide, getSites, type InstallGuide } from "@/lib/data/sites";
 import { t } from "@/lib/messages";
-import type { TrackingSnippet } from "@/lib/tracking-snippet";
-import { loadSiteParam, withSite } from "@/lib/search-params";
+import { loadOnboardingParams, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: t("onboarding.title") };
 
 /**
- * Onboarding (docs/ARCHITECTURE.md, section 3.5): add a website, install its snippet, wait for its first event.
- * The dashboard sends organizations without a website here; the Websites page links a waiting site's setup here.
- * Without a `site` parameter naming one of the organization's sites, it starts at the first step.
+ * Onboarding (docs/ARCHITECTURE.md, section 3.5 and C3): add a website, install its snippet with the guide for the
+ * chosen framework (`?framework=`), wait for its first event while explaining what usually goes wrong, then suggest
+ * the next steps. The dashboard sends organizations without a website here; the Websites page links a waiting site's
+ * setup here. Without a `site` parameter naming one of the organization's sites, it starts at the first step.
  */
 export default async function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
-  const [{ site: selected }, sites] = await Promise.all([loadSiteParam(searchParams), getSites()]);
+  const [{ site: selected, framework }, sites] = await Promise.all([loadOnboardingParams(searchParams), getSites()]);
   const site = sites.find(({ id }) => id === selected);
-  const [snippets, installation] = site ? await Promise.all([getTrackingSnippets(site.id), checkInstallation(site.id)]) : [];
+  const [install, installation, rejections] = site
+    ? await Promise.all([getInstallGuide(site.id, framework), checkInstallation(site.id), recentRejections(site.id)])
+    : [];
 
   return (
     <PageShell>
@@ -38,10 +41,24 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
           )}
         </Step>
         <Step number={2} title={t("onboarding.step2")}>
-          {site && <InstallStep siteId={site.id} hostnames={site.hostnames} snippets={snippets ?? null} />}
+          {site && <InstallStep siteId={site.id} hostnames={site.hostnames} install={install ?? null} />}
         </Step>
         <Step number={3} title={t("onboarding.step3")}>
-          {site && <InstallationCheck siteId={site.id} initial={installation ?? null} />}
+          {site && (
+            <InstallationCheck
+              siteId={site.id}
+              initial={installation ?? null}
+              initialRejections={rejections}
+              troubleshooting={
+                <Troubleshooting
+                  siteId={site.id}
+                  trackingKey={install?.key ?? null}
+                  hostnames={site.hostnames}
+                  scriptOrigin={install?.scriptOrigin ?? null}
+                />
+              }
+            />
+          )}
         </Step>
       </ol>
     </PageShell>
@@ -69,11 +86,11 @@ function Step({ number, title, done, children }: { number: number; title: string
   );
 }
 
-function InstallStep({ siteId, hostnames, snippets }: { siteId: string; hostnames: readonly string[]; snippets: TrackingSnippet[] | null }) {
+function InstallStep({ siteId, hostnames, install }: { siteId: string; hostnames: readonly string[]; install: InstallGuide | null }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{t("onboarding.installText")}</p>
-      {snippets ? <SnippetTabs snippets={snippets} /> : <p className="text-sm text-destructive">{t("onboarding.noKey")}</p>}
+      {install ? <FrameworkGuide siteId={siteId} guide={install.guide} /> : <p className="text-sm text-destructive">{t("onboarding.noKey")}</p>}
       <p className="text-[13px] text-muted-foreground">
         {t("onboarding.hostnames", { hostnames: hostnames.join(", ") })}{" "}
         <Link href={withSite(`/websites/${siteId}/settings`, siteId)} className="text-link underline underline-offset-2">
