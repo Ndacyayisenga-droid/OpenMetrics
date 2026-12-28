@@ -67,7 +67,7 @@ test("runs a trial, the first payment, a cancellation at the period's end and on
   const customer = await (await post("/v1/customers", { name: "Trial Ltd" })).json();
   const session = await (await post("/v1/checkout/sessions", {
     customer: customer.id, client_reference_id: "org-1", "line_items[0][price]": "price_team",
-    "subscription_data[trial_period_days]": "14", success_url: "http://app.test/billing?checkout=success", cancel_url: "http://app.test/billing",
+    "subscription_data[trial_period_days]": "14", success_url: "http://localhost:3200/billing?checkout=success", cancel_url: "http://localhost:3200/billing",
   })).json();
   assert.equal(session.url, `http://stub.test/checkout/${session.id}`);
 
@@ -76,7 +76,7 @@ test("runs a trial, the first payment, a cancellation at the period's end and on
   assert.match(page, /Start the 14-day trial/);
   const checkout = await post(`/checkout/${session.id}`, {}, {});
   assert.equal(checkout.status, 303);
-  assert.equal(checkout.headers.get("location"), "http://app.test/billing?checkout=success");
+  assert.equal(checkout.headers.get("location"), "http://localhost:3200/billing?checkout=success");
   const completed = lastEvent();
   assert.equal(completed.type, "checkout.session.completed");
   const [, timestamp, mac] = events.at(-1).signature.match(/^t=(\d+),v1=([0-9a-f]+)$/);
@@ -88,11 +88,12 @@ test("runs a trial, the first payment, a cancellation at the period's end and on
   assert.equal((await get(`/v1/invoices?customer=${customer.id}&limit=24`)).data.length, 0);
 
   // The portal: the trial ends with a paid invoice.
-  const portal = await (await post("/v1/billing_portal/sessions", { customer: customer.id, return_url: "http://app.test/billing" })).json();
-  const portalPath = new URL(portal.url).pathname + new URL(portal.url).search;
+  const portal = await (await post("/v1/billing_portal/sessions", { customer: customer.id, return_url: "http://localhost:3200/billing" })).json();
+  const portalPath = new URL(portal.url).pathname;
   assert.match(await (await fetch(`${base}${portalPath}`)).text(), /End the trial and pay now/);
-  const ended = await post(`/portal/${customer.id}/end-trial?return_url=${encodeURIComponent("http://app.test/billing")}`, {}, {});
-  assert.equal(ended.headers.get("location"), "http://app.test/billing");
+  // The return address comes from the session, not from the page's address.
+  const ended = await post(`${portalPath}/end-trial?return_url=${encodeURIComponent("https://example.org/")}`, {}, {});
+  assert.equal(ended.headers.get("location"), "http://localhost:3200/billing");
   assert.deepEqual(events.slice(-2).map((e) => JSON.parse(e.body).type), ["invoice.paid", "customer.subscription.updated"]);
   assert.equal((await get(`/v1/subscriptions/${trialing.id}`)).status, "active");
   const invoices = (await get(`/v1/invoices?customer=${customer.id}&limit=24`)).data;
@@ -100,9 +101,9 @@ test("runs a trial, the first payment, a cancellation at the period's end and on
   assert.equal(invoices[0].status, "paid");
 
   // Cancelled at the period's end, then at once.
-  await post(`/portal/${customer.id}/cancel?return_url=x`, {}, {});
+  await post(`${portalPath}/cancel`, {}, {});
   assert.equal((await get(`/v1/subscriptions/${trialing.id}`)).cancel_at_period_end, true);
-  await post(`/portal/${customer.id}/cancel-now?return_url=x`, {}, {});
+  await post(`${portalPath}/cancel-now`, {}, {});
   assert.equal(lastEvent().type, "customer.subscription.deleted");
   assert.equal((await get(`/v1/subscriptions/${trialing.id}`)).status, "canceled");
 });
@@ -110,7 +111,7 @@ test("runs a trial, the first payment, a cancellation at the period's end and on
 test("subscribes without a trial with a paid invoice", async () => {
   const customer = await (await post("/v1/customers", { name: "Paid Ltd" })).json();
   const session = await (await post("/v1/checkout/sessions", {
-    customer: customer.id, "line_items[0][price]": "price_team", success_url: "http://app.test/ok", cancel_url: "http://app.test/no",
+    customer: customer.id, "line_items[0][price]": "price_team", success_url: "http://localhost:3200/ok", cancel_url: "http://localhost:3200/no",
   })).json();
   await post(`/checkout/${session.id}`, {}, {});
   const subscription = await get(`/v1/subscriptions/${lastEvent().data.object.subscription}`);
@@ -118,7 +119,16 @@ test("subscribes without a trial with a paid invoice", async () => {
   assert.equal((await get(`/v1/invoices?customer=${customer.id}`)).data.length, 1);
 });
 
+test("returns only to localhost", async () => {
+  const customer = await (await post("/v1/customers", { name: "Elsewhere Ltd" })).json();
+  const session = await (await post("/v1/checkout/sessions", {
+    customer: customer.id, "line_items[0][price]": "price_team", success_url: "https://example.org/ok", cancel_url: "https://example.org/no",
+  })).json();
+  assert.equal((await post(`/checkout/${session.id}`, {}, {})).status, 400);
+});
+
 test("answers 404 for what it does not serve", async () => {
   assert.equal((await fetch(`${base}/v1/refunds`, { headers: KEY })).status, 404);
   assert.equal((await fetch(`${base}/checkout/cs_unknown`)).status, 404);
+  assert.equal((await fetch(`${base}/portal/bps_unknown`)).status, 404);
 });

@@ -53,6 +53,9 @@ async function readBody(request) {
 export function createStripeStub({ baseUrl, webhookUrl, webhookSecret, now = () => Math.floor(Date.now() / 1000), log = () => {} }) {
   const customers = new Map();
   const sessions = new Map();
+  // Portal sessions: the customer and the return address the backend gave, kept here as Stripe keeps them, so a
+  // page's address cannot choose where the stub redirects to.
+  const portals = new Map();
   const subscriptions = new Map();
   const invoices = [];
   const idempotent = new Map();
@@ -91,8 +94,18 @@ export function createStripeStub({ baseUrl, webhookUrl, webhookSecret, now = () 
     response.end(value);
   }
 
+  // Back to the app only: the stub runs next to the journeys' web app, so a return address elsewhere is refused.
   function redirect(response, location) {
-    response.writeHead(303, { Location: location });
+    let target;
+    try {
+      target = new URL(location);
+    } catch {
+      return json(response, 400, { error: { message: "Invalid return address" } });
+    }
+    if (!["http:", "https:"].includes(target.protocol) || !["localhost", "127.0.0.1"].includes(target.hostname)) {
+      return json(response, 400, { error: { message: "The stub only returns to localhost" } });
+    }
+    response.writeHead(303, { Location: target.href });
     response.end();
   }
 
@@ -119,8 +132,9 @@ export function createStripeStub({ baseUrl, webhookUrl, webhookSecret, now = () 
     }
     if (request.method === "POST" && path === "/v1/billing_portal/sessions") {
       if (!customers.has(form.get("customer"))) return json(response, 400, { error: { message: "No such customer" } });
-      const returnUrl = encodeURIComponent(form.get("return_url") ?? "");
-      return json(response, 200, { id: id("bps"), object: "billing_portal.session", url: `${baseUrl}/portal/${form.get("customer")}?return_url=${returnUrl}` });
+      const session = { id: id("bps"), customer: form.get("customer"), returnUrl: form.get("return_url") ?? "" };
+      portals.set(session.id, session);
+      return json(response, 200, { id: session.id, object: "billing_portal.session", url: `${baseUrl}/portal/${session.id}` });
     }
     const subscription = path.match(/^\/v1\/subscriptions\/([\w-]+)$/);
     if (request.method === "GET" && subscription) {
@@ -159,16 +173,16 @@ export function createStripeStub({ baseUrl, webhookUrl, webhookSecret, now = () 
     }
     const portal = url.pathname.match(/^\/portal\/([\w-]+)(?:\/(end-trial|cancel|cancel-now))?$/);
     if (portal) {
-      const customer = portal[1];
-      const returnUrl = url.searchParams.get("return_url") ?? "";
+      const session = portals.get(portal[1]);
+      if (!session) return json(response, 404, { error: { message: "No such portal session" } });
+      const { customer, returnUrl } = session;
       const record = [...subscriptions.values()].reverse().find((s) => s.customer === customer && s.status !== "canceled");
-      const query = `?return_url=${encodeURIComponent(returnUrl)}`;
       if (request.method === "GET") {
         const actions = !record ? "<p>No subscription.</p>" : [
           `<p>Subscription ${escapeHtml(record.id)}: ${escapeHtml(record.status)}${record.cancel_at_period_end ? ", ends at the period's end" : ""}</p>`,
-          record.status === "trialing" ? button(`/portal/${customer}/end-trial${query}`, "End the trial and pay now") : "",
-          record.cancel_at_period_end ? "" : button(`/portal/${customer}/cancel${query}`, "Cancel at the end of the period"),
-          button(`/portal/${customer}/cancel-now${query}`, "Cancel now"),
+          record.status === "trialing" ? button(`/portal/${session.id}/end-trial`, "End the trial and pay now") : "",
+          record.cancel_at_period_end ? "" : button(`/portal/${session.id}/cancel`, "Cancel at the end of the period"),
+          button(`/portal/${session.id}/cancel-now`, "Cancel now"),
         ].join("");
         return html(response, page("Test customer portal", `${actions}<p><a href="${escapeHtml(returnUrl)}">Return</a></p>`));
       }
