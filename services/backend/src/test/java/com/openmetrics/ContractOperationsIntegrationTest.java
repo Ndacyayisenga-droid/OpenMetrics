@@ -249,6 +249,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                     "filters", List.of("country:is:AT"))))),
             Map.entry("deleteSegment", Case.tenant()),
             Map.entry("getUsage", Case.tenant()),
+            Map.entry("getQuota", Case.tenant()),
             Map.entry("getDeletionRequest", Case.tenant()),
             Map.entry("createDeletionRequest", Case.tenant(fixture -> json(Map.of("environment", "staging")))),
             Map.entry("listDeletionRequests", Case.tenant()),

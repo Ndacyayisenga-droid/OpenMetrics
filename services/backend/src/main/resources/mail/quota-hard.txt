@@ -1,0 +1,8 @@
+Hello,
+
+the grace period of {{organization_name}} has ended, and its usage is still above its {{scope}}: {{events}} of {{allowance}} billable events.
+
+New events are refused and not stored until {{resumes}}, when the next month starts. Events already counted are kept. A plan with a larger allowance lifts the limit at once.
+
+See your usage and plan:
+{{usage_url}}

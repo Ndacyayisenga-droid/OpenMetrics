@@ -8,6 +8,7 @@ import com.openmetrics.keys.ApiKeyAuthenticator;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ValidationMode;
+import com.openmetrics.usage.quotas.QuotaLookup;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -70,7 +71,8 @@ class TrackingControllerTests {
                 // Browser requests only: the API key checks are covered by ServerTrackingIntegrationTests and
                 // ProxyTrackingIntegrationTests.
                 Mockito.mock(ApiKeyAuthenticator.class),
-                new ProxyKeyCache(secret -> Optional.empty(), properties, Ticker.systemTicker()), Clock.systemUTC());
+                new ProxyKeyCache(secret -> Optional.empty(), properties, Ticker.systemTicker()), Clock.systemUTC(),
+                Mockito.mock(QuotaLookup.class));
     }
 
     private static TrackingController controller(final EventWriter writer, final IngestProperties properties,

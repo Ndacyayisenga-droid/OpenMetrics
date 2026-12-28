@@ -534,6 +534,13 @@ export const seeds: SeedResolvers = {
       params.site_id === siteId ? { visitors_now: 23, window_minutes: 5, as_of: "2026-12-31T21:58:00Z" } : undefined,
   ),
   getUsage: ({ query }) => usage({ from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }),
+  getQuota: () => ({
+    organization_id: organizationId,
+    period_starts_on: "2026-12-01",
+    period_ends_on: "2026-12-31",
+    production: { state: "normal", events: 600_000, allowance: null, grace_ends_at: null, refused_until: null },
+    non_production: { state: "normal", events: 40_000, allowance: null, grace_ends_at: null, refused_until: null },
+  }),
   listEvents: listExplorerEvents(siteId, site.environments),
   listDiagnostics: listDiagnostics(siteId, site.environments),
   ...schemaSeeds(siteId),

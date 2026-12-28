@@ -994,6 +994,13 @@ export const messages = {
   "billingPage.otherNoLimit": "no limit",
   "billingPage.forecast": "At this pace, about {count} by {date}.",
 
+  "quotaBanner.scope.production": "production event allowance",
+  "quotaBanner.scope.non_production": "event allowance for other environments",
+  "quotaBanner.soft": "Your organization has used {percent}% of its {scope} this month.",
+  "quotaBanner.grace": "Your organization has reached its {scope}. Events are still accepted until {date}; after that, new events are refused until the month ends.",
+  "quotaBanner.hard": "New events are refused until {date}: your organization stayed above its {scope} after the grace period.",
+  "quotaBanner.link": "See usage and plan",
+
   "nav.explorer": "Event Explorer",
   "nav.schemas": "Event Schemas",
   "nav.quality": "Data quality",

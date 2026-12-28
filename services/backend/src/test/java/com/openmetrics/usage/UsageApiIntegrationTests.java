@@ -158,6 +158,44 @@ class UsageApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldReturnTheQuotaStatesOfTheCurrentPeriod() throws IOException, InterruptedException {
+        // GIVEN: a plan with allowances; production refused this period, a state of last period for the others
+        new TestPlans(jdbc).onPlan(organization, Map.of(Feature.EVENTS, 1000L));
+        final LocalDate start = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+        final LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+        jdbc.update("""
+                INSERT INTO organization_quotas (organization_id, scope, period_starts_on, period_ends_on, state,
+                    events, allowance, grace_started_at, grace_ends_at, hard_at)
+                VALUES (?, 'production', ?, ?, 'hard', 1200, 1000, '2026-01-01T00:00:00Z', '2026-01-08T00:00:00Z',
+                    '2026-01-08T01:00:00Z'),
+                       (?, 'non_production', ?, ?, 'hard', 50, 0, '2026-01-01T00:00:00Z', '2026-01-08T00:00:00Z',
+                    '2026-01-08T01:00:00Z')
+                """, organization, Date.valueOf(start), Date.valueOf(end), organization,
+                Date.valueOf(start.minusMonths(1)), Date.valueOf(start.minusDays(1)));
+
+        // WHEN
+        final HttpResponse<String> response = send("/api/v1/organizations/" + organization + "/quota", user);
+
+        // THEN
+        assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+        final JsonNode quota = json(response);
+        assertThat(quota.get("period_starts_on").asString()).as("start").isEqualTo(start.toString());
+        assertThat(quota.get("period_ends_on").asString()).as("end").isEqualTo(end.toString());
+        final JsonNode production = quota.get("production");
+        assertThat(production.get("state").asString()).as("production state").isEqualTo("hard");
+        assertThat(production.get("allowance").asLong()).as("production allowance").isEqualTo(1000);
+        assertThat(production.get("grace_ends_at").asString()).as("grace ended")
+                .isEqualTo("2026-01-08T00:00:00Z");
+        assertThat(production.get("refused_until").asString()).as("refused until")
+                .isEqualTo(end.plusDays(1) + "T00:00:00Z");
+        final JsonNode others = quota.get("non_production");
+        assertThat(others.get("state").asString()).as("last period's state does not count").isEqualTo("normal");
+        assertThat(others.get("allowance").asLong()).as("not included in the plan").isZero();
+        assertThat(others.get("refused_until").isNull()).as("not refused").isTrue();
+        assertThat(others.get("grace_ends_at").isNull()).as("no grace period").isTrue();
+    }
+
+    @Test
     void shouldSumTheClosedDaysOfTheRangePerDayAndPerSite() throws IOException, InterruptedException {
         // GIVEN: two days of a shop (two environments, an adjustment), a deleted site, another organization's site,
         // and an open day closed early by a deletion

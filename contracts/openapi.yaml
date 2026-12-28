@@ -4779,6 +4779,50 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/organizations/{organization_id}/quota:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: getQuota
+      tags: [Usage]
+      summary: Get the quota state
+      description: |
+        Where the organization stands against its plan's allowances in the current billing
+        period, for production events and for the events of every other environment
+        (docs/ARCHITECTURE.md section 11.3). `normal`: below the soft limit, without an
+        allowance, or without events. `soft`: most of the allowance is used; the owners were
+        emailed. `grace`: the allowance is reached; events are still accepted until
+        `grace_ends_at`, and the owners were emailed. `hard`: the grace period ended above the
+        allowance; the Tracking API refuses the scope's events with `429 quota_exceeded` until
+        `refused_until`, the start of the next period, or until a plan with a larger allowance.
+
+        The states are evaluated after the usage ledger is updated, about every hour; the
+        Tracking API follows a change within a minute.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The quota state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quota"
+              examples:
+                grace:
+                  $ref: "#/components/examples/QuotaGrace"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/organizations/{organization_id}/members:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -9889,6 +9933,53 @@ components:
           format: int64
           minimum: 0
 
+    Quota:
+      type: object
+      required: [organization_id, period_starts_on, period_ends_on, production, non_production]
+      properties:
+        organization_id:
+          $ref: "#/components/schemas/Id"
+        period_starts_on:
+          description: The first UTC day of the current billing period.
+          type: string
+          format: date
+        period_ends_on:
+          description: The last UTC day of the current billing period, included.
+          type: string
+          format: date
+        production:
+          description: Production events against the production allowance.
+          $ref: "#/components/schemas/QuotaScope"
+        non_production:
+          description: The events of every other environment against their allowance.
+          $ref: "#/components/schemas/QuotaScope"
+
+    QuotaScope:
+      type: object
+      required: [state, events, allowance, grace_ends_at, refused_until]
+      properties:
+        state:
+          type: string
+          enum: [normal, soft, grace, hard]
+        events:
+          description: Billable events of the period when the state was last evaluated.
+          type: integer
+          format: int64
+          minimum: 0
+        allowance:
+          description: The allowance for the period, or null for no limit.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        grace_ends_at:
+          description: When the grace period ends or ended, in `grace` and `hard`; otherwise null.
+          type: [string, "null"]
+          format: date-time
+        refused_until:
+          description: In `hard`, when events are accepted again (the start of the next period); otherwise null.
+          type: [string, "null"]
+          format: date-time
+
     PlanSummary:
       type: object
       required: [id, name]
@@ -11999,6 +12090,24 @@ components:
           production_allowance: null
           non_production_allowance: null
           production_forecast: 279000
+    QuotaGrace:
+      summary: Production events in the grace period
+      value:
+        organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        period_starts_on: "2026-12-01"
+        period_ends_on: "2026-12-31"
+        production:
+          state: grace
+          events: 1012000
+          allowance: 1000000
+          grace_ends_at: "2026-12-27T04:10:00Z"
+          refused_until: null
+        non_production:
+          state: normal
+          events: 2110
+          allowance: 100000
+          grace_ends_at: null
+          refused_until: null
     SiteDeletionRunning:
       summary: A site deletion in progress
       value:

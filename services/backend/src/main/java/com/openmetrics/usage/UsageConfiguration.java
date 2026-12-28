@@ -2,6 +2,7 @@ package com.openmetrics.usage;
 
 import com.openmetrics.EnabledForRoles;
 import com.openmetrics.Role;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
@@ -11,6 +12,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 @ComponentScan
-@EnabledForRoles({Role.APP, Role.WORKER})
+@EnabledForRoles({Role.APP, Role.WORKER, Role.INGEST})
+@EnableConfigurationProperties(QuotaProperties.class)
 class UsageConfiguration {
 }

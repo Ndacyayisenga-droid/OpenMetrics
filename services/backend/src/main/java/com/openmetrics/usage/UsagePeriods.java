@@ -1,5 +1,7 @@
 package com.openmetrics.usage;
 
+import com.openmetrics.OnlyInRoles;
+import com.openmetrics.Role;
 import com.openmetrics.plans.Allowance;
 import com.openmetrics.plans.Entitlements;
 import com.openmetrics.plans.Feature;
@@ -31,6 +33,7 @@ import org.springframework.stereotype.Component;
  * of the days.
  */
 @Component
+@OnlyInRoles({Role.APP, Role.WORKER})
 class UsagePeriods {
 
     /** The environment whose events count against the {@link Feature#EVENTS} allowance. */

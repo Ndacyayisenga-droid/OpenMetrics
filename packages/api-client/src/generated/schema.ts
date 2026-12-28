@@ -1969,6 +1969,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the quota state
+         * @description Where the organization stands against its plan's allowances in the current billing
+         *     period, for production events and for the events of every other environment
+         *     (docs/ARCHITECTURE.md section 11.3). `normal`: below the soft limit, without an
+         *     allowance, or without events. `soft`: most of the allowance is used; the owners were
+         *     emailed. `grace`: the allowance is reached; events are still accepted until
+         *     `grace_ends_at`, and the owners were emailed. `hard`: the grace period ended above the
+         *     allowance; the Tracking API refuses the scope's events with `429 quota_exceeded` until
+         *     `refused_until`, the start of the next period, or until a plan with a larger allowance.
+         *
+         *     The states are evaluated after the usage ledger is updated, about every hour; the
+         *     Tracking API follows a change within a minute.
+         */
+        get: operations["getQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/members": {
         parameters: {
             query?: never;
@@ -4608,6 +4644,47 @@ export interface components {
              *     closed days, or null if none is closed yet.
              */
             production_forecast: number | null;
+        };
+        Quota: {
+            organization_id: components["schemas"]["Id"];
+            /**
+             * Format: date
+             * @description The first UTC day of the current billing period.
+             */
+            period_starts_on: string;
+            /**
+             * Format: date
+             * @description The last UTC day of the current billing period, included.
+             */
+            period_ends_on: string;
+            /** @description Production events against the production allowance. */
+            production: components["schemas"]["QuotaScope"];
+            /** @description The events of every other environment against their allowance. */
+            non_production: components["schemas"]["QuotaScope"];
+        };
+        QuotaScope: {
+            /** @enum {string} */
+            state: "normal" | "soft" | "grace" | "hard";
+            /**
+             * Format: int64
+             * @description Billable events of the period when the state was last evaluated.
+             */
+            events: number;
+            /**
+             * Format: int64
+             * @description The allowance for the period, or null for no limit.
+             */
+            allowance: number | null;
+            /**
+             * Format: date-time
+             * @description When the grace period ends or ended, in `grace` and `hard`; otherwise null.
+             */
+            grace_ends_at: string | null;
+            /**
+             * Format: date-time
+             * @description In `hard`, when events are accepted again (the start of the next period); otherwise null.
+             */
+            refused_until: string | null;
         };
         PlanSummary: {
             id: string;
@@ -8770,6 +8847,38 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quota state. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quota"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

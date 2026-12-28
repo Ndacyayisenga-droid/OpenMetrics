@@ -14,7 +14,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Exports | `exports` | app, worker | any | none |
 | Identity | `identity` | app | any | none |
 | Imports | `imports` | app, worker | any | none |
-| Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup`, `keys` | none |
+| Ingest | `ingest` | ingest | `sites :: tracking-keys`, `privacy :: salts`, `schemas :: lookup`, `keys`, `usage :: quotas` | none |
 | Jobs | `jobs` | app, worker | any | none |
 | API keys | `keys` | app, ingest | any | none |
 | Mail | `mail` | app, worker | any | none |
@@ -27,7 +27,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Stats | `stats` | app, worker | any | none |
 | Object storage | `storage` | app, worker | any | none |
 | Teams | `teams` | app, worker | any | none |
-| Usage | `usage` | app, worker | any | none |
+| Usage | `usage` | app, worker, ingest | any | `quotas` |
 
 Solid arrows are dependencies in the code; dotted arrows are the only dependencies a module is allowed to have, labelled with the named interface.
 
@@ -84,10 +84,12 @@ flowchart LR
     ingest --> privacy
     ingest --> schemas
     ingest --> sites
+    ingest --> usage
     ingest -. tracking-keys .-> sites
     ingest -. salts .-> privacy
     ingest -. lookup .-> schemas
     ingest -.-> keys
+    ingest -. quotas .-> usage
     keys --> api
     keys --> audit
     keys --> identity
@@ -130,6 +132,7 @@ flowchart LR
     teams --> plans
     usage --> api
     usage --> identity
+    usage --> mail
     usage --> organizations
     usage --> plans
 ```

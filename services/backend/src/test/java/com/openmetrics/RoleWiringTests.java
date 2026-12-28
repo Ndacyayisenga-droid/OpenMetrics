@@ -244,6 +244,13 @@ class RoleWiringTests {
             } else {
                 assertThat(context).as("ingestCounts in role %s", role).doesNotHaveBean("ingestCounts");
             }
+            // the quota states are kept where the jobs and the API run; ingest only reads them (QuotaLookup)
+            if (List.of("all", "app", "worker").contains(role)) {
+                assertThat(context).as("quotas in role %s", role).hasBean("quotas");
+            } else {
+                assertThat(context).as("quotas in role %s", role).doesNotHaveBean("quotas");
+            }
+            assertThat(context).as("quotaLookup in role %s", role).hasBean("quotaLookup");
         });
     }
 
@@ -278,7 +285,7 @@ class RoleWiringTests {
     @CsvSource(delimiter = '|', value = {
         "all    | audit diagnostics explorer exports identity imports ingest keys mail operations organizations privacy schemas sites stats storage teams usage",
         "app    | audit diagnostics explorer exports identity imports keys mail operations organizations privacy schemas sites stats storage teams usage",
-        "ingest | ingest keys operations privacy schemas sites",
+        "ingest | ingest keys operations privacy schemas sites usage",
         "worker | audit exports imports mail operations privacy stats storage teams usage"
     })
     void shouldLoadOnlyTheModulesOfTheRole(final String role, final String modules) {

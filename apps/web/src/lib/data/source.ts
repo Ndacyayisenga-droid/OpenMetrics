@@ -188,6 +188,7 @@ export interface DataSource {
     idempotencyKey: string,
   ): Promise<Schemas["ReportResults"]>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
+  getQuota(organizationId: string): Promise<Schemas["Quota"]>;
   /** One page of the events of an environment received in the last 7 days, newest first (Event Explorer tag). */
   listExplorerEvents(siteId: string, query: ExplorerEventsQuery): Promise<Schemas["ExplorerEventPage"]>;
   /** One page of the rejected and warned events of an environment, newest first (Diagnostics tag). */

@@ -11,7 +11,8 @@
  */
 @ApplicationModule(
         displayName = "Ingest",
-        allowedDependencies = {"sites :: tracking-keys", "privacy :: salts", "schemas :: lookup", "keys"})
+        allowedDependencies = {"sites :: tracking-keys", "privacy :: salts", "schemas :: lookup", "keys",
+                "usage :: quotas"})
 @NullMarked
 package com.openmetrics.ingest;
 

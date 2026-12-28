@@ -1,0 +1,8 @@
+Hello,
+
+{{organization_name}} has used {{percent}}% of its {{scope}} this month: {{events}} of {{allowance}} billable events.
+
+Nothing changes yet. If the websites keep sending this many events, the allowance runs out before the month ends on {{period_ends}}. Once it does, events are still accepted for a grace period, and you get another email.
+
+See your usage and plan:
+{{usage_url}}

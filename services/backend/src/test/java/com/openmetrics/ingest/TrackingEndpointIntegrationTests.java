@@ -6,6 +6,11 @@ import com.openmetrics.AbstractIntegrationTest;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import org.junit.jupiter.params.provider.MethodSource;
+import java.sql.Date;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.stream.Stream;
 import java.nio.file.Path;
 import java.nio.file.Files;
@@ -330,6 +335,29 @@ class TrackingEndpointIntegrationTests extends AbstractIntegrationTest {
             "text/html", "not a type"})
         void shouldRefuseOtherContentTypes(final String contentType) throws IOException, InterruptedException {
             assertProblem(post(contentType, events(1)), 415, "unsupported_media_type");
+        }
+
+        @Test
+        void shouldRefuseEventsAtTheHardLimitOfThePlanUntilTheNextPeriod() throws IOException, InterruptedException {
+            // GIVEN: the organization's production events stayed above the allowance after the grace period
+            final LocalDate today = LocalDate.now(ZoneOffset.UTC);
+            final LocalDate end = today.withDayOfMonth(today.lengthOfMonth());
+            jdbc.update("""
+                    INSERT INTO organization_quotas (organization_id, scope, period_starts_on, period_ends_on, state,
+                        events, allowance, grace_started_at, grace_ends_at, hard_at)
+                    VALUES (?, 'production', ?, ?, 'hard', 1200, 1000, now() - interval '8 days',
+                        now() - interval '1 day', now() - interval '1 day')
+                    """, organization, Date.valueOf(today.withDayOfMonth(1)), Date.valueOf(end));
+
+            // WHEN
+            final HttpResponse<String> response = post("text/plain", events(1));
+
+            // THEN: refused until the next period starts
+            assertProblem(response, 429, "quota_exceeded");
+            final long expected = Duration.between(Instant.now(),
+                    end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant()).toSeconds();
+            assertThat(Long.parseLong(response.headers().firstValue("Retry-After").orElseThrow()))
+                    .as("Retry-After").isBetween(expected - 60, expected + 1);
         }
 
         @Test

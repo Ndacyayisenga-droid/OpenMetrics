@@ -27,6 +27,16 @@ A billing period is a calendar month in UTC. **Usage This Month** shows:
 
 Each day is added a few hours after it ends in UTC, so today and possibly yesterday aren't included yet.
 
+## When you reach your allowance
+
+If your plan includes a number of events, production and the other environments are checked separately, a few hours after each day ends:
+
+1. **At 80%** of an allowance, the organization's owners get an email and a banner appears at the top of the app.
+2. **At 100%**, a grace period of 7 days starts. Events are still accepted; the owners get an email saying when the grace period ends, and the banner says so too.
+3. **After the grace period**, if the organization is still above the allowance, new events of that kind are refused until the next month starts. The tracking endpoint answers `429 quota_exceeded`, and the owners get a last email.
+
+Moving to a plan with a larger allowance ends the grace period or the refusal at the next check. Nothing already stored is deleted.
+
 ## What counts as a billable event
 
 An event is billable when Open Metrics accepts and stores it. These don't count:

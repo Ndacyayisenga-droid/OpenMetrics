@@ -90,6 +90,7 @@ services:
       # The web app, for the links in scheduled report emails.
       OPENMETRICS_REPORTS_APP_URL: https://${DOMAIN:?}
       OPENMETRICS_TEAMS_APP_URL: https://${DOMAIN:?}
+      OPENMETRICS_USAGE_QUOTA_APP_URL: https://${DOMAIN:?}
       # Optional: lets invitations create Zitadel accounts (docs/identity.md, "Invitations").
       OPENMETRICS_IDENTITY_ADMIN_TOKEN: ${ZITADEL_ADMIN_TOKEN:-}
       OPENMETRICS_IDENTITY_ADMIN_ORGANIZATION_ID: ${ZITADEL_ADMIN_ORGANIZATION_ID:-}

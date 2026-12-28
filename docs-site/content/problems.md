@@ -178,7 +178,7 @@ The rate limit for the key, client or user was exceeded. Retry after the number 
 
 `quota_exceeded` · HTTP 429 · Request refused · Retry can help
 
-The site reached the hard event limit of its plan for the current period. Retry-After says when the period resets. The dashboard shows the same state. Nothing was stored.
+The site's organization stayed above the event allowance of its plan after the grace period: production events count against one allowance, the events of every other environment against another. Retry-After says when the next billing period starts; a plan with a larger allowance lifts the limit sooner. The owners were emailed, and the dashboard shows the same state. Nothing was stored.
 
 ### Event storage is temporarily unavailable {#storage_unavailable}
 
