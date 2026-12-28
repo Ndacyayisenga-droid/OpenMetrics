@@ -4,6 +4,7 @@ The terms of service, the privacy policy, the data processing agreement (DPA) an
 published on the website (`/terms`, `/privacy`, `/dpa`, `/subprocessors`; [website.md](../website.md)). Until counsel
 has approved them (#401), those pages say what they will cover. The processing description for customers' own
 records is [privacy-assessment.md](privacy-assessment.md).
+Drafts of the texts, prepared for counsel's review, are in [drafts/](drafts/README.md).
 
 ## Accepting the terms
 
