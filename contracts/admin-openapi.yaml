@@ -1,0 +1,1124 @@
+openapi: 3.1.1
+info:
+  title: Open Metrics Admin API
+  version: 0.1.0
+  summary: Customer operations for Open Metrics staff.
+  description: |
+    The Admin API (docs/ARCHITECTURE.md feature C9, sections 10.1 and 15): staff look up
+    organizations, give them a plan or a limit for a while, and flag suspected abuse. Only the
+    admin console (`apps/admin`) calls it. It is internal and has no versioning promise for
+    customers.
+
+    ## Network
+
+    The backend serves it on its own port (`openmetrics.admin.port`, 8090 by default), which the
+    public reverse proxy does not route; the console reaches it over a private network. On the
+    public port every path under `/internal/` answers `404`, and on the admin port every other
+    path does.
+
+    ## Authentication
+
+    Staff sign in with a separate OIDC client of the staff identity provider
+    (`openmetrics.admin.identity`). The console forwards the staff member's access token as
+    `Authorization: Bearer <token>`. A token needs the staff audience and a second factor in its
+    `amr` claim: a token without one gets `403 mfa_required`.
+
+    ## Authorization
+
+    Staff roles come from a claim of the token (`openmetrics.admin.identity.roles-claim`). Each
+    operation names the lowest role it needs in `x-staff-role`:
+
+    | Role | Can |
+    | --- | --- |
+    | `support` | Look up organizations and their account metadata (members, sites, plan, usage, limit state, overrides and flags); flag abuse |
+    | `admin` | Also give and revoke plan and limit overrides, resolve abuse flags and read the admin audit |
+
+    A token without either role gets `403 forbidden` from every operation. Staff never see a
+    customer's analytics data here: data views need the customer's consent (#395).
+
+    ## Audit
+
+    Every call is recorded in `admin_audit`, also a refused one: the staff member, the action,
+    its target and, for writes, the reason, which every write requires.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+
+servers:
+  - url: http://backend:8090
+    description: The backend's admin port on the private network (the host name is the deployment's).
+
+security:
+  - staffToken: []
+
+tags:
+  - name: Staff
+    description: The signed-in staff member.
+  - name: Organizations
+    description: Customer lookup with account metadata.
+  - name: Plans
+    description: Plans, and plan and limit overrides.
+  - name: Abuse
+    description: Abuse flags.
+  - name: Audit
+    description: The admin audit.
+
+paths:
+  /internal/admin/v1/me:
+    get:
+      operationId: getStaffMember
+      tags: [Staff]
+      summary: Read the signed-in staff member
+      x-staff-role: support
+      responses:
+        "200":
+          description: The staff member.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+              examples:
+                support:
+                  value:
+                    subject: "301234567890123456"
+                    email: ada@staff.open-metrics.com
+                    name: Ada Support
+                    roles: [support]
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations:
+    get:
+      operationId: searchOrganizations
+      tags: [Organizations]
+      summary: Find organizations
+      description: |
+        Finds organizations by an exact organization ID, an exact member email address, an exact
+        site hostname or a part of the name (case ignored); at most 25, newest first.
+      x-staff-role: support
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: An organization ID, a member's email address, a hostname or a part of a name.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 320
+          example: acme
+      responses:
+        "200":
+          description: The organizations found.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSearchResult"
+              examples:
+                found:
+                  value:
+                    data:
+                      - id: 01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10
+                        name: Acme
+                        created_at: "2026-11-02T09:15:00Z"
+                        plan:
+                          id: early_access
+                          name: Early access
+                        members: 3
+                        sites: 2
+                        open_abuse_flags: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: getOrganizationAccount
+      tags: [Organizations]
+      summary: Read an organization's account metadata
+      description: |
+        Members, sites, the plan in force today with its allowances (overrides included), the
+        event limit state of the current period, overrides and abuse flags. No analytics data.
+      x-staff-role: support
+      responses:
+        "200":
+          description: The organization.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationDetail"
+              examples:
+                acme:
+                  $ref: "#/components/examples/OrganizationAcme"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}/overrides:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: createPlanOverride
+      tags: [Plans]
+      summary: Give a plan or a limit for a while
+      description: |
+        From today (UTC) until `ends_on`, the organization is on `plan_id`, or the allowance of
+        `feature` becomes `quantity` (null for no limit), whatever its subscription says. A limit
+        override applies on top of a plan override. `ends_on` is the first day without it, at most
+        366 days ahead. `422 validation_failed` when neither or both of `plan_id` and `feature` are
+        given, for an unknown plan, or for a `quantity` with a plan.
+      x-staff-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanOverrideInput"
+            examples:
+              events:
+                summary: Twice the events for a month
+                value:
+                  feature: events
+                  quantity: 2000000
+                  ends_on: "2027-01-28"
+                  reason: Launch week traffic, ticket 4711
+      responses:
+        "201":
+          description: The override.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanOverride"
+              examples:
+                events:
+                  $ref: "#/components/examples/OverrideEvents"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}/overrides/{override_id}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: override_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 01937a10-2c3d-7e4f-9a0b-1c2d3e4f5a60
+    post:
+      operationId: revokePlanOverride
+      tags: [Plans]
+      summary: End an override today
+      description: |
+        Ends the override at the start of today (UTC). Revoking one that has already ended or was
+        revoked changes nothing and returns it as it is.
+      x-staff-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonInput"
+            examples:
+              done:
+                value:
+                  reason: Launch is over
+      responses:
+        "200":
+          description: The override.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanOverride"
+              examples:
+                revoked:
+                  value:
+                    id: 01937a10-2c3d-7e4f-9a0b-1c2d3e4f5a60
+                    plan_id: null
+                    feature: events
+                    quantity: 2000000
+                    starts_on: "2026-12-28"
+                    ends_on: "2026-12-30"
+                    reason: Launch week traffic, ticket 4711
+                    created_by: grace@staff.open-metrics.com
+                    created_at: "2026-12-28T10:00:00Z"
+                    revoked_by: grace@staff.open-metrics.com
+                    revoked_at: "2026-12-30T08:00:00Z"
+                    active: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}/abuse-flags:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: createAbuseFlag
+      tags: [Abuse]
+      summary: Flag suspected abuse
+      description: The note is the reason recorded in the audit. A flag changes nothing by itself.
+      x-staff-role: support
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AbuseFlagInput"
+            examples:
+              spam:
+                value:
+                  category: spam
+                  note: Referrer spam from 40 hostnames, ticket 4712
+      responses:
+        "201":
+          description: The flag.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbuseFlag"
+              examples:
+                spam:
+                  $ref: "#/components/examples/AbuseFlagSpam"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}/abuse-flags/{flag_id}/resolve:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: flag_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20
+    post:
+      operationId: resolveAbuseFlag
+      tags: [Abuse]
+      summary: Resolve an abuse flag
+      description: Resolving a resolved flag changes nothing and returns it as it is.
+      x-staff-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonInput"
+            examples:
+              cleared:
+                value:
+                  reason: Hostnames removed by the customer
+      responses:
+        "200":
+          description: The flag.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbuseFlag"
+              examples:
+                resolved:
+                  value:
+                    id: 01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20
+                    category: spam
+                    note: Referrer spam from 40 hostnames, ticket 4712
+                    created_by: ada@staff.open-metrics.com
+                    created_at: "2026-12-28T11:00:00Z"
+                    resolved_by: grace@staff.open-metrics.com
+                    resolved_at: "2026-12-29T09:00:00Z"
+                    resolution: Hostnames removed by the customer
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/plans:
+    get:
+      operationId: listAdminPlans
+      tags: [Plans]
+      summary: List the plans
+      description: Every plan with its allowances, for overrides.
+      x-staff-role: support
+      responses:
+        "200":
+          description: The plans.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlanList"
+              examples:
+                plans:
+                  value:
+                    data:
+                      - id: early_access
+                        name: Early access
+                        default: true
+                        entitlements:
+                          - feature: events
+                            quantity: 1000000
+                          - feature: team_members
+                            quantity: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/audit:
+    get:
+      operationId: listAdminAudit
+      tags: [Audit]
+      summary: Read the admin audit
+      description: The latest calls, newest first, optionally of one target.
+      x-staff-role: admin
+      parameters:
+        - name: target_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [organization, plan_override, abuse_flag, search]
+          example: organization
+        - name: target_id
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 320
+          example: 01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          example: 50
+      responses:
+        "200":
+          description: The audit entries.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuditList"
+              examples:
+                entries:
+                  value:
+                    data:
+                      - id: 01937c30-4e5f-7a6b-9c7d-8e9f0a1b2c30
+                        at: "2026-12-28T10:00:00Z"
+                        staff_email: grace@staff.open-metrics.com
+                        method: POST
+                        path: /internal/admin/v1/organizations/01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10/overrides
+                        status: 201
+                        action: plan_override.created
+                        target_type: organization
+                        target_id: 01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10
+                        reason: Launch week traffic, ticket 4711
+                      - id: 01937c30-4e5f-7a6b-9c7d-8e9f0a1b2c31
+                        at: "2026-12-28T09:58:00Z"
+                        staff_email: null
+                        method: GET
+                        path: /internal/admin/v1/organizations
+                        status: 401
+                        action: null
+                        target_type: null
+                        target_id: null
+                        reason: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    staffToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An access token of the staff identity provider with the staff audience and a second factor.
+
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: 01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10
+
+  headers:
+    X-Request-Id:
+      description: Identifier of the request in the server logs.
+      schema:
+        type: string
+        maxLength: 64
+      example: 01JF3Q8Z5K2M7N9P4R6T8V0X40
+
+  schemas:
+    StaffRole:
+      type: string
+      enum: [support, admin]
+    StaffMember:
+      type: object
+      required: [subject, email, name, roles]
+      properties:
+        subject:
+          type: string
+        email:
+          type: [string, "null"]
+        name:
+          type: [string, "null"]
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffRole"
+    PlanRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    OrganizationSummary:
+      type: object
+      required: [id, name, created_at, plan, members, sites, open_abuse_flags]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        plan:
+          $ref: "#/components/schemas/PlanRef"
+        members:
+          type: integer
+          minimum: 0
+        sites:
+          type: integer
+          minimum: 0
+        open_abuse_flags:
+          type: integer
+          minimum: 0
+    OrganizationSearchResult:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/OrganizationSummary"
+    AdminMember:
+      type: object
+      required: [user_id, email, display_name, role, joined_at, disabled]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type: [string, "null"]
+        role:
+          type: string
+          enum: [owner, admin, editor, viewer]
+        joined_at:
+          type: string
+          format: date-time
+        disabled:
+          type: boolean
+          description: The account's deletion was requested.
+    AdminSite:
+      type: object
+      required: [id, name, status, created_at, hostnames]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, deleting]
+        created_at:
+          type: string
+          format: date-time
+        hostnames:
+          type: array
+          items:
+            type: string
+    AdminEntitlement:
+      type: object
+      required: [feature, quantity]
+      properties:
+        feature:
+          type: string
+        quantity:
+          type: [integer, "null"]
+          format: int64
+          description: The limit, or null for no limit or a feature without a number.
+    AdminPlan:
+      type: object
+      required: [id, name, entitlements, subscription_plan, overridden]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        entitlements:
+          type: array
+          description: What the plan in force includes today, overrides applied.
+          items:
+            $ref: "#/components/schemas/AdminEntitlement"
+        subscription_plan:
+          $ref: "#/components/schemas/PlanRef"
+        overridden:
+          type: boolean
+          description: An override is in force today.
+    AdminQuota:
+      type: object
+      required: [scope, state, events, allowance, period_starts_on, period_ends_on, grace_ends_at]
+      properties:
+        scope:
+          type: string
+          enum: [production, non_production]
+        state:
+          type: string
+          enum: [normal, soft, grace, hard]
+        events:
+          type: integer
+          format: int64
+          minimum: 0
+        allowance:
+          type: [integer, "null"]
+          format: int64
+        period_starts_on:
+          type: string
+          format: date
+        period_ends_on:
+          type: string
+          format: date
+        grace_ends_at:
+          type: [string, "null"]
+          format: date-time
+    PlanOverride:
+      type: object
+      required: [id, plan_id, feature, quantity, starts_on, ends_on, reason, created_by, created_at, revoked_by,
+        revoked_at, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_id:
+          type: [string, "null"]
+        feature:
+          type: [string, "null"]
+        quantity:
+          type: [integer, "null"]
+          format: int64
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+          description: The first day without the override.
+        reason:
+          type: string
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        revoked_by:
+          type: [string, "null"]
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+        active:
+          type: boolean
+          description: In force today.
+    PlanOverrideInput:
+      type: object
+      additionalProperties: false
+      required: [ends_on, reason]
+      properties:
+        plan_id:
+          type: [string, "null"]
+          maxLength: 40
+        feature:
+          type: [string, "null"]
+          maxLength: 40
+          description: One of events, non_production_events, team_members, api_keys, shared_links, require_mfa.
+        quantity:
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        ends_on:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    AbuseCategory:
+      type: string
+      enum: [spam, fraud, illegal_content, payment, other]
+    AbuseFlag:
+      type: object
+      required: [id, category, note, created_by, created_at, resolved_by, resolved_at, resolution]
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          $ref: "#/components/schemas/AbuseCategory"
+        note:
+          type: string
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        resolved_by:
+          type: [string, "null"]
+        resolved_at:
+          type: [string, "null"]
+          format: date-time
+        resolution:
+          type: [string, "null"]
+    AbuseFlagInput:
+      type: object
+      additionalProperties: false
+      required: [category, note]
+      properties:
+        category:
+          $ref: "#/components/schemas/AbuseCategory"
+        note:
+          type: string
+          minLength: 3
+          maxLength: 2000
+    OrganizationDetail:
+      type: object
+      required: [id, name, created_at, require_mfa, members, sites, plan, quotas, overrides, abuse_flags]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        require_mfa:
+          type: boolean
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMember"
+        sites:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSite"
+        plan:
+          $ref: "#/components/schemas/AdminPlan"
+        quotas:
+          type: array
+          description: The event limit state of the current period, per scope, as last evaluated; empty before the first evaluation.
+          items:
+            $ref: "#/components/schemas/AdminQuota"
+        overrides:
+          type: array
+          description: Every override, newest first.
+          items:
+            $ref: "#/components/schemas/PlanOverride"
+        abuse_flags:
+          type: array
+          description: Every flag, newest first.
+          items:
+            $ref: "#/components/schemas/AbuseFlag"
+    AdminPlanDetail:
+      type: object
+      required: [id, name, default, entitlements]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        default:
+          type: boolean
+        entitlements:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminEntitlement"
+    AdminPlanList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminPlanDetail"
+    AdminAuditEntry:
+      type: object
+      required: [id, at, staff_email, method, path, status, action, target_type, target_id, reason]
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        staff_email:
+          type: [string, "null"]
+        method:
+          type: string
+        path:
+          type: string
+        status:
+          type: integer
+        action:
+          type: [string, "null"]
+        target_type:
+          type: [string, "null"]
+        target_id:
+          type: [string, "null"]
+        reason:
+          type: [string, "null"]
+    AdminAuditList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/AdminAuditEntry"
+
+  examples:
+    OverrideEvents:
+      value:
+        id: 01937a10-2c3d-7e4f-9a0b-1c2d3e4f5a60
+        plan_id: null
+        feature: events
+        quantity: 2000000
+        starts_on: "2026-12-28"
+        ends_on: "2027-01-28"
+        reason: Launch week traffic, ticket 4711
+        created_by: grace@staff.open-metrics.com
+        created_at: "2026-12-28T10:00:00Z"
+        revoked_by: null
+        revoked_at: null
+        active: true
+    AbuseFlagSpam:
+      value:
+        id: 01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20
+        category: spam
+        note: Referrer spam from 40 hostnames, ticket 4712
+        created_by: ada@staff.open-metrics.com
+        created_at: "2026-12-28T11:00:00Z"
+        resolved_by: null
+        resolved_at: null
+        resolution: null
+    OrganizationAcme:
+      value:
+        id: 01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10
+        name: Acme
+        created_at: "2026-11-02T09:15:00Z"
+        require_mfa: false
+        members:
+          - user_id: 01936f3e-0a1b-7c2d-8e3f-4a5b6c7d8e01
+            email: jane@acme.example
+            display_name: Jane Doe
+            role: owner
+            joined_at: "2026-11-02T09:15:00Z"
+            disabled: false
+        sites:
+          - id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+            name: Acme Shop
+            status: active
+            created_at: "2026-11-02T09:20:00Z"
+            hostnames: [shop.acme.example]
+        plan:
+          id: early_access
+          name: Early access
+          entitlements:
+            - feature: events
+              quantity: 2000000
+            - feature: team_members
+              quantity: null
+          subscription_plan:
+            id: early_access
+            name: Early access
+          overridden: true
+        quotas:
+          - scope: production
+            state: normal
+            events: 412345
+            allowance: 2000000
+            period_starts_on: "2026-12-01"
+            period_ends_on: "2026-12-31"
+            grace_ends_at: null
+        overrides:
+          - id: 01937a10-2c3d-7e4f-9a0b-1c2d3e4f5a60
+            plan_id: null
+            feature: events
+            quantity: 2000000
+            starts_on: "2026-12-28"
+            ends_on: "2027-01-28"
+            reason: Launch week traffic, ticket 4711
+            created_by: grace@staff.open-metrics.com
+            created_at: "2026-12-28T10:00:00Z"
+            revoked_by: null
+            revoked_at: null
+            active: true
+        abuse_flags: []
+
+  responses:
+    BadRequest:
+      description: "`bad_request`: the request could not be parsed, for example invalid JSON."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            bad_request:
+              value:
+                type: https://docs.open-metrics.com/problems/bad_request
+                title: Request is malformed
+                status: 400
+                code: bad_request
+                detail: The request body is not valid JSON.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X41
+    Unauthenticated:
+      description: "`unauthenticated`: no valid staff access token was sent."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            unauthenticated:
+              value:
+                type: https://docs.open-metrics.com/problems/unauthenticated
+                title: Authentication required
+                status: 401
+                code: unauthenticated
+                detail: The access token is missing.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X42
+    Forbidden:
+      description: |
+        `mfa_required`: the token has no second factor. `forbidden`: the staff member's role
+        does not allow this operation.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            mfa_required:
+              value:
+                type: https://docs.open-metrics.com/problems/mfa_required
+                title: Two-factor authentication required
+                status: 403
+                code: mfa_required
+                detail: Staff must sign in with a second factor.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X43
+            forbidden:
+              value:
+                type: https://docs.open-metrics.com/problems/forbidden
+                title: Not allowed
+                status: 403
+                code: forbidden
+                detail: Your staff role does not allow this action.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X44
+    NotFound:
+      description: "`not_found`: no such organization, override or flag."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            not_found:
+              value:
+                type: https://docs.open-metrics.com/problems/not_found
+                title: Resource not found
+                status: 404
+                code: not_found
+                detail: No organization with this ID.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X45
+    InvalidBody:
+      description: "`validation_failed`: one or more members of the body are invalid."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            validation_failed:
+              value:
+                type: https://docs.open-metrics.com/problems/validation_failed
+                title: Request has invalid fields
+                status: 422
+                code: validation_failed
+                detail: 1 field is invalid.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X46
+                errors:
+                  - pointer: /reason
+                    code: required
+                    detail: Every change needs a reason.
+    InvalidQuery:
+      description: "`validation_failed`: a query parameter is invalid."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            validation_failed:
+              value:
+                type: https://docs.open-metrics.com/problems/validation_failed
+                title: Request has invalid fields
+                status: 422
+                code: validation_failed
+                detail: 1 field is invalid.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X47
+                errors:
+                  - pointer: "#/query/q"
+                    code: too_long
+                    detail: Must be at most 320 characters.
+    InternalError:
+      description: "`internal_error`: an unexpected error."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            internal_error:
+              value:
+                type: https://docs.open-metrics.com/problems/internal_error
+                title: Internal error
+                status: 500
+                code: internal_error
+                detail: An unexpected error occurred.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X48

@@ -5,7 +5,7 @@
   "description": "API contracts: OpenAPI, tracking protocol, reason codes and problem details.",
   "type": "module",
   "scripts": {
-    "lint": "REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint openapi.yaml",
+    "lint": "REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint openapi.yaml admin-openapi.yaml",
     "test": "node scripts/validate.mjs"
   },
   "devDependencies": {

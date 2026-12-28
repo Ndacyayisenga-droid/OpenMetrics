@@ -4,10 +4,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +19,9 @@ import org.springframework.stereotype.Service;
  * self-hosted licences can use the same mechanism (section 18).
  *
  * <p>An organization is on the plan of its subscription in force on a UTC day; on a day without one (before its first
- * subscription) it is on the default plan.
+ * subscription) it is on the default plan. Overrides that staff gave it ({@link PlanOverride}) apply on top: a plan
+ * override replaces the plan, a limit override one feature's allowance (after a plan override); of two overrides of the
+ * same kind in force on a day, the one given later wins.
  */
 @Service
 public class Entitlements {
@@ -81,6 +85,26 @@ public class Entitlements {
             throw new IllegalArgumentException("through must not be before from");
         }
         final Map<String, Plan> loaded = new HashMap<>();
+        final List<PlanInForce> subscribed = subscribed(organizationId, from, through, loaded);
+        final List<PlanOverride> overrides = plans.overridesInForce(organizationId, from, through);
+        return overrides.isEmpty() ? subscribed : overridden(subscribed, overrides, loaded);
+    }
+
+    /**
+     * The plan of the organization's subscription today (UTC), without overrides.
+     *
+     * @param organizationId the organization
+     * @return the plan it pays for or was given by its subscription
+     */
+    public Plan subscriptionPlan(final UUID organizationId) {
+        Objects.requireNonNull(organizationId, "organizationId must not be null");
+        final LocalDate today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate();
+        return subscribed(organizationId, today, today, new HashMap<>()).getFirst().plan();
+    }
+
+    /** The plans of the subscriptions alone. */
+    private List<PlanInForce> subscribed(final UUID organizationId, final LocalDate from, final LocalDate through,
+            final Map<String, Plan> loaded) {
         final List<PlanInForce> result = new ArrayList<>();
         LocalDate day = from;
         for (final PlanRepository.Subscription subscription : plans.subscriptions(organizationId, from, through)) {
@@ -99,6 +123,59 @@ public class Entitlements {
             result.add(new PlanInForce(defaultPlan(loaded), day, through));
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Applies the overrides to the subscriptions' plans: splits each at the days an override begins or ends, applies
+     * those in force, and joins neighbours that end up on the same plan.
+     */
+    private List<PlanInForce> overridden(final List<PlanInForce> subscribed, final List<PlanOverride> overrides,
+            final Map<String, Plan> loaded) {
+        final List<PlanInForce> result = new ArrayList<>();
+        for (final PlanInForce part : subscribed) {
+            final TreeSet<LocalDate> starts = new TreeSet<>();
+            starts.add(part.from());
+            for (final PlanOverride override : overrides) {
+                for (final LocalDate boundary : List.of(override.startsOn(), override.endsOn())) {
+                    if (boundary.isAfter(part.from()) && !boundary.isAfter(part.through())) {
+                        starts.add(boundary);
+                    }
+                }
+            }
+            for (final LocalDate start : starts) {
+                final LocalDate next = starts.higher(start);
+                final LocalDate end = next == null ? part.through() : next.minusDays(1);
+                final Plan plan = apply(part.plan(), overrides.stream().filter(o -> o.inForceOn(start)).toList(),
+                        loaded);
+                final PlanInForce last = result.isEmpty() ? null : result.getLast();
+                if (last != null && last.plan().equals(plan) && last.through().plusDays(1).equals(start)) {
+                    result.set(result.size() - 1, new PlanInForce(plan, last.from(), end));
+                } else {
+                    result.add(new PlanInForce(plan, start, end));
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** A plan with the overrides in force applied; {@code inForce} is oldest first. */
+    private Plan apply(final Plan subscribed, final List<PlanOverride> inForce, final Map<String, Plan> loaded) {
+        Plan plan = subscribed;
+        for (final PlanOverride override : inForce) {
+            if (override.planId() != null) {
+                plan = plan(loaded, override.planId());
+            }
+        }
+        final Map<Feature, Allowance> entitlements = new EnumMap<>(Feature.class);
+        entitlements.putAll(plan.entitlements());
+        boolean changed = false;
+        for (final PlanOverride override : inForce) {
+            if (override.feature() != null) {
+                entitlements.put(override.feature(), new Allowance(true, override.quantity()));
+                changed = true;
+            }
+        }
+        return changed ? new Plan(plan.id(), plan.name(), entitlements) : plan;
     }
 
     private Plan defaultPlan(final Map<String, Plan> loaded) {

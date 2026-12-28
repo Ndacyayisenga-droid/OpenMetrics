@@ -90,11 +90,23 @@ public final class TestIdentityProvider {
         return token(subject, ISSUER, List.of("client-id", AUDIENCE), Duration.ofMinutes(5), key);
     }
 
+    /** A valid access token for a subject with another audience and more claims, such as a staff token. */
+    public String token(final String subject, final List<String> audience, final Map<String, Object> extraClaims) {
+        return token(subject, ISSUER, audience, Duration.ofMinutes(5), key, extraClaims);
+    }
+
     /** An access token with the given issuer, audience and remaining lifetime, signed with the given key. */
     String token(final String subject, final String issuer, final List<String> audience, final Duration lifetime,
             final RSAKey signingKey) {
+        return token(subject, issuer, audience, lifetime, signingKey, Map.of());
+    }
+
+    private static String token(final String subject, final String issuer, final List<String> audience,
+            final Duration lifetime, final RSAKey signingKey, final Map<String, Object> extraClaims) {
         final Instant now = Instant.now();
-        final JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        final JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder();
+        extraClaims.forEach(builder::claim);
+        final JWTClaimsSet claims = builder
                 .issuer(issuer)
                 .subject(subject)
                 .audience(audience)

@@ -3,6 +3,7 @@ package com.openmetrics.plans;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,6 +53,24 @@ public class Subscriptions {
      */
     public Optional<Plan> plan(final String planId) {
         return plans.plan(Objects.requireNonNull(planId, "planId must not be null"));
+    }
+
+    /**
+     * Every plan, by id.
+     *
+     * @return the plans with their entitlements
+     */
+    public List<Plan> plans() {
+        return plans.planIds().stream().map(plans::plan).flatMap(Optional::stream).toList();
+    }
+
+    /**
+     * The plan new organizations get.
+     *
+     * @return its id, or empty if there is none
+     */
+    public Optional<String> defaultPlanId() {
+        return plans.defaultPlanId();
     }
 
     /**

@@ -2,10 +2,11 @@ openapi: 3.1.1
 info:
   title: Open Metrics API
   version: 0.1.0
-  summary: Management, Stats and Admin APIs of Open Metrics.
+  summary: Management and Stats APIs of Open Metrics.
   description: |
     Version 0 of the contract for the Phase 1 Management and Stats APIs: identity,
-    organizations, sites, stats, usage and deletion requests. The Admin API follows later.
+    organizations, sites, stats, usage and deletion requests. The Admin API for staff is
+    defined separately in `admin-openapi.yaml`.
     The Tracking API (`POST /t/v1/events`) is defined separately in
     `tracking-protocol.schema.json`. See docs/ARCHITECTURE.md, sections 10.1 to 10.3.
 

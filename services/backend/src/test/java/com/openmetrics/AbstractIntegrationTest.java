@@ -61,5 +61,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("openmetrics.privacy.retention-scheduling-initial-delay", () -> "365d");
         // And the export schedules: ExportsIntegrationTests runs them.
         registry.add("openmetrics.exports.schedule-interval", () -> "365d");
+        // Every cached context with a server opens the Admin API's port too: a random one each (AdminServer).
+        registry.add("openmetrics.admin.port", () -> "0");
     }
 }

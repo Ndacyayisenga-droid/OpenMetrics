@@ -162,6 +162,19 @@ openmetrics:
   # The traffic and goal alerts of a site (AlertChecks): how often the worker looks for rules whose day is due.
   alerts:
     check-interval: 15m
+  # The Admin API for staff (AdminProperties, docs/admin.md): its own port, which the public reverse proxy must not
+  # route (OPENMETRICS_ADMIN_PORT), how long admin_audit rows are kept, and the staff identity provider whose access
+  # tokens it accepts (OPENMETRICS_ADMIN_IDENTITY_ISSUER, _AUDIENCE, _JWK_SET_URI, _ROLES_CLAIM, _MFA_METHODS).
+  # Without an audience every token is refused.
+  admin:
+    port: 8090
+    audit-retention: 400d
+    audit-cleanup-interval: 6h
+    identity:
+      issuer: http://localhost:8081
+      audience: ""
+      roles-claim: "urn:zitadel:iam:org:project:roles"
+      mfa-methods: mfa,otp,u2f,hwk,user
   # Object storage (StorageProperties, docs/production.md "Object storage"): an S3-compatible bucket for exports.
   # Off until OPENMETRICS_STORAGE_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY are set;
   # OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT when ClickHouse reaches the store under another address.
