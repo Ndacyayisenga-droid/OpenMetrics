@@ -114,6 +114,7 @@ flowchart LR
     keys --> identity
     keys --> organizations
     keys --> plans
+    mail --> api
     mail --> jobs
     notifications --> api
     notifications --> identity

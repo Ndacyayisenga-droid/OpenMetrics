@@ -3483,6 +3483,17 @@ export const operationExamples = {
       } satisfies JsonBody<"receiveStripeEvent", 200>,
     },
   },
+  receiveEmailEvent: {
+    method: "post",
+    path: "/api/v1/public/email/events",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "received": {
+        "received": true
+      } satisfies JsonBody<"receiveEmailEvent", 200>,
+    },
+  },
   listMembers: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/members",
@@ -4365,6 +4376,7 @@ export type OperationSuccessBody = {
   listInvoices: JsonBody<"listInvoices", 200>;
   listPublicPlans: JsonBody<"listPublicPlans", 200>;
   receiveStripeEvent: JsonBody<"receiveStripeEvent", 200>;
+  receiveEmailEvent: JsonBody<"receiveEmailEvent", 200>;
   listMembers: JsonBody<"listMembers", 200>;
   updateMember: JsonBody<"updateMember", 200>;
   removeMember: never;

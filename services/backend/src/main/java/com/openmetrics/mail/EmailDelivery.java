@@ -22,7 +22,8 @@ import tools.jackson.databind.JsonNode;
  * Delivers the {@code email} jobs that {@link Mailer} enqueues: renders the template and sends it over SMTP as
  * {@code multipart/alternative} with a plain-text and an HTML part. A failed attempt (the server is unreachable or
  * refuses the message) is retried by the job runner; the last failure fails the job and is reported as an error.
- * Logs name the template and the job only.
+ * Logs name the template and the job only. A message to an address the email provider reported as bouncing, invalid,
+ * blocked or complaining ({@link EmailSuppressions}) is dropped: the job succeeds without sending.
  *
  * <p>Only a worker with an SMTP server ({@code spring.mail.host}) has this handler; a worker without one leaves the
  * email jobs to one that has it.
@@ -38,9 +39,12 @@ class EmailDelivery implements JobHandler {
 
     private final MailProperties properties;
 
-    EmailDelivery(final JavaMailSender mail, final MailProperties properties) {
+    private final EmailSuppressions suppressions;
+
+    EmailDelivery(final JavaMailSender mail, final MailProperties properties, final EmailSuppressions suppressions) {
         this.mail = Objects.requireNonNull(mail, "mail must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
+        this.suppressions = Objects.requireNonNull(suppressions, "suppressions must not be null");
     }
 
     @Override
@@ -52,6 +56,12 @@ class EmailDelivery implements JobHandler {
     public void handle(final Job job) throws MessagingException {
         final JsonNode payload = job.payload();
         final EmailTemplate template = EmailTemplate.fromFileName(payload.get("template").asString());
+        final String to = payload.get("to").asString();
+        if (suppressions.isSuppressed(to)) {
+            LOG.info("Dropped the {} email of job {}: the email provider reported the address as undeliverable",
+                    template.fileName(), job.id());
+            return;
+        }
         final Map<String, String> variables = new HashMap<>();
         payload.get("variables").properties().forEach(entry -> variables.put(entry.getKey(), entry.getValue().asString()));
         final JsonNode unsubscribe = payload.get("unsubscribe_url");
@@ -68,7 +78,7 @@ class EmailDelivery implements JobHandler {
         if (properties.replyTo() != null) {
             helper.setReplyTo(properties.replyTo());
         }
-        helper.setTo(payload.get("to").asString());
+        helper.setTo(to);
         helper.setSubject(rendered.subject());
         helper.setText(rendered.text(), rendered.html());
         // RFC 3834: no auto-replies to a message a machine sent.

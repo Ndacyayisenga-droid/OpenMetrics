@@ -178,6 +178,7 @@ class RoleMatrixIntegrationTests extends ContractOperationsIntegrationTest {
             Map.entry("createAlertRule", Access.member(EDITOR)),
             Map.entry("deleteAlertRule", Access.member(EDITOR)),
             Map.entry("receiveStripeEvent", Access.anyone()),
+            Map.entry("receiveEmailEvent", Access.anyone()),
             Map.entry("listApiKeys", Access.member(VIEWER)),
             Map.entry("createApiKey", Access.member(ADMIN)),
             Map.entry("revokeApiKey", Access.member(ADMIN)),

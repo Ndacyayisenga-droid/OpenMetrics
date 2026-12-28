@@ -99,6 +99,34 @@ The sender's domain must prove that the provider may send for it, or mailbox pro
 
 To check the settings, set `OPENMETRICS_MAIL_TEST_TO=<your address>` for one start of the backend: it sends a test email with a plain-text and an HTML part. Check the received message's headers for `spf=pass`, `dkim=pass` and `dmarc=pass`, then remove the setting. A delivery that fails is retried for about an hour; the last failure fails the job and is reported to error tracking.
 
+### Bounces and complaints
+
+Sending again to an address that bounced or that marked an email as spam hurts the domain's reputation. The email provider reports these events to `POST https://<DOMAIN>/api/v1/public/email/events` (Caddy sends it to the backend; on Coolify `https://api.open-metrics.com/api/v1/public/email/events`). The backend then stops emailing the address: on `hard_bounce`, `invalid_email`, `blocked` and `spam`. A soft bounce (a full mailbox, a server that is down for a while) changes nothing; the provider retries those itself. The backend stores a SHA-256 hash of the lowercased address and the reason, never the address, and an email to a suppressed address is dropped: its job succeeds, and the log names the template and the job.
+
+1. Create a random token: `openssl rand -hex 32`. Set it as `MAIL_WEBHOOK_TOKEN` (at least 16 characters). Without it the endpoint answers `404`, and nothing is suppressed.
+2. In Brevo, create a transactional webhook for the events *Hard bounce*, *Invalid email*, *Blocked* and *Complaint (spam)* with the URL above and the header `X-Webhook-Token: <token>`. Brevo's web form has no field for headers, so create it through the API (an API key with access to webhooks):
+
+   ```sh
+   curl -sS https://api.brevo.com/v3/webhooks -H "api-key: $BREVO_API_KEY" -H 'Content-Type: application/json' \
+     -d '{"type":"transactional","url":"https://<DOMAIN>/api/v1/public/email/events",
+          "events":["hardBounce","invalid","blocked","spam"],
+          "headers":[{"key":"X-Webhook-Token","value":"<token>"}],
+          "description":"Open Metrics suppressions"}'
+   ```
+
+3. Check it: send a test email to a made-up address on a real domain, for example `no-such-person-<random>@gmail.com`. The backend log shows `Suppressed an address after a hard_bounce event`.
+
+A request with a missing or wrong token answers `401`. Another provider works if it can send JSON with `event` and `email` fields and a custom header.
+
+To email an address again (someone fixed their mailbox, or a complaint was a mistake), delete its row:
+
+```sql
+DELETE FROM email_suppressions
+WHERE address_hash = encode(sha256(convert_to(lower(trim('<address>')), 'UTF8')), 'hex');
+```
+
+Brevo keeps its own list of blocked contacts: remove the address there as well.
+
 ## Object storage
 
 Data exports are written to an S3-compatible bucket in the EU, for example Hetzner Object Storage, and downloaded through links that expire. Files to import are uploaded to the same bucket through links that expire, and deleted when the import ends. Without the `EXPORTS_S3_*` settings, exports and imports are off: creating one answers `409 conflict`.
@@ -136,6 +164,7 @@ No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the ser
 | `BACKUP_S3_*`, `BACKUP_AGE_RECIPIENT` | The backup bucket's access key and the age public key ([backups.md](backups.md), "Setting it up"); the age private key is kept off the server |
 | `ERROR_TRACKING_DSN` | Optional: the DSN of the error-tracking project ([operations.md](operations.md), "Error tracking") |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | The email provider's SMTP login and the sender (below, "Email") |
+| `MAIL_WEBHOOK_TOKEN` | `openssl rand -hex 32`, also set as the header of the email provider's webhook (below, "Bounces and complaints") |
 | `EXPORTS_S3_*` | Optional: the exports bucket and its key (above, "Object storage") |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES` | Optional: billing through Stripe (above, "Billing") |
 

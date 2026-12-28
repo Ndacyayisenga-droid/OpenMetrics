@@ -180,6 +180,11 @@ tags:
     description: |
       Subscriptions, invoices and VAT through Stripe (ARCHITECTURE.md section 11.3). Payment
       data stays at Stripe; Open Metrics keeps Stripe's identifiers and the subscription state.
+  - name: Email
+    description: |
+      Events from the email provider about delivered email (docs/production.md, "Email"):
+      addresses that bounce hard, are invalid, are blocked or complain about spam get no
+      more email.
   - name: Alerts
     description: |
       The traffic and goal alerts of a site (ARCHITECTURE.md feature C8): rules checked once a day
@@ -5476,6 +5481,76 @@ paths:
                     received: true
         "400":
           $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/public/email/events:
+    post:
+      operationId: receiveEmailEvent
+      tags: [Email]
+      summary: Receive an event from the email provider
+      description: |
+        The email provider's webhook (Brevo's transactional events). The `X-Webhook-Token`
+        header must be the token set in `OPENMETRICS_MAIL_WEBHOOK_TOKEN` (`401
+        unauthenticated` otherwise); without that setting the endpoint does not exist (`404`).
+        A `hard_bounce`, `invalid_email`, `blocked` or `spam` (a complaint) suppresses the
+        address: emails to it are dropped instead of sent. Only a hash of the address is kept.
+        Other events, such as `soft_bounce` or `delivered`, are acknowledged and ignored.
+      security:
+        - {}
+      x-required-role: anyone
+      x-idempotency: false
+      parameters:
+        - name: X-Webhook-Token
+          in: header
+          required: false
+          description: The webhook token, which the provider sends as a custom header.
+          schema:
+            type: string
+            maxLength: 200
+          example: 3f9c1a7e5b2d48c6a0e1f2b3c4d5e6f7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailProviderEvent"
+            examples:
+              hard_bounce:
+                summary: An address that does not exist
+                value:
+                  event: hard_bounce
+                  email: someone@example.com
+                  date: "2026-12-28 14:05:00"
+                  message-id: "<202612281405.12345@smtp-relay.mailin.fr>"
+                  reason: "550 5.1.1 The email account that you tried to reach does not exist"
+      responses:
+        "200":
+          description: The event was handled, or ignored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailEventReceived"
+              examples:
+                received:
+                  summary: Handled
+                  value:
+                    received: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/InvalidBody"
         "429":
@@ -11262,6 +11337,29 @@ components:
         Stripe sends it: the signature covers the exact bytes. Only `id`, `type` and
         `data.object` are read.
     StripeEventReceived:
+      type: object
+      required: [received]
+      properties:
+        received:
+          type: boolean
+    EmailProviderEvent:
+      type: object
+      additionalProperties: true
+      required: [event, email]
+      description: |
+        A transactional email event as Brevo sends it
+        (https://developers.brevo.com/docs/transactional-webhooks). Only `event` and `email`
+        are read; the other fields are ignored.
+      properties:
+        event:
+          type: string
+          maxLength: 40
+          description: The kind of event, for example `hard_bounce`, `spam` or `delivered`.
+        email:
+          type: string
+          maxLength: 320
+          description: The recipient's address.
+    EmailEventReceived:
       type: object
       required: [received]
       properties:

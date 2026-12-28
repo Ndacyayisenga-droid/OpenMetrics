@@ -51,6 +51,7 @@ Not stored: IP addresses, the raw user agent, cookies, device identifiers, regio
 - organizations, sites and their hostnames, tracking keys;
 - an audit log of changes (who, what, when; no visitor data);
 - deletion requests;
+- addresses the email provider reported as bouncing or complaining, as a SHA-256 hash with the reason (no address), so no more email goes to them;
 - daily usage counts per site, used for billing.
 
 **Elsewhere:**

@@ -251,6 +251,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OPENMETRICS_MAIL_FROM: Open Metrics <${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}>
+      # The email provider's webhook for bounces and complaints (docs/production.md, "Email"); unset turns it off.
+      OPENMETRICS_MAIL_WEBHOOK_TOKEN: ${MAIL_WEBHOOK_TOKEN:-}
       # The web app, for the links in scheduled report emails.
       OPENMETRICS_REPORTS_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
       OPENMETRICS_TEAMS_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}

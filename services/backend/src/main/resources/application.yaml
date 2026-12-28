@@ -209,6 +209,8 @@ openmetrics:
   mail:
     from: "Open Metrics <no-reply@localhost>"
     max-attempts: 8
+    # webhook-token (OPENMETRICS_MAIL_WEBHOOK_TOKEN): the email provider's webhook for bounces and complaints; unset
+    # turns it off.
   # Scheduled email reports (ReportScheduleProperties): the web app's address for the links in the emails
   # (OPENMETRICS_REPORTS_APP_URL), how long a confirmation link works, and how often due schedules are looked for.
   reports:
