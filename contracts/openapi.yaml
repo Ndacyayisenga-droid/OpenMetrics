@@ -204,6 +204,11 @@ tags:
     description: |
       The organization's audit records (ARCHITECTURE.md P9): who did what to which resource,
       and when. Records are append-only.
+  - name: Support access
+    description: |
+      Consented support access and abuse suspensions (ARCHITECTURE.md C9, section 15). Staff see
+      a site's analytics only while an owner has granted it, for at most seven days; every view
+      is in the audit log.
   - name: Imports
     description: |
       Imports of history from Google Analytics 4 and CSV files (ARCHITECTURE.md P7). The file is
@@ -6132,6 +6137,181 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/organizations/{organization_id}/support-access:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listSupportGrants
+      tags: [Support access]
+      summary: List the organization's support access grants
+      description: |
+        The grants of the last 90 days, newest first, each with whether it is in force, how
+        often staff viewed data through it and when they last did. Every view is also a
+        `support_access.viewed` record in the audit log. Owners and admins.
+      x-required-role: admin
+      responses:
+        "200":
+          description: The grants.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportGrantList"
+              examples:
+                grants:
+                  $ref: "#/components/examples/SupportGrantList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createSupportGrant
+      tags: [Support access]
+      summary: Grant support access
+      description: |
+        Lets Open Metrics staff see the analytics of one site (`site_id`), or of every site of
+        the organization (`site_id` null), read-only, for `hours` hours (at most 168, seven
+        days). Staff never see more than the Stats API shows, and never change anything. The
+        grant can be revoked at any time. Owners only.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportGrantCreate"
+            examples:
+              site:
+                summary: One site for two days
+                value:
+                  site_id: 0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                  hours: 48
+                  note: Ticket 4711, numbers since the redesign
+      responses:
+        "201":
+          description: The new grant.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportGrant"
+              examples:
+                created:
+                  $ref: "#/components/examples/SupportGrant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/support-access/{grant_id}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SupportGrantId"
+    post:
+      operationId: revokeSupportGrant
+      tags: [Support access]
+      summary: Revoke support access
+      description: |
+        Ends the grant at once: staff calls that need it are refused from now on. Revoking a
+        grant that has already ended changes nothing. Owners only.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "200":
+          description: The grant, ended.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportGrant"
+              examples:
+                revoked:
+                  $ref: "#/components/examples/SupportGrantRevoked"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/suspensions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listSuspensions
+      tags: [Support access]
+      summary: List the organization's suspensions
+      description: |
+        Suspensions of event collection that staff put in place for abuse, newest first, with
+        the notice the owners were sent; those in force first. While a site, or the whole
+        organization, is suspended, the Tracking API answers `403 ingest_suspended` for its
+        events. Signing in, reading, exporting and deleting data keep working. Every member.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The suspensions.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuspensionList"
+              examples:
+                suspended:
+                  $ref: "#/components/examples/SuspensionList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/sites/{site_id}/deletion-requests:
     parameters:
       - $ref: "#/components/parameters/SiteId"
@@ -7014,6 +7194,14 @@ components:
       schema:
         $ref: "#/components/schemas/Id"
       example: 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
+    SupportGrantId:
+      name: grant_id
+      in: path
+      required: true
+      description: The grant's ID. A grant of another organization returns `404`.
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
     MemberUserId:
       name: user_id
       in: path
@@ -9292,6 +9480,108 @@ components:
           type: [string, "null"]
           format: date-time
 
+    SupportGrant:
+      description: Read-only access of Open Metrics staff to analytics, given by an owner.
+      type: object
+      required: [id, site_id, note, granted_by, created_at, expires_at, revoked_at, in_force, views, last_viewed_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        site_id:
+          description: The site staff may see; null for every site of the organization.
+          type: [string, "null"]
+          format: uuid
+        note:
+          description: Why access was granted, for example a ticket number.
+          type: [string, "null"]
+          maxLength: 500
+        granted_by:
+          description: The owner who granted it; null once their account is deleted.
+          type: [string, "null"]
+          format: uuid
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        expires_at:
+          description: When the grant ends by itself.
+          type: string
+          format: date-time
+        revoked_at:
+          description: When an owner ended it early; null if not revoked.
+          type: [string, "null"]
+          format: date-time
+        in_force:
+          description: Whether staff may see data through it now.
+          type: boolean
+        views:
+          description: How often staff viewed data through it.
+          type: integer
+          minimum: 0
+        last_viewed_at:
+          description: When staff last viewed data through it; null if never.
+          type: [string, "null"]
+          format: date-time
+
+    SupportGrantList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportGrant"
+
+    SupportGrantCreate:
+      type: object
+      additionalProperties: false
+      required: [site_id, hours]
+      properties:
+        site_id:
+          description: A site of the organization; null for every site.
+          type: [string, "null"]
+          format: uuid
+        hours:
+          description: How long the grant lasts, from 1 hour to 168 hours (seven days).
+          type: integer
+          minimum: 1
+          maximum: 168
+        note:
+          description: Why access is granted, for example a ticket number; shown to staff.
+          type: [string, "null"]
+          maxLength: 500
+
+    Suspension:
+      description: Event collection stopped by staff for abuse.
+      type: object
+      required: [id, site_id, notice, created_at, lifted_at, in_force]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        site_id:
+          description: The suspended site; null when every site of the organization is suspended.
+          type: [string, "null"]
+          format: uuid
+        notice:
+          description: What staff told the owners, and what to do.
+          type: string
+          maxLength: 1000
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        lifted_at:
+          description: When collection resumed; null while in force.
+          type: [string, "null"]
+          format: date-time
+        in_force:
+          type: boolean
+
+    SuspensionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Suspension"
+
     ApiKeyList:
       type: object
       required: [data]
@@ -10651,8 +10941,9 @@ components:
       description: |
         `usage_*`: the organization's event allowance (owners). `billing_*`: its subscription
         (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
-        user's role. `alert_*`: a site's alert rules (every member).
-      enum: [usage_soft, usage_grace, usage_hard, billing_trial_ending, billing_payment_failed, billing_ended, team_invited, team_role_changed, alert_traffic, alert_goal]
+        user's role. `alert_*`: a site's alert rules (every member). `suspension`: staff
+        suspended or resumed event collection for abuse (owners).
+      enum: [usage_soft, usage_grace, usage_hard, billing_trial_ending, billing_payment_failed, billing_ended, team_invited, team_role_changed, alert_traffic, alert_goal, suspension]
     Notification:
       type: object
       required: [id, kind, organization_id, title, body, link, created_at, read_at]
@@ -11220,6 +11511,66 @@ components:
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X53
 
   examples:
+    SupportGrantList:
+      summary: One grant in force and one revoked
+      value:
+        data:
+          - id: 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+            site_id: 0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+            note: Ticket 4711, numbers since the redesign
+            granted_by: 0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f
+            created_at: "2026-12-28T09:00:00Z"
+            expires_at: "2026-12-30T09:00:00Z"
+            revoked_at: null
+            in_force: true
+            views: 2
+            last_viewed_at: "2026-12-28T10:12:00Z"
+          - id: 0193cb10-4f5a-7b6c-8d7e-9f0a1b2c3d4e
+            site_id: null
+            note: null
+            granted_by: 0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f
+            created_at: "2026-12-20T14:00:00Z"
+            expires_at: "2026-12-27T14:00:00Z"
+            revoked_at: "2026-12-21T08:30:00Z"
+            in_force: false
+            views: 0
+            last_viewed_at: null
+    SupportGrant:
+      summary: A grant for one site
+      value:
+        id: 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+        site_id: 0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+        note: Ticket 4711, numbers since the redesign
+        granted_by: 0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f
+        created_at: "2026-12-28T09:00:00Z"
+        expires_at: "2026-12-30T09:00:00Z"
+        revoked_at: null
+        in_force: true
+        views: 0
+        last_viewed_at: null
+    SupportGrantRevoked:
+      summary: A revoked grant
+      value:
+        id: 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+        site_id: 0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+        note: Ticket 4711, numbers since the redesign
+        granted_by: 0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f
+        created_at: "2026-12-28T09:00:00Z"
+        expires_at: "2026-12-30T09:00:00Z"
+        revoked_at: "2026-12-28T11:00:00Z"
+        in_force: false
+        views: 2
+        last_viewed_at: "2026-12-28T10:12:00Z"
+    SuspensionList:
+      summary: One site suspended
+      value:
+        data:
+          - id: 0193cc30-6b7c-7d8e-9f0a-1b2c3d4e5f6a
+            site_id: 0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+            notice: The site sends automated spam traffic. Reply to support to have collection resumed.
+            created_at: "2026-12-28T12:00:00Z"
+            lifted_at: null
+            in_force: true
     AuditRecordPage:
       summary: Two audit records
       value:

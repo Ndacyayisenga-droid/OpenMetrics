@@ -50,6 +50,12 @@ No valid session or API key was sent. Public tracking keys are always refused he
 
 The caller is authenticated but its role or key scope does not allow this action.
 
+### Support access not granted {#support_access_required}
+
+`support_access_required` · HTTP 403 · Request refused · Do not retry unchanged
+
+Admin API only: staff may read a customer's analytics data only while an owner of the organization has granted support access to the site (Settings, Security). Ask the customer to grant it.
+
 ### Account is being deleted {#account_disabled}
 
 `account_disabled` · HTTP 403 · Request refused · Do not retry unchanged
@@ -179,6 +185,12 @@ The rate limit for the key, client or user was exceeded. Retry after the number 
 `quota_exceeded` · HTTP 429 · Request refused · Retry can help
 
 The site's organization stayed above the event allowance of its plan after the grace period: production events count against one allowance, the events of every other environment against another. Retry-After says when the next billing period starts; a plan with a larger allowance lifts the limit sooner. The owners were emailed, and the dashboard shows the same state. Nothing was stored.
+
+### Event collection is suspended {#ingest_suspended}
+
+`ingest_suspended` · HTTP 403 · Request refused · Do not retry unchanged
+
+Staff suspended the event collection of the site, or of every site of its organization, for abuse. The owners were notified with the reason; collection resumes when the suspension is lifted. Nothing was stored.
 
 ### Event storage is temporarily unavailable {#storage_unavailable}
 

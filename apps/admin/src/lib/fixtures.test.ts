@@ -37,6 +37,31 @@ describe("fixtures", () => {
     expect(again.resolution).toBe("Gone");
   });
 
+  it("serves the analytics of a site the grant covers, and refuses the others", async () => {
+    const shop = await fixtureResponse("GET", `${base}/sites/01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01/overview?range=7d`);
+    const blog = await fixtureResponse("GET", `${base}/sites/01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a02/overview`);
+
+    expect(shop.status).toBe(200);
+    expect((await shop.json()).visitors).toBe(280);
+    expect(blog.status).toBe(403);
+    expect((await blog.json()).code).toBe("support_access_required");
+  });
+
+  it("suspends a scope once and lifts it once", async () => {
+    const input = { site_id: null, reason: "Spam", notice: "Your sites send spam." };
+    const created = await fixtureResponse("POST", `${base}/suspensions`, input);
+    const again = await fixtureResponse("POST", `${base}/suspensions`, input);
+    const id = (await created.json()).id;
+    const lifted = await fixtureResponse("POST", `/internal/admin/v1/suspensions/${id}/lift`, { reason: "Fixed" });
+    const liftedAgain = await fixtureResponse("POST", `/internal/admin/v1/suspensions/${id}/lift`, { reason: "Again" });
+
+    expect(created.status).toBe(201);
+    expect(again.status).toBe(409);
+    expect((await lifted.json()).active).toBe(false);
+    expect(liftedAgain.status).toBe(409);
+    expect((await fixtureResponse("GET", base).json()).suspensions).toHaveLength(1);
+  });
+
   it("answers 404 for another organization", () => {
     expect(fixtureResponse("GET", "/internal/admin/v1/organizations/01936f3e-0000-7000-8000-000000000000").status)
       .toBe(404);

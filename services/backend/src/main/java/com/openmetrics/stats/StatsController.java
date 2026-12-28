@@ -304,6 +304,34 @@ class StatsController implements StatsApi {
                 conversions);
     }
 
+    /**
+     * The numbers staff see with a customer's consent ({@link SupportStats}): the production totals of a range and
+     * the top 10 rows of the main breakdowns, through the same methods and cache as the Stats API.
+     *
+     * @param site the site, of the organization that granted access
+     * @param range the range preset
+     * @return the numbers
+     */
+    SupportStats.Overview support(final ReadableSite site, final String range) {
+        final StatsRange resolved = StatsRange.resolve(range, null, null, ZoneId.of(site.timezone()),
+                retention(site), clock);
+        final Map<Metric, @Nullable Number> values = totals(site, ENVIRONMENT, resolved, SHARED_TOTALS,
+                Filters.NONE);
+        final List<SupportStats.Breakdown> rows = new ArrayList<>();
+        for (final com.openmetrics.stats.Dimension dimension : SupportStats.DIMENSIONS) {
+            final StatsRepository.Page<StatsRepository.Row> page = breakdowns.get(
+                    new BreakdownKey(site.siteId(), ENVIRONMENT, resolved, dimension, SHARED_ROWS, 0, Filters.NONE),
+                    key -> stats.breakdown(site, ENVIRONMENT, resolved, dimension, SHARED_ROWS, 0, Filters.NONE));
+            rows.add(new SupportStats.Breakdown(dimension.apiName(), page.rows().stream()
+                    .map(row -> new SupportStats.Row(row.value() == null ? "" : row.value(), row.visitors(),
+                            row.pageviews()))
+                    .toList()));
+        }
+        return new SupportStats.Overview(resolved.from(), resolved.to(), number(values.get(Metric.VISITORS)),
+                number(values.get(Metric.VISITS)), number(values.get(Metric.PAGEVIEWS)),
+                (BigDecimal) values.get(Metric.BOUNCE_RATE), integer(values.get(Metric.VISIT_DURATION)), rows);
+    }
+
     @Override
     public ResponseEntity<StatsConversions> getStatsConversions(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,

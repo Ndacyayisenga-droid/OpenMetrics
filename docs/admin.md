@@ -1,6 +1,7 @@
 # Admin API and console
 
-Staff look up customers, give plan and limit overrides and flag abuse through the Admin API
+Staff look up customers, give plan and limit overrides, flag abuse, suspend event collection and, with the customer's
+consent, read a site's analytics through the Admin API
 (`contracts/admin-openapi.yaml`, `/internal/admin/v1`) and the admin console (`apps/admin`). See
 docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15.
 
@@ -14,11 +15,19 @@ docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15.
   roles.
 - **Second factor.** Every token needs a second factor in its `amr` claim (`mfa`, `otp`, `u2f`, `hwk` or `user` by
   default, `OPENMETRICS_ADMIN_IDENTITY_MFA_METHODS`); without one the API answers `403 mfa_required`.
-- **Roles.** `support` looks up organizations and flags abuse; `admin` also gives and revokes overrides, resolves flags
-  and reads the audit. Roles come from the token's project roles (`OPENMETRICS_ADMIN_IDENTITY_ROLES_CLAIM`).
+- **Roles.** `support` looks up organizations, flags abuse and views analytics the customer granted; `admin` also gives
+  and revokes overrides, resolves flags, suspends and lifts, and reads the audit. Roles come from the token's project roles (`OPENMETRICS_ADMIN_IDENTITY_ROLES_CLAIM`).
 - **Audit.** Every call, also a refused one, is a row in `admin_audit`, written before the call runs. Writes need a
   reason. Rows are kept 400 days (`OPENMETRICS_ADMIN_AUDIT_RETENTION`).
-- **No analytics data.** The lookup shows account metadata only; data views need the customer's consent (#395).
+- **Analytics only with consent.** The lookup shows account metadata only. A site's analytics
+  (`GET /organizations/{id}/sites/{site_id}/overview`) answer only while an owner's support access grant covers the
+  site (`403 support_access_required` otherwise; owners grant it in Settings → General for at most seven days and can
+  revoke it). Every view is recorded before anything is read, in `admin_audit` and as `support_access.viewed` in the
+  customer's audit log, where the staff member appears as a stable ID derived from their subject.
+- **Suspensions.** Admins suspend the event collection of a site or of a whole organization with a reason (staff only)
+  and a notice the owners get by notification and email; ingest answers `403 ingest_suspended` within a minute (the
+  tracking-key cache). Lifting notifies the owners again. Signing in, reading, exporting and deleting data keep
+  working.
 
 ## Setting up the staff identity provider
 

@@ -1,5 +1,6 @@
 package com.openmetrics.admin;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -67,6 +69,14 @@ record Staff(String subject, @Nullable String email, @Nullable String name, Set<
     /** Whether one of the roles allows what {@code needed} allows. */
     boolean has(final StaffRole needed) {
         return roles.stream().anyMatch(role -> role.includes(needed));
+    }
+
+    /**
+     * The staff member's ID in customers' audit logs, which take a UUID: derived from the subject (name-based, so the
+     * same staff member always has the same ID) without showing it.
+     */
+    UUID actorId() {
+        return UUID.nameUUIDFromBytes(("staff:" + subject).getBytes(StandardCharsets.UTF_8));
     }
 
     /** How the staff member is named in records: the email address, else the subject. */

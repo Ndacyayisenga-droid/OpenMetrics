@@ -343,7 +343,8 @@ class NotificationsIntegrationTests extends AbstractIntegrationTest {
                     "team_invited false true false",
                     "team_role_changed true true false",
                     "alert_traffic true true false",
-                    "alert_goal true true false");
+                    "alert_goal true true false",
+                    "suspension true true true");
         }
 
         @Test

@@ -172,6 +172,11 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("rotateApiKey", Case.tenant(fixture -> json(Map.of("previous_key_grace_hours", 0)))),
             Map.entry("revokeApiKey", Case.tenant()),
             Map.entry("listAuditRecords", Case.tenant()),
+            Map.entry("listSupportGrants", Case.tenant()),
+            Map.entry("createSupportGrant", Case.tenant(fixture -> json(Map.of("site_id", fixture.site(),
+                    "hours", 24)))),
+            Map.entry("revokeSupportGrant", Case.tenant()),
+            Map.entry("listSuspensions", Case.tenant()),
             Map.entry("updateEnvironment", Case.tenant(fixture -> json(Map.of("validation_mode", "enforce")))),
             // The path's environment is production, which cannot be deleted; DataDeletionsApiIntegrationTests
             // deletes another one.
@@ -375,6 +380,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 "/api/v1/organizations/" + fixture.organization,
                 "/api/v1/organizations/" + fixture.organization + "/sites",
                 "/api/v1/organizations/" + fixture.organization + "/api-keys",
+                "/api/v1/organizations/" + fixture.organization + "/support-access",
                 "/api/v1/sites/" + fixture.site + "/hostnames",
                 "/api/v1/sites/" + fixture.site + "/tracking-keys",
                 "/api/v1/sites/" + fixture.site + "/environments",
@@ -395,12 +401,12 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
 
     /**
      * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel,
-     * a custom report with a schedule, a shared link and the event schema of {@code signup}, the deletion request of a second site, an API key, a second owner, a viewer, an open invitation, and an unrelated user.
+     * a custom report with a schedule, a shared link and the event schema of {@code signup}, the deletion request of a second site, an API key, a second owner, a viewer, an open invitation, a support access grant, and an unrelated user.
      */
     record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
             String report, String reportSchedule, String sharedLink, String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
-            String member, String invitation, String alertRule, String suffix) {
+            String member, String invitation, String alertRule, String supportGrant, String suffix) {
     }
 
     Fixture fixture() throws IOException, InterruptedException {
@@ -485,6 +491,10 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 VALUES (?::uuid, ?, 'viewer', sha256(gen_random_uuid()::text::bytea), ?::uuid, now() + interval '7 days')
                 RETURNING id::text""", String.class, organization, "invited-" + suffix + "@example.com",
                 me.get("id").asString());
+        final String supportGrant = jdbc.queryForObject("""
+                INSERT INTO support_grants (organization_id, site_id, granted_by, expires_at)
+                VALUES (?::uuid, ?::uuid, ?::uuid, now() + interval '1 day') RETURNING id::text""", String.class,
+                organization, site, me.get("id").asString());
         final String other = signedUp("other-" + UUID.randomUUID(), "Grace Hopper");
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
@@ -497,7 +507,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
                 json(funnel).get("id").asString(), json(report).get("id").asString(), reportSchedule, sharedLink, deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
-                statsKey, other, otherStatsKey, member, invitation, alertRule, suffix);
+                statsKey, other, otherStatsKey, member, invitation, alertRule, supportGrant, suffix);
     }
 
     /** Signs up a user, makes them a member of the organization with the role, and returns their user ID. */
@@ -544,6 +554,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             case "user_id" -> fixture.member;
             case "invitation_id" -> fixture.invitation;
             case "alert_rule_id" -> fixture.alertRule;
+            case "grant_id" -> fixture.supportGrant;
             case "session_id" -> "301234567890123456";
             default -> UUID.randomUUID().toString();
         });

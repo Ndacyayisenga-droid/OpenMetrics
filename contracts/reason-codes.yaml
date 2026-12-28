@@ -170,6 +170,18 @@ codes:
       starts; a plan with a larger allowance lifts the limit sooner. The owners were emailed,
       and the dashboard shows the same state. Nothing was stored.
 
+  - code: ingest_suspended
+    scopes: [request]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 5
+    title: Event collection is suspended
+    meaning: >-
+      Staff suspended the event collection of the site, or of every site of its organization,
+      for abuse (section 15). The owners were notified with the reason; collection resumes
+      when the suspension is lifted. Nothing was stored.
+
   - code: storage_unavailable
     scopes: [request]
     outcome: reject_request
@@ -429,6 +441,18 @@ codes:
     phase: 1
     title: Not allowed
     meaning: The caller is authenticated but its role or key scope does not allow this action.
+
+  - code: support_access_required
+    scopes: [api]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 5
+    title: Support access not granted
+    meaning: >-
+      Admin API only: staff may read a customer's analytics data only while an owner of the
+      organization has granted support access to the site (Settings, Security). Ask the
+      customer to grant it.
 
   - code: account_disabled
     scopes: [api]

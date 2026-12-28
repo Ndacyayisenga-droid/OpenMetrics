@@ -63,6 +63,10 @@ export function describeProblem(problem: Problem): string {
   if (problem.code === "mfa_required") return "Sign in with a second factor to use the console.";
   if (problem.code === "forbidden") return "Your staff role does not allow this.";
   if (problem.code === "not_found") return "Not found.";
+  if (problem.code === "support_access_required") {
+    return "The customer has not granted support access to this site. Ask an owner to grant it in Settings.";
+  }
+  if (problem.code === "conflict") return problem.detail ?? "That conflicts with the current state.";
   if (problem.code === "validation_failed" && problem.errors?.length) {
     return problem.errors.map((error) => `${error.pointer.replace(/^[#/]+/, "")}: ${error.detail ?? error.code}`)
       .join(" ");

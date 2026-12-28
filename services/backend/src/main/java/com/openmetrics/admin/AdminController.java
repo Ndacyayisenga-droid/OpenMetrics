@@ -9,6 +9,7 @@ import com.openmetrics.api.admin.AuditApi;
 import com.openmetrics.api.admin.OrganizationsApi;
 import com.openmetrics.api.admin.PlansApi;
 import com.openmetrics.api.admin.StaffApi;
+import com.openmetrics.api.admin.SupportApi;
 import com.openmetrics.api.admin.model.AbuseCategory;
 import com.openmetrics.api.admin.model.AbuseFlag;
 import com.openmetrics.api.admin.model.AbuseFlagInput;
@@ -21,6 +22,8 @@ import com.openmetrics.api.admin.model.AdminPlanDetail;
 import com.openmetrics.api.admin.model.AdminPlanList;
 import com.openmetrics.api.admin.model.AdminQuota;
 import com.openmetrics.api.admin.model.AdminSite;
+import com.openmetrics.api.admin.model.AdminSupportGrant;
+import com.openmetrics.api.admin.model.AdminSuspension;
 import com.openmetrics.api.admin.model.OrganizationDetail;
 import com.openmetrics.api.admin.model.OrganizationSearchResult;
 import com.openmetrics.api.admin.model.OrganizationSummary;
@@ -28,6 +31,11 @@ import com.openmetrics.api.admin.model.PlanOverrideInput;
 import com.openmetrics.api.admin.model.PlanRef;
 import com.openmetrics.api.admin.model.ReasonInput;
 import com.openmetrics.api.admin.model.StaffMember;
+import com.openmetrics.api.admin.model.SupportBreakdown;
+import com.openmetrics.api.admin.model.SupportBreakdownRowsInner;
+import com.openmetrics.api.admin.model.SupportOverview;
+import com.openmetrics.api.admin.model.SupportRange;
+import com.openmetrics.api.admin.model.SuspensionInput;
 import com.openmetrics.plans.Allowance;
 import com.openmetrics.plans.Entitlements;
 import com.openmetrics.plans.Feature;
@@ -35,6 +43,13 @@ import com.openmetrics.plans.Plan;
 import com.openmetrics.plans.PlanOverride;
 import com.openmetrics.plans.PlanOverrides;
 import com.openmetrics.plans.Subscriptions;
+import com.openmetrics.sites.SiteAccess;
+import com.openmetrics.sites.SiteAccess.ReadableSite;
+import com.openmetrics.stats.SupportStats;
+import com.openmetrics.support.SupportGrant;
+import com.openmetrics.support.SupportGrants;
+import com.openmetrics.support.Suspension;
+import com.openmetrics.support.Suspensions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -57,16 +72,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The Admin API (contracts/admin-openapi.yaml): customer lookup with account metadata, plan and limit overrides, abuse
- * flags and the admin audit. Security ({@link AdminSecurityConfiguration}) lets only staff tokens with a second factor
+ * flags and suspensions, a site's analytics while its organization has granted support access, and the admin audit. Security ({@link AdminSecurityConfiguration}) lets only staff tokens with a second factor
  * and a staff role through; each operation checks the role it needs here. Every operation describes what it did for
  * the audit ({@link AdminAudit#describe}); writes record their reason.
  */
 @RestController
 @OnlyInRoles(Role.APP)
-class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi, AuditApi {
+class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi, SupportApi, AuditApi {
 
     /** The audit targets one can filter by. */
-    static final Set<String> TARGET_TYPES = Set.of("organization", "plan_override", "abuse_flag", "search");
+    static final Set<String> TARGET_TYPES = Set.of("organization", "plan_override", "abuse_flag", "suspension", "site",
+            "search");
 
     private final AdminProperties properties;
 
@@ -80,18 +96,31 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
 
     private final Subscriptions subscriptions;
 
+    private final SupportGrants grants;
+
+    private final Suspensions suspensions;
+
+    private final SiteAccess siteAccess;
+
+    private final SupportStats supportStats;
+
     private final Clock clock;
 
     @Autowired
     AdminController(final AdminProperties properties, final AdminRepository repository, final AdminAudit audit,
             final Entitlements entitlements, final PlanOverrides overrides, final Subscriptions subscriptions,
-            final Clock clock) {
+            final SupportGrants grants, final Suspensions suspensions, final SiteAccess siteAccess,
+            final SupportStats supportStats, final Clock clock) {
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.repository = Objects.requireNonNull(repository, "repository must not be null");
         this.audit = Objects.requireNonNull(audit, "audit must not be null");
         this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.overrides = Objects.requireNonNull(overrides, "overrides must not be null");
         this.subscriptions = Objects.requireNonNull(subscriptions, "subscriptions must not be null");
+        this.grants = Objects.requireNonNull(grants, "grants must not be null");
+        this.suspensions = Objects.requireNonNull(suspensions, "suspensions must not be null");
+        this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
+        this.supportStats = Objects.requireNonNull(supportStats, "supportStats must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -141,7 +170,52 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
                         quota.events(), quota.allowance(), quota.periodStartsOn(), quota.periodEndsOn(),
                         offset(quota.graceEndsAt()))).toList(),
                 all.stream().map(override -> override(override, today)).toList(),
-                repository.flags(organizationId).stream().map(AdminController::flag).toList()));
+                repository.flags(organizationId).stream().map(AdminController::flag).toList(),
+                grants.inForce(organizationId).stream().map(grant -> new AdminSupportGrant(grant.id(),
+                        grant.siteId(), grant.note(), offset(grant.createdAt()), offset(grant.expiresAt()))).toList(),
+                suspensions.list(organizationId).stream().map(AdminController::suspension).toList()));
+    }
+
+    @Override
+    public ResponseEntity<SupportOverview> getSupportOverview(final UUID organizationId, final UUID siteId,
+            final SupportRange range) {
+        final Staff staff = require(StaffRole.SUPPORT);
+        AdminAudit.describe("support.viewed", "site", siteId.toString(), null);
+        organization(organizationId);
+        final ReadableSite site = siteAccess.readableInOrganization(organizationId, siteId);
+        final SupportGrant grant = grants.requireInForce(organizationId, siteId);
+        // Recorded before anything is read: a view the customer cannot see in their audit log never happens.
+        grants.recordView(grant, siteId, staff.actorId(), "overview:" + range.getValue());
+        final SupportStats.Overview overview = supportStats.overview(site, range.getValue());
+        return ResponseEntity.ok(new SupportOverview(siteId, overview.from(), overview.to(), grant.id(),
+                Objects.requireNonNull(offset(grant.expiresAt())), overview.visitors(), overview.visits(),
+                overview.pageviews(), overview.bounceRate(), overview.visitDuration(),
+                overview.breakdowns().stream().map(breakdown -> new SupportBreakdown(
+                        SupportBreakdown.DimensionEnum.fromValue(breakdown.dimension()),
+                        breakdown.rows().stream().map(row -> new SupportBreakdownRowsInner(row.value(),
+                                row.visitors(), row.pageviews())).toList())).toList()));
+    }
+
+    @Override
+    public ResponseEntity<AdminSuspension> createSuspension(final UUID organizationId, final SuspensionInput input) {
+        final Staff staff = require(StaffRole.ADMIN);
+        final String reason = reason(input.reason(), "/reason");
+        AdminAudit.describe("suspension.created", input.siteId() == null ? "organization" : "site",
+                input.siteId() == null ? organizationId.toString() : input.siteId().toString(), reason);
+        organization(organizationId);
+        final String notice = reason(input.notice(), "/notice");
+        return ResponseEntity.status(HttpStatus.CREATED).body(suspension(suspensions.suspend(organizationId,
+                input.siteId(), reason, notice, input.abuseFlagId(),
+                new Suspensions.StaffMember(staff.actorId(), staff.label()))));
+    }
+
+    @Override
+    public ResponseEntity<AdminSuspension> liftSuspension(final UUID suspensionId, final ReasonInput input) {
+        final Staff staff = require(StaffRole.ADMIN);
+        final String reason = reason(input.reason(), "/reason");
+        AdminAudit.describe("suspension.lifted", "suspension", suspensionId.toString(), reason);
+        return ResponseEntity.ok(suspension(suspensions.lift(suspensionId, reason,
+                new Suspensions.StaffMember(staff.actorId(), staff.label()))));
     }
 
     @Override
@@ -296,6 +370,12 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
     private static AbuseFlag flag(final AdminRepository.AbuseFlag flag) {
         return new AbuseFlag(flag.id(), AbuseCategory.fromValue(flag.category()), flag.note(), flag.createdBy(),
                 offset(flag.createdAt()), flag.resolvedBy(), offset(flag.resolvedAt()), flag.resolution());
+    }
+
+    private static AdminSuspension suspension(final Suspension suspension) {
+        return new AdminSuspension(suspension.id(), suspension.siteId(), suspension.reason(), suspension.notice(),
+                suspension.abuseFlagId(), suspension.createdBy(), Objects.requireNonNull(offset(suspension.createdAt())),
+                suspension.liftedBy(), offset(suspension.liftedAt()), suspension.liftReason(), suspension.inForce());
     }
 
     private LocalDate today() {

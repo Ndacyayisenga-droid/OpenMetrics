@@ -7,7 +7,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { createAbuseFlag, createOverride, resolveAbuseFlag, revokeOverride } = await import("@/lib/actions");
+const { createAbuseFlag, createOverride, createSuspension, liftSuspension, resolveAbuseFlag, revokeOverride } =
+  await import("@/lib/actions");
 
 const ORGANIZATION = "01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10";
 
@@ -61,5 +62,39 @@ describe("actions", () => {
       flag_id: "01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20", reason: "Gone" }));
 
     expect(state).toEqual({ ok: false, message: "Your staff role does not allow this." });
+  });
+
+  it("suspends a site with the reason and the notice, or every site without one", async () => {
+    const SITE = "01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01";
+    const site = await createSuspension(null, form({ organization_id: ORGANIZATION, site_id: SITE,
+      reason: " Spam ", notice: " Your site sends spam. ", abuse_flag_id: "" }));
+    await createSuspension(null, form({ organization_id: ORGANIZATION, site_id: "", reason: "Fraud",
+      notice: "Your account is suspended." }));
+
+    expect(site).toEqual({ ok: true, message: "Suspended. The owners were notified." });
+    expect(adminApi.mock.calls[0]).toEqual(["POST", `/internal/admin/v1/organizations/${ORGANIZATION}/suspensions`,
+      { site_id: SITE, reason: "Spam", notice: "Your site sends spam.", abuse_flag_id: null }]);
+    expect(adminApi.mock.calls[1][2]).toMatchObject({ site_id: null });
+  });
+
+  it("asks for a notice and refuses bad IDs before suspending or lifting", async () => {
+    const noNotice = await createSuspension(null, form({ organization_id: ORGANIZATION, site_id: "", reason: "Spam",
+      notice: "" }));
+    const badSite = await createSuspension(null, form({ organization_id: ORGANIZATION, site_id: "../x",
+      reason: "Spam", notice: "Spam" }));
+    const badLift = await liftSuspension(null, form({ organization_id: ORGANIZATION, suspension_id: "x",
+      reason: "Fixed" }));
+
+    expect([noNotice?.ok, badSite?.ok, badLift?.ok]).toEqual([false, false, false]);
+    expect(adminApi).not.toHaveBeenCalled();
+  });
+
+  it("lifts a suspension with the reason", async () => {
+    const ID = "01937c30-4e5f-7a6b-8c7d-8e9f0a1b2c30";
+    const state = await liftSuspension(null, form({ organization_id: ORGANIZATION, suspension_id: ID,
+      reason: "Fixed" }));
+
+    expect(state).toEqual({ ok: true, message: "Lifted. The owners were notified." });
+    expect(adminApi).toHaveBeenCalledWith("POST", `/internal/admin/v1/suspensions/${ID}/lift`, { reason: "Fixed" });
   });
 });

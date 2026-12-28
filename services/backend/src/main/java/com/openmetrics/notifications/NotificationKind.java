@@ -34,7 +34,10 @@ public enum NotificationKind {
     ALERT_TRAFFIC("alert_traffic", false, true),
 
     /** A goal alert of a site (every member). */
-    ALERT_GOAL("alert_goal", false, true);
+    ALERT_GOAL("alert_goal", false, true),
+
+    /** Staff suspended or resumed event collection for abuse (owners); required. */
+    SUSPENSION("suspension", true, true);
 
     private final String key;
 

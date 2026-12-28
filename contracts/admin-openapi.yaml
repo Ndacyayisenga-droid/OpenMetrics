@@ -59,7 +59,9 @@ tags:
   - name: Plans
     description: Plans, and plan and limit overrides.
   - name: Abuse
-    description: Abuse flags.
+    description: Abuse flags, and suspensions of event collection.
+  - name: Support
+    description: Customer analytics, only while the customer has granted support access.
   - name: Audit
     description: The admin audit.
 
@@ -401,6 +403,180 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}/sites/{site_id}/overview:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: site_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+    get:
+      operationId: getSupportOverview
+      tags: [Support]
+      summary: View a site's analytics with the customer's consent
+      description: |
+        The production totals and top 10 rows of the main breakdowns for a range, read-only.
+        Only while an owner's support access grant covers the site (`403 support_access_required`
+        otherwise). Every view is recorded in the admin audit and, as `support_access.viewed`, in
+        the organization's audit log.
+      x-staff-role: support
+      parameters:
+        - name: range
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SupportRange"
+          example: 30d
+      responses:
+        "200":
+          description: The numbers.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportOverview"
+              examples:
+                overview:
+                  $ref: "#/components/examples/SupportOverviewShop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/SupportForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InvalidQuery"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/organizations/{organization_id}/suspensions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: createSuspension
+      tags: [Abuse]
+      summary: Suspend event collection
+      description: |
+        Stops the event collection of one site (`site_id`), or of every site of the organization
+        (`site_id` null): ingest answers `403 ingest_suspended` within a minute. The owners get
+        `notice` in the app and by email; `reason` is for staff only. Signing in, reading,
+        exporting and deleting data keep working. `409 conflict` when the same scope is already
+        suspended.
+      x-staff-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspensionInput"
+            examples:
+              spam:
+                value:
+                  site_id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+                  reason: Referrer spam continues after warning, ticket 4712
+                  notice: The site sends automated spam traffic. Reply to support to have collection resumed.
+                  abuse_flag_id: 01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20
+      responses:
+        "201":
+          description: The suspension.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSuspension"
+              examples:
+                suspended:
+                  $ref: "#/components/examples/SuspensionShop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/admin/v1/suspensions/{suspension_id}/lift:
+    parameters:
+      - name: suspension_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 01937c30-4e5f-7a6b-8c7d-8e9f0a1b2c30
+    post:
+      operationId: liftSuspension
+      tags: [Abuse]
+      summary: Lift a suspension
+      description: |
+        Event collection resumes within a minute, and the owners are notified. `409 conflict`
+        when it was already lifted.
+      x-staff-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonInput"
+            examples:
+              resolved:
+                value:
+                  reason: Customer removed the spam source, ticket 4712
+      responses:
+        "200":
+          description: The suspension, lifted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSuspension"
+              examples:
+                lifted:
+                  value:
+                    id: 01937c30-4e5f-7a6b-8c7d-8e9f0a1b2c30
+                    site_id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+                    reason: Referrer spam continues after warning, ticket 4712
+                    notice: The site sends automated spam traffic. Reply to support to have collection resumed.
+                    abuse_flag_id: 01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20
+                    created_by: grace@staff.open-metrics.com
+                    created_at: "2026-12-28T12:00:00Z"
+                    lifted_by: grace@staff.open-metrics.com
+                    lifted_at: "2026-12-29T09:00:00Z"
+                    lift_reason: Customer removed the spam source, ticket 4712
+                    active: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/InvalidBody"
         "500":
@@ -803,7 +979,7 @@ components:
           maxLength: 2000
     OrganizationDetail:
       type: object
-      required: [id, name, created_at, require_mfa, members, sites, plan, quotas, overrides, abuse_flags]
+      required: [id, name, created_at, require_mfa, members, sites, plan, quotas, overrides, abuse_flags, support_grants, suspensions]
       properties:
         id:
           type: string
@@ -840,6 +1016,163 @@ components:
           description: Every flag, newest first.
           items:
             $ref: "#/components/schemas/AbuseFlag"
+        support_grants:
+          type: array
+          description: The support access grants in force, newest first.
+          items:
+            $ref: "#/components/schemas/AdminSupportGrant"
+        suspensions:
+          type: array
+          description: At most 50 suspensions, those in force first, then the newest.
+          items:
+            $ref: "#/components/schemas/AdminSuspension"
+    AdminSupportGrant:
+      type: object
+      required: [id, site_id, note, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          description: The site staff may see; null for every site.
+          type: [string, "null"]
+          format: uuid
+        note:
+          description: The customer's note, for example a ticket number.
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+    AdminSuspension:
+      type: object
+      required: [id, site_id, reason, notice, abuse_flag_id, created_by, created_at, lifted_by, lifted_at, lift_reason, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          description: The suspended site; null for every site of the organization.
+          type: [string, "null"]
+          format: uuid
+        reason:
+          type: string
+        notice:
+          type: string
+        abuse_flag_id:
+          type: [string, "null"]
+          format: uuid
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        lifted_by:
+          type: [string, "null"]
+        lifted_at:
+          type: [string, "null"]
+          format: date-time
+        lift_reason:
+          type: [string, "null"]
+        active:
+          type: boolean
+    SuspensionInput:
+      type: object
+      additionalProperties: false
+      required: [site_id, reason, notice]
+      properties:
+        site_id:
+          description: An active site of the organization; null for every site.
+          type: [string, "null"]
+          format: uuid
+        reason:
+          description: Why, for staff only.
+          type: string
+          minLength: 3
+          maxLength: 500
+        notice:
+          description: What the owners are told, and what to do.
+          type: string
+          minLength: 3
+          maxLength: 1000
+        abuse_flag_id:
+          description: An abuse flag of the organization this acts on.
+          type: [string, "null"]
+          format: uuid
+    SupportRange:
+      type: string
+      enum: [today, 7d, 30d, 90d]
+      default: 30d
+    SupportOverview:
+      type: object
+      required: [site_id, from, to, grant_id, grant_expires_at, visitors, visits, pageviews, bounce_rate, visit_duration, breakdowns]
+      properties:
+        site_id:
+          type: string
+          format: uuid
+        from:
+          description: The first day of the range, in the site's timezone.
+          type: string
+          format: date
+        to:
+          description: The last day of the range.
+          type: string
+          format: date
+        grant_id:
+          description: The grant the view went through.
+          type: string
+          format: uuid
+        grant_expires_at:
+          type: string
+          format: date-time
+        visitors:
+          type: integer
+          format: int64
+          minimum: 0
+        visits:
+          type: integer
+          format: int64
+          minimum: 0
+        pageviews:
+          type: integer
+          format: int64
+          minimum: 0
+        bounce_rate:
+          description: Percent of visits with one pageview; null without visits.
+          type: [number, "null"]
+        visit_duration:
+          description: Average seconds per visit; null without visits.
+          type: [integer, "null"]
+        breakdowns:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportBreakdown"
+    SupportBreakdown:
+      type: object
+      required: [dimension, rows]
+      properties:
+        dimension:
+          type: string
+          enum: [channel, source, page, country, device]
+        rows:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [value, visitors, pageviews]
+            properties:
+              value:
+                type: string
+              visitors:
+                type: integer
+                format: int64
+                minimum: 0
+              pageviews:
+                type: integer
+                format: int64
+                minimum: 0
     AdminPlanDetail:
       type: object
       required: [id, name, default, entitlements]
@@ -899,6 +1232,40 @@ components:
             $ref: "#/components/schemas/AdminAuditEntry"
 
   examples:
+    SuspensionShop:
+      value:
+        id: 01937c30-4e5f-7a6b-8c7d-8e9f0a1b2c30
+        site_id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+        reason: Referrer spam continues after warning, ticket 4712
+        notice: The site sends automated spam traffic. Reply to support to have collection resumed.
+        abuse_flag_id: 01937b20-3d4e-7f5a-8b6c-7d8e9f0a1b20
+        created_by: grace@staff.open-metrics.com
+        created_at: "2026-12-28T12:00:00Z"
+        lifted_by: null
+        lifted_at: null
+        lift_reason: null
+        active: true
+    SupportOverviewShop:
+      value:
+        site_id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+        from: "2026-11-29"
+        to: "2026-12-28"
+        grant_id: 01937d40-5f6a-7b7c-8d8e-9f0a1b2c3d40
+        grant_expires_at: "2026-12-30T09:00:00Z"
+        visitors: 1204
+        visits: 1630
+        pageviews: 4211
+        bounce_rate: 41.2
+        visit_duration: 96
+        breakdowns:
+          - dimension: page
+            rows:
+              - value: /
+                visitors: 820
+                pageviews: 1290
+              - value: /pricing
+                visitors: 310
+                pageviews: 402
     OverrideEvents:
       value:
         id: 01937a10-2c3d-7e4f-9a0b-1c2d3e4f5a60
@@ -976,6 +1343,13 @@ components:
             revoked_at: null
             active: true
         abuse_flags: []
+        support_grants:
+          - id: 01937d40-5f6a-7b7c-8d8e-9f0a1b2c3d40
+            site_id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
+            note: Ticket 4711, numbers since the redesign
+            created_at: "2026-12-28T09:00:00Z"
+            expires_at: "2026-12-30T09:00:00Z"
+        suspensions: []
 
   responses:
     BadRequest:
@@ -1042,6 +1416,52 @@ components:
                 code: forbidden
                 detail: Your staff role does not allow this action.
                 request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X44
+    SupportForbidden:
+      description: |
+        `support_access_required`: no support access grant of the organization covers the site.
+        `mfa_required` and `forbidden` as for every operation.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            support_access_required:
+              value:
+                type: https://docs.open-metrics.com/problems/support_access_required
+                title: Support access not granted
+                status: 403
+                code: support_access_required
+                detail: No support access to this site is granted. Ask an owner of the organization to grant it in Settings.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X50
+            mfa_required:
+              value:
+                type: https://docs.open-metrics.com/problems/mfa_required
+                title: Two-factor authentication required
+                status: 403
+                code: mfa_required
+                detail: Staff must sign in with a second factor.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X51
+    Conflict:
+      description: The request conflicts with the current state.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+          examples:
+            conflict:
+              value:
+                type: https://docs.open-metrics.com/problems/conflict
+                title: Request conflicts with the current state
+                status: 409
+                code: conflict
+                detail: The site is already suspended.
+                request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X52
     NotFound:
       description: "`not_found`: no such organization, override or flag."
       headers:

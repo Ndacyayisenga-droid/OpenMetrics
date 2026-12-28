@@ -39,7 +39,7 @@ class RoleWiringTests {
 
     private static final List<String> ALL_MODULES =
             List.of("admin", "audit", "billing", "diagnostics", "explorer", "exports", "identity", "imports", "ingest", "keys", "mail", "notifications", "operations", "organizations", "plans", "privacy", "schemas", "sites",
-                    "stats", "storage", "teams", "usage");
+                    "stats", "storage", "support", "teams", "usage");
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withUserConfiguration(ModuleConfigurations.class, Infrastructure.class)
@@ -283,8 +283,8 @@ class RoleWiringTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "all    | admin audit billing diagnostics explorer exports identity imports ingest keys mail notifications operations organizations plans privacy schemas sites stats storage teams usage",
-        "app    | admin audit billing diagnostics explorer exports identity imports keys mail notifications operations organizations plans privacy schemas sites stats storage teams usage",
+        "all    | admin audit billing diagnostics explorer exports identity imports ingest keys mail notifications operations organizations plans privacy schemas sites stats storage support teams usage",
+        "app    | admin audit billing diagnostics explorer exports identity imports keys mail notifications operations organizations plans privacy schemas sites stats storage support teams usage",
         "ingest | ingest keys operations privacy schemas sites usage",
         "worker | admin audit billing exports imports mail notifications operations plans privacy stats storage teams usage"
     })
