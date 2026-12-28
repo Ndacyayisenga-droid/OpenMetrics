@@ -261,7 +261,7 @@ Each capability has an ID and a target phase. "F" marks a foundation that starts
 
 At the start of Phase 0 (this section describes that starting point; the repository has since grown as sections 13 and 19 describe), the `OpenMetrics` repository contained a **frontend prototype**:
 
-- Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui (Base UI primitives), Recharts 3, d3-geo, pnpm, Node.js 24.
+- Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui (Base UI primitives), Recharts 3, d3-geo, pnpm, Node.js 26.
 - Pages: Dashboard, Websites, Events, Event Explorer, Goals, Reports (5 tabs), API & SDKs, Billing & Usage, Settings (5 tabs), plus placeholder Docs and Community pages.
 - Mock data in `src/lib/app-data.ts`; in-memory React contexts (`SitesProvider`, `EventsProvider`) simulate adding websites and sending test events.
 - All user-facing strings in `src/lib/messages.ts`.

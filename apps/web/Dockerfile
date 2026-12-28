@@ -7,9 +7,10 @@
 # AUTH_ZITADEL_ISSUER, AUTH_ZITADEL_ID, AUTH_ZITADEL_SECRET, BACKEND_URL or API_MOCKING=enabled, and for
 # the tracking snippet TRACKING_API_URL and TRACKER_CDN_URL.
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /workspace
-RUN corepack enable
+# Node 25 and later no longer bundle corepack; install it to use the pnpm version pinned in package.json.
+RUN npm install -g corepack@0.37.0 && corepack enable
 
 # Manifests first, so the dependency layer is reused while only source files change.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -26,7 +27,7 @@ COPY apps/web apps/web
 RUN pnpm --filter @openmetrics/web build
 
 # --- Runtime: the standalone server only, running as an unprivileged user. ---
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 
