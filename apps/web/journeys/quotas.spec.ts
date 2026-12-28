@@ -23,8 +23,8 @@ function lastClosedDay(): string {
 /** A UUIDv7, as the tracking protocol requires for event IDs: the time in milliseconds, then random bits. */
 function uuidv7(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const time = BigInt(Date.now());
-  for (let i = 0; i < 6; i++) bytes[i] = Number((time >> BigInt(8 * (5 - i))) & 0xffn);
+  const time = Date.now();
+  for (let i = 0; i < 6; i++) bytes[i] = Math.floor(time / 2 ** (8 * (5 - i))) % 256;
   bytes[6] = (bytes[6] & 0x0f) | 0x70;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
