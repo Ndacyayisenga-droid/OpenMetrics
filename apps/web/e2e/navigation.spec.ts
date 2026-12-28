@@ -79,3 +79,16 @@ test("shows a page visited a moment ago again without loading it", async ({ page
   expect(requests).toEqual([]);
   expect(await skeletons()).toBe(0);
 });
+
+test("keeps the plan card inside the dark sidebar on a short window, scrolling the sidebar", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the desktop sidebar only shows from the lg breakpoint");
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/settings");
+  const sidebar = page.locator("aside");
+  const planText = sidebar.getByText(t("plan.text"));
+  await planText.scrollIntoViewIfNeeded();
+  await expect(planText).toBeInViewport();
+  const [text, aside] = await Promise.all([planText.boundingBox(), sidebar.boundingBox()]);
+  expect(text!.y + text!.height).toBeLessThanOrEqual(aside!.y + aside!.height);
+  expect(await sidebar.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+});

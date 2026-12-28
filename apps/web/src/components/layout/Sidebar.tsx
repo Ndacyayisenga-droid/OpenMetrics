@@ -180,7 +180,7 @@ export function SidebarContent({ onNavigate, header }: { onNavigate?: () => void
 /** Desktop sidebar, visible from the `lg` breakpoint. Below it, see MobileNav. */
 export function Sidebar() {
   return (
-    <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col bg-sidebar px-3.5 py-6 lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto overscroll-contain bg-sidebar px-3.5 py-6 lg:flex">
       <SidebarContent />
     </aside>
   );
