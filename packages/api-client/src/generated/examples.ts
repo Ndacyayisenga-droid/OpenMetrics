@@ -2998,7 +2998,33 @@ export const operationExamples = {
         "enabled": true,
         "plan": {
           "id": "team",
-          "name": "Team"
+          "name": "Team",
+          "entitlements": {
+            "events": {
+              "included": true,
+              "limit": 1000000
+            },
+            "non_production_events": {
+              "included": true,
+              "limit": 100000
+            },
+            "team_members": {
+              "included": true,
+              "limit": 10
+            },
+            "api_keys": {
+              "included": true,
+              "limit": 50
+            },
+            "shared_links": {
+              "included": true,
+              "limit": 50
+            },
+            "require_mfa": {
+              "included": true,
+              "limit": null
+            }
+          }
         },
         "status": "trialing",
         "trial_ends_at": "2027-01-11T09:30:00Z",
@@ -3009,11 +3035,63 @@ export const operationExamples = {
         "plans": [
           {
             "id": "team",
-            "name": "Team"
+            "name": "Team",
+            "entitlements": {
+              "events": {
+                "included": true,
+                "limit": 1000000
+              },
+              "non_production_events": {
+                "included": true,
+                "limit": 100000
+              },
+              "team_members": {
+                "included": true,
+                "limit": 10
+              },
+              "api_keys": {
+                "included": true,
+                "limit": 50
+              },
+              "shared_links": {
+                "included": true,
+                "limit": 50
+              },
+              "require_mfa": {
+                "included": true,
+                "limit": null
+              }
+            }
           },
           {
             "id": "business",
-            "name": "Business"
+            "name": "Business",
+            "entitlements": {
+              "events": {
+                "included": true,
+                "limit": 10000000
+              },
+              "non_production_events": {
+                "included": true,
+                "limit": 1000000
+              },
+              "team_members": {
+                "included": true,
+                "limit": 50
+              },
+              "api_keys": {
+                "included": true,
+                "limit": 50
+              },
+              "shared_links": {
+                "included": true,
+                "limit": 50
+              },
+              "require_mfa": {
+                "included": true,
+                "limit": null
+              }
+            }
           }
         ]
       } satisfies JsonBody<"getBilling", 200>,
@@ -3039,6 +3117,38 @@ export const operationExamples = {
       "portal": {
         "url": "https://billing.stripe.com/p/session/test_a1b2c3"
       } satisfies JsonBody<"createPortalSession", 201>,
+    },
+  },
+  listInvoices: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/billing/invoices",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "invoices": {
+        "data": [
+          {
+            "id": "in_1QabcdEFGHijkl",
+            "number": "4F2A1B3C-0002",
+            "status": "open",
+            "created_at": "2027-02-11T09:31:00Z",
+            "total": 5950,
+            "currency": "eur",
+            "hosted_invoice_url": "https://invoice.stripe.com/i/acct_1Qabc/test_YWNjdF8x",
+            "pdf_url": "https://pay.stripe.com/invoice/acct_1Qabc/test_YWNjdF8x/pdf"
+          },
+          {
+            "id": "in_1QabcdEFGHijkm",
+            "number": "4F2A1B3C-0001",
+            "status": "paid",
+            "created_at": "2027-01-11T09:31:00Z",
+            "total": 5950,
+            "currency": "eur",
+            "hosted_invoice_url": "https://invoice.stripe.com/i/acct_1Qabc/test_YWNjdF8y",
+            "pdf_url": "https://pay.stripe.com/invoice/acct_1Qabc/test_YWNjdF8y/pdf"
+          }
+        ]
+      } satisfies JsonBody<"listInvoices", 200>,
     },
   },
   receiveStripeEvent: {
@@ -3827,6 +3937,7 @@ export type OperationSuccessBody = {
   getBilling: JsonBody<"getBilling", 200>;
   createCheckoutSession: JsonBody<"createCheckoutSession", 201>;
   createPortalSession: JsonBody<"createPortalSession", 201>;
+  listInvoices: JsonBody<"listInvoices", 200>;
   receiveStripeEvent: JsonBody<"receiveStripeEvent", 200>;
   listMembers: JsonBody<"listMembers", 200>;
   updateMember: JsonBody<"updateMember", 200>;

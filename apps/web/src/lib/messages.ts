@@ -1000,8 +1000,37 @@ export const messages = {
   "billingPage.ownersOnly": "Only owners can change the plan or the payment details.",
   "billingPage.portalText": "Change the plan, the payment method or the billing details, download invoices or cancel at Stripe.",
   "billingPage.manage": "Manage billing",
-  "billingPage.choose": "Choose a plan:",
-  "billingPage.chooseWithTrial": "Choose a plan. It starts with a free trial:",
+  "billingPage.chooseBelow": "Compare the plans below and choose one.",
+  "billingPage.compare": "Compare plans",
+  "billingPage.feature": "Feature",
+  "billingPage.yourPlan": "Your plan",
+  "billingPage.feature.events": "Production events per month",
+  "billingPage.feature.non_production_events": "Events of other environments per month",
+  "billingPage.feature.team_members": "Members, open invitations included",
+  "billingPage.feature.api_keys": "API keys",
+  "billingPage.feature.shared_links": "Shared dashboard links per website",
+  "billingPage.feature.require_mfa": "Requiring two-factor authentication",
+  "billingPage.unlimited": "No limit",
+  "billingPage.included": "Included",
+  "billingPage.notIncluded": "Not included",
+  "billingPage.trialNote": "Your first subscription starts with a free trial. ",
+  "billingPage.changeInPortal": "To change the plan, open Manage billing: Stripe prorates the price.",
+  "billingPage.invoices": "Invoices",
+  "billingPage.invoiceDate": "Date",
+  "billingPage.invoiceNumber": "Number",
+  "billingPage.invoiceStatus": "Status",
+  "billingPage.invoiceTotal": "Total",
+  "billingPage.invoiceLinks": "Links",
+  "billingPage.invoiceStatus.draft": "Draft",
+  "billingPage.invoiceStatus.open": "Due",
+  "billingPage.invoiceStatus.paid": "Paid",
+  "billingPage.invoiceStatus.uncollectible": "Uncollectible",
+  "billingPage.invoiceStatus.void": "Void",
+  "billingPage.invoicePay": "Pay",
+  "billingPage.invoiceView": "View",
+  "billingPage.invoicePdf": "PDF",
+  "billingPage.noInvoices": "No invoices yet.",
+  "billingPage.invoicesFailed": "The invoices could not be loaded from Stripe. Reload the page in a moment.",
   "billingPage.subscribe": "Choose {plan}",
   "billingPage.atStripe": "You enter your payment and billing details at Stripe. VAT is added where it applies.",
   "billingPage.checkoutDone": "Thank you. Stripe is setting up the subscription; it shows here within a minute.",
@@ -1774,6 +1803,12 @@ export const formatPercent = (value: number): string =>
   }).format(value / 100);
 
 /** An amount of money from its decimal string, for example "€1,234.50"; yen and other currencies without cents have none. */
+/** An amount in the currency's smallest unit (Stripe's), for example 5950 cents → "€59.50". */
+export const formatMinorUnits = (amount: number, currency: string): string => {
+  const format = new Intl.NumberFormat(LOCALE, { style: "currency", currency: currency.toUpperCase() });
+  return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+};
+
 export const formatMoney = (amount: string, currency: string): string =>
   new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(Number(amount));
 

@@ -255,6 +255,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("createCheckoutSession", Case.tenant(fixture -> json(Map.of("plan_id", "early_access")))
                     .withOwnerStatus(409)),
             Map.entry("createPortalSession", Case.tenant().withOwnerStatus(409)),
+            Map.entry("listInvoices", Case.tenant()),
             // Public: the Stripe-Signature header is the only authorization; without one it is 400 for everyone.
             Map.entry("receiveStripeEvent", Case.account(fixture -> json(Map.of("id", "evt_test", "type", "ping")))
                     .withOwnerStatus(400)),

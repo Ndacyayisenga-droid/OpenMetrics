@@ -8,7 +8,11 @@ The **Plan** card shows the plan your organization is on. During early access ev
 
 Once paid plans are offered, owners choose one on the **Plan** card. Open Metrics sends you to Stripe, our payment provider, to enter your payment method, billing address and VAT number; Open Metrics never sees your card or bank details. Your organization's first subscription starts with a free trial. The plan changes as soon as Stripe confirms the subscription, usually within a minute.
 
+**Compare plans** lists what each plan includes: events per month in production and in other environments, members, API keys, shared links and requiring two-factor authentication. Owners choose a plan there.
+
 During a subscription, **Manage billing** opens Stripe's billing portal, where owners change the plan (the price is prorated), update the payment method or billing details, download invoices and cancel. A cancelled subscription runs until the end of the period you paid for; then the organization returns to the free plan and keeps its data.
+
+Owners also see the organization's **Invoices**, newest first, with Stripe's page of each invoice (where a due one can be paid) and its PDF.
 
 If a payment fails, the owners get an email, and Stripe tries again over the next days. If no attempt succeeds, the subscription ends. Only owners can choose or change the plan; other members see it.
 

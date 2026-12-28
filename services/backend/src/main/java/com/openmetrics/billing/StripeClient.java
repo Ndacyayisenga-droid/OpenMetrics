@@ -1,6 +1,8 @@
 package com.openmetrics.billing;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -124,6 +126,48 @@ class StripeClient {
             throw new BillingUnavailableException("Stripe could not be asked for the subscription.", exception);
         }
         return subscription(subscription);
+    }
+
+    /** The most invoices {@link #invoices} returns. */
+    static final int MAX_INVOICES = 24;
+
+    /**
+     * Fetches a customer's most recent invoices, newest first.
+     *
+     * @param customerId the customer
+     * @return at most {@link #MAX_INVOICES} invoices
+     */
+    List<StripeInvoice> invoices(final String customerId) {
+        final JsonNode list;
+        try {
+            list = parse(restClient.get().uri("/v1/invoices?customer={customer}&limit={limit}", customerId,
+                    MAX_INVOICES).retrieve().body(String.class));
+        } catch (final RestClientException exception) {
+            throw new BillingUnavailableException("Stripe could not be asked for the invoices.", exception);
+        }
+        final List<StripeInvoice> invoices = new ArrayList<>();
+        for (final JsonNode invoice : list.path("data")) {
+            invoices.add(invoice(invoice));
+        }
+        return List.copyOf(invoices.subList(0, Math.min(invoices.size(), MAX_INVOICES)));
+    }
+
+    /**
+     * Reads an invoice object.
+     *
+     * @param invoice the invoice object
+     * @return the parts the list shows
+     */
+    static StripeInvoice invoice(final JsonNode invoice) {
+        return new StripeInvoice(text(invoice, "id"), optionalText(invoice, "number"), text(invoice, "status"),
+                Objects.requireNonNullElse(instant(invoice.path("created")), Instant.EPOCH),
+                invoice.path("total").asLong(0), text(invoice, "currency"),
+                optionalText(invoice, "hosted_invoice_url"), optionalText(invoice, "invoice_pdf"));
+    }
+
+    private static @Nullable String optionalText(final JsonNode node, final String field) {
+        final JsonNode value = node.path(field);
+        return value.isString() && !value.asString().isEmpty() ? value.asString() : null;
     }
 
     /**
