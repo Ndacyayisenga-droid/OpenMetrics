@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { EventSchema, PropertyDefinition } from "../src/schemas.js";
 import { generateTypes } from "../src/types.js";
@@ -125,7 +125,8 @@ describe("generated types in a project", { timeout: 60_000 }, () => {
         files: ["events.ts", "sample.ts"],
       }),
     );
-    const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+    // TypeScript 7 exports only its package.json and API entry points, so find the compiler next to package.json.
+    const tsc = join(dirname(createRequire(import.meta.url).resolve("typescript/package.json")), "bin", "tsc");
     try {
       execFileSync(process.execPath, [tsc, "-p", project], { encoding: "utf8" });
       return "";
