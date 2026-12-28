@@ -53,6 +53,9 @@ class AdminApiIntegrationTests extends AbstractIntegrationTest {
 
     private static final String ROLES = "urn:zitadel:iam:org:project:roles";
 
+    /** Far above what one test sends with one staff member, except the rate limit test. */
+    private static final int RATE_LIMIT = 20;
+
     @DynamicPropertySource
     static void identityProviders(final DynamicPropertyRegistry registry) {
         registry.add("openmetrics.identity.issuer", () -> TestIdentityProvider.ISSUER);
@@ -62,6 +65,7 @@ class AdminApiIntegrationTests extends AbstractIntegrationTest {
         registry.add("openmetrics.admin.identity.issuer", () -> TestIdentityProvider.ISSUER);
         registry.add("openmetrics.admin.identity.audience", () -> STAFF_AUDIENCE);
         registry.add("openmetrics.admin.identity.jwk-set-uri", () -> IDP.url() + "/jwks");
+        registry.add("openmetrics.admin.rate-limit-per-minute", () -> RATE_LIMIT);
     }
 
     @LocalServerPort
@@ -496,6 +500,33 @@ class AdminApiIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertThat(response.statusCode()).as("status").isBetween(400, 422);
+        }
+    }
+
+    @Nested
+    class RateLimits {
+
+        @Test
+        void shouldRefuseAndAuditAStaffMemberAboveTheLimitButNotOthers() throws Exception {
+            // GIVEN: one staff member uses up the limit
+            final String token = support();
+            final String subject = subjects.getLast();
+            for (int i = 0; i < RATE_LIMIT; i++) {
+                assertThat(admin("GET", "/internal/admin/v1/me", token, null).statusCode()).as("call " + i)
+                        .isEqualTo(200);
+            }
+
+            // WHEN
+            final HttpResponse<String> refused = admin("GET", "/internal/admin/v1/me", token, null);
+            final HttpResponse<String> other = admin("GET", "/internal/admin/v1/me", support(), null);
+
+            // THEN
+            assertThat(refused.statusCode()).as("status").isEqualTo(429);
+            assertThat(json(refused).get("code").asString()).as("code").isEqualTo("rate_limited");
+            assertThat(refused.headers().firstValue("Retry-After").map(Integer::parseInt)).as("Retry-After")
+                    .hasValueSatisfying(seconds -> assertThat(seconds).isBetween(1, 60));
+            assertThat(other.statusCode()).as("another staff member").isEqualTo(200);
+            assertThat(auditStatuses(subject)).as("audited").hasSize(RATE_LIMIT + 1).containsOnlyOnce(429);
         }
     }
 

@@ -26,6 +26,11 @@ describe("describeProblem", () => {
     expect(describeProblem({ status: 403, code: "forbidden" })).toMatch(/role/);
   });
 
+  it("explains the staff rate limit with the time to wait", () => {
+    expect(describeProblem({ status: 429, code: "rate_limited", detail: "Retry after 12 seconds." }))
+      .toBe("Too many requests in a minute. Retry after 12 seconds.");
+  });
+
   it("lists invalid fields", () => {
     expect(describeProblem({
       status: 422,

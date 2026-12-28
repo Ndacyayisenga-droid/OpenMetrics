@@ -163,13 +163,15 @@ openmetrics:
   alerts:
     check-interval: 15m
   # The Admin API for staff (AdminProperties, docs/admin.md): its own port, which the public reverse proxy must not
-  # route (OPENMETRICS_ADMIN_PORT), how long admin_audit rows are kept, and the staff identity provider whose access
-  # tokens it accepts (OPENMETRICS_ADMIN_IDENTITY_ISSUER, _AUDIENCE, _JWK_SET_URI, _ROLES_CLAIM, _MFA_METHODS).
+  # route (OPENMETRICS_ADMIN_PORT), how long admin_audit rows are kept, the requests one staff member may send a
+  # minute (OPENMETRICS_ADMIN_RATE_LIMIT_PER_MINUTE), and the staff identity provider whose access tokens it accepts
+  # (OPENMETRICS_ADMIN_IDENTITY_ISSUER, _AUDIENCE, _JWK_SET_URI, _ROLES_CLAIM, _MFA_METHODS).
   # Without an audience every token is refused.
   admin:
     port: 8090
     audit-retention: 400d
     audit-cleanup-interval: 6h
+    rate-limit-per-minute: 120
     identity:
       issuer: http://localhost:8081
       audience: ""

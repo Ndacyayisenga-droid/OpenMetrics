@@ -1329,7 +1329,7 @@ Measured with Open Metrics itself where possible (our own site and dashboard). P
 | --- | --- |
 | 3 | Secret API key scopes, rotation, per-key limits; personal-data guard |
 | 4 | Audit log for data actions; signed expiring export links; revocable shared dashboards |
-| 5 | MFA enforcement options, session management, staff access controls and audit, customer-consented support access, external penetration test |
+| 5 | MFA enforcement options, session management, staff access controls and audit, customer-consented support access, external penetration test (review: [security-review.md](security-review.md)) |
 | 6 | Network policies, image signing, WAF/DDoS protection, regular penetration tests |
 | 7 | SSO, SCIM, custom roles, per-site permissions, IP allow-listing, audit streaming |
 

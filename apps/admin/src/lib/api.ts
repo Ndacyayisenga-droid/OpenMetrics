@@ -63,6 +63,9 @@ export function describeProblem(problem: Problem): string {
   if (problem.code === "mfa_required") return "Sign in with a second factor to use the console.";
   if (problem.code === "forbidden") return "Your staff role does not allow this.";
   if (problem.code === "not_found") return "Not found.";
+  if (problem.code === "rate_limited") {
+    return `Too many requests in a minute. ${problem.detail ?? "Try again shortly."}`;
+  }
   if (problem.code === "support_access_required") {
     return "The customer has not granted support access to this site. Ask an owner to grant it in Settings.";
   }
