@@ -2987,6 +2987,71 @@ export const operationExamples = {
       } satisfies JsonBody<"getQuota", 200>,
     },
   },
+  getBilling: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/billing",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "trialing": {
+        "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "enabled": true,
+        "plan": {
+          "id": "team",
+          "name": "Team"
+        },
+        "status": "trialing",
+        "trial_ends_at": "2027-01-11T09:30:00Z",
+        "current_period_ends_at": "2027-01-11T09:30:00Z",
+        "cancel_at_period_end": false,
+        "trial_available": false,
+        "can_manage": true,
+        "plans": [
+          {
+            "id": "team",
+            "name": "Team"
+          },
+          {
+            "id": "business",
+            "name": "Business"
+          }
+        ]
+      } satisfies JsonBody<"getBilling", 200>,
+    },
+  },
+  createCheckoutSession: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/billing/checkout",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "checkout": {
+        "url": "https://checkout.stripe.com/c/pay/cs_test_a1b2c3"
+      } satisfies JsonBody<"createCheckoutSession", 201>,
+    },
+  },
+  createPortalSession: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/billing/portal",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "portal": {
+        "url": "https://billing.stripe.com/p/session/test_a1b2c3"
+      } satisfies JsonBody<"createPortalSession", 201>,
+    },
+  },
+  receiveStripeEvent: {
+    method: "post",
+    path: "/api/v1/public/billing/stripe-events",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "received": {
+        "received": true
+      } satisfies JsonBody<"receiveStripeEvent", 200>,
+    },
+  },
   listMembers: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/members",
@@ -3759,6 +3824,10 @@ export type OperationSuccessBody = {
   listTrafficSpikes: JsonBody<"listTrafficSpikes", 200>;
   getUsage: JsonBody<"getUsage", 200>;
   getQuota: JsonBody<"getQuota", 200>;
+  getBilling: JsonBody<"getBilling", 200>;
+  createCheckoutSession: JsonBody<"createCheckoutSession", 201>;
+  createPortalSession: JsonBody<"createPortalSession", 201>;
+  receiveStripeEvent: JsonBody<"receiveStripeEvent", 200>;
   listMembers: JsonBody<"listMembers", 200>;
   updateMember: JsonBody<"updateMember", 200>;
   removeMember: never;

@@ -39,6 +39,21 @@ public final class TestPlans {
     }
 
     /**
+     * Creates a plan with a fixed id unless it exists, for tests whose configuration names the plan.
+     *
+     * @param id the plan's id
+     * @param name its name
+     * @param entitlements the features it includes, by {@link Feature}, with their quantities (null for no limit)
+     */
+    public void ensure(final String id, final String name, final Map<Feature, @Nullable Long> entitlements) {
+        if (jdbc.update("INSERT INTO plans (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", id, name) == 1) {
+            entitlements.forEach((feature, quantity) -> jdbc.update(
+                    "INSERT INTO entitlements (plan_id, feature, quantity) VALUES (?, ?, ?)", id, feature.key(),
+                    quantity));
+        }
+    }
+
+    /**
      * Replaces the organization's subscriptions with one plan from a day on.
      *
      * @param organizationId the organization

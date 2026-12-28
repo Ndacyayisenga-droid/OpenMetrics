@@ -250,6 +250,14 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("deleteSegment", Case.tenant()),
             Map.entry("getUsage", Case.tenant()),
             Map.entry("getQuota", Case.tenant()),
+            Map.entry("getBilling", Case.tenant()),
+            // This context does not bill through Stripe, so A's owner gets 409; BillingIntegrationTests covers Stripe.
+            Map.entry("createCheckoutSession", Case.tenant(fixture -> json(Map.of("plan_id", "early_access")))
+                    .withOwnerStatus(409)),
+            Map.entry("createPortalSession", Case.tenant().withOwnerStatus(409)),
+            // Public: the Stripe-Signature header is the only authorization; without one it is 400 for everyone.
+            Map.entry("receiveStripeEvent", Case.account(fixture -> json(Map.of("id", "evt_test", "type", "ping")))
+                    .withOwnerStatus(400)),
             Map.entry("getDeletionRequest", Case.tenant()),
             Map.entry("createDeletionRequest", Case.tenant(fixture -> json(Map.of("environment", "staging")))),
             Map.entry("listDeletionRequests", Case.tenant()),

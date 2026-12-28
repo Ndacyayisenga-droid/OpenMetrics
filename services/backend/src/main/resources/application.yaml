@@ -144,6 +144,15 @@ openmetrics:
       app-url: http://localhost:3000
       soft-share: 0.8
       grace-period: 7d
+  # Billing through Stripe (BillingProperties, StripeBilling; docs/production.md "Billing"). Off until
+  # OPENMETRICS_BILLING_STRIPE_SECRET_KEY, OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET and OPENMETRICS_BILLING_PRICES
+  # (plan_id:price_id, comma-separated, in the order checkout offers them) are set. The trial's days are a placeholder
+  # until #382 is decided.
+  billing:
+    app-url: http://localhost:3000
+    trial-days: 14
+    event-retention: 30d
+    cleanup-interval: 6h
   # Object storage (StorageProperties, docs/production.md "Object storage"): an S3-compatible bucket for exports.
   # Off until OPENMETRICS_STORAGE_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY are set;
   # OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT when ClickHouse reaches the store under another address.

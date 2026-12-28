@@ -255,6 +255,11 @@ services:
       OPENMETRICS_REPORTS_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
       OPENMETRICS_TEAMS_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
       OPENMETRICS_USAGE_QUOTA_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
+      OPENMETRICS_BILLING_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
+      # Billing through Stripe (docs/production.md, "Billing"): off until all three are set.
+      OPENMETRICS_BILLING_STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      OPENMETRICS_BILLING_PRICES: ${STRIPE_PRICES:-}
       # Optional: lets invitations create Zitadel accounts (docs/identity.md, "Invitations").
       OPENMETRICS_IDENTITY_ADMIN_TOKEN: ${ZITADEL_ADMIN_TOKEN:-}
       OPENMETRICS_IDENTITY_ADMIN_ORGANIZATION_ID: ${ZITADEL_ADMIN_ORGANIZATION_ID:-}

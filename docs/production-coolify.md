@@ -45,7 +45,7 @@ Coolify generates every secret on the first deployment and keeps it. Nobody type
 
 **Never regenerate or change the database passwords or the master key** on a running production: the data was created with them.
 
-Optional settings, empty by default: `ERROR_TRACKING_DSN` (docs/operations.md), `TRACKER_CDN_URL` (docs/production.md, "Tracker CDN"), `INGEST_RATE_LIMIT_PER_CLIENT`, `INGEST_RATE_LIMIT_PER_KEY`, `ZITADEL_ADMIN_EMAIL` (default `admin@open-metrics.com`, only read on the first deployment), and `WEB_DOMAIN`, `API_DOMAIN`, `AUTH_DOMAIN`, if the domains change.
+Optional settings, empty by default: `ERROR_TRACKING_DSN` (docs/operations.md), `TRACKER_CDN_URL` (docs/production.md, "Tracker CDN"), `INGEST_RATE_LIMIT_PER_CLIENT`, `INGEST_RATE_LIMIT_PER_KEY`, `ZITADEL_ADMIN_EMAIL` (default `admin@open-metrics.com`, only read on the first deployment), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (docs/production.md, "Billing"), and `WEB_DOMAIN`, `API_DOMAIN`, `AUTH_DOMAIN`, if the domains change.
 
 ## Deploying
 

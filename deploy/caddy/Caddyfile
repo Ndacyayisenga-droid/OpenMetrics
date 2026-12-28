@@ -57,6 +57,15 @@
 		reverse_proxy backend-{args[0]}:8080
 	}
 
+	# Stripe's webhook (docs/production.md, "Billing"); every other API request goes through the web app.
+	@stripeEvents {
+		method POST
+		path /api/v1/public/billing/stripe-events
+	}
+	handle @stripeEvents {
+		reverse_proxy backend-{args[0]}:8080
+	}
+
 	handle {
 		reverse_proxy web-{args[0]}:3000
 	}

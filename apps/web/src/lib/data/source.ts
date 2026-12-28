@@ -189,6 +189,9 @@ export interface DataSource {
   ): Promise<Schemas["ReportResults"]>;
   getUsage(organizationId: string, query: UsageQuery): Promise<Schemas["Usage"]>;
   getQuota(organizationId: string): Promise<Schemas["Quota"]>;
+  getBilling(organizationId: string): Promise<Schemas["Billing"]>;
+  createCheckoutSession(organizationId: string, planId: string, idempotencyKey: string): Promise<Schemas["BillingRedirect"]>;
+  createPortalSession(organizationId: string, idempotencyKey: string): Promise<Schemas["BillingRedirect"]>;
   /** One page of the events of an environment received in the last 7 days, newest first (Event Explorer tag). */
   listExplorerEvents(siteId: string, query: ExplorerEventsQuery): Promise<Schemas["ExplorerEventPage"]>;
   /** One page of the rejected and warned events of an environment, newest first (Diagnostics tag). */

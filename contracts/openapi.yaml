@@ -175,6 +175,10 @@ tags:
       Billable events per organization, from the usage ledger (ARCHITECTURE.md section 11).
       Billable means accepted and stored, not a bot and not a duplicate. Rejected events are
       reported but never billed. Nobody is charged in Phase 1.
+  - name: Billing
+    description: |
+      Subscriptions, invoices and VAT through Stripe (ARCHITECTURE.md section 11.3). Payment
+      data stays at Stripe; Open Metrics keeps Stripe's identifiers and the subscription state.
   - name: Deletion requests
     description: |
       Deletions of part of a site's data, and the progress of deletions started with
@@ -4816,6 +4820,227 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/billing:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: getBilling
+      tags: [Billing]
+      summary: Get the billing state
+      description: |
+        The organization's plan, its Stripe subscription as Stripe last reported it, and the
+        plans an owner can subscribe to (docs/ARCHITECTURE.md section 11.3). `enabled` is false
+        when this server does not bill through Stripe (for example a self-hosted server, or
+        before the prices are set up): then `plans` is empty and checkout and the portal answer
+        `409 conflict`. `status` is `none` before the first subscription. `can_manage` says
+        whether the caller may open checkout and the portal (owners only).
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The billing state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Billing"
+              examples:
+                trialing:
+                  $ref: "#/components/examples/BillingTrialing"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/billing/checkout:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: createCheckoutSession
+      tags: [Billing]
+      summary: Start a subscription at Stripe
+      description: |
+        Creates a Stripe Checkout session for a plan and returns its address; the web app sends
+        the owner there. Stripe collects the payment method, the billing address, the tax ID and
+        VAT; no card or bank data passes through Open Metrics. An organization that never had a
+        trial gets one. The plan changes when Stripe reports the subscription, not when the
+        session is created. Returns `409 conflict` if billing is not enabled or the organization
+        already has a subscription (change plans in the portal instead), and `422
+        validation_failed` for a plan that cannot be bought.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutCreate"
+            examples:
+              team:
+                summary: Subscribe to a plan
+                value:
+                  plan_id: team
+      responses:
+        "201":
+          description: The checkout session's address, valid for 24 hours.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingRedirect"
+              examples:
+                checkout:
+                  summary: A checkout session
+                  value:
+                    url: https://checkout.stripe.com/c/pay/cs_test_a1b2c3
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/organizations/{organization_id}/billing/portal:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: createPortalSession
+      tags: [Billing]
+      summary: Open the Stripe customer portal
+      description: |
+        Creates a Stripe customer portal session and returns its address. In the portal an owner
+        changes the plan (Stripe prorates the price), the payment method and the billing
+        details, downloads invoices and cancels at the end of the period. Returns `409
+        conflict` if billing is not enabled or the organization has no Stripe customer yet.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "201":
+          description: The portal session's address.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingRedirect"
+              examples:
+                portal:
+                  summary: A portal session
+                  value:
+                    url: https://billing.stripe.com/p/session/test_a1b2c3
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/public/billing/stripe-events:
+    post:
+      operationId: receiveStripeEvent
+      tags: [Billing]
+      summary: Receive a Stripe webhook event
+      description: |
+        Stripe's webhook endpoint. The `Stripe-Signature` header must be a valid signature of
+        the body with the webhook's signing secret, made within the last 5 minutes (`400
+        bad_request` otherwise). Each event is handled once: a replayed event answers `200` and
+        changes nothing. For subscription, checkout and invoice events the subscription is
+        fetched from Stripe, so events arriving out of order cannot leave an older state. Other
+        event types are acknowledged and ignored. Answers `503` while billing is not enabled,
+        so Stripe retries.
+      security:
+        - {}
+      x-required-role: anyone
+      x-idempotency: false
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          description: Stripe's signature of the body.
+          schema:
+            type: string
+            maxLength: 2000
+          example: t=1767225600,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StripeEvent"
+            examples:
+              subscription_updated:
+                summary: A subscription changed
+                value:
+                  id: evt_1QabcdEFGHijkl
+                  type: customer.subscription.updated
+                  data:
+                    object:
+                      id: sub_1QabcdEFGHijkl
+                      object: subscription
+      responses:
+        "200":
+          description: The event was handled, or had been handled before.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StripeEventReceived"
+              examples:
+                received:
+                  summary: Handled
+                  value:
+                    received: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -9991,6 +10216,73 @@ components:
           type: string
           maxLength: 100
 
+    Billing:
+      type: object
+      required: [organization_id, enabled, plan, status, trial_ends_at, current_period_ends_at, cancel_at_period_end, trial_available, can_manage, plans]
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+          description: Whether this server bills through Stripe.
+        plan:
+          $ref: "#/components/schemas/PlanSummary"
+        status:
+          type: string
+          description: The Stripe subscription's status, `none` before the first one.
+          enum: [none, trialing, active, past_due, unpaid, canceled, incomplete, incomplete_expired, paused]
+        trial_ends_at:
+          type: [string, "null"]
+          format: date-time
+        current_period_ends_at:
+          type: [string, "null"]
+          format: date-time
+        cancel_at_period_end:
+          type: boolean
+          description: The subscription ends, and the organization returns to the default plan, at `current_period_ends_at`.
+        trial_available:
+          type: boolean
+          description: Checkout would start with a trial.
+        can_manage:
+          type: boolean
+          description: The caller may open checkout and the portal.
+        plans:
+          type: array
+          description: The plans checkout offers.
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/PlanSummary"
+    CheckoutCreate:
+      type: object
+      additionalProperties: false
+      required: [plan_id]
+      properties:
+        plan_id:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,39}$"
+    BillingRedirect:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+    StripeEvent:
+      type: object
+      additionalProperties: true
+      description: |
+        A Stripe event object (https://docs.stripe.com/api/events/object), passed through as
+        Stripe sends it: the signature covers the exact bytes. Only `id`, `type` and
+        `data.object` are read.
+    StripeEventReceived:
+      type: object
+      required: [received]
+      properties:
+        received:
+          type: boolean
+
   responses:
     BadRequest:
       description: "`bad_request`: the request could not be parsed, for example invalid JSON or an unknown query parameter."
@@ -12108,6 +12400,25 @@ components:
           allowance: 100000
           grace_ends_at: null
           refused_until: null
+    BillingTrialing:
+      summary: A trial of a paid plan
+      value:
+        organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        enabled: true
+        plan:
+          id: team
+          name: Team
+        status: trialing
+        trial_ends_at: "2027-01-11T09:30:00Z"
+        current_period_ends_at: "2027-01-11T09:30:00Z"
+        cancel_at_period_end: false
+        trial_available: false
+        can_manage: true
+        plans:
+          - id: team
+            name: Team
+          - id: business
+            name: Business
     SiteDeletionRunning:
       summary: A site deletion in progress
       value:

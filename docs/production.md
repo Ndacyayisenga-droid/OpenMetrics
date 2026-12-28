@@ -111,6 +111,19 @@ Data exports are written to an S3-compatible bucket in the EU, for example Hetzn
 
 ClickHouse writes the files itself with its `s3` function, so it must reach the endpoint too; ClickHouse masks the key in its query log. The backend addresses the bucket path-style (`<endpoint>/<bucket>/<key>`). People download and upload straight from and to the endpoint, so it must be reachable from the internet.
 
+## Billing
+
+Subscriptions, invoices and VAT go through Stripe (docs/ARCHITECTURE.md section 11.3). Card and bank details are entered at Stripe only. Without the three `STRIPE_*` settings, billing is off: Billing & Usage shows the plan without buttons, and Stripe's webhook answers `503`.
+
+1. In Stripe, create a product per paid plan with a monthly price. Note each price's id (`price_...`).
+2. Turn on Stripe Tax, add the tax registrations, and set the products' tax code.
+3. Configure the customer portal: customers may update the payment method and billing details, see invoices, switch between the plans' prices (with proration), and cancel at the end of the period.
+4. Under *Subscriptions and emails*, choose what happens after all retries of a failed payment: cancel the subscription or mark it unpaid. Either returns the organization to the default plan.
+5. Add a webhook endpoint `https://<DOMAIN>/api/v1/public/billing/stripe-events` (Caddy sends it to the backend; on Coolify `https://api.open-metrics.com/api/v1/public/billing/stripe-events`) with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid` and `invoice.payment_failed`.
+6. Set `STRIPE_SECRET_KEY` (a restricted key is enough if it can write customers, Checkout sessions and portal sessions and read subscriptions), `STRIPE_WEBHOOK_SECRET` (the endpoint's signing secret, `whsec_...`) and `STRIPE_PRICES`: `plan_id:price_id` pairs, comma-separated, in the order checkout offers them, for example `team:price_123,business:price_456`. Each plan id must exist in the `plans` table.
+
+Use the test mode's keys on staging. The trial's length is `OPENMETRICS_BILLING_TRIAL_DAYS` (14).
+
 ## Secrets
 
 No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the server, owned by the deploy user (below) with mode 600, and are also kept in the team's password manager. `docker compose` refuses to start when a required setting is missing.
@@ -124,6 +137,7 @@ No secret is in Git. The settings live in `/etc/openmetrics/prod.env` on the ser
 | `ERROR_TRACKING_DSN` | Optional: the DSN of the error-tracking project ([operations.md](operations.md), "Error tracking") |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | The email provider's SMTP login and the sender (below, "Email") |
 | `EXPORTS_S3_*` | Optional: the exports bucket and its key (above, "Object storage") |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES` | Optional: billing through Stripe (above, "Billing") |
 
 The server pulls the images from GHCR. While the packages are private, log in once with a token that has only `read:packages`: `docker login ghcr.io -u <user>` on the server, with the token as the password.
 

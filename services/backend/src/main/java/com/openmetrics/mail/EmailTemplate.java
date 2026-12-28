@@ -40,7 +40,14 @@ public enum EmailTemplate {
 
     /** The grace period ended above the allowance: events are refused (Usage module, feature C7). */
     QUOTA_HARD("{{organization_name}}: new events are refused until {{resumes}}", Set.of("organization_name",
-            "scope", "events", "allowance", "resumes", "usage_url"));
+            "scope", "events", "allowance", "resumes", "usage_url")),
+
+    /** Stripe could not collect a payment of the subscription; it retries (Billing module, feature C6). */
+    BILLING_PAYMENT_FAILED("{{organization_name}}: a payment failed", Set.of("organization_name", "billing_url")),
+
+    /** The subscription ended, and the organization is on the default plan again (Billing module, feature C6). */
+    BILLING_ENDED("{{organization_name}}: your subscription has ended", Set.of("organization_name", "plan_name",
+            "billing_url"));
 
     private final String subject;
 
