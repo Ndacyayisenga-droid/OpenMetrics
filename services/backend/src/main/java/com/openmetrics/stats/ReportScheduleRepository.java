@@ -2,6 +2,7 @@ package com.openmetrics.stats;
 
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
+import com.openmetrics.mail.Language;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -271,13 +272,18 @@ class ReportScheduleRepository {
      */
     List<Delivery> deliveries(final UUID scheduleId, final UUID organizationId) {
         return jdbc.query("""
-                SELECT p.email, p.unsubscribe_token FROM report_schedule_recipients p
+                SELECT p.email, p.unsubscribe_token,
+                       coalesce((SELECT u.locale FROM users u WHERE u.id = p.user_id),
+                                (SELECT c.locale FROM report_schedules r JOIN users c ON c.id = r.created_by
+                                 WHERE r.id = p.schedule_id)) AS locale
+                FROM report_schedule_recipients p
                 WHERE p.schedule_id = ? AND p.unsubscribed_at IS NULL
                   AND (p.confirmed_at IS NOT NULL
                        OR EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
                                   WHERE m.user_id = p.user_id AND m.organization_id = ? AND u.disabled_at IS NULL))
                 ORDER BY p.created_at, p.id
-                """, (row, number) -> new Delivery(row.getString("email"), row.getString("unsubscribe_token")),
+                """, (row, number) -> new Delivery(row.getString("email"), row.getString("unsubscribe_token"),
+                Language.of(row.getString("locale"))),
                 scheduleId, organizationId);
     }
 
@@ -308,6 +314,17 @@ class ReportScheduleRepository {
     void skip(final UUID scheduleId, final Instant nextRunAt) {
         jdbc.update("UPDATE report_schedules SET next_run_at = ? WHERE id = ?", Timestamp.from(nextRunAt),
                 scheduleId);
+    }
+
+    /**
+     * Returns a user's language, for an email sent at their request to someone without an account.
+     *
+     * @param userId the user
+     * @return the language; English if the user is unknown
+     */
+    Language language(final UUID userId) {
+        return Language.of(jdbc.queryForList("SELECT locale FROM users WHERE id = ?", String.class, userId).stream()
+                .findFirst().orElse(null));
     }
 
     /**
@@ -457,8 +474,9 @@ class ReportScheduleRepository {
      *
      * @param email the address
      * @param unsubscribeToken the token of its unsubscribe link
+     * @param language the recipient's language, or for an address without an account the schedule creator's
      */
-    record Delivery(String email, String unsubscribeToken) {
+    record Delivery(String email, String unsubscribeToken, Language language) {
     }
 
     /**

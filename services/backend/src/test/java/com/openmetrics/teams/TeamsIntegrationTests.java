@@ -232,6 +232,25 @@ class TeamsIntegrationTests extends AbstractIntegrationTest {
     class Inviting {
 
         @Test
+        void shouldWriteTheInvitationInTheInvitersLanguageWhenTheInviteeHasNoAccount()
+                throws IOException, InterruptedException {
+            // GIVEN the owner reads German
+            assertThat(send("PATCH", "/api/v1/me", owner, "{\"locale\":\"de\"}").statusCode()).isEqualTo(200);
+
+            // WHEN
+            final HttpResponse<String> created = invite(owner, "lin-" + suffix + "@example.com", "editor");
+
+            // THEN
+            assertThat(created.statusCode()).as("status code (%s)", created.body()).isEqualTo(201);
+            final JsonNode mail = email("lin-" + suffix + "@example.com");
+            assertThat(mail.get("language").asString()).as("language").isEqualTo("de");
+            assertThat(mail.get("variables").get("role").asString()).as("role").isEqualTo("Bearbeiter");
+            assertThat(mail.get("variables").get("account_note").asString()).as("account note").contains("Konto");
+            assertThat(mail.get("variables").get("link_expires").asString()).as("expiry").endsWith(" UTC")
+                    .contains(". ");
+        }
+
+        @Test
         void shouldEmailALinkAndStoreOnlyTheTokensHash() throws IOException, InterruptedException {
             // WHEN
             final HttpResponse<String> created = invite(owner, "Grace-" + suffix + "@Example.com", "editor");

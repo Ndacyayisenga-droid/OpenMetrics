@@ -22,6 +22,7 @@ The choice is saved with your account, so it also applies when you sign in on an
 ## What is translated
 
 - Every page, menu, message and chart of the dashboard, and numbers, dates and percentages in the German style (for example `1.234,5` and `12,5 %`).
-- Not yet: emails Open Metrics sends you, and the in-app documentation pages, which are in English.
+- The emails Open Metrics sends you, such as notifications, invitations, exports and scheduled reports, and the notifications in the bell menu. An invitation to someone without an account comes in the language of the member who sent it; a scheduled report to an address without an account, in the language of the member who added that address.
+- Not yet: the in-app documentation pages, which are in English.
 
 Website visitors never see either language: the tracking script shows them nothing.

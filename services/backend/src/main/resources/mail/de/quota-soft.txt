@@ -1,0 +1,8 @@
+Guten Tag,
+
+{{organization_name}} hat in diesem Monat {{percent}} % vom {{scope}} genutzt: {{events}} von {{allowance}} abrechenbaren Ereignissen.
+
+Noch ändert sich nichts. Senden die Websites weiterhin so viele Ereignisse, ist das Kontingent vor dem Monatsende am {{period_ends}} aufgebraucht. Danach werden Ereignisse während einer Kulanzfrist weiter angenommen, und Sie erhalten eine weitere E-Mail.
+
+Nutzung und Tarif ansehen:
+{{usage_url}}

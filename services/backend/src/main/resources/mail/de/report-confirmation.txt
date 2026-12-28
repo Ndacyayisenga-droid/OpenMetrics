@@ -1,0 +1,8 @@
+Guten Tag,
+
+ein Admin von {{site_name}} möchte Ihnen den Bericht {{report_name}} {{frequency}} per E-Mail senden.
+
+Um ihn zu erhalten, bestätigen Sie hier Ihre Adresse:
+{{confirm_url}}
+
+Der Link gilt bis {{link_expires}}. Wenn Sie diese E-Mails nicht erhalten möchten, ignorieren Sie diese: Ohne Ihre Bestätigung wird nichts gesendet.

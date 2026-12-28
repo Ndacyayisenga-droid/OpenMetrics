@@ -1,0 +1,5 @@
+Guten Tag,
+
+dies ist eine Test-E-Mail von Open Metrics. Wenn Sie sie lesen können, funktionieren die E-Mail-Einstellungen des Servers: Exporte, Löschungen und geplante Berichte erreichen ihre Empfänger.
+
+Sie haben sie erhalten, weil ein Betreiber openmetrics.mail.test-to auf diese Adresse gesetzt hat. Sie müssen nichts tun.

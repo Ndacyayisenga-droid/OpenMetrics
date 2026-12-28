@@ -114,9 +114,10 @@ class ExportRepository {
             return Optional.empty();
         }
         return jdbc.query("""
-                SELECT u.email, s.name FROM users u, sites s
+                SELECT u.email, s.name, u.locale FROM users u, sites s
                 WHERE u.id = ? AND u.disabled_at IS NULL AND s.id = ?""",
-                (row, number) -> new Recipient(row.getString(1), row.getString(2)), export.requestedBy(),
+                (row, number) -> new Recipient(row.getString(1), row.getString(2), row.getString(3)),
+                export.requestedBy(),
                 export.siteId()).stream().findFirst();
     }
 
@@ -125,8 +126,9 @@ class ExportRepository {
      *
      * @param email the requester's address
      * @param siteName the site's name
+     * @param locale the requester's language tag, or null
      */
-    record Recipient(String email, String siteName) {
+    record Recipient(String email, String siteName, @Nullable String locale) {
     }
 
     private static ExportJob map(final ResultSet row, final int number) throws SQLException {

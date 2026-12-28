@@ -20,7 +20,8 @@ final class EmailTemplates {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([a-z][a-z0-9_]*)}}");
 
-    private static final String LAYOUT = read("layout.html");
+    private static final Map<Language, String> LAYOUTS = Map.of(Language.EN, read("layout.html"),
+            Language.DE, read("de/layout.html"));
 
     private EmailTemplates() {
     }
@@ -36,7 +37,7 @@ final class EmailTemplates {
     }
 
     /**
-     * Fills a template.
+     * Fills a template in English.
      *
      * @param template the template
      * @param variables a value for each of the template's variables, and no others
@@ -46,7 +47,23 @@ final class EmailTemplates {
      */
     static Rendered render(final EmailTemplate template, final Map<String, String> variables,
             final @Nullable String unsubscribeUrl) {
+        return render(template, Language.EN, variables, unsubscribeUrl);
+    }
+
+    /**
+     * Fills a template in a language.
+     *
+     * @param template the template
+     * @param language the language of the subject, the bodies and the unsubscribe note
+     * @param variables a value for each of the template's variables, and no others
+     * @param unsubscribeUrl the link that stops such emails, or {@code null} for an email the recipient asked for
+     * @return the subject and both bodies
+     * @throws IllegalArgumentException if a variable is missing or unknown
+     */
+    static Rendered render(final EmailTemplate template, final Language language, final Map<String, String> variables,
+            final @Nullable String unsubscribeUrl) {
         Objects.requireNonNull(template, "template must not be null");
+        Objects.requireNonNull(language, "language must not be null");
         Objects.requireNonNull(variables, "variables must not be null");
         if (!variables.keySet().equals(template.variables())) {
             final Set<String> missing = new HashSet<>(template.variables());
@@ -56,16 +73,19 @@ final class EmailTemplates {
             throw new IllegalArgumentException("The " + template.fileName() + " email needs the variables "
                     + template.variables() + "; missing " + missing + ", unknown " + unknown);
         }
-        final String subject = fill(template.subject(), variables, false);
-        String text = fill(read(template.fileName() + ".txt"), variables, false);
+        final String subject = fill(template.subject(language), variables, false);
+        final String folder = language == Language.EN ? "" : language.tag() + "/";
+        String text = fill(read(folder + template.fileName() + ".txt"), variables, false);
         String footer = "";
         if (unsubscribeUrl != null) {
-            text = text.stripTrailing() + "\n\n--\nTo stop these emails: " + unsubscribeUrl + "\n";
-            footer = "<p style=\"color:#6b7280;font-size:12px\">To stop these emails, "
-                    + "<a href=\"" + escape(unsubscribeUrl) + "\">unsubscribe</a>.</p>";
+            text = text.stripTrailing() + "\n\n--\n" + language.text("To stop these emails: ",
+                    "Um diese E-Mails abzubestellen: ") + unsubscribeUrl + "\n";
+            footer = "<p style=\"color:#6b7280;font-size:12px\">" + language.text("To stop these emails, ",
+                    "Um diese E-Mails nicht mehr zu erhalten, ") + "<a href=\"" + escape(unsubscribeUrl) + "\">"
+                    + language.text("unsubscribe", "bestellen Sie sie ab") + "</a>.</p>";
         }
-        final String body = fill(read(template.fileName() + ".html"), variables, true);
-        final String html = LAYOUT.replace("{{subject}}", escape(subject)).replace("{{body}}", body)
+        final String body = fill(read(folder + template.fileName() + ".html"), variables, true);
+        final String html = LAYOUTS.get(language).replace("{{subject}}", escape(subject)).replace("{{body}}", body)
                 .replace("{{footer}}", footer);
         return new Rendered(subject, text, html);
     }

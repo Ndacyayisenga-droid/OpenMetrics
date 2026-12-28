@@ -13,7 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import com.openmetrics.mail.Language;
 
 /** Reads and writes {@code notifications} and {@code notification_settings}. */
 @Repository
@@ -52,9 +54,13 @@ class NotificationRepository {
      *
      * @param userId the user
      * @param email the user's address, or null if the user has none
+     * @param language the user's language
      */
-    record Recipient(UUID userId, @Nullable String email) {
+    record Recipient(UUID userId, @Nullable String email, Language language) {
     }
+
+    private static final RowMapper<Recipient> RECIPIENT = (row, number) -> new Recipient(row.getObject(1, UUID.class),
+            row.getString(2), Language.of(row.getString(3)));
 
     private final JdbcTemplate jdbc;
 
@@ -65,14 +71,12 @@ class NotificationRepository {
     /** The users of an organization with one of the roles (all members if roles is empty), with their addresses. */
     List<Recipient> members(final UUID organizationId, final Collection<String> roles) {
         final String sql = """
-                SELECT u.id, u.email FROM memberships m JOIN users u ON u.id = m.user_id
+                SELECT u.id, u.email, u.locale FROM memberships m JOIN users u ON u.id = m.user_id
                 WHERE m.organization_id = ? %s ORDER BY u.id
                 """.formatted(roles.isEmpty() ? "" : "AND m.role = ANY (?)");
         return roles.isEmpty()
-                ? jdbc.query(sql, (row, number) -> new Recipient(row.getObject(1, UUID.class), row.getString(2)),
-                        organizationId)
-                : jdbc.query(sql, (row, number) -> new Recipient(row.getObject(1, UUID.class), row.getString(2)),
-                        organizationId, roles.toArray(String[]::new));
+                ? jdbc.query(sql, RECIPIENT, organizationId)
+                : jdbc.query(sql, RECIPIENT, organizationId, roles.toArray(String[]::new));
     }
 
     /** The users with their addresses; users that do not exist are left out. */
@@ -80,15 +84,14 @@ class NotificationRepository {
         if (userIds.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("SELECT id, email FROM users WHERE id = ANY (?) ORDER BY id",
-                (row, number) -> new Recipient(row.getObject(1, UUID.class), row.getString(2)),
+        return jdbc.query("SELECT id, email, locale FROM users WHERE id = ANY (?) ORDER BY id", RECIPIENT,
                 (Object) userIds.toArray(UUID[]::new));
     }
 
     /** The user with an address, compared without regard to case: one or none. */
     List<Recipient> userWithEmail(final String email) {
-        return jdbc.query("SELECT id, email FROM users WHERE lower(email) = lower(?) ORDER BY id LIMIT 1",
-                (row, number) -> new Recipient(row.getObject(1, UUID.class), row.getString(2)), email);
+        return jdbc.query("SELECT id, email, locale FROM users WHERE lower(email) = lower(?) ORDER BY id LIMIT 1",
+                RECIPIENT, email);
     }
 
     /** The channels the user set, by kind key. */
@@ -109,17 +112,17 @@ class NotificationRepository {
     }
 
     /**
-     * Stores a notification for a user unless the user has one with its key.
+     * Stores a notification for a user, in the user's language, unless the user has one with its key.
      *
      * @return whether it was stored
      */
-    boolean insert(final UUID userId, final Notice notice, final boolean inApp) {
+    boolean insert(final UUID userId, final Notice notice, final Notice.Content content, final boolean inApp) {
         return jdbc.update("""
                 INSERT INTO notifications (user_id, organization_id, kind, title, body, link, dedupe_key, in_app)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (user_id, dedupe_key) DO NOTHING
-                """, userId, notice.organizationId(), notice.kind().key(), cut(notice.title(), 200),
-                cut(notice.body(), 2000), notice.link(), notice.dedupeKey(), inApp) == 1;
+                """, userId, notice.organizationId(), notice.kind().key(), cut(content.title(), 200),
+                cut(content.body(), 2000), notice.link(), notice.dedupeKey(), inApp) == 1;
     }
 
     /** The newest notifications of the notification centre. */

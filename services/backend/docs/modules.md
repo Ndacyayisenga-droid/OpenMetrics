@@ -150,6 +150,7 @@ flowchart LR
     support --> api
     support --> audit
     support --> identity
+    support --> mail
     support --> notifications
     support --> organizations
     teams --> api

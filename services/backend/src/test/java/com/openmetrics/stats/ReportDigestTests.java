@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.openmetrics.SchedulePeriods;
+import com.openmetrics.mail.Language;
 import com.openmetrics.stats.ReportScheduleRepository.ScheduledReport;
 import com.openmetrics.stats.ReportScheduleRepository.StoredSchedule;
 import java.math.BigDecimal;
@@ -155,6 +156,38 @@ class ReportDigestTests {
                     URI.create("/relative"), Duration.ofDays(1)));
             assertThatIllegalArgumentException().isThrownBy(() -> new ReportScheduleProperties(
                     URI.create("https://app.example.com"), Duration.ZERO));
+        }
+    }
+
+    @Nested
+    class InGerman {
+
+        @ParameterizedTest
+        @CsvSource({"VISITORS, 1234567, 1.234.567", "BOUNCE_RATE, 0.4125, '41,3\u00a0%'",
+                "VISIT_DURATION, 45, 45\u00a0s", "VISIT_DURATION, 83, 1\u00a0min 23\u00a0s",
+                "VIEWS_PER_VISIT, 2.46, '2,5'", "AVERAGE_DAILY_VISITORS, 12, '12,0'"})
+        void shouldFormatValuesTheGermanWay(final Metric metric, final String value, final String expected) {
+            assertThat(ReportDigest.format(metric, new BigDecimal(value), Language.DE)).isEqualTo(expected);
+        }
+
+        @Test
+        void shouldNameMetricsChangesAndPeriodsInGerman() {
+            assertThat(ReportDigest.label(Metric.BOUNCE_RATE, Language.DE)).isEqualTo("Absprungrate");
+            assertThat(ReportDigest.change(Metric.VISITORS, 120L, 100L, Language.DE)).isEqualTo("+20\u00a0%");
+            assertThat(ReportDigest.change(Metric.BOUNCE_RATE, new BigDecimal("0.45"), new BigDecimal("0.4"),
+                    Language.DE)).isEqualTo("+5,0 Prozentpunkte");
+            assertThat(ReportDigest.every("weekly", Language.DE)).isEqualTo("wöchentlich");
+            assertThat(ReportDigest.compared("monthly", Language.DE)).isEqualTo("dem Vormonat");
+            assertThat(ReportScheduling.period(new SchedulePeriods.Period(LocalDate.of(2027, 3, 1),
+                    LocalDate.of(2027, 3, 7)), Language.DE)).isEqualTo("1. März 2027 bis 7. März 2027");
+        }
+
+        @Test
+        void shouldKeepTheEnglishText() {
+            assertThat(ReportDigest.compared("weekly", Language.EN)).isEqualTo("the previous week");
+            assertThat(ReportDigest.every("daily", Language.EN)).isEqualTo("every day");
+            assertThat(ReportScheduling.period(new SchedulePeriods.Period(LocalDate.of(2027, 3, 1),
+                    LocalDate.of(2027, 3, 7)))).isEqualTo("1 March 2027 to 7 March 2027");
         }
     }
 }

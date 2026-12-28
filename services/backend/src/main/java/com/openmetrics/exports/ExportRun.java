@@ -9,12 +9,12 @@ import com.openmetrics.audit.Target;
 import com.openmetrics.jobs.Job;
 import com.openmetrics.jobs.JobHandler;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.mail.Mailer;
 import com.openmetrics.storage.ObjectStorage;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -40,9 +40,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 class ExportRun implements JobHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ExportRun.class);
-
-    private static final DateTimeFormatter EMAIL_TIME = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm 'UTC'",
-            Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
     private final ExportRepository exports;
 
@@ -145,15 +142,31 @@ class ExportRun implements JobHandler {
         if (link == null || !mailer.enabled()) {
             return;
         }
-        exports.recipient(export).ifPresent(recipient -> mailer.send(recipient.email(), EmailTemplate.EXPORT_READY,
-                Map.of("site_name", recipient.siteName(),
-                        "dataset", export.dataset(),
-                        "format", export.format().toUpperCase(Locale.ROOT),
-                        "period", export.from().equals(export.to()) ? export.from().toString()
-                                : export.from() + " to " + export.to(),
-                        "rows", String.format(Locale.ENGLISH, "%,d", export.rows()),
-                        "download_url", link.url().toString(),
-                        "link_expires", EMAIL_TIME.format(link.expiresAt()),
-                        "file_expires", EMAIL_TIME.format(Objects.requireNonNull(export.expiresAt())))));
+        exports.recipient(export).ifPresent(recipient -> {
+            final Language language = Language.of(recipient.locale());
+            mailer.send(recipient.email(), EmailTemplate.EXPORT_READY, language,
+                    Map.of("site_name", recipient.siteName(),
+                            "dataset", dataset(export.dataset(), language),
+                            "format", export.format().toUpperCase(Locale.ROOT),
+                            "period", export.from().equals(export.to()) ? export.from().toString()
+                                    : export.from() + language.text(" to ", " bis ") + export.to(),
+                            "rows", language.integer(Objects.requireNonNull(export.rows())),
+                            "download_url", link.url().toString(),
+                            "link_expires", language.time(link.expiresAt().atZone(ZoneOffset.UTC)),
+                            "file_expires", language.time(Objects.requireNonNull(export.expiresAt())
+                                    .atZone(ZoneOffset.UTC))));
+        });
+    }
+
+    /** The dataset as the email names it: its API name in English, the web app's German name in German. */
+    static String dataset(final String dataset, final Language language) {
+        if (language == Language.EN) {
+            return dataset;
+        }
+        return switch (dataset) {
+            case "events" -> "die Rohereignisse";
+            case "sessions" -> "die Besuche";
+            default -> dataset;
+        };
     }
 }

@@ -297,7 +297,8 @@ To add a module: create the package with a `package-info.java` (`@ApplicationMod
 
 The `mail` module sends transactional email: `Mailer.send(to, EmailTemplate.X, variables)` enqueues an `email` job, which the worker delivers over SMTP with retries, as a plain-text and an HTML part.
 
-- **Templates:** add a constant to `EmailTemplate` (subject and variable names) and two files in `src/main/resources/mail`: `<name>.txt` and `<name>.html` (the HTML goes into `layout.html`). Placeholders are `{{name}}`; `EmailTemplatesTests` renders every template and fails on a placeholder without a variable.
+- **Templates:** add a constant to `EmailTemplate` (English and German subject, variable names) and two files in `src/main/resources/mail`, `<name>.txt` and `<name>.html` (the HTML goes into `layout.html`), and the same two in German in `mail/de`. Placeholders are `{{name}}`; `EmailTemplatesTests` renders every template in both languages and fails on a placeholder without a variable.
+- **Languages:** pass the recipient's `Language` (`Language.of(users.locale)`) to `Mailer.send`, and write variables such as dates and numbers with it (`language.day`, `language.time`, `language.integer`, `language.text(english, german)`). A notification is built with `Notice.localized(..., language -> content)`, so each recipient gets their language.
 - **Unsubscribe:** pass an unsubscribe URL for email the recipient did not ask for each time (scheduled reports). It goes into both bodies and the `List-Unsubscribe` headers.
 - **Settings:** `spring.mail.*` (`SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`) for the server, `openmetrics.mail.from`, `reply-to` and `max-attempts`. `pnpm dev:all` sends to the stack's Mailpit (<http://localhost:8025>). Without a host nothing is sent.
 - **Checking a server:** set `OPENMETRICS_MAIL_TEST_TO=<address>` and start the backend: it sends a test email. Remove the setting afterwards.

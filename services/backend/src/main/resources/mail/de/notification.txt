@@ -1,0 +1,10 @@
+Guten Tag,
+
+{{title}}
+
+{{body}}
+
+{{link_url}}
+
+Sie erhalten diese E-Mail aufgrund Ihrer Benachrichtigungseinstellungen. Hier können Sie sie ändern:
+{{settings_url}}

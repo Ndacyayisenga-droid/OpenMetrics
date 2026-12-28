@@ -1,0 +1,6 @@
+Guten Tag,
+
+das Abonnement von {{organization_name}} ist beendet. Die Organisation nutzt jetzt den Tarif {{plan_name}} mit dessen Kontingenten und Funktionen. Ihre Daten bleiben erhalten.
+
+Um erneut ein Abonnement abzuschließen, wählen Sie einen Tarif unter Abrechnung & Nutzung:
+{{billing_url}}

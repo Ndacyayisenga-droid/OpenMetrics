@@ -5,6 +5,7 @@ import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.SchedulePeriods;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.mail.Mailer;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
 import com.openmetrics.sites.trackingkeys.LocationPrecision;
@@ -16,9 +17,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -51,8 +51,6 @@ class ReportScheduling {
 
     /** How long a schedule whose run failed waits before the next try. */
     static final Duration RETRY = Duration.ofHours(1);
-
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     private final ReportScheduleRepository schedules;
 
@@ -150,15 +148,19 @@ class ReportScheduling {
             final ReadableSite site = new ReadableSite(due.organizationId(), schedule.siteId(), due.timezone(),
                     due.reportingCurrency(), due.retentionMonths(),
                     LocationPrecision.fromApiName(due.locationPrecision()));
-            final Map<String, String> variables = Map.of(
-                    "site_name", due.siteName(),
-                    "report_name", schedule.reportName(),
-                    "period", period(period),
-                    "summary", digest.summary(site, schedule.report(), schedule.frequency(), period),
-                    "report_url", properties.link(reportPath(schedule)),
-                    "frequency", ReportSchedules.every(schedule.frequency()));
+            // Each recipient's language; the numbers are read once per language the recipients use.
+            final Map<Language, Map<String, String>> variables = new EnumMap<>(Language.class);
             for (final Delivery delivery : deliveries) {
-                mailer.send(delivery.email(), EmailTemplate.SCHEDULED_REPORT, variables,
+                final Language language = delivery.language();
+                mailer.send(delivery.email(), EmailTemplate.SCHEDULED_REPORT, language,
+                        variables.computeIfAbsent(language, ignored -> Map.of(
+                                "site_name", due.siteName(),
+                                "report_name", schedule.reportName(),
+                                "period", period(period, language),
+                                "summary", digest.summary(site, schedule.report(), schedule.frequency(), period,
+                                        language),
+                                "report_url", properties.link(reportPath(schedule)),
+                                "frequency", ReportDigest.every(schedule.frequency(), language))),
                         properties.link("/emails/unsubscribe#token=" + delivery.unsubscribeToken()));
                 queued++;
             }
@@ -174,9 +176,14 @@ class ReportScheduling {
                 : site + "&tab=custom&report=" + schedule.report().reportId();
     }
 
-    /** A period as emails name it: one day, or its first and last day. */
+    /** A period as English emails name it: one day, or its first and last day. */
     static String period(final SchedulePeriods.Period period) {
-        return period.from().equals(period.to()) ? DAY.format(period.from())
-                : DAY.format(period.from()) + " to " + DAY.format(period.to());
+        return period(period, Language.EN);
+    }
+
+    /** A period as emails name it: one day, or its first and last day. */
+    static String period(final SchedulePeriods.Period period, final Language language) {
+        return period.from().equals(period.to()) ? language.day(period.from())
+                : language.day(period.from()) + language.text(" to ", " bis ") + language.day(period.to());
     }
 }

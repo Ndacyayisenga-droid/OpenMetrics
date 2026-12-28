@@ -3,6 +3,7 @@ package com.openmetrics.stats;
 import com.openmetrics.Jobs;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
+import com.openmetrics.mail.Language;
 import com.openmetrics.notifications.Notice;
 import com.openmetrics.notifications.NotificationKind;
 import com.openmetrics.notifications.Notifications;
@@ -11,18 +12,16 @@ import com.openmetrics.sites.SiteAccess.ReadableSite;
 import com.openmetrics.stats.AlertRuleRepository.Due;
 import com.openmetrics.stats.AlertRuleRepository.StoredRule;
 import com.openmetrics.stats.AlertRuleRepository.Type;
-import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,8 +63,6 @@ class AlertChecks {
     private static final String TASK = "alert-checks";
 
     private static final Logger LOG = LoggerFactory.getLogger(AlertChecks.class);
-
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     private final AlertRuleRepository rules;
 
@@ -168,16 +165,30 @@ class AlertChecks {
         if (change.isEmpty()) {
             return Optional.empty();
         }
-        final String name = metric == Metric.PAGEVIEWS ? "pageviews" : "visitors";
-        final NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.ENGLISH);
+        final boolean pageviews = metric == Metric.PAGEVIEWS;
         final boolean spike = rule.type() == Type.TRAFFIC_SPIKE;
-        final String title = due.siteName() + ": " + name + (spike ? " up " : " down ") + Math.abs(change.get())
-                + "% on " + DAY.format(day);
-        final String body = due.siteName() + " had " + numbers.format(value) + " " + name + " on " + DAY.format(day)
-                + ", against a daily mean of " + numbers.format(Math.round(total / (double) BASELINE_DAYS))
-                + " in the seven days before. The rule fires at " + rule.threshold() + "% "
-                + (spike ? "above" : "below") + " the mean.";
-        return Optional.of(notice(NotificationKind.ALERT_TRAFFIC, due, day, title, body));
+        final long mean = Math.round(total / (double) BASELINE_DAYS);
+        final long percent = Math.abs(change.get());
+        return Optional.of(notice(NotificationKind.ALERT_TRAFFIC, due, day, language -> {
+            final String date = language.day(day);
+            if (language == Language.DE) {
+                final String name = pageviews ? "Seitenaufrufe" : "Besucher";
+                return Notice.Content.of(
+                        due.siteName() + ": " + name + (spike ? " um " + percent + "\u00a0% gestiegen"
+                                : " um " + percent + "\u00a0% gesunken") + " am " + date,
+                        due.siteName() + " hatte am " + date + " " + language.integer(value) + " " + name
+                                + ", bei einem Tagesmittel von " + language.integer(mean) + " in den sieben Tagen "
+                                + "davor. Die Regel löst bei " + rule.threshold() + "\u00a0% "
+                                + (spike ? "über" : "unter") + " dem Mittel aus.");
+            }
+            final String name = pageviews ? "pageviews" : "visitors";
+            return Notice.Content.of(
+                    due.siteName() + ": " + name + (spike ? " up " : " down ") + percent + "% on " + date,
+                    due.siteName() + " had " + language.integer(value) + " " + name + " on " + date
+                            + ", against a daily mean of " + language.integer(mean)
+                            + " in the seven days before. The rule fires at " + rule.threshold() + "% "
+                            + (spike ? "above" : "below") + " the mean.");
+        }));
     }
 
     private Optional<Notice> goal(final Due due, final ReadableSite site, final LocalDate day, final ZoneId zone) {
@@ -194,11 +205,18 @@ class AlertChecks {
             return Optional.empty();
         }
         final String name = goal.get().definition().name();
-        final String title = due.siteName() + ": " + name + " below " + rule.threshold() + " on " + DAY.format(day);
-        final String body = "The goal " + name + " of " + due.siteName() + " had " + conversions
-                + (conversions == 1 ? " conversion" : " conversions") + " on " + DAY.format(day)
-                + ", fewer than the " + rule.threshold() + " of its alert rule.";
-        return Optional.of(notice(NotificationKind.ALERT_GOAL, due, day, title, body));
+        return Optional.of(notice(NotificationKind.ALERT_GOAL, due, day, language -> {
+            final String date = language.day(day);
+            return Notice.Content.of(
+                    language.text(due.siteName() + ": " + name + " below " + rule.threshold() + " on " + date,
+                            due.siteName() + ": " + name + " unter " + rule.threshold() + " am " + date),
+                    language.text("The goal " + name + " of " + due.siteName() + " had " + conversions
+                            + (conversions == 1 ? " conversion" : " conversions") + " on " + date
+                            + ", fewer than the " + rule.threshold() + " of its alert rule.",
+                            "Das Ziel " + name + " von " + due.siteName() + " hatte am " + date + " "
+                            + language.integer(conversions) + (conversions == 1 ? " Conversion" : " Conversions")
+                            + ", weniger als die " + rule.threshold() + " seiner Alarmregel."));
+        }));
     }
 
     private long count(final ReadableSite site, final StatsRange range, final Metric metric, final Filters filters) {
@@ -228,9 +246,9 @@ class AlertChecks {
         return fires ? Optional.of(change) : Optional.empty();
     }
 
-    private static Notice notice(final NotificationKind kind, final Due due, final LocalDate day, final String title,
-            final String body) {
-        return Notice.of(kind, due.organizationId(), title, body, "/?site=" + due.rule().siteId(),
-                "alert:" + due.rule().id() + ":" + day);
+    private static Notice notice(final NotificationKind kind, final Due due, final LocalDate day,
+            final Function<Language, Notice.Content> content) {
+        return Notice.localized(kind, due.organizationId(), "/?site=" + due.rule().siteId(),
+                "alert:" + due.rule().id() + ":" + day, content);
     }
 }

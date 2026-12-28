@@ -1,0 +1,5 @@
+Guten Tag,
+
+der Testzeitraum von {{organization_name}} endet am {{trial_ends}}. Um den Tarif danach zu behalten, hinterlegen Sie unter Abrechnung & Nutzung eine Zahlungsmethode; ohne sie wechselt die Organisation in den kostenlosen Tarif und ihre Daten bleiben erhalten.
+
+{{billing_url}}

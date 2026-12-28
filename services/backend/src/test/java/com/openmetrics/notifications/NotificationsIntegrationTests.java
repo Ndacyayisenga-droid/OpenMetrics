@@ -1,6 +1,7 @@
 package com.openmetrics.notifications;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.Jobs;
@@ -237,6 +238,45 @@ class NotificationsIntegrationTests extends AbstractIntegrationTest {
             // THEN
             assertThat(emails(ownerEmail)).extracting(email -> email.get("template").asString())
                     .containsExactly("billing-ended");
+        }
+    }
+
+    @Nested
+    class InTheRecipientsLanguage {
+
+        @Test
+        void shouldStoreAndEmailEachRecipientsLanguage() throws Exception {
+            // GIVEN the owner reads German, another member English
+            jdbc.update("UPDATE users SET locale = 'de-DE' WHERE id = ?", ownerId);
+            final String other = signedUp("Grace Hopper");
+            final JsonNode otherMe = json(send("GET", "/api/v1/me", other, null));
+            final UUID otherId = UUID.fromString(otherMe.get("id").asString());
+            final Notice notice = Notice.localized(NotificationKind.ALERT_TRAFFIC, organization, "/?site=1",
+                    "alert:language", language -> Notice.Content.of(language.text("Visitors down", "Besucher gesunken"),
+                            language.text("Fewer visitors.", "Weniger Besucher.")));
+
+            // WHEN
+            notifications.send(notice, List.of(ownerId, otherId));
+
+            // THEN each sees and gets their own language
+            assertThat(notificationsOf(owner).get("data").get(0).get("title").asString())
+                    .isEqualTo("Besucher gesunken");
+            assertThat(notificationsOf(other).get("data").get(0).get("title").asString()).isEqualTo("Visitors down");
+            final JsonNode german = emails(ownerEmail).getFirst();
+            assertThat(german.get("language").asString()).isEqualTo("de");
+            assertThat(german.get("variables").get("title").asString()).isEqualTo("Besucher gesunken");
+            assertThat(german.get("variables").get("body").asString()).isEqualTo("Weniger Besucher.");
+            final JsonNode english = emails(otherMe.get("email").asString()).getFirst();
+            assertThat(english.get("language").asString()).isEqualTo("en");
+            assertThat(english.get("variables").get("title").asString()).isEqualTo("Visitors down");
+        }
+
+        @Test
+        void shouldRefuseANoticeWithoutEveryLanguage() {
+            // THEN
+            assertThatIllegalArgumentException().isThrownBy(() -> new Notice(NotificationKind.ALERT_TRAFFIC,
+                    organization, Map.of(com.openmetrics.mail.Language.EN, Notice.Content.of("t", "b")), null, "k",
+                    null));
         }
     }
 

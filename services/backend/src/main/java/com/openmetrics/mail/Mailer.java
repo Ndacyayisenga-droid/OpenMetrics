@@ -80,12 +80,44 @@ public class Mailer {
      */
     public Optional<UUID> send(final String to, final EmailTemplate template, final Map<String, String> variables,
             final @Nullable String unsubscribeUrl) {
+        return send(to, template, Language.EN, variables, unsubscribeUrl);
+    }
+
+    /**
+     * Sends an email the recipient asked for in their language.
+     *
+     * @param to the recipient's address
+     * @param template the email
+     * @param language the recipient's language
+     * @param variables a value for each of the template's variables, written in that language
+     * @return the delivery job, or empty if email is not configured
+     * @throws IllegalArgumentException if the address is not valid or a variable is missing or unknown
+     */
+    public Optional<UUID> send(final String to, final EmailTemplate template, final Language language,
+            final Map<String, String> variables) {
+        return send(to, template, language, variables, null);
+    }
+
+    /**
+     * Sends an email in the recipient's language, with an unsubscribe link for one they may not want every time.
+     *
+     * @param to the recipient's address
+     * @param template the email
+     * @param language the recipient's language
+     * @param variables a value for each of the template's variables, written in that language
+     * @param unsubscribeUrl the HTTPS link that stops these emails, or {@code null} for none
+     * @return the delivery job, or empty if email is not configured
+     * @throws IllegalArgumentException if the address is not valid or a variable is missing or unknown
+     */
+    public Optional<UUID> send(final String to, final EmailTemplate template, final Language language,
+            final Map<String, String> variables, final @Nullable String unsubscribeUrl) {
         Objects.requireNonNull(to, "to must not be null");
         Objects.requireNonNull(template, "template must not be null");
+        Objects.requireNonNull(language, "language must not be null");
         Objects.requireNonNull(variables, "variables must not be null");
         final String address = address(to);
         // Rendered once here, so a mistake fails the caller instead of every delivery attempt.
-        EmailTemplates.render(template, variables, unsubscribeUrl);
+        EmailTemplates.render(template, language, variables, unsubscribeUrl);
         if (!enabled()) {
             LOG.warn("Email is not configured (spring.mail.host): the {} email is not sent", template.fileName());
             return Optional.empty();
@@ -93,6 +125,7 @@ public class Mailer {
         final Map<String, Object> payload = new HashMap<>();
         payload.put("to", address);
         payload.put("template", template.fileName());
+        payload.put("language", language.tag());
         payload.put("variables", Map.copyOf(variables));
         payload.put("unsubscribe_url", unsubscribeUrl);
         final UUID id = jobs.enqueue(JobRequest.of(JOB_TYPE, payload).withMaxAttempts(properties.maxAttempts()));
