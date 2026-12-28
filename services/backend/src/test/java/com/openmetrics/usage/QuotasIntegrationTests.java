@@ -208,6 +208,25 @@ class QuotasIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldWriteToEachOwnerInTheirLanguage() {
+        // GIVEN an owner who reads German, and staging above its allowance
+        jdbc.update("UPDATE users SET locale = 'de' WHERE email = ?", owner);
+        metered("staging", "2031-03-05", 150);
+
+        // WHEN
+        quotas("2031-03-10T12:00:00Z").evaluate(organization);
+
+        // THEN the email and the notification centre are in German
+        assertThat(jdbc.queryForObject("SELECT payload->>'language' FROM jobs WHERE type = 'email' "
+                + "AND payload->>'to' = ?", String.class, owner)).isEqualTo("de");
+        assertThat(jdbc.queryForObject("SELECT payload->'variables'->>'scope' FROM jobs WHERE type = 'email' "
+                + "AND payload->>'to' = ?", String.class, owner)).isEqualTo("Kontingent für Ereignisse anderer Umgebungen");
+        assertThat(jdbc.queryForObject("SELECT n.title FROM notifications n JOIN users u ON u.id = n.user_id "
+                + "WHERE u.email = ?", String.class, owner))
+                .isEqualTo("Quota tests hat das Kontingent für Ereignisse anderer Umgebungen erreicht");
+    }
+
+    @Test
     void shouldEvaluateEveryOrganizationWithUsageThisPeriod() {
         // GIVEN
         metered("production", "2031-03-05", 900);

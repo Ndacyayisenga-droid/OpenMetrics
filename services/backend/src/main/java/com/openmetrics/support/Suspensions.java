@@ -135,10 +135,13 @@ public class Suspensions {
                     ? "The organization is already suspended."
                     : "The site is already suspended.");
         }
-        notifyOwners(Notice.of(NotificationKind.SUSPENSION, organizationId,
-                siteId == null ? "Event collection of your organization is suspended"
-                        : "Event collection of a website is suspended",
-                notice, LINK, "suspension:" + suspension.id()));
+        // The text is the staff member's own, in the language they wrote it in; the title is translated.
+        notifyOwners(Notice.localized(NotificationKind.SUSPENSION, organizationId, LINK,
+                "suspension:" + suspension.id(), language -> Notice.Content.of(siteId == null
+                        ? language.text("Event collection of your organization is suspended",
+                                "Die Erfassung von Ereignissen Ihrer Organisation ist ausgesetzt")
+                        : language.text("Event collection of a website is suspended",
+                                "Die Erfassung von Ereignissen einer Website ist ausgesetzt"), notice)));
         return suspension;
     }
 
@@ -167,11 +170,14 @@ public class Suspensions {
                     Map.of("suspension_id", suspensionId.toString()));
             return repository.suspension(suspensionId).orElseThrow();
         }));
-        notifyOwners(Notice.of(NotificationKind.SUSPENSION, lifted.organizationId(),
-                lifted.siteId() == null ? "Event collection of your organization resumed"
-                        : "Event collection of a website resumed",
-                "The suspension was lifted. New events are collected again.", LINK,
-                "suspension-lifted:" + lifted.id()));
+        notifyOwners(Notice.localized(NotificationKind.SUSPENSION, lifted.organizationId(), LINK,
+                "suspension-lifted:" + lifted.id(), language -> Notice.Content.of(lifted.siteId() == null
+                        ? language.text("Event collection of your organization resumed",
+                                "Die Erfassung von Ereignissen Ihrer Organisation läuft wieder")
+                        : language.text("Event collection of a website resumed",
+                                "Die Erfassung von Ereignissen einer Website läuft wieder"),
+                        language.text("The suspension was lifted. New events are collected again.",
+                                "Die Aussetzung wurde aufgehoben. Neue Ereignisse werden wieder erfasst."))));
         return lifted;
     }
 

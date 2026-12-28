@@ -3,17 +3,16 @@ package com.openmetrics.usage;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.notifications.Notice;
 import com.openmetrics.notifications.NotificationKind;
 import com.openmetrics.notifications.Notifications;
 import java.sql.Date;
 import java.sql.Timestamp;
-import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -50,11 +49,6 @@ public class Quotas {
 
     private static final Logger LOG = LoggerFactory.getLogger(Quotas.class);
 
-    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm 'UTC'",
-            Locale.ENGLISH).withZone(ZoneOffset.UTC);
-
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
-
     /** A quota state ({@code organization_quotas.state}). */
     enum State {
         NORMAL, SOFT, GRACE, HARD;
@@ -72,18 +66,27 @@ public class Quotas {
     enum Scope {
 
         /** Events of the {@code production} environment. */
-        PRODUCTION("production", "production event allowance"),
+        PRODUCTION("production", "production event allowance", "Kontingent für Produktionsereignisse"),
 
         /** Events of every other environment. */
-        NON_PRODUCTION("non_production", "event allowance for other environments");
+        NON_PRODUCTION("non_production", "event allowance for other environments",
+                "Kontingent für Ereignisse anderer Umgebungen");
 
         private final String value;
 
         private final String description;
 
-        Scope(final String value, final String description) {
+        private final String germanDescription;
+
+        Scope(final String value, final String description, final String germanDescription) {
             this.value = value;
             this.description = description;
+            this.germanDescription = germanDescription;
+        }
+
+        /** The allowance as emails name it; in German a neuter noun ("das Kontingent ..."). */
+        String description(final Language language) {
+            return language.text(description, germanDescription);
         }
 
         String value() {
@@ -235,49 +238,73 @@ public class Quotas {
 
     private void notifyOwners(final UUID organizationId, final UsagePeriods.Period period, final Scope scope,
             final long events, final long allowance, final Next next) {
-        final String name = jdbc.queryForList("SELECT name FROM organizations WHERE id = ?", String.class,
-                organizationId).stream().findFirst().orElse("Your organization");
-        final NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.ENGLISH);
+        final @Nullable String stored = jdbc.queryForList("SELECT name FROM organizations WHERE id = ?",
+                String.class, organizationId).stream().findFirst().orElse(null);
+        final EmailTemplate template = Objects.requireNonNull(next.email());
+        final NotificationKind kind = switch (template) {
+            case QUOTA_SOFT -> NotificationKind.USAGE_SOFT;
+            case QUOTA_GRACE -> NotificationKind.USAGE_GRACE;
+            case QUOTA_HARD -> NotificationKind.USAGE_HARD;
+            default -> throw new IllegalStateException("Not a quota email: " + template);
+        };
+        final String percent = Long.toString(allowance == 0 ? 100 : events * 100 / allowance);
+        notifications.sendToOwners(Notice.localized(kind, organizationId, "/billing",
+                kind.key() + ":" + organizationId + ":" + scope.value() + ":" + period.startsOn() + ":" + allowance,
+                language -> content(language, template, stored, scope, events, allowance, percent, period, next))
+                .withEmail(template));
+    }
+
+    /** A quota notification in a language: its title, text and email variables. */
+    private Notice.Content content(final Language language, final EmailTemplate template,
+            final @Nullable String storedName, final Scope scope, final long events, final long allowance,
+            final String percent, final UsagePeriods.Period period, final Next next) {
+        final String name = storedName != null ? storedName
+                : language.text("Your organization", "Ihre Organisation");
+        final String description = scope.description(language);
         final Map<String, String> variables = new HashMap<>();
         variables.put("organization_name", name);
-        variables.put("scope", scope.description);
-        variables.put("events", numbers.format(events));
-        variables.put("allowance", numbers.format(allowance));
+        variables.put("scope", description);
+        variables.put("events", language.integer(events));
+        variables.put("allowance", language.integer(allowance));
         variables.put("usage_url", properties.link("/billing"));
-        final EmailTemplate template = Objects.requireNonNull(next.email());
         final String title;
         final String body;
-        final NotificationKind kind;
         switch (template) {
             case QUOTA_SOFT -> {
-                final String percent = Long.toString(allowance == 0 ? 100 : events * 100 / allowance);
                 variables.put("percent", percent);
-                variables.put("period_ends", DAY.format(period.endsOn()));
-                kind = NotificationKind.USAGE_SOFT;
-                title = name + " used " + percent + "% of its " + scope.description;
-                body = name + " sent " + variables.get("events") + " of its " + variables.get("allowance")
-                        + " events this period, which ends on " + variables.get("period_ends") + ".";
+                variables.put("period_ends", language.day(period.endsOn()));
+                title = language.text(name + " used " + percent + "% of its " + description,
+                        name + " hat " + percent + "\u00a0% vom " + description + " genutzt");
+                body = language.text(name + " sent " + variables.get("events") + " of its "
+                        + variables.get("allowance") + " events this period, which ends on "
+                        + variables.get("period_ends") + ".",
+                        name + " hat in diesem Zeitraum " + variables.get("events") + " von "
+                        + variables.get("allowance") + " Ereignissen gesendet; er endet am "
+                        + variables.get("period_ends") + ".");
             }
             case QUOTA_GRACE -> {
-                variables.put("grace_ends", WHEN.format(Objects.requireNonNull(next.graceEndsAt())));
-                variables.put("period_ends", DAY.format(period.endsOn()));
-                kind = NotificationKind.USAGE_GRACE;
-                title = name + " reached its " + scope.description;
-                body = "Events are accepted until " + variables.get("grace_ends")
-                        + ". Choose a larger plan to keep counting them after that.";
+                variables.put("grace_ends", language.time(Objects.requireNonNull(next.graceEndsAt())
+                        .atZone(ZoneOffset.UTC)));
+                variables.put("period_ends", language.day(period.endsOn()));
+                title = language.text(name + " reached its " + description,
+                        name + " hat das " + description + " erreicht");
+                body = language.text("Events are accepted until " + variables.get("grace_ends")
+                        + ". Choose a larger plan to keep counting them after that.",
+                        "Ereignisse werden bis " + variables.get("grace_ends") + " angenommen. Wählen Sie einen "
+                        + "größeren Tarif, damit sie danach weiter gezählt werden.");
             }
             case QUOTA_HARD -> {
-                variables.put("resumes", DAY.format(period.endsOn().plusDays(1)));
-                kind = NotificationKind.USAGE_HARD;
-                title = name + " no longer counts events";
-                body = "The grace period of its " + scope.description + " ended, so events are refused until "
-                        + variables.get("resumes") + ". Choose a larger plan to count them again.";
+                variables.put("resumes", language.day(period.endsOn().plusDays(1)));
+                title = language.text(name + " no longer counts events", name + " zählt keine Ereignisse mehr");
+                body = language.text("The grace period of its " + description + " ended, so events are refused until "
+                        + variables.get("resumes") + ". Choose a larger plan to count them again.",
+                        "Die Kulanzfrist für das " + description + " ist abgelaufen, daher werden Ereignisse bis "
+                        + variables.get("resumes") + " abgelehnt. Wählen Sie einen größeren Tarif, um sie wieder "
+                        + "zu zählen.");
             }
             default -> throw new IllegalStateException("Not a quota email: " + template);
         }
-        notifications.sendToOwners(Notice.of(kind, organizationId, title, body, "/billing",
-                kind.key() + ":" + organizationId + ":" + scope.value() + ":" + period.startsOn() + ":" + allowance)
-                .withEmail(template, variables));
+        return new Notice.Content(title, body, variables);
     }
 
     /**

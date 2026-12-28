@@ -56,7 +56,11 @@ class EmailDelivery implements JobHandler {
         payload.get("variables").properties().forEach(entry -> variables.put(entry.getKey(), entry.getValue().asString()));
         final JsonNode unsubscribe = payload.get("unsubscribe_url");
         final @Nullable String unsubscribeUrl = unsubscribe == null || unsubscribe.isNull() ? null : unsubscribe.asString();
-        final EmailTemplates.Rendered rendered = EmailTemplates.render(template, variables, unsubscribeUrl);
+        // Jobs queued before emails had a language have none: English.
+        final JsonNode language = payload.get("language");
+        final EmailTemplates.Rendered rendered = EmailTemplates.render(template,
+                Language.of(language == null || language.isNull() ? null : language.asString()), variables,
+                unsubscribeUrl);
 
         final MimeMessage message = mail.createMimeMessage();
         final MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");

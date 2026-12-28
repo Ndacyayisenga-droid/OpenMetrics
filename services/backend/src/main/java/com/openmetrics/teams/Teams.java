@@ -9,6 +9,7 @@ import com.openmetrics.identity.IdentityProviderAdmin;
 import com.openmetrics.identity.IdentityProviderAdmin.InviteeAccount;
 import com.openmetrics.identity.UserProfile;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.mail.Mailer;
 import com.openmetrics.notifications.Notice;
 import com.openmetrics.notifications.NotificationKind;
@@ -28,13 +29,13 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,9 +56,6 @@ import org.springframework.transaction.annotation.Transactional;
 class Teams {
 
     private static final SecureRandom RANDOM = new SecureRandom();
-
-    private static final DateTimeFormatter LINK_EXPIRES = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm 'UTC'",
-            Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
     private static final String LAST_OWNER = "An organization needs at least one owner: make another member an owner first.";
 
@@ -117,15 +115,22 @@ class Teams {
             throw new TeamConflictException(LAST_OWNER);
         }
         team.changeRole(organizationId, memberId, role);
-        final String organizationName = team.organization(organizationId).map(TeamRepository.OrganizationRow::name)
-                .orElse("the organization");
-        notifications.send(Notice.of(NotificationKind.TEAM_ROLE_CHANGED, organizationId,
-                "Your role in " + organizationName + " is now " + role.value(),
-                "You were " + article(member.role()) + " " + member.role().value() + " of " + organizationName
-                        + " and are " + article(role) + " " + role.value() + " now.",
-                "/settings?tab=team",
-                "team_role_changed:" + organizationId + ":" + memberId + ":" + clock.instant().toEpochMilli()),
-                List.of(memberId));
+        final @Nullable String storedName = team.organization(organizationId)
+                .map(TeamRepository.OrganizationRow::name).orElse(null);
+        final OrganizationRole before = member.role();
+        notifications.send(Notice.localized(NotificationKind.TEAM_ROLE_CHANGED, organizationId, "/settings?tab=team",
+                "team_role_changed:" + organizationId + ":" + memberId + ":" + clock.instant().toEpochMilli(),
+                language -> {
+                    final String name = storedName != null ? storedName
+                            : language.text("the organization", "die Organisation");
+                    return Notice.Content.of(
+                            language.text("Your role in " + name + " is now " + role.value(),
+                                    "Ihre Rolle in " + name + " ist jetzt " + roleName(role, language)),
+                            language.text("You were " + article(before) + " " + before.value() + " of " + name
+                                    + " and are " + article(role) + " " + role.value() + " now.",
+                                    "Ihre Rolle in " + name + " wurde von " + roleName(before, language) + " zu "
+                                    + roleName(role, language) + " geändert."));
+                }), List.of(memberId));
         auditLog.record(Actor.user(userId), "member.role_changed", organization(organizationId),
                 Map.of("user_id", memberId.toString(), "from", member.role().value(), "to", role.value()));
         return new Member(member.userId(), member.email(), member.displayName(), role, member.joinedAt());
@@ -205,15 +210,38 @@ class Teams {
         auditLog.record(Actor.user(userId), "member.invited", organization(organizationId),
                 Map.of("invitation_id", invitationId.toString(), "role", role.value()));
         final Invitation invitation = team.openInvitation(organizationId, invitationId).orElseThrow();
-        send(invitation, token, account);
+        send(invitation, token, account, userId);
         // A user who already has an account with the address also sees it in the notification centre.
-        notifications.sendToAddress(Notice.of(NotificationKind.TEAM_INVITED, organizationId,
-                "You're invited to " + invitation.organizationName(),
-                (invitation.invitedBy() == null ? "A member" : invitation.invitedBy()) + " invited you to "
-                        + invitation.organizationName() + " as " + article(role) + " " + role.value()
-                        + ". Accept with the link in the email sent to " + invitation.email() + ".",
-                null, "team_invited:" + invitationId), invitation.email());
+        notifications.sendToAddress(Notice.localized(NotificationKind.TEAM_INVITED, organizationId, null,
+                "team_invited:" + invitationId, language -> Notice.Content.of(
+                        language.text("You're invited to " + invitation.organizationName(),
+                                "Sie sind zu " + invitation.organizationName() + " eingeladen"),
+                        language.text(inviter(invitation, language) + " invited you to "
+                                + invitation.organizationName() + " as " + article(role) + " " + role.value()
+                                + ". Accept with the link in the email sent to " + invitation.email() + ".",
+                                inviter(invitation, language) + " hat Sie mit der Rolle " + roleName(role, language)
+                                + " zu " + invitation.organizationName() + " eingeladen. Nehmen Sie die Einladung "
+                                + "über den Link in der E-Mail an " + invitation.email() + " an."))),
+                invitation.email());
         return invitation;
+    }
+
+    /** The inviter's name, or "a member" when the inviter's account is gone. */
+    private static String inviter(final Invitation invitation, final Language language) {
+        return invitation.invitedBy() == null ? language.text("A member", "Ein Mitglied") : invitation.invitedBy();
+    }
+
+    /** A role's name as the web app shows it: the API value in English, the German name in German. */
+    static String roleName(final OrganizationRole role, final Language language) {
+        if (language == Language.EN) {
+            return role.value();
+        }
+        return switch (role) {
+            case OWNER -> "Inhaber";
+            case ADMIN -> "Admin";
+            case EDITOR -> "Bearbeiter";
+            case VIEWER -> "Betrachter";
+        };
     }
 
     private static String article(final OrganizationRole role) {
@@ -237,7 +265,7 @@ class Teams {
         auditLog.record(Actor.user(userId), "member.invitation_resent", organization(organizationId),
                 Map.of("invitation_id", invitationId.toString(), "role", open.role().value()));
         final Invitation invitation = team.openInvitation(organizationId, invitationId).orElseThrow();
-        send(invitation, token, account);
+        send(invitation, token, account, userId);
         return invitation;
     }
 
@@ -297,19 +325,26 @@ class Teams {
         return invitation;
     }
 
-    private void send(final Invitation invitation, final String token, final InviteeAccount account) {
+    /** Emails an invitation in the invitee's language, else the inviter's. */
+    private void send(final Invitation invitation, final String token, final InviteeAccount account,
+            final UUID inviterId) {
+        final Language language = Language.of(team.invitationLocale(invitation.email(), inviterId));
         final String note = switch (account) {
-            case CREATED -> "We created an account for you: you'll get another email to set it up.";
-            case EXISTS -> "You already have an account with this address.";
-            case SELF_SERVICE -> "If you don't have an account yet, create one with this address when you sign in.";
+            case CREATED -> language.text("We created an account for you: you'll get another email to set it up.",
+                    "Wir haben ein Konto für Sie angelegt: Sie erhalten eine weitere E-Mail, um es einzurichten.");
+            case EXISTS -> language.text("You already have an account with this address.",
+                    "Sie haben bereits ein Konto mit dieser Adresse.");
+            case SELF_SERVICE -> language.text(
+                    "If you don't have an account yet, create one with this address when you sign in.",
+                    "Falls Sie noch kein Konto haben, legen Sie bei der Anmeldung eines mit dieser Adresse an.");
         };
-        mailer.send(invitation.email(), EmailTemplate.INVITATION, Map.of(
-                "inviter", invitation.invitedBy() == null ? "A member" : invitation.invitedBy(),
+        mailer.send(invitation.email(), EmailTemplate.INVITATION, language, Map.of(
+                "inviter", inviter(invitation, language),
                 "organization_name", invitation.organizationName(),
-                "role", invitation.role().value(),
+                "role", roleName(invitation.role(), language),
                 "email", invitation.email(),
                 "accept_url", properties.link("/invitations/accept#token=" + token),
-                "link_expires", LINK_EXPIRES.format(invitation.expiresAt()),
+                "link_expires", language.time(invitation.expiresAt().atZone(ZoneOffset.UTC)),
                 "account_note", note));
     }
 

@@ -10,6 +10,7 @@ import com.openmetrics.audit.Actor;
 import com.openmetrics.audit.AuditLog;
 import com.openmetrics.audit.Target;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.mail.Mailer;
 import com.openmetrics.sites.SiteAccess;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
@@ -26,7 +27,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
@@ -59,9 +59,6 @@ class ReportSchedules {
     private static final String LINK_NOT_FOUND = "The link is unknown or has expired.";
 
     private static final String RECIPIENTS = "/recipients";
-
-    private static final DateTimeFormatter LINK_EXPIRES = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm 'UTC'",
-            Locale.ENGLISH);
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -116,7 +113,7 @@ class ReportSchedules {
         final Instant now = clock.instant();
         final UUID id = schedules.create(siteId, checked.report(), checked.frequency(),
                 SchedulePeriods.nextRun(checked.frequency(), ZoneId.of(site.timezone()), now), userId);
-        addRecipients(site, id, checked, checked.recipients(), now);
+        addRecipients(userId, site, id, checked, checked.recipients(), now);
         auditLog.record(Actor.user(userId), "report_schedule.created", Target.of(site.organizationId(), "site",
                 siteId), Map.of("report_schedule_id", id.toString()));
         return found(site, id);
@@ -135,7 +132,7 @@ class ReportSchedules {
         schedules.removeOtherRecipients(scheduleId, checked.recipients());
         final Set<String> kept = new HashSet<>();
         existing.recipients().forEach(recipient -> kept.add(recipient.email().toLowerCase(Locale.ROOT)));
-        addRecipients(site, scheduleId, checked, checked.recipients().stream()
+        addRecipients(userId, site, scheduleId, checked, checked.recipients().stream()
                 .filter(email -> !kept.contains(email.toLowerCase(Locale.ROOT))).toList(), now);
         auditLog.record(Actor.user(userId), "report_schedule.updated", Target.of(site.organizationId(), "site",
                 siteId), Map.of("report_schedule_id", scheduleId.toString()));
@@ -179,9 +176,9 @@ class ReportSchedules {
                 .orElseThrow(() -> new ReportNotFoundException(LINK_NOT_FOUND));
     }
 
-    /** Adds recipients: members as they are, anyone else with a confirmation email. */
-    private void addRecipients(final ReadableSite site, final UUID scheduleId, final Checked checked,
-            final List<String> emails, final Instant now) {
+    /** Adds recipients: members as they are, anyone else with a confirmation email in the adder's language. */
+    private void addRecipients(final UUID userId, final ReadableSite site, final UUID scheduleId,
+            final Checked checked, final List<String> emails, final Instant now) {
         final Map<String, UUID> members = schedules.members(site.organizationId(), emails);
         final String siteName = schedules.siteName(site.siteId());
         for (final String email : emails) {
@@ -192,12 +189,13 @@ class ReportSchedules {
             }
             final String confirmToken = token();
             schedules.addRecipient(scheduleId, email, null, hash(confirmToken), now, token());
-            mailer.send(email, EmailTemplate.REPORT_CONFIRMATION, Map.of(
+            final Language language = schedules.language(userId);
+            mailer.send(email, EmailTemplate.REPORT_CONFIRMATION, language, Map.of(
                     "site_name", siteName,
                     "report_name", checked.reportName(),
-                    "frequency", every(checked.frequency()),
+                    "frequency", ReportDigest.every(checked.frequency(), language),
                     "confirm_url", properties.link("/emails/confirm#token=" + confirmToken),
-                    "link_expires", LINK_EXPIRES.format(now.plus(properties.confirmationValidity())
+                    "link_expires", language.time(now.plus(properties.confirmationValidity())
                             .atZone(ZoneOffset.UTC))));
         }
     }
@@ -271,7 +269,7 @@ class ReportSchedules {
 
     /** How often a frequency sends, as in "You get this email every week". */
     static String every(final String frequency) {
-        return "every " + ReportDigest.unit(frequency);
+        return ReportDigest.every(frequency, Language.EN);
     }
 
     /** A new token for a link: 32 random bytes, Base64URL without padding (43 characters). */

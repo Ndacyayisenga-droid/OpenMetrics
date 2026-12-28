@@ -105,6 +105,25 @@ class MailIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldDeliverAnEmailInTheRecipientsLanguage() throws Exception {
+        // GIVEN
+        final String to = "clara-" + UUID.randomUUID() + "@openmetrics.test";
+        final String unsubscribe = "https://app.openmetrics.test/unsubscribe/" + UUID.randomUUID();
+
+        // WHEN
+        final Optional<UUID> job = mailer.send(to, EmailTemplate.TEST, Language.DE, Map.of(), unsubscribe);
+
+        // THEN
+        assertThat(job).isPresent();
+        final JsonNode message = awaitMessage(to);
+        assertThat(message.get("Subject").asString()).isEqualTo("Open Metrics kann E-Mails senden");
+        assertThat(message.get("Text").asString()).contains("dies ist eine Test-E-Mail von Open Metrics")
+                .contains("Um diese E-Mails abzubestellen: " + unsubscribe);
+        assertThat(message.get("HTML").asString()).contains("<html lang=\"de\">");
+        awaitStatus(job.get(), "succeeded");
+    }
+
+    @Test
     void shouldOfferOneClickUnsubscribe() throws Exception {
         // GIVEN
         final String to = "bob-" + UUID.randomUUID() + "@openmetrics.test";

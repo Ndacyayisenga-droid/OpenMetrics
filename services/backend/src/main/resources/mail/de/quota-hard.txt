@@ -1,0 +1,8 @@
+Guten Tag,
+
+die Kulanzfrist von {{organization_name}} ist abgelaufen, und die Nutzung liegt weiterhin über dem {{scope}}: {{events}} von {{allowance}} abrechenbaren Ereignissen.
+
+Neue Ereignisse werden bis {{resumes}}, wenn der nächste Monat beginnt, abgelehnt und nicht gespeichert. Bereits gezählte Ereignisse bleiben erhalten. Ein Tarif mit größerem Kontingent hebt die Begrenzung sofort auf.
+
+Nutzung und Tarif ansehen:
+{{usage_url}}

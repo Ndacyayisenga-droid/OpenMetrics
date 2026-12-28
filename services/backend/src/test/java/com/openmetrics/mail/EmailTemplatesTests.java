@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import java.util.HashMap;
 import java.util.Map;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -90,5 +91,65 @@ class EmailTemplatesTests {
         // WHEN / THEN
         assertThat(EmailTemplate.fromFileName("test")).isEqualTo(EmailTemplate.TEST);
         assertThatIllegalArgumentException().isThrownBy(() -> EmailTemplate.fromFileName("TEST"));
+    }
+
+    @Nested
+    class InGerman {
+
+        @ParameterizedTest
+        @EnumSource(EmailTemplate.class)
+        void shouldFillEveryPlaceholderOfEveryGermanTemplate(final EmailTemplate template) {
+            // GIVEN
+            final Map<String, String> variables = new HashMap<>();
+            template.variables().forEach(name -> variables.put(name, "value-of-" + name));
+
+            // WHEN
+            final EmailTemplates.Rendered rendered = EmailTemplates.render(template, Language.DE, variables, null);
+
+            // THEN
+            assertThat(rendered.subject()).as("subject").isNotBlank().doesNotContain("{{");
+            assertThat(rendered.text()).as("text body").startsWith("Guten Tag,").doesNotContain("{{")
+                    .doesNotContain("Hello");
+            assertThat(rendered.html()).as("HTML body").contains("<html lang=\"de\">").contains("Guten Tag,")
+                    .doesNotContain("{{");
+            template.variables().forEach(name -> {
+                assertThat(rendered.text()).as("text body has %s", name).contains("value-of-" + name);
+                assertThat(rendered.html()).as("HTML body has %s", name).contains("value-of-" + name);
+            });
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = EmailTemplate.class, mode = EnumSource.Mode.EXCLUDE, names = "NOTIFICATION")
+        void shouldTranslateEverySubject(final EmailTemplate template) {
+            // THEN
+            assertThat(template.subject(Language.DE)).isNotEqualTo(template.subject(Language.EN));
+            assertThat(template.subject(Language.EN)).isEqualTo(template.subject());
+        }
+
+        @Test
+        void shouldKeepEnglishInTheEnglishLayout() {
+            // WHEN
+            final EmailTemplates.Rendered rendered = EmailTemplates.render(EmailTemplate.TEST, Language.EN, Map.of(),
+                    null);
+
+            // THEN
+            assertThat(rendered.html()).contains("<html lang=\"en\">").contains("this is a test email");
+        }
+
+        @Test
+        void shouldWriteTheUnsubscribeLinkInGerman() {
+            // GIVEN
+            final String url = "https://app.example.com/unsubscribe?token=a";
+
+            // WHEN
+            final EmailTemplates.Rendered rendered = EmailTemplates.render(EmailTemplate.TEST, Language.DE, Map.of(),
+                    url);
+
+            // THEN
+            assertThat(rendered.subject()).isEqualTo("Open Metrics kann E-Mails senden");
+            assertThat(rendered.text()).endsWith("--\nUm diese E-Mails abzubestellen: " + url + "\n");
+            assertThat(rendered.html()).contains("<a href=\"" + url + "\">bestellen Sie sie ab</a>")
+                    .doesNotContainIgnoringCase("unsubscribe<");
+        }
     }
 }

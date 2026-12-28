@@ -209,6 +209,21 @@ class TeamRepository {
     }
 
     /**
+     * The language tag an invitation is written in: the invitee's if they have an account, else the inviter's.
+     *
+     * @param email the invitee's address
+     * @param inviterId the member who sends it
+     * @return the tag, or null if neither is known
+     */
+    @Nullable String invitationLocale(final String email, final UUID inviterId) {
+        final List<String> locales = jdbc.queryForList("""
+                SELECT coalesce((SELECT locale FROM users WHERE lower(email) = lower(?) ORDER BY id LIMIT 1),
+                                (SELECT locale FROM users WHERE id = ?))
+                """, String.class, email, inviterId);
+        return locales.isEmpty() ? null : locales.get(0);
+    }
+
+    /**
      * An invitation with the names a reader needs.
      *
      * @param id the invitation's ID

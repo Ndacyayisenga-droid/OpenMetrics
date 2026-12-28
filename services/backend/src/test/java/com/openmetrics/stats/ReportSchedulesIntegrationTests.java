@@ -7,6 +7,7 @@ import com.openmetrics.ClickHouse;
 import com.openmetrics.Jobs;
 import com.openmetrics.SchedulePeriods;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.mail.Language;
 import com.openmetrics.mail.Mailer;
 import java.io.IOException;
 import java.net.URI;
@@ -403,6 +404,41 @@ class ReportSchedulesIntegrationTests extends AbstractIntegrationTest {
         /** 06:30 today in Berlin: today's runs are due. */
         private Instant morning() {
             return today.atTime(6, 30).atZone(StatsDataset.BERLIN).toInstant();
+        }
+
+        @Test
+        void shouldWriteToEachRecipientInTheirLanguage() throws Exception {
+            // GIVEN a member who reads German, who also adds an address without an account
+            jdbc.update("UPDATE users SET locale = 'de-DE' WHERE lower(email) = lower(?)", ownerEmail);
+            event(1, today.minusDays(1), "/", "DE");
+            event(2, today.minusDays(1), "/", "US");
+            event(3, today.minusDays(2), "/", "FR");
+            // A filter reads the raw events, as the daily rollup of these days may be stale in a shared database.
+            final Map<String, Object> definition = definition("totals", null, List.of("visitors"));
+            definition.put("filters", List.of("page:contains:/"));
+            final String report = customReport("Daily traffic", definition);
+            final String confirmed = outside("confirmed");
+            final String id = json(create(owner, input(null, report, "daily", List.of(ownerEmail, confirmed))))
+                    .get("id").asString();
+            assertThat(emails(confirmed).getFirst().get("language").asString()).as("confirmation")
+                    .isEqualTo("de");
+            assertThat(emails(confirmed).getFirst().get("variables").get("frequency").asString()).isEqualTo("täglich");
+            publicPost("confirm", confirmToken(confirmed));
+            due(id, morning());
+
+            // WHEN
+            scheduling(morning()).runDue();
+
+            // THEN both get German, the address the language of the member who added it
+            for (final String address : List.of(ownerEmail, confirmed)) {
+                final JsonNode email = reportEmails(address).getFirst();
+                assertThat(email.get("language").asString()).as("language of %s", address).isEqualTo("de");
+                assertThat(email.get("variables").get("frequency").asString()).isEqualTo("täglich");
+                assertThat(email.get("variables").get("summary").asString())
+                        .isEqualTo("Besucher: 2 (+100\u00a0% gegenüber dem Vortag)\n\nGefiltert nach page:contains:/.");
+                assertThat(email.get("variables").get("period").asString()).isEqualTo(ReportScheduling.period(
+                        new SchedulePeriods.Period(today.minusDays(1), today.minusDays(1)), Language.DE));
+            }
         }
 
         @Test

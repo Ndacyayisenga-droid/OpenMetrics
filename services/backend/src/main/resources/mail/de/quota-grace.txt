@@ -1,0 +1,8 @@
+Guten Tag,
+
+{{organization_name}} hat das {{scope}} für diesen Monat erreicht: {{events}} von {{allowance}} abrechenbaren Ereignissen.
+
+Ereignisse werden noch bis {{grace_ends}} angenommen. Liegt die Nutzung dann weiterhin über dem Kontingent, werden neue Ereignisse bis zum Monatsende am {{period_ends}} abgelehnt. Ein Tarif mit größerem Kontingent hebt die Begrenzung sofort auf.
+
+Nutzung und Tarif ansehen:
+{{usage_url}}

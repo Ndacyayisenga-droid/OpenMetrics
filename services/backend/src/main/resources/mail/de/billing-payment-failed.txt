@@ -1,0 +1,8 @@
+Guten Tag,
+
+Stripe konnte die letzte Zahlung für das Abonnement von {{organization_name}} nicht einziehen. Stripe versucht es in den nächsten Tagen erneut.
+
+Um das Abonnement zu behalten, prüfen Sie die Zahlungsmethode im Abrechnungsportal. Gelingt keine Zahlung, endet das Abonnement und die Organisation wechselt zurück in den kostenlosen Tarif.
+
+Abrechnung öffnen:
+{{billing_url}}

@@ -3,6 +3,7 @@ package com.openmetrics.notifications;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.mail.Mailer;
 import com.openmetrics.notifications.NotificationRepository.Channels;
 import com.openmetrics.notifications.NotificationRepository.Recipient;
@@ -102,26 +103,28 @@ public class Notifications {
             if (!channels.email() && !channels.inApp()) {
                 continue;
             }
-            if (!repository.insert(recipient.userId(), notice, channels.inApp())) {
+            final Notice.Content content = notice.content(recipient.language());
+            if (!repository.insert(recipient.userId(), notice, content, channels.inApp())) {
                 continue;
             }
             sent++;
             final @Nullable String address = recipient.email();
             if (channels.email() && address != null && !address.isBlank()) {
-                email(address, notice);
+                email(address, notice, recipient.language(), content);
             }
         }
         return sent;
     }
 
-    private void email(final String address, final Notice notice) {
+    private void email(final String address, final Notice notice, final Language language,
+            final Notice.Content content) {
         try {
             final EmailTemplate template = notice.email();
             if (template != null) {
-                mailer.send(address, template, notice.emailVariables());
+                mailer.send(address, template, language, content.emailVariables());
             } else {
-                mailer.send(address, EmailTemplate.NOTIFICATION, Map.of("title", notice.title(), "body",
-                        notice.body(), "link_url", properties.link(notice.link() == null ? "/" : notice.link()),
+                mailer.send(address, EmailTemplate.NOTIFICATION, language, Map.of("title", content.title(), "body",
+                        content.body(), "link_url", properties.link(notice.link() == null ? "/" : notice.link()),
                         "settings_url", properties.link(SETTINGS_PATH)));
             }
         } catch (final IllegalArgumentException exception) {

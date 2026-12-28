@@ -1,0 +1,8 @@
+Guten Tag,
+
+der von Ihnen angeforderte Export ist fertig: {{dataset}} von {{site_name}} für {{period}}, {{rows}} Zeilen als {{format}}.
+
+Hier können Sie ihn herunterladen:
+{{download_url}}
+
+Der Link gilt bis {{link_expires}}. Die Datei wird am {{file_expires}} gelöscht; bis dahin erhalten Sie in Open Metrics über den Export einen neuen Link. Jede Person mit dem Link kann die Datei herunterladen, leiten Sie diese E-Mail daher nicht weiter.

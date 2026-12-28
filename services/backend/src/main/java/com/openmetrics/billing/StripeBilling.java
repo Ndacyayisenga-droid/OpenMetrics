@@ -3,6 +3,7 @@ package com.openmetrics.billing;
 import com.openmetrics.FieldError;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.mail.EmailTemplate;
+import com.openmetrics.mail.Language;
 import com.openmetrics.notifications.Notice;
 import com.openmetrics.notifications.NotificationKind;
 import com.openmetrics.notifications.Notifications;
@@ -12,15 +13,14 @@ import com.openmetrics.plans.Subscriptions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,8 +47,6 @@ import tools.jackson.databind.json.JsonMapper;
 class StripeBilling {
 
     /** A day in the emails, such as 14 January 2027. */
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
-
     private static final Logger LOG = LoggerFactory.getLogger(StripeBilling.class);
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -233,9 +231,12 @@ class StripeBilling {
                 final Optional<UUID> organizationId = subscriptionOfInvoice(object).flatMap(this::sync);
                 if (organizationId.isPresent() && object.path("attempt_count").asInt(1) <= 1) {
                     notifyOwners(organizationId.get(), NotificationKind.BILLING_PAYMENT_FAILED,
-                            EmailTemplate.BILLING_PAYMENT_FAILED, Map.of(), "A payment of %s failed",
-                            "Check the payment method in the billing portal to keep the subscription.",
-                            object.path("id").asString(""));
+                            EmailTemplate.BILLING_PAYMENT_FAILED, object.path("id").asString(""),
+                            language -> new Wording(Map.of(),
+                                    language.text("A payment of %s failed", "Eine Zahlung von %s ist fehlgeschlagen"),
+                                    language.text("Check the payment method in the billing portal to keep the "
+                                            + "subscription.", "Prüfen Sie die Zahlungsmethode im Abrechnungsportal, "
+                                            + "um das Abonnement zu behalten.")));
                 }
             }
             default -> LOG.debug("Ignored Stripe event of type {}", type);
@@ -293,8 +294,11 @@ class StripeBilling {
         } else if (subscription.ended() && subscriptions.changeToDefault(organizationId)) {
             final String planName = entitlements.currentPlan(organizationId).name();
             notifyOwners(organizationId, NotificationKind.BILLING_ENDED, EmailTemplate.BILLING_ENDED,
-                    Map.of("plan_name", planName), "The subscription of %s has ended",
-                    "The organization is on the " + planName + " plan now. Its data is kept.", subscription.id());
+                    subscription.id(), language -> new Wording(Map.of("plan_name", planName),
+                            language.text("The subscription of %s has ended", "Das Abonnement von %s ist beendet"),
+                            language.text("The organization is on the " + planName + " plan now. Its data is kept.",
+                                    "Die Organisation nutzt jetzt den Tarif " + planName + ". Ihre Daten bleiben "
+                                    + "erhalten.")));
         }
         return Optional.of(organizationId);
     }
@@ -324,28 +328,47 @@ class StripeBilling {
                 .filter(stored -> stored.subscriptionId().equals(subscriptionId) && "trialing".equals(stored.status()))
                 .ifPresent(stored -> {
                     final Instant endsAt = Objects.requireNonNull(stored.trialEndsAt());
-                    final String day = DAY.format(endsAt.atZone(ZoneOffset.UTC));
                     notifyOwners(organizationId, NotificationKind.BILLING_TRIAL_ENDING,
-                            EmailTemplate.BILLING_TRIAL_ENDING, Map.of("trial_ends", day),
-                            "The trial of %s ends on " + day,
-                            "Add a payment method to keep the plan; without one, the organization returns to the "
-                                    + "free plan and its data is kept.", subscriptionId + ":" + endsAt);
+                            EmailTemplate.BILLING_TRIAL_ENDING, subscriptionId + ":" + endsAt, language -> {
+                                final String day = language.day(endsAt.atZone(ZoneOffset.UTC));
+                                return new Wording(Map.of("trial_ends", day),
+                                        language.text("The trial of %s ends on " + day,
+                                                "Der Testzeitraum von %s endet am " + day),
+                                        language.text("Add a payment method to keep the plan; without one, the "
+                                                + "organization returns to the free plan and its data is kept.",
+                                                "Hinterlegen Sie eine Zahlungsmethode, um den Tarif zu behalten; "
+                                                + "ohne sie wechselt die Organisation in den kostenlosen Tarif und "
+                                                + "ihre Daten bleiben erhalten."));
+                            });
                 });
     }
 
     /**
-     * Notifies the owners of an organization (notifications module).
+     * What a billing notification says in one language.
      *
+     * @param extra the email variables besides the organization's name and the billing link
      * @param title the title, with {@code %s} for the organization's name
+     * @param body the text
+     */
+    private record Wording(Map<String, String> extra, String title, String body) {
+    }
+
+    /**
+     * Notifies the owners of an organization (notifications module), each in their language.
+     *
      * @param cause identifies the cause within the kind, such as an invoice's id
+     * @param wording what the notification says in a language
      */
     private void notifyOwners(final UUID organizationId, final NotificationKind kind, final EmailTemplate template,
-            final Map<String, String> extra, final String title, final String body, final String cause) {
+            final String cause, final Function<Language, Wording> wording) {
         final String name = repository.organizationName(organizationId);
-        final Map<String, String> variables = new HashMap<>(extra);
-        variables.put("organization_name", name);
-        variables.put("billing_url", properties.link("/billing"));
-        notifications.sendToOwners(Notice.of(kind, organizationId, title.formatted(name), body, "/billing",
-                kind.key() + ":" + organizationId + ":" + cause).withEmail(template, variables));
+        notifications.sendToOwners(Notice.localized(kind, organizationId, "/billing",
+                kind.key() + ":" + organizationId + ":" + cause, language -> {
+                    final Wording words = wording.apply(language);
+                    final Map<String, String> variables = new HashMap<>(words.extra());
+                    variables.put("organization_name", name);
+                    variables.put("billing_url", properties.link("/billing"));
+                    return new Notice.Content(words.title().formatted(name), words.body(), variables);
+                }).withEmail(template));
     }
 }

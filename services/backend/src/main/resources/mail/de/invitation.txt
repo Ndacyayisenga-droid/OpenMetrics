@@ -1,0 +1,10 @@
+Guten Tag,
+
+{{inviter}} hat Sie eingeladen, {{organization_name}} bei Open Metrics mit der Rolle {{role}} beizutreten.
+
+Um die Einladung anzunehmen, melden Sie sich mit {{email}} an und öffnen Sie diesen Link:
+{{accept_url}}
+
+{{account_note}}
+
+Der Link gilt bis {{link_expires}}. Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie diese E-Mail.

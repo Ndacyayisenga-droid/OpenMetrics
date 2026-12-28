@@ -1,0 +1,10 @@
+Guten Tag,
+
+hier ist der Bericht {{report_name}} von {{site_name}} für {{period}}.
+
+{{summary}}
+
+Bericht öffnen:
+{{report_url}}
+
+Sie erhalten diese E-Mail {{frequency}}, weil ein Admin von {{site_name}} Ihre Adresse hinzugefügt hat.
