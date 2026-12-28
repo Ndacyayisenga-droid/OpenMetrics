@@ -26,6 +26,11 @@ info:
     An account whose deletion was requested (`DELETE /api/v1/me`) is blocked: every endpoint
     answers its requests with `403 account_disabled`.
 
+    An organization can require two-factor authentication (`require_mfa`). A member without a
+    second factor at the identity provider then gets `403 mfa_required` from every operation
+    of the organization and its sites, except reading the organization and leaving it, until
+    they set one up. API keys are not affected.
+
     ## Authorization
 
     Roles are held by Open Metrics, not by the identity provider. Each operation names the
@@ -473,6 +478,168 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/me/sessions:
+    get:
+      operationId: listSessions
+      tags: [Me]
+      summary: List the signed-in user's sessions
+      description: |
+        The browsers in which the user is signed in at the identity provider. The dashboard
+        marks its own session itself, with the session ID of its sign-in.
+      x-required-role: self
+      responses:
+        "200":
+          description: The sessions.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionList"
+              examples:
+                sessions:
+                  $ref: "#/components/examples/SessionList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: |
+            `service_unavailable`: the identity provider cannot be reached, or Open Metrics has no
+            admin access to it, so sessions cannot be managed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                no_admin_access:
+                  value:
+                    type: https://docs.open-metrics.com/problems/service_unavailable
+                    title: Service temporarily unavailable
+                    status: 503
+                    code: service_unavailable
+                    detail: Sessions cannot be managed at the moment.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X5C
+    delete:
+      operationId: endSessions
+      tags: [Me]
+      summary: End the signed-in user's sessions
+      description: |
+        Ends every session of the user at the identity provider, except the one named in
+        `except`. A dashboard signed in with an ended session signs out within a minute.
+        Recorded in the audit log.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+        - name: except
+          in: query
+          required: false
+          description: A session to keep, usually the caller's own.
+          schema:
+            $ref: "#/components/schemas/SessionId"
+      responses:
+        "204":
+          description: The sessions were ended.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: |
+            `service_unavailable`: the identity provider cannot be reached, or Open Metrics has no
+            admin access to it, so sessions cannot be managed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                no_admin_access:
+                  value:
+                    type: https://docs.open-metrics.com/problems/service_unavailable
+                    title: Service temporarily unavailable
+                    status: 503
+                    code: service_unavailable
+                    detail: Sessions cannot be managed at the moment.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X5C
+
+  /api/v1/me/sessions/{session_id}:
+    parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/SessionId"
+    delete:
+      operationId: endSession
+      tags: [Me]
+      summary: End one of the signed-in user's sessions
+      description: |
+        Ends the session at the identity provider. A dashboard signed in with it signs out
+        within a minute. Recorded in the audit log.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The session was ended.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: |
+            `service_unavailable`: the identity provider cannot be reached, or Open Metrics has no
+            admin access to it, so sessions cannot be managed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                no_admin_access:
+                  value:
+                    type: https://docs.open-metrics.com/problems/service_unavailable
+                    title: Service temporarily unavailable
+                    status: 503
+                    code: service_unavailable
+                    detail: Sessions cannot be managed at the moment.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X5C
+
   /api/v1/organizations:
     get:
       operationId: listOrganizations
@@ -590,6 +757,88 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateOrganization
+      tags: [Organizations]
+      summary: Update an organization's settings
+      description: |
+        Changes only the members sent. Requiring two-factor authentication applies at once:
+        members without a second factor get `403 mfa_required` until they set one up at the
+        identity provider. The owner who turns it on must have a second factor already, so
+        they do not lock themselves out. Each change is recorded in the audit log.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationUpdate"
+            examples:
+              require_mfa:
+                $ref: "#/components/examples/OrganizationUpdate"
+      responses:
+        "200":
+          description: The updated organization.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+              examples:
+                require_mfa:
+                  $ref: "#/components/examples/OrganizationAfterUpdate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            `conflict`: two-factor authentication cannot be required, because the caller has no
+            second factor, or because Open Metrics cannot check members' second factors (no
+            identity provider admin access is configured). Or `idempotency_key_in_use`: a request
+            with the same `Idempotency-Key` is still being processed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                caller_without_mfa:
+                  value:
+                    type: https://docs.open-metrics.com/problems/conflict
+                    title: Request conflicts with the current state
+                    status: 409
+                    code: conflict
+                    detail: Set up two-factor authentication for your own account before you require it.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X5A
+                mfa_check_unavailable:
+                  value:
+                    type: https://docs.open-metrics.com/problems/conflict
+                    title: Request conflicts with the current state
+                    status: 409
+                    code: conflict
+                    detail: Two-factor authentication cannot be required, because Open Metrics cannot check the identity provider's sign-in methods.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X5B
+        "422":
+          $ref: "#/components/responses/InvalidBody"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -6420,7 +6669,7 @@ components:
     Organization:
       description: A customer account that owns sites. Members and their roles are managed by Open Metrics.
       type: object
-      required: [id, name, role, created_at]
+      required: [id, name, role, require_mfa, created_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -6431,8 +6680,57 @@ components:
         role:
           description: The caller's role in this organization.
           $ref: "#/components/schemas/Role"
+        require_mfa:
+          description: |
+            Whether members must have two-factor authentication (an authenticator app, a security
+            key or a passkey) set up at the identity provider. Members without it get
+            `403 mfa_required` from the organization's operations until they set it up.
+          type: boolean
         created_at:
           $ref: "#/components/schemas/Timestamp"
+
+    OrganizationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        require_mfa:
+          description: Whether members must have two-factor authentication set up.
+          type: boolean
+
+    Session:
+      description: A signed-in browser of the user at the identity provider.
+      type: object
+      required: [id, device, created_at, last_used_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/SessionId"
+        device:
+          description: The browser's user agent as the identity provider recorded it, or null if it has none.
+          type: [string, "null"]
+          maxLength: 500
+        created_at:
+          description: When the user signed in.
+          $ref: "#/components/schemas/Timestamp"
+        last_used_at:
+          description: When the session last changed at the identity provider, for example by a sign-in check.
+          $ref: "#/components/schemas/Timestamp"
+
+    SessionId:
+      description: The identity provider's ID of a session.
+      type: string
+      pattern: "^[A-Za-z0-9_-]{1,100}$"
+
+    SessionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          description: The user's sessions, most recently used first.
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Session"
 
     OrganizationCreate:
       type: object
@@ -10159,6 +10457,7 @@ components:
         id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
         name: Example Ltd
         role: editor
+        require_mfa: false
         created_at: "2026-12-13T09:00:00Z"
     ApiKeySecretRotated:
       summary: A rotated key, whose previous secret works for 24 hours
@@ -10192,6 +10491,7 @@ components:
         id: 0193c2a0-1b2c-7d3e-8f4a-5b6c7d8e9f01
         name: Client Ltd
         role: owner
+        require_mfa: false
         created_at: "2026-12-28T12:00:00Z"
 
     Organization:
@@ -10200,7 +10500,32 @@ components:
         id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
         name: Example Ltd
         role: owner
+        require_mfa: false
         created_at: "2026-12-13T09:00:00Z"
+    OrganizationUpdate:
+      summary: Require two-factor authentication
+      value:
+        require_mfa: true
+    OrganizationAfterUpdate:
+      summary: The organization now requires two-factor authentication
+      value:
+        id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+        name: Example Ltd
+        role: owner
+        require_mfa: true
+        created_at: "2026-12-13T09:00:00Z"
+    SessionList:
+      summary: Two sessions of the signed-in user
+      value:
+        data:
+          - id: "301234567890123456"
+            device: Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15
+            created_at: "2026-12-27T08:00:00Z"
+            last_used_at: "2026-12-28T09:15:00Z"
+          - id: "301234567890123457"
+            device: Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0
+            created_at: "2026-12-20T17:30:00Z"
+            last_used_at: "2026-12-21T07:45:00Z"
     OrganizationPage:
       summary: The only page of organizations
       value:
@@ -10208,6 +10533,7 @@ components:
           - id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
             name: Example Ltd
             role: owner
+            require_mfa: false
             created_at: "2026-12-13T09:00:00Z"
         next_cursor: null
     SiteCreate:

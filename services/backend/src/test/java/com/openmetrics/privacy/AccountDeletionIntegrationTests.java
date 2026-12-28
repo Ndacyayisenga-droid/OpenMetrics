@@ -115,6 +115,7 @@ class AccountDeletionIntegrationTests extends AbstractIntegrationTest {
     @BeforeEach
     void connectClickHouse() {
         clickHouse = new JdbcTemplate(clickHouseSource);
+        DeletionQueue.clear(jdbc);
     }
 
     @AfterEach

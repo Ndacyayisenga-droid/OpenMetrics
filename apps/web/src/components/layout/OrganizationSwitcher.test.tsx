@@ -10,8 +10,8 @@ const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const organizations: Schemas["Organization"][] = [
-  { id: "org-1", name: "Example Ltd", role: "owner", created_at: "2026-12-13T09:00:00Z" },
-  { id: "org-2", name: "Riverside Bakery", role: "viewer", created_at: "2026-12-20T09:00:00Z" },
+  { id: "org-1", name: "Example Ltd", role: "owner", require_mfa: false, created_at: "2026-12-13T09:00:00Z" },
+  { id: "org-2", name: "Riverside Bakery", role: "viewer", require_mfa: false, created_at: "2026-12-20T09:00:00Z" },
 ];
 
 const trigger = () => screen.getByRole("button", { name: /^Organization:/ });

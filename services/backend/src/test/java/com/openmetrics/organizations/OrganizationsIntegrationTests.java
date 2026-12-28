@@ -101,6 +101,18 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
         }
     }
 
+    private HttpResponse<String> patch(final String path, final String token, final String body)
+            throws IOException, InterruptedException {
+        final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
     private static JsonNode json(final HttpResponse<String> response) {
         return JSON.readTree(response.body());
     }
@@ -299,6 +311,58 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
             // THEN
             assertThat(post("/api/v1/organizations", token, "{\"name\":\"One more\"}").statusCode())
                     .as("status code below the limit").isEqualTo(201);
+        }
+    }
+
+    @Nested
+    class UpdateOrganization {
+
+        @Test
+        void shouldRefuseToRequireMfaWithoutAdminAccessToTheProvider() throws IOException, InterruptedException {
+            // GIVEN
+            final String token = signedUp("Ada Lovelace");
+            final String organization = json(get("/api/v1/organizations", token)).get("data").get(0).get("id")
+                    .asString();
+
+            // WHEN
+            final HttpResponse<String> response = patch("/api/v1/organizations/" + organization, token,
+                    "{\"require_mfa\":true}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(409);
+            assertThat(json(response).get("code").asString()).as("reason code").isEqualTo("conflict");
+            assertThat(json(response).get("detail").asString()).as("detail").contains("cannot check");
+            assertThat(json(get("/api/v1/organizations/" + organization, token)).get("require_mfa").asBoolean())
+                    .as("require_mfa").isFalse();
+        }
+
+        @Test
+        void shouldRefuseAnEmptyChange() throws IOException, InterruptedException {
+            // GIVEN
+            final String token = signedUp("Ada Lovelace");
+            final String organization = json(get("/api/v1/organizations", token)).get("data").get(0).get("id")
+                    .asString();
+
+            // WHEN
+            final HttpResponse<String> response = patch("/api/v1/organizations/" + organization, token, "{}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(422);
+        }
+
+        @Test
+        void shouldLetMembersInWhenSecondFactorsCannotBeChecked() throws IOException, InterruptedException {
+            // GIVEN: the setting was turned on while admin access was configured, and is gone now
+            final String token = signedUp("Ada Lovelace");
+            final String organization = json(get("/api/v1/organizations", token)).get("data").get(0).get("id")
+                    .asString();
+            jdbc.update("UPDATE organizations SET require_mfa = true WHERE id = ?::uuid", organization);
+
+            // WHEN
+            final HttpResponse<String> response = get("/api/v1/organizations/" + organization + "/sites", token);
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
         }
     }
 

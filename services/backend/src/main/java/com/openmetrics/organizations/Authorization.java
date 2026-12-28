@@ -1,5 +1,8 @@
 package com.openmetrics.organizations;
 
+import com.openmetrics.identity.IdentityProviderAdmin.SecondFactor;
+import com.openmetrics.identity.SecondFactors;
+import com.openmetrics.organizations.OrganizationRepository.Access;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -11,7 +14,8 @@ import org.springframework.stereotype.Service;
  *
  * <p>A user who is not a member gets {@code 404 not_found}, never {@code 403}, so organizations of others cannot be
  * discovered; a member whose role does not allow the action gets {@code 403 forbidden} (contracts/openapi.yaml,
- * "Authorization"). Typical use, with a decision of {@link OrganizationRole}:
+ * "Authorization"). A member of an organization that requires two-factor authentication who has no second factor
+ * gets {@code 403 mfa_required}. Typical use, with a decision of {@link OrganizationRole}:
  *
  * <pre>{@code
  * Membership membership = authorization.authorize(userId, organizationId, OrganizationRole::canManageSite);
@@ -23,30 +27,61 @@ public class Authorization {
 
     private final OrganizationRepository organizations;
 
-    Authorization(final OrganizationRepository organizations) {
+    private final SecondFactors secondFactors;
+
+    Authorization(final OrganizationRepository organizations, final SecondFactors secondFactors) {
         this.organizations = Objects.requireNonNull(organizations, "organizations must not be null");
+        this.secondFactors = Objects.requireNonNull(secondFactors, "secondFactors must not be null");
     }
 
     /**
-     * Returns the user's membership in the organization if the decision allows the user's role.
+     * Returns the user's membership in the organization if the decision allows the user's role, and if the user has
+     * a second factor when the organization requires two-factor authentication.
      *
      * @param userId the user
      * @param organizationId the organization
      * @param decision the decision, for example {@link OrganizationRole#canManageSite()}
      * @return the membership
      * @throws OrganizationNotFoundException if the user is not a member or the organization does not exist
+     * @throws MfaRequiredException if the organization requires two-factor authentication and the user has none
      * @throws PermissionDeniedException if the user's role does not allow the action
      */
     public Membership authorize(final UUID userId, final UUID organizationId,
             final Predicate<OrganizationRole> decision) {
+        return authorize(userId, organizationId, decision, true);
+    }
+
+    /**
+     * Like {@link #authorize}, but without the check for two-factor authentication: for what a member must be able
+     * to do without it, such as leaving the organization.
+     *
+     * @param userId the user
+     * @param organizationId the organization
+     * @param decision the decision
+     * @return the membership
+     * @throws OrganizationNotFoundException if the user is not a member or the organization does not exist
+     * @throws PermissionDeniedException if the user's role does not allow the action
+     */
+    public Membership authorizeWithoutMfa(final UUID userId, final UUID organizationId,
+            final Predicate<OrganizationRole> decision) {
+        return authorize(userId, organizationId, decision, false);
+    }
+
+    private Membership authorize(final UUID userId, final UUID organizationId,
+            final Predicate<OrganizationRole> decision, final boolean checkMfa) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(organizationId, "organizationId must not be null");
         Objects.requireNonNull(decision, "decision must not be null");
-        final OrganizationRole role = organizations.findRole(userId, organizationId)
+        final Access access = organizations.findAccess(userId, organizationId)
                 .orElseThrow(OrganizationNotFoundException::new);
-        if (!decision.test(role)) {
+        // Without admin access to the provider the answer is unknown: let the member in rather than lock everyone
+        // out (requiring it is refused then, see OrganizationsController).
+        if (checkMfa && access.requireMfa() && secondFactors.check(userId) == SecondFactor.MISSING) {
+            throw new MfaRequiredException();
+        }
+        if (!decision.test(access.role())) {
             throw new PermissionDeniedException();
         }
-        return new Membership(organizationId, userId, role);
+        return new Membership(organizationId, userId, access.role());
     }
 }

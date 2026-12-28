@@ -147,6 +147,14 @@ When an owner or admin invites an address, the backend can create the Zitadel ac
 
 Without the token nothing is called: the invitation email tells the person to create an account with the invited address. Either way only a user whose **verified** email is the invited address can accept. If Zitadel cannot be reached, the invitation is refused with `503` and nothing is stored.
 
+## Two-factor authentication and sessions
+
+Account security (C5, #387) uses the same service user and token as invitations; **Org User Manager** may read users' sign-in methods and read and end their sessions.
+
+- **Requiring two-factor authentication:** an owner can require it for an organization (Settings → General, `updateOrganization` with `require_mfa`). The backend asks Zitadel which sign-in methods a member has set up (`GET /v2/users/{id}/authentication_methods`); an authenticator app (TOTP), a security key (U2F), a passkey, or a one-time code by SMS or email counts. A member without one gets `403 mfa_required` from every operation of the organization and its sites, except reading the organization and leaving it, and the web app sends them to `/mfa-required`, which links to the account page. Zitadel asks for a second factor at sign-in once one is set up. The answer is kept for 5 minutes when a factor is set up and for 10 seconds when not, so a member who has just set one up gets in at once. Without the admin token the backend cannot ask: requiring it is refused (`409`), and an organization that already requires it lets members in (logged, not enforced), so removing the token never locks everyone out.
+- **Sessions:** Settings → General lists the browsers the user is signed in with (Zitadel's session API, `POST /v2/sessions/search` by user) and signs out one or all others (`DELETE /v2/sessions/{id}`), marking this browser by the `sid` claim of its ID token. Ending a Zitadel session does not revoke the access and refresh tokens issued for it, and the backend validates JWT access tokens itself. So the web app's proxy asks Zitadel's userinfo endpoint once a minute whether the session is still active (userinfo refuses tokens of an ended session), and signs the browser out when it is refused. It asks with the current access token before refreshing it, because a token issued after the session ended passes. Without the admin token the sessions card says that sessions cannot be shown.
+- Requiring two-factor authentication and ending sessions are audited (`organization.mfa_requirement_changed`, `session.ended`). Zitadel's own login policy can force MFA for a whole Zitadel organization as well; Open Metrics organizations are not Zitadel organizations, so this setting is per Open Metrics organization.
+
 ## Secrets
 
 - Client secrets, `AUTH_SECRET` and setup tokens are **never committed**. `apps/web/.env.local` and every other `.env*` file except `.env.example` are git-ignored.

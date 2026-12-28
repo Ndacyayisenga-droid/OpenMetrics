@@ -48,6 +48,42 @@ export const operationExamples = {
       } satisfies JsonBody<"deleteMe", 202>,
     },
   },
+  listSessions: {
+    method: "get",
+    path: "/api/v1/me/sessions",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "sessions": {
+        "data": [
+          {
+            "id": "301234567890123456",
+            "device": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            "created_at": "2026-12-27T08:00:00Z",
+            "last_used_at": "2026-12-28T09:15:00Z"
+          },
+          {
+            "id": "301234567890123457",
+            "device": "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+            "created_at": "2026-12-20T17:30:00Z",
+            "last_used_at": "2026-12-21T07:45:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listSessions", 200>,
+    },
+  },
+  endSessions: {
+    method: "delete",
+    path: "/api/v1/me/sessions",
+    status: 204,
+    apiKey: false,
+  },
+  endSession: {
+    method: "delete",
+    path: "/api/v1/me/sessions/{session_id}",
+    status: 204,
+    apiKey: false,
+  },
   listOrganizations: {
     method: "get",
     path: "/api/v1/organizations",
@@ -60,6 +96,7 @@ export const operationExamples = {
             "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
             "name": "Example Ltd",
             "role": "owner",
+            "require_mfa": false,
             "created_at": "2026-12-13T09:00:00Z"
           }
         ],
@@ -77,6 +114,7 @@ export const operationExamples = {
         "id": "0193c2a0-1b2c-7d3e-8f4a-5b6c7d8e9f01",
         "name": "Client Ltd",
         "role": "owner",
+        "require_mfa": false,
         "created_at": "2026-12-28T12:00:00Z"
       } satisfies JsonBody<"createOrganization", 201>,
     },
@@ -91,8 +129,24 @@ export const operationExamples = {
         "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
         "name": "Example Ltd",
         "role": "owner",
+        "require_mfa": false,
         "created_at": "2026-12-13T09:00:00Z"
       } satisfies JsonBody<"getOrganization", 200>,
+    },
+  },
+  updateOrganization: {
+    method: "patch",
+    path: "/api/v1/organizations/{organization_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "require_mfa": {
+        "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "name": "Example Ltd",
+        "role": "owner",
+        "require_mfa": true,
+        "created_at": "2026-12-13T09:00:00Z"
+      } satisfies JsonBody<"updateOrganization", 200>,
     },
   },
   listSites: {
@@ -3054,6 +3108,7 @@ export const operationExamples = {
         "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
         "name": "Example Ltd",
         "role": "editor",
+        "require_mfa": false,
         "created_at": "2026-12-13T09:00:00Z"
       } satisfies JsonBody<"acceptInvitation", 200>,
     },
@@ -3594,9 +3649,13 @@ export const operationExamples = {
 export type OperationSuccessBody = {
   getMe: JsonBody<"getMe", 200>;
   deleteMe: JsonBody<"deleteMe", 202>;
+  listSessions: JsonBody<"listSessions", 200>;
+  endSessions: never;
+  endSession: never;
   listOrganizations: JsonBody<"listOrganizations", 200>;
   createOrganization: JsonBody<"createOrganization", 201>;
   getOrganization: JsonBody<"getOrganization", 200>;
+  updateOrganization: JsonBody<"updateOrganization", 200>;
   listSites: JsonBody<"listSites", 200>;
   createSite: JsonBody<"createSite", 201>;
   getSite: JsonBody<"getSite", 200>;

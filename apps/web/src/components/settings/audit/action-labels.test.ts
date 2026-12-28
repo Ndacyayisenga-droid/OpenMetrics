@@ -50,7 +50,11 @@ describe("audit action labels", () => {
   });
 
   it("offers a filter group for every action's first part", () => {
+    // Recorded for the user's own account, without an organization, so never in an organization's audit log.
+    const accountGroups = new Set(["session"]);
     const groups = new Set(AUDIT_GROUPS.map((group) => group.value));
-    expect([...new Set(actions.map((action) => action.split(".")[0]))].filter((group) => !groups.has(group))).toEqual([]);
+    expect(
+      [...new Set(actions.map((action) => action.split(".")[0]))].filter((group) => !groups.has(group) && !accountGroups.has(group)),
+    ).toEqual([]);
   });
 });

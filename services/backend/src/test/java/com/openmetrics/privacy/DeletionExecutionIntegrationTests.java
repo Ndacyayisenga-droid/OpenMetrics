@@ -92,6 +92,7 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
     @BeforeEach
     void createOrganization() {
         clickHouse = new JdbcTemplate(clickHouseSource);
+        DeletionQueue.clear(jdbc);
         organization = jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Deletion tests') RETURNING id",
                 UUID.class);
     }

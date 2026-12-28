@@ -43,6 +43,32 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    updateOrganization: (organizationId, update, idempotencyKey) =>
+      callBackend(
+        client.PATCH("/api/v1/organizations/{organization_id}", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: update,
+        }),
+      ),
+
+    listSessions: async () => (await callBackend(client.GET("/api/v1/me/sessions"))).data,
+
+    endSession: async (sessionId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/me/sessions/{session_id}", {
+          params: { path: { session_id: sessionId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    endSessions: async (except, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/me/sessions", {
+          params: { query: except ? { except } : {}, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
     listSites: (organizationId) =>
       allPages((cursor) =>
         callBackend(

@@ -114,7 +114,8 @@ class TeamController implements TeamApi {
             final @Nullable String idempotencyKey) {
         final AcceptedInvitation accepted = teams.accept(userProfiles.current(), invitationToken.token());
         return ResponseEntity.ok(new Organization(accepted.organization().id(), accepted.organization().name(),
-                role(accepted.role()), accepted.organization().createdAt().atOffset(ZoneOffset.UTC)));
+                role(accepted.role()), accepted.organization().requireMfa(),
+                accepted.organization().createdAt().atOffset(ZoneOffset.UTC)));
     }
 
     private static Member member(final TeamRepository.Member member) {

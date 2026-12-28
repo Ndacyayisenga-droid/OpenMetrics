@@ -40,6 +40,34 @@ class OrganizationRepository {
     }
 
     /**
+     * Returns the user's role in the organization and whether the organization requires two-factor authentication.
+     *
+     * @param userId the user
+     * @param organizationId the organization
+     * @return the access, or empty if the user is not a member
+     */
+    Optional<Access> findAccess(final UUID userId, final UUID organizationId) {
+        return jdbc.query("""
+                SELECT m.role, o.require_mfa
+                FROM memberships m JOIN organizations o ON o.id = m.organization_id
+                WHERE m.user_id = ? AND m.organization_id = ?
+                """, (row, rowNumber) -> new Access(OrganizationRole.of(row.getString("role")),
+                        row.getBoolean("require_mfa")), userId, organizationId).stream().findFirst();
+    }
+
+    /**
+     * Sets whether the organization requires two-factor authentication.
+     *
+     * @param organizationId the organization
+     * @param requireMfa the new setting
+     * @return whether the setting changed
+     */
+    boolean updateRequireMfa(final UUID organizationId, final boolean requireMfa) {
+        return jdbc.update("UPDATE organizations SET require_mfa = ? WHERE id = ? AND require_mfa <> ?",
+                requireMfa, organizationId, requireMfa) == 1;
+    }
+
+    /**
      * Returns an organization the user is a member of, with the user's role.
      *
      * @param userId the user
@@ -48,7 +76,7 @@ class OrganizationRepository {
      */
     Optional<MemberOrganization> find(final UUID userId, final UUID organizationId) {
         return jdbc.query("""
-                SELECT o.id, o.name, m.role, o.created_at
+                SELECT o.id, o.name, m.role, o.require_mfa, o.created_at
                 FROM organizations o JOIN memberships m ON m.organization_id = o.id
                 WHERE m.user_id = ? AND o.id = ?
                 """, MEMBER_ORGANIZATION, userId, organizationId).stream().findFirst();
@@ -66,7 +94,7 @@ class OrganizationRepository {
     List<MemberOrganization> list(final UUID userId, final @Nullable UUID afterId, final int limit) {
         if (afterId == null) {
             return jdbc.query("""
-                    SELECT o.id, o.name, m.role, o.created_at
+                    SELECT o.id, o.name, m.role, o.require_mfa, o.created_at
                     FROM organizations o JOIN memberships m ON m.organization_id = o.id
                     WHERE m.user_id = ?
                     ORDER BY o.name, o.id
@@ -74,7 +102,7 @@ class OrganizationRepository {
                     """, MEMBER_ORGANIZATION, userId, limit);
         }
         return jdbc.query("""
-                SELECT o.id, o.name, m.role, o.created_at
+                SELECT o.id, o.name, m.role, o.require_mfa, o.created_at
                 FROM organizations o JOIN memberships m ON m.organization_id = o.id
                 WHERE m.user_id = ?
                   AND (o.name, o.id) > (SELECT a.name, a.id
@@ -125,6 +153,7 @@ class OrganizationRepository {
                 row.getObject("id", UUID.class),
                 row.getString("name"),
                 OrganizationRole.of(row.getString("role")),
+                row.getBoolean("require_mfa"),
                 row.getTimestamp("created_at").toInstant());
     }
 
@@ -134,8 +163,18 @@ class OrganizationRepository {
      * @param id the organization's ID
      * @param name the organization's name
      * @param role the member's role
+     * @param requireMfa whether members must have two-factor authentication set up
      * @param createdAt when the organization was created
      */
-    record MemberOrganization(UUID id, String name, OrganizationRole role, Instant createdAt) {
+    record MemberOrganization(UUID id, String name, OrganizationRole role, boolean requireMfa, Instant createdAt) {
+    }
+
+    /**
+     * A member's access to an organization.
+     *
+     * @param role the member's role
+     * @param requireMfa whether the organization requires two-factor authentication
+     */
+    record Access(OrganizationRole role, boolean requireMfa) {
     }
 }
