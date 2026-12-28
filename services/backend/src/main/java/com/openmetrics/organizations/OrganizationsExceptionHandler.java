@@ -28,6 +28,12 @@ class OrganizationsExceptionHandler {
                 exception.getMessage()));
     }
 
+    @ExceptionHandler(TermsNotAcceptedException.class)
+    ResponseEntity<ProblemDetail> termsNotAccepted(final TermsNotAcceptedException exception) {
+        return problem(Problems.of(HttpStatus.FORBIDDEN, "terms_not_accepted", "Terms not accepted",
+                exception.getMessage()));
+    }
+
     @ExceptionHandler(MfaRequirementConflictException.class)
     ResponseEntity<ProblemDetail> mfaRequirementConflict(final MfaRequirementConflictException exception) {
         return problem(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state", exception.getMessage()));

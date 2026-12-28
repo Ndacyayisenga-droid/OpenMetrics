@@ -192,6 +192,13 @@ export interface AccountProfile extends CurrentUser {
   accountManagementUrl: string;
 }
 
+/** The terms of service and the website's legal pages, for the acceptance page and Settings. */
+export interface Legal {
+  /** The version to accept and when the user accepted it; null when the service requires no terms. */
+  terms: { version: string; acceptedAt: string | null } | null;
+  links: { terms: string; privacy: string; dpa: string; subprocessors: string };
+}
+
 export interface UsageMonth {
   /** First day of the month, YYYY-MM-01. */
   month: string;

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openmetrics.explorer.ExplorerProperties;
 import com.openmetrics.identity.IdentityAdminProperties;
 import com.openmetrics.identity.IdentityProperties;
+import com.openmetrics.identity.TermsProperties;
 import com.openmetrics.ingest.IngestProperties;
 import com.openmetrics.keys.KeysProperties;
 import com.openmetrics.operations.OperationsProperties;
@@ -60,7 +61,7 @@ class RoleWiringTests {
     /** Stands in for the infrastructure that Spring Boot's auto-configuration provides to the modules. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
-    @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IdentityAdminProperties.class, IngestProperties.class, KeysProperties.class,
+    @EnableConfigurationProperties({ExplorerProperties.class, IdentityProperties.class, IdentityAdminProperties.class, TermsProperties.class, IngestProperties.class, KeysProperties.class,
             OperationsProperties.class,
             PrivacyProperties.class, StatsProperties.class, FxRatesProperties.class,
             ReportScheduleProperties.class, SharingProperties.class})

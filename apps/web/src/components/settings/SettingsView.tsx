@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
+import { LegalCard } from "@/components/settings/legal/LegalCard";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
 import { SecuritySettings } from "@/components/settings/security/SecuritySettings";
@@ -25,7 +26,7 @@ import type { NotificationPreferences } from "@/lib/data/notifications";
 import type { Security } from "@/lib/data/security";
 import type { SupportAccess } from "@/lib/data/support-access";
 import type { Team } from "@/lib/data/team";
-import type { AccountProfile } from "@/lib/data/types";
+import type { AccountProfile, Legal } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 
@@ -119,6 +120,7 @@ export function SettingsView({
   security,
   notifications,
   support,
+  legal,
   tab = "general",
 }: {
   account: AccountProfile;
@@ -138,6 +140,8 @@ export function SettingsView({
   notifications?: NotificationPreferences;
   /** Support access grants and suspensions of the current organization; undefined without one. */
   support?: SupportAccess;
+  /** The legal pages and the user's acceptance of the terms; undefined where they are not loaded. */
+  legal?: Legal;
   tab?: SettingsTab;
 }) {
   return (
@@ -158,6 +162,7 @@ export function SettingsView({
         <LanguageSettings />
         {security && <SecuritySettings security={security} />}
         {support && <SupportAccessSettings support={support} />}
+        {legal && <LegalCard legal={legal} />}
         <div className="xl:col-span-2">
           <DeleteAccountCard />
         </div>

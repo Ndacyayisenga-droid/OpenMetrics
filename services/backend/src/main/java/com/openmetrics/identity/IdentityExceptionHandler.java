@@ -33,6 +33,14 @@ class IdentityExceptionHandler {
                                 + "only be cancelled during its first day."));
     }
 
+    @ExceptionHandler(TermsOutdatedException.class)
+    ResponseEntity<ProblemDetail> termsOutdated(final TermsOutdatedException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state",
+                        exception.getMessage()));
+    }
+
     @ExceptionHandler(SessionNotFoundException.class)
     ResponseEntity<ProblemDetail> sessionNotFound(final SessionNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)

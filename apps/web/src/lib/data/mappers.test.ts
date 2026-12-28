@@ -7,6 +7,7 @@ import {
   placeName,
   toCountryShares,
   toAccountProfile,
+  toLegal,
   toCurrentUser,
   toDeviceShares,
   toEventCounts,
@@ -68,6 +69,7 @@ describe("toCurrentUser", () => {
     display_name: "Ada Lovelace",
     locale: "en",
     account_management_url: "https://idp.example/account",
+    terms: null,
     created_at: "2026-12-13T09:00:00Z",
   };
 
@@ -80,6 +82,34 @@ describe("toCurrentUser", () => {
   });
 });
 
+describe("toLegal", () => {
+  const user: Schemas["User"] = {
+    id: "u",
+    email: "ada@example.com",
+    display_name: "Ada Lovelace",
+    locale: "en",
+    account_management_url: "https://idp.example/account",
+    terms: { version: "2027-01-15", accepted_at: null },
+    created_at: "2026-12-13T09:00:00Z",
+  };
+
+  it("gives the terms to accept and the website's legal pages", () => {
+    expect(toLegal(user, "https://www.example.com")).toEqual({
+      terms: { version: "2027-01-15", acceptedAt: null },
+      links: {
+        terms: "https://www.example.com/terms",
+        privacy: "https://www.example.com/privacy",
+        dpa: "https://www.example.com/dpa",
+        subprocessors: "https://www.example.com/subprocessors",
+      },
+    });
+  });
+
+  it("has no terms when the service requires none", () => {
+    expect(toLegal({ ...user, terms: null }, "https://www.example.com").terms).toBeNull();
+  });
+});
+
 describe("toAccountProfile", () => {
   it("adds the identity provider's account page to the user", () => {
     const user: Schemas["User"] = {
@@ -88,6 +118,7 @@ describe("toAccountProfile", () => {
       display_name: "Ada Lovelace",
       locale: "en",
       account_management_url: "https://idp.example/account",
+      terms: null,
       created_at: "2026-12-13T09:00:00Z",
     };
     expect(toAccountProfile(user)).toEqual({

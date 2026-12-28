@@ -66,6 +66,8 @@ export interface DataSource {
   ): Promise<Schemas["TrackingKey"]>;
   /** Requests the deletion of the signed-in user's account, which is blocked at once. */
   deleteMe(idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
+  /** Records that the user accepted this version of the terms of service. */
+  acceptTerms(version: string): Promise<Schemas["User"]>;
   /** The site's privacy settings: its excluded paths and IP ranges. */
   getSitePrivacy(siteId: string): Promise<Schemas["SitePrivacy"]>;
   /** Replaces the lists sent; the same `idempotencyKey` with the same input applies it once. */

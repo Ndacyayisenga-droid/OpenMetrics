@@ -68,6 +68,12 @@ The account's deletion was requested (DELETE /api/v1/me), so every request is re
 
 The organization requires two-factor authentication and the user has no second factor at the identity provider. Set one up on the account page, then try again. The Admin API answers it to staff who signed in without a second factor.
 
+### Terms not accepted {#terms_not_accepted}
+
+`terms_not_accepted` · HTTP 403 · Request refused · Do not retry unchanged
+
+The user has not accepted the current version of the terms of service. Accept them (POST /api/v1/me/terms, which the dashboard asks for), then try again. API keys are not affected.
+
 ### Resource not found {#not_found}
 
 `not_found` · HTTP 404 · Request refused · Do not retry unchanged

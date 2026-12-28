@@ -26,6 +26,10 @@ export const operationExamples = {
         "display_name": "Ada Lovelace",
         "locale": "en",
         "account_management_url": "https://auth.open-metrics.com/ui/console/users/me",
+        "terms": {
+          "version": "2027-01-15",
+          "accepted_at": "2027-01-15T10:00:00Z"
+        },
         "created_at": "2026-12-13T09:00:00Z"
       } satisfies JsonBody<"getMe", 200>,
     },
@@ -42,6 +46,10 @@ export const operationExamples = {
         "display_name": "Ada Lovelace",
         "locale": "de",
         "account_management_url": "https://auth.open-metrics.com/ui/console/users/me",
+        "terms": {
+          "version": "2027-01-15",
+          "accepted_at": "2027-01-15T10:00:00Z"
+        },
         "created_at": "2026-12-13T09:00:00Z"
       } satisfies JsonBody<"updateMe", 200>,
     },
@@ -62,6 +70,26 @@ export const operationExamples = {
         "delete_by": "2026-12-20T12:00:00Z",
         "completed_at": null
       } satisfies JsonBody<"deleteMe", 202>,
+    },
+  },
+  acceptTerms: {
+    method: "post",
+    path: "/api/v1/me/terms",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "user": {
+        "id": "0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a",
+        "email": "ada@example.com",
+        "display_name": "Ada Lovelace",
+        "locale": "en",
+        "account_management_url": "https://auth.open-metrics.com/ui/console/users/me",
+        "terms": {
+          "version": "2027-01-15",
+          "accepted_at": "2027-01-20T08:30:00Z"
+        },
+        "created_at": "2026-12-13T09:00:00Z"
+      } satisfies JsonBody<"acceptTerms", 200>,
     },
   },
   listNotifications: {
@@ -4280,6 +4308,7 @@ export type OperationSuccessBody = {
   getMe: JsonBody<"getMe", 200>;
   updateMe: JsonBody<"updateMe", 200>;
   deleteMe: JsonBody<"deleteMe", 202>;
+  acceptTerms: JsonBody<"acceptTerms", 200>;
   listNotifications: JsonBody<"listNotifications", 200>;
   markNotificationsRead: never;
   getNotificationSettings: JsonBody<"getNotificationSettings", 200>;
