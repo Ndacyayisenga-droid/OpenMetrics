@@ -21,12 +21,17 @@ async function blockingViolations(page: Page): Promise<string[]> {
     .map((violation) => `${violation.impact} ${violation.id}: ${violation.help} (${violation.nodes[0]?.target.join(" ")})`);
 }
 
-/** Opens the primary navigation, which below the lg breakpoint is behind the menu button, in German. */
+/** The primary navigation in German; below the lg breakpoint it is behind the menu button, opened once hydrated. */
 async function germanNavigation(page: Page) {
-  const menu = page.getByRole("button", { name: de("nav.openMenu") });
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
-  if (await menu.isVisible()) await menu.click();
-  return page.getByRole("navigation", { name: de("nav.primary") });
+  const nav = page.getByRole("navigation", { name: de("nav.primary") });
+  const settings = nav.getByRole("link", { name: de("nav.settings") });
+  const menu = page.getByRole("button", { name: de("nav.openMenu") });
+  await expect(async () => {
+    if (!(await settings.isVisible()) && (await menu.isVisible())) await menu.click();
+    await expect(settings).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return nav;
 }
 
 test.describe("with the German cookie", () => {
@@ -61,12 +66,13 @@ test.describe("with the German cookie", () => {
   });
 });
 
-test("follows the browser's language when there is no cookie", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, locale: "de-DE", extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
-  const page = await context.newPage();
-  await page.goto("/");
-  await expect((await germanNavigation(page)).getByRole("link", { name: de("nav.settings") })).toBeVisible();
-  await context.close();
+test.describe("without a cookie", () => {
+  test.use({ locale: "de-DE", extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
+
+  test("follows the browser's language", async ({ page }) => {
+    await page.goto("/");
+    await expect((await germanNavigation(page)).getByRole("link", { name: de("nav.billing") })).toBeVisible();
+  });
 });
 
 test("switches the language in Settings → General and keeps it", async ({ page }) => {
