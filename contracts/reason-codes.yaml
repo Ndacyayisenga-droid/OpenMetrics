@@ -446,7 +446,7 @@ codes:
     retry: false
     phase: 5
     title: Two-factor authentication required
-    meaning: The organization requires two-factor authentication and the user has no second factor at the identity provider. Set one up on the account page, then try again.
+    meaning: The organization requires two-factor authentication and the user has no second factor at the identity provider. Set one up on the account page, then try again. The Admin API answers it to staff who signed in without a second factor.
 
   - code: not_found
     scopes: [api]

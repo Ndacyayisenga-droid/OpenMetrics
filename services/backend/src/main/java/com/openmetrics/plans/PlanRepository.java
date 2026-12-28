@@ -1,6 +1,10 @@
 package com.openmetrics.plans;
 
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -13,7 +17,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Reads {@code plans}, {@code entitlements} and {@code subscriptions}; the only code that does. */
+/**
+ * Reads {@code plans}, {@code entitlements}, {@code subscriptions} and {@code plan_overrides}; the only code that does.
+ */
 @Repository
 class PlanRepository {
 
@@ -26,6 +32,12 @@ class PlanRepository {
      */
     record Subscription(String planId, LocalDate startsOn, @Nullable LocalDate endsOn) {
     }
+
+    private static final String OVERRIDE_COLUMNS = """
+            SELECT id, organization_id, plan_id, feature, quantity, starts_on, ends_on, reason, created_by, created_at,
+                   revoked_by, revoked_at
+            FROM plan_overrides
+            """;
 
     private final JdbcTemplate jdbc;
 
@@ -94,5 +106,75 @@ class PlanRepository {
                 ORDER BY starts_on
                 """, (row, number) -> new Subscription(row.getString(1), row.getObject(2, LocalDate.class),
                 row.getObject(3, LocalDate.class)), organizationId, Date.valueOf(through), Date.valueOf(from));
+    }
+
+    /** The ids of every plan, in order. */
+    List<String> planIds() {
+        return jdbc.queryForList("SELECT id FROM plans ORDER BY id", String.class);
+    }
+
+    /**
+     * The organization's overrides in force on some day from {@code from} through {@code through}, oldest first.
+     * Those of features this version does not know are left out.
+     */
+    List<PlanOverride> overridesInForce(final UUID organizationId, final LocalDate from, final LocalDate through) {
+        return jdbc.query(OVERRIDE_COLUMNS + """
+                WHERE organization_id = ? AND starts_on <= ? AND ends_on > ? AND ends_on > starts_on
+                ORDER BY created_at, id
+                """, PlanRepository::override, organizationId, Date.valueOf(through), Date.valueOf(from))
+                .stream().filter(Objects::nonNull).toList();
+    }
+
+    /** Every override of the organization, newest first. */
+    List<PlanOverride> overrides(final UUID organizationId) {
+        return jdbc.query(OVERRIDE_COLUMNS + " WHERE organization_id = ? ORDER BY created_at DESC, id DESC",
+                PlanRepository::override, organizationId).stream().filter(Objects::nonNull).toList();
+    }
+
+    /** One override of the organization, locked until the transaction ends. */
+    Optional<PlanOverride> lockOverride(final UUID organizationId, final UUID id) {
+        return jdbc.query(OVERRIDE_COLUMNS + " WHERE organization_id = ? AND id = ? FOR UPDATE",
+                PlanRepository::override, organizationId, id).stream().filter(Objects::nonNull).findFirst();
+    }
+
+    /** Adds an override. */
+    PlanOverride insertOverride(final UUID organizationId, final @Nullable String planId,
+            final @Nullable Feature feature, final @Nullable Long quantity, final LocalDate startsOn,
+            final LocalDate endsOn, final String reason, final String createdBy) {
+        return Objects.requireNonNull(jdbc.queryForObject("""
+                INSERT INTO plan_overrides (organization_id, plan_id, feature, quantity, starts_on, ends_on, reason,
+                                            created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING id, organization_id, plan_id, feature, quantity, starts_on, ends_on, reason, created_by,
+                          created_at, revoked_by, revoked_at
+                """, PlanRepository::override, organizationId, planId, feature == null ? null : feature.key(),
+                quantity, Date.valueOf(startsOn), Date.valueOf(endsOn), reason, createdBy));
+    }
+
+    /** Ends an override on a day (exclusive) and records who revoked it. */
+    void revokeOverride(final UUID id, final LocalDate endsOn, final String revokedBy) {
+        jdbc.update("UPDATE plan_overrides SET ends_on = ?, revoked_by = ?, revoked_at = now() WHERE id = ?",
+                Date.valueOf(endsOn), revokedBy, id);
+    }
+
+    private static @Nullable PlanOverride override(final ResultSet row, final int number) throws SQLException {
+        final String key = row.getString("feature");
+        final Feature feature = key == null ? null
+                : Arrays.stream(Feature.values()).filter(candidate -> candidate.key().equals(key)).findFirst()
+                        .orElse(null);
+        if (key != null && feature == null) {
+            return null;
+        }
+        final long quantity = row.getLong("quantity");
+        final Long limit = row.wasNull() ? null : quantity;
+        return new PlanOverride(row.getObject("id", UUID.class), row.getObject("organization_id", UUID.class),
+                row.getString("plan_id"), feature, limit, row.getObject("starts_on", LocalDate.class),
+                row.getObject("ends_on", LocalDate.class), row.getString("reason"), row.getString("created_by"),
+                instant(row.getTimestamp("created_at")), row.getString("revoked_by"),
+                row.getTimestamp("revoked_at") == null ? null : instant(row.getTimestamp("revoked_at")));
+    }
+
+    private static Instant instant(final Timestamp timestamp) {
+        return timestamp.toInstant();
     }
 }

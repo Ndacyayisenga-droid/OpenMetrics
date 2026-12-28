@@ -389,6 +389,114 @@ if (reference !== apiReference(api)) {
   fail("docs-site/content/developers/api-reference.md is not up to date: run node scripts/api-reference.mjs");
 }
 
+// --- Admin API -----------------------------------------------------------------------------
+// admin-openapi.yaml: the staff-only Admin API (docs/ARCHITECTURE.md section 10.1). Its examples validate like those of
+// openapi.yaml, under their own components; every operation is under /internal/admin/v1/, names a staff role and
+// documents the errors every call can get (401, 403 for a missing second factor, 500).
+const admin = parse(readFileSync(join(root, "admin-openapi.yaml"), "utf8"));
+const adminComponentsId = `${schemaBase}admin-openapi-components.json`;
+const adminAbsolutize = (node) => {
+  if (Array.isArray(node)) return node.map(adminAbsolutize);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "$ref" && typeof value === "string") {
+      out.$ref = value.startsWith("#/components/schemas/")
+        ? `${adminComponentsId}#/$defs/${value.slice("#/components/schemas/".length)}`
+        : new URL(value, schemaBase).href;
+    } else out[key] = adminAbsolutize(value);
+  }
+  return out;
+};
+const adminDeref = (node) => (node?.$ref?.startsWith("#/") ? adminDeref(pointer(admin, node.$ref)) : node);
+checks++;
+if (!/^3\.1\./.test(admin.openapi)) fail(`admin-openapi.yaml: expected OpenAPI 3.1, found ${admin.openapi}`);
+try {
+  ajv.addSchema({ $id: adminComponentsId, $defs: adminAbsolutize(admin.components?.schemas ?? {}) });
+} catch (error) {
+  fail(`admin-openapi.yaml: component schemas do not compile: ${error.message}`);
+}
+function checkAdminExamples(at, holder, { required, problem, status }) {
+  const examples = Object.entries(holder.examples ?? {}).map(([name, ex]) => [name, adminDeref(ex)?.value]);
+  if ("example" in holder) examples.push(["example", holder.example]);
+  if (required && !examples.length) fail(`${at}: no example`);
+  if (!holder.schema) return fail(`${at}: no schema`);
+  let validate;
+  try {
+    validate = ajv.compile(adminAbsolutize(holder.schema));
+  } catch (error) {
+    return fail(`${at}: schema does not compile: ${error.message}`);
+  }
+  for (const [name, value] of examples) {
+    checks++;
+    if (value === undefined) fail(`${at} example ${name}: no value`);
+    else if (problem) {
+      const entry = checkProblem(`${at} example ${name}`, value);
+      if (entry && String(entry.status) !== status) fail(`${at} example ${name}: ${value.code} is not a ${status} code`);
+    } else if (!validate(value)) fail(`${at} example ${name}: ${describe(validate.errors)}`);
+  }
+}
+const adminOperationIds = new Set();
+for (const [path, item] of Object.entries(admin.paths ?? {})) {
+  const pathParams = (item.parameters ?? []).map(adminDeref);
+  for (const method of ["get", "put", "post", "patch", "delete"]) {
+    const op = item[method];
+    if (!op) continue;
+    checks++;
+    const at = `admin ${method.toUpperCase()} ${path}`;
+    if (!path.startsWith("/internal/admin/v1/")) fail(`${at}: Admin API paths start with /internal/admin/v1/`);
+    if (!op.operationId) fail(`${at}: no operationId`);
+    else if (adminOperationIds.has(op.operationId) || operationIds.has(op.operationId)) {
+      fail(`${at}: duplicate operationId ${op.operationId}`);
+    }
+    adminOperationIds.add(op.operationId);
+    if (!op.summary) fail(`${at}: no summary`);
+    for (const tag of op.tags ?? []) if (!admin.tags?.some((t) => t.name === tag)) fail(`${at}: tag ${tag} is not declared`);
+    if (!op.tags?.length) fail(`${at}: no tag`);
+    if (!["support", "admin"].includes(op["x-staff-role"])) fail(`${at}: x-staff-role must be support or admin`);
+    const security = op.security ?? admin.security;
+    if (!security?.length || security.some((r) => !Object.keys(r).length)) fail(`${at}: every operation needs a token`);
+    const params = [...pathParams, ...(op.parameters ?? []).map(adminDeref)];
+    for (const name of path.match(/(?<=\{)[^}]+(?=\})/g) ?? []) {
+      if (!params.some((p) => p.in === "path" && p.name === name)) fail(`${at}: path parameter ${name} is not defined`);
+    }
+    for (const param of params) checkAdminExamples(`${at} parameter ${param.name}`, param, {});
+    const body = adminDeref(op.requestBody);
+    for (const [type, media] of Object.entries(body?.content ?? {})) {
+      checkAdminExamples(`${at} request ${type}`, media, { required: true });
+    }
+    // Writes record why: their body has a required reason (or a flag's note).
+    if (method !== "get") {
+      const schema = adminDeref(body?.content?.["application/json"]?.schema);
+      if (!["reason", "note"].some((field) => schema?.required?.includes(field))) fail(`${at}: a write needs a reason`);
+    }
+    const statuses = Object.keys(op.responses ?? {});
+    if (!statuses.some((s) => s.startsWith("2"))) fail(`${at}: no 2xx response`);
+    const expected = ["401", "403", "500"];
+    if (params.some((p) => p.in === "path")) expected.push("404");
+    if (body || params.some((p) => p.in === "query")) expected.push("400", "422");
+    for (const status of expected) if (!statuses.includes(status)) fail(`${at}: no ${status} response`);
+    for (const [status, ref] of Object.entries(op.responses ?? {})) {
+      const response = adminDeref(ref);
+      if (!response?.description) fail(`${at} ${status}: no description`);
+      if (!response?.headers?.["X-Request-Id"]) fail(`${at} ${status}: no X-Request-Id header`);
+      const isError = status >= "400";
+      const content = Object.entries(response?.content ?? {});
+      if (isError && !content.some(([type]) => type === "application/problem+json")) {
+        fail(`${at} ${status}: errors must use application/problem+json`);
+      }
+      if (status !== "204" && !content.length) fail(`${at} ${status}: no content`);
+      for (const [type, media] of content) {
+        checkAdminExamples(`${at} ${status} ${type}`, media, { required: true, problem: isError, status });
+      }
+    }
+  }
+}
+const adminUsed = JSON.stringify(admin.paths);
+for (const name of Object.keys(admin.components?.examples ?? {})) {
+  if (!adminUsed.includes(`"#/components/examples/${name}"`)) fail(`admin-openapi.yaml: example ${name} is not used`);
+}
+
 // --- Result --------------------------------------------------------------------------------
 if (problems.length) {
   console.error(`Contract validation failed (${problems.length} problem(s)):`);

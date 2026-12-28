@@ -5,6 +5,7 @@
 !services/backend/pom.xml
 !services/backend/src/
 !contracts/openapi.yaml
+!contracts/admin-openapi.yaml
 !contracts/problem-details.schema.json
 !db/postgres/
 !db/clickhouse/

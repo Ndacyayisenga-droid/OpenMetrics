@@ -7,6 +7,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 
 | Module | Package | Roles | Allowed dependencies | Named interfaces |
 | --- | --- | --- | --- | --- |
+| Admin | `admin` | app, worker | any | none |
 | API contract | `api` | shared | any | none |
 | Audit | `audit` | app, worker | any | none |
 | Billing | `billing` | app, worker | any | none |
@@ -35,6 +36,7 @@ Solid arrows are dependencies in the code; dotted arrows are the only dependenci
 
 ```mermaid
 flowchart LR
+    admin["Admin"]
     api["API contract"]
     audit["Audit"]
     billing["Billing"]
@@ -58,6 +60,8 @@ flowchart LR
     storage["Object storage"]
     teams["Teams"]
     usage["Usage"]
+    admin --> api
+    admin --> plans
     audit --> api
     audit --> identity
     audit --> organizations
