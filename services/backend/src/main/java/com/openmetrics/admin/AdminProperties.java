@@ -16,13 +16,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param auditRetention how long an {@code admin_audit} row is kept
  * @param auditCleanupInterval how often older rows are deleted
  * @param identity the staff identity provider
+ * @param rateLimitPerMinute how many requests one staff member may send a minute, per process
  */
 @ConfigurationProperties("openmetrics.admin")
 record AdminProperties(
         @DefaultValue("8090") int port,
         @DefaultValue("400d") Duration auditRetention,
         @DefaultValue("6h") Duration auditCleanupInterval,
-        @DefaultValue Identity identity) {
+        @DefaultValue Identity identity,
+        @DefaultValue("120") int rateLimitPerMinute) {
 
     AdminProperties {
         Objects.requireNonNull(auditRetention, "auditRetention must not be null");
@@ -30,6 +32,9 @@ record AdminProperties(
         Objects.requireNonNull(identity, "identity must not be null");
         if (port < 0 || port > 65_535) {
             throw new IllegalArgumentException("openmetrics.admin.port must be a port number, or 0 for a random one");
+        }
+        if (rateLimitPerMinute < 1) {
+            throw new IllegalArgumentException("openmetrics.admin.rate-limit-per-minute must be at least 1");
         }
         if (auditRetention.isNegative() || auditRetention.isZero()) {
             throw new IllegalArgumentException("openmetrics.admin.audit-retention must be positive");

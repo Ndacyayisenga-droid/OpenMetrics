@@ -3,7 +3,7 @@
 Staff look up customers, give plan and limit overrides, flag abuse, suspend event collection and, with the customer's
 consent, read a site's analytics through the Admin API
 (`contracts/admin-openapi.yaml`, `/internal/admin/v1`) and the admin console (`apps/admin`). See
-docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15.
+docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15, and the [security review](security-review.md).
 
 ## What protects it
 
@@ -19,6 +19,8 @@ docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15.
   and revokes overrides, resolves flags, suspends and lifts, and reads the audit. Roles come from the token's project roles (`OPENMETRICS_ADMIN_IDENTITY_ROLES_CLAIM`).
 - **Audit.** Every call, also a refused one, is a row in `admin_audit`, written before the call runs. Writes need a
   reason. Rows are kept 400 days (`OPENMETRICS_ADMIN_AUDIT_RETENTION`).
+- **Rate limits.** Each staff member may send 120 requests a minute (`OPENMETRICS_ADMIN_RATE_LIMIT_PER_MINUTE`,
+  counted per backend process); further requests answer `429 rate_limited` with `Retry-After` and are audited too.
 - **Analytics only with consent.** The lookup shows account metadata only. A site's analytics
   (`GET /organizations/{id}/sites/{site_id}/overview`) answer only while an owner's support access grant covers the
   site (`403 support_access_required` otherwise; owners grant it in Settings → General for at most seven days and can
@@ -53,6 +55,7 @@ Backend (`OPENMETRICS_ADMIN_...`):
 | `OPENMETRICS_ADMIN_IDENTITY_ROLES_CLAIM` | `urn:zitadel:iam:org:project:roles` by default |
 | `OPENMETRICS_ADMIN_IDENTITY_MFA_METHODS` | The `amr` values that count as a second factor |
 | `OPENMETRICS_ADMIN_AUDIT_RETENTION` | How long audit rows are kept, 400 days |
+| `OPENMETRICS_ADMIN_RATE_LIMIT_PER_MINUTE` | Requests one staff member may send a minute, 120 |
 
 Console (`apps/admin`):
 

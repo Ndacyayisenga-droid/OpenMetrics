@@ -1,5 +1,6 @@
 package com.openmetrics.admin;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Problems;
 import com.openmetrics.Role;
@@ -51,7 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  * customer API keeps the only {@link JwtDecoder} bean. There is no CSRF protection: the API sets no cookies and
  * accepts only bearer tokens, which a browser never adds on its own.
  *
- * <p>{@link AdminAuditFilter} records every call, including the refused ones.
+ * <p>{@link AdminAuditFilter} records every call, including the refused ones. {@link StaffRateLimitFilter} then
+ * refuses a staff member above {@code openmetrics.admin.rate-limit-per-minute} with {@code 429 rate_limited}.
  */
 @Configuration(proxyBeanMethods = false)
 @OnlyInRoles(Role.APP)
@@ -107,6 +109,8 @@ class AdminSecurityConfiguration {
                         .authenticationEntryPoint(unauthenticated)
                         .accessDeniedHandler(forbidden))
                 .addFilterAfter(auditFilter, BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new StaffRateLimitFilter(new StaffRateLimiter(properties.rateLimitPerMinute(),
+                        Ticker.systemTicker()), identity, jsonMapper), AdminAuditFilter.class)
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
