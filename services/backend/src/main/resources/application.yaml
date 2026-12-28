@@ -153,6 +153,15 @@ openmetrics:
     trial-days: 14
     event-retention: 30d
     cleanup-interval: 6h
+  # Notifications by email and in the app (NotificationProperties, Notifications): the web app's address for the links
+  # in emails (OPENMETRICS_NOTIFICATIONS_APP_URL), and how long the notification centre keeps a notification.
+  notifications:
+    app-url: http://localhost:3000
+    retention: 90d
+    cleanup-interval: 6h
+  # The traffic and goal alerts of a site (AlertChecks): how often the worker looks for rules whose day is due.
+  alerts:
+    check-interval: 15m
   # Object storage (StorageProperties, docs/production.md "Object storage"): an S3-compatible bucket for exports.
   # Off until OPENMETRICS_STORAGE_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY are set;
   # OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT when ClickHouse reaches the store under another address.

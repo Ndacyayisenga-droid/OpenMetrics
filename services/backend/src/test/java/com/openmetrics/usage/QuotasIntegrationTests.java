@@ -3,7 +3,7 @@ package com.openmetrics.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
-import com.openmetrics.mail.Mailer;
+import com.openmetrics.notifications.Notifications;
 import com.openmetrics.plans.Feature;
 import com.openmetrics.plans.TestPlans;
 import com.openmetrics.usage.quotas.TestQuotaLookups;
@@ -43,7 +43,7 @@ class QuotasIntegrationTests extends AbstractIntegrationTest {
     private UsagePeriods periods;
 
     @Autowired
-    private Mailer mailer;
+    private Notifications notifications;
 
     @Autowired
     private QuotaProperties properties;
@@ -82,7 +82,7 @@ class QuotasIntegrationTests extends AbstractIntegrationTest {
     }
 
     private Quotas quotas(final String now) {
-        return new Quotas(jdbc, periods, mailer, properties, transactions,
+        return new Quotas(jdbc, periods, notifications, properties, transactions,
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
     }
 

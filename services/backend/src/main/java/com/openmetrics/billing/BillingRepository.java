@@ -109,14 +109,6 @@ class BillingRepository {
                 .findFirst().orElse("Your organization");
     }
 
-    List<String> ownerEmails(final UUID organizationId) {
-        return jdbc.queryForList("""
-                SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id
-                WHERE m.organization_id = ? AND m.role = 'owner' AND u.email IS NOT NULL AND u.email <> ''
-                ORDER BY u.email
-                """, String.class, organizationId);
-    }
-
     private static @Nullable Timestamp timestamp(final @Nullable Instant instant) {
         return instant == null ? null : Timestamp.from(instant);
     }

@@ -47,7 +47,17 @@ public enum EmailTemplate {
 
     /** The subscription ended, and the organization is on the default plan again (Billing module, feature C6). */
     BILLING_ENDED("{{organization_name}}: your subscription has ended", Set.of("organization_name", "plan_name",
-            "billing_url"));
+            "billing_url")),
+
+    /** A trial ends in a few days (Billing module, feature C6). */
+    BILLING_TRIAL_ENDING("{{organization_name}}: your trial ends on {{trial_ends}}", Set.of("organization_name",
+            "trial_ends", "billing_url")),
+
+    /**
+     * A notification without an email of its own, such as an alert or a role change (Notifications module, feature
+     * C8): its title, text and a link to its cause.
+     */
+    NOTIFICATION("{{title}}", Set.of("title", "body", "link_url", "settings_url"));
 
     private final String subject;
 

@@ -92,6 +92,7 @@ services:
       OPENMETRICS_TEAMS_APP_URL: https://${DOMAIN:?}
       OPENMETRICS_USAGE_QUOTA_APP_URL: https://${DOMAIN:?}
       OPENMETRICS_BILLING_APP_URL: https://${DOMAIN:?}
+      OPENMETRICS_NOTIFICATIONS_APP_URL: https://${DOMAIN:?}
       # Billing through Stripe (docs/production.md, "Billing"): off until all three are set.
       OPENMETRICS_BILLING_STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}

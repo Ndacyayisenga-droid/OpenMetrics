@@ -3,14 +3,20 @@ package com.openmetrics.billing;
 import com.openmetrics.FieldError;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.mail.EmailTemplate;
-import com.openmetrics.mail.Mailer;
+import com.openmetrics.notifications.Notice;
+import com.openmetrics.notifications.NotificationKind;
+import com.openmetrics.notifications.Notifications;
 import com.openmetrics.plans.Entitlements;
 import com.openmetrics.plans.Plan;
 import com.openmetrics.plans.Subscriptions;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -39,6 +45,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 class StripeBilling {
+
+    /** A day in the emails, such as 14 January 2027. */
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     private static final Logger LOG = LoggerFactory.getLogger(StripeBilling.class);
 
@@ -70,21 +79,21 @@ class StripeBilling {
 
     private final Subscriptions subscriptions;
 
-    private final Mailer mailer;
+    private final Notifications notifications;
 
     private final TransactionTemplate transactions;
 
     private final Clock clock;
 
     StripeBilling(final BillingProperties properties, final BillingRepository repository, final StripeClient stripe,
-            final Entitlements entitlements, final Subscriptions subscriptions, final Mailer mailer,
+            final Entitlements entitlements, final Subscriptions subscriptions, final Notifications notifications,
             final PlatformTransactionManager transactionManager, final Clock clock) {
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.repository = Objects.requireNonNull(repository, "repository must not be null");
         this.stripe = Objects.requireNonNull(stripe, "stripe must not be null");
         this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.subscriptions = Objects.requireNonNull(subscriptions, "subscriptions must not be null");
-        this.mailer = Objects.requireNonNull(mailer, "mailer must not be null");
+        this.notifications = Objects.requireNonNull(notifications, "notifications must not be null");
         this.transactions = new TransactionTemplate(
                 Objects.requireNonNull(transactionManager, "transactionManager must not be null"));
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
@@ -213,13 +222,20 @@ class StripeBilling {
                 }
             }
             case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
-                    "customer.subscription.paused", "customer.subscription.resumed",
-                    "customer.subscription.trial_will_end" -> sync(object.path("id").asString(""));
+                    "customer.subscription.paused", "customer.subscription.resumed" ->
+                    sync(object.path("id").asString(""));
+            case "customer.subscription.trial_will_end" -> {
+                final String subscriptionId = object.path("id").asString("");
+                sync(subscriptionId).ifPresent(organizationId -> trialEnding(organizationId, subscriptionId));
+            }
             case "invoice.paid", "invoice.payment_succeeded" -> subscriptionOfInvoice(object).ifPresent(this::sync);
             case "invoice.payment_failed" -> {
                 final Optional<UUID> organizationId = subscriptionOfInvoice(object).flatMap(this::sync);
                 if (organizationId.isPresent() && object.path("attempt_count").asInt(1) <= 1) {
-                    notifyOwners(organizationId.get(), EmailTemplate.BILLING_PAYMENT_FAILED, Map.of());
+                    notifyOwners(organizationId.get(), NotificationKind.BILLING_PAYMENT_FAILED,
+                            EmailTemplate.BILLING_PAYMENT_FAILED, Map.of(), "A payment of %s failed",
+                            "Check the payment method in the billing portal to keep the subscription.",
+                            object.path("id").asString(""));
                 }
             }
             default -> LOG.debug("Ignored Stripe event of type {}", type);
@@ -275,8 +291,10 @@ class StripeBilling {
                         subscription.priceId());
             }
         } else if (subscription.ended() && subscriptions.changeToDefault(organizationId)) {
-            notifyOwners(organizationId, EmailTemplate.BILLING_ENDED,
-                    Map.of("plan_name", entitlements.currentPlan(organizationId).name()));
+            final String planName = entitlements.currentPlan(organizationId).name();
+            notifyOwners(organizationId, NotificationKind.BILLING_ENDED, EmailTemplate.BILLING_ENDED,
+                    Map.of("plan_name", planName), "The subscription of %s has ended",
+                    "The organization is on the " + planName + " plan now. Its data is kept.", subscription.id());
         }
         return Optional.of(organizationId);
     }
@@ -300,13 +318,34 @@ class StripeBilling {
         }
     }
 
-    private void notifyOwners(final UUID organizationId, final EmailTemplate template,
-            final Map<String, String> extra) {
+    /** Tells the owners that the trial of a subscription that is still in its trial ends soon. */
+    private void trialEnding(final UUID organizationId, final String subscriptionId) {
+        repository.subscription(organizationId)
+                .filter(stored -> stored.subscriptionId().equals(subscriptionId) && "trialing".equals(stored.status()))
+                .ifPresent(stored -> {
+                    final Instant endsAt = Objects.requireNonNull(stored.trialEndsAt());
+                    final String day = DAY.format(endsAt.atZone(ZoneOffset.UTC));
+                    notifyOwners(organizationId, NotificationKind.BILLING_TRIAL_ENDING,
+                            EmailTemplate.BILLING_TRIAL_ENDING, Map.of("trial_ends", day),
+                            "The trial of %s ends on " + day,
+                            "Add a payment method to keep the plan; without one, the organization returns to the "
+                                    + "free plan and its data is kept.", subscriptionId + ":" + endsAt);
+                });
+    }
+
+    /**
+     * Notifies the owners of an organization (notifications module).
+     *
+     * @param title the title, with {@code %s} for the organization's name
+     * @param cause identifies the cause within the kind, such as an invoice's id
+     */
+    private void notifyOwners(final UUID organizationId, final NotificationKind kind, final EmailTemplate template,
+            final Map<String, String> extra, final String title, final String body, final String cause) {
+        final String name = repository.organizationName(organizationId);
         final Map<String, String> variables = new HashMap<>(extra);
-        variables.put("organization_name", repository.organizationName(organizationId));
+        variables.put("organization_name", name);
         variables.put("billing_url", properties.link("/billing"));
-        for (final String owner : repository.ownerEmails(organizationId)) {
-            mailer.send(owner, template, variables);
-        }
+        notifications.sendToOwners(Notice.of(kind, organizationId, title.formatted(name), body, "/billing",
+                kind.key() + ":" + organizationId + ":" + cause).withEmail(template, variables));
     }
 }

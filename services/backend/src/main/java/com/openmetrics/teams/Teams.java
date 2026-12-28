@@ -10,6 +10,9 @@ import com.openmetrics.identity.IdentityProviderAdmin.InviteeAccount;
 import com.openmetrics.identity.UserProfile;
 import com.openmetrics.mail.EmailTemplate;
 import com.openmetrics.mail.Mailer;
+import com.openmetrics.notifications.Notice;
+import com.openmetrics.notifications.NotificationKind;
+import com.openmetrics.notifications.Notifications;
 import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.Membership;
 import com.openmetrics.organizations.OrganizationRole;
@@ -74,9 +77,12 @@ class Teams {
 
     private final Entitlements entitlements;
 
+    private final Notifications notifications;
+
     Teams(final TeamRepository team, final Authorization authorization, final AuditLog auditLog, final Mailer mailer,
             final IdentityProviderAdmin identityProvider, final TeamProperties properties, final Clock clock,
-            final Entitlements entitlements) {
+            final Entitlements entitlements, final Notifications notifications) {
+        this.notifications = Objects.requireNonNull(notifications, "notifications must not be null");
         this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.team = Objects.requireNonNull(team, "team must not be null");
         this.authorization = Objects.requireNonNull(authorization, "authorization must not be null");
@@ -111,6 +117,15 @@ class Teams {
             throw new TeamConflictException(LAST_OWNER);
         }
         team.changeRole(organizationId, memberId, role);
+        final String organizationName = team.organization(organizationId).map(TeamRepository.OrganizationRow::name)
+                .orElse("the organization");
+        notifications.send(Notice.of(NotificationKind.TEAM_ROLE_CHANGED, organizationId,
+                "Your role in " + organizationName + " is now " + role.value(),
+                "You were " + article(member.role()) + " " + member.role().value() + " of " + organizationName
+                        + " and are " + article(role) + " " + role.value() + " now.",
+                "/settings?tab=team",
+                "team_role_changed:" + organizationId + ":" + memberId + ":" + clock.instant().toEpochMilli()),
+                List.of(memberId));
         auditLog.record(Actor.user(userId), "member.role_changed", organization(organizationId),
                 Map.of("user_id", memberId.toString(), "from", member.role().value(), "to", role.value()));
         return new Member(member.userId(), member.email(), member.displayName(), role, member.joinedAt());
@@ -191,7 +206,19 @@ class Teams {
                 Map.of("invitation_id", invitationId.toString(), "role", role.value()));
         final Invitation invitation = team.openInvitation(organizationId, invitationId).orElseThrow();
         send(invitation, token, account);
+        // A user who already has an account with the address also sees it in the notification centre.
+        notifications.sendToAddress(Notice.of(NotificationKind.TEAM_INVITED, organizationId,
+                "You're invited to " + invitation.organizationName(),
+                (invitation.invitedBy() == null ? "A member" : invitation.invitedBy()) + " invited you to "
+                        + invitation.organizationName() + " as " + article(role) + " " + role.value()
+                        + ". Accept with the link in the email sent to " + invitation.email() + ".",
+                null, "team_invited:" + invitationId), invitation.email());
         return invitation;
+    }
+
+    private static String article(final OrganizationRole role) {
+        return role == OrganizationRole.ADMIN || role == OrganizationRole.OWNER || role == OrganizationRole.EDITOR
+                ? "an" : "a";
     }
 
     /** Emails an open invitation again with a new link; the previous link stops working. */

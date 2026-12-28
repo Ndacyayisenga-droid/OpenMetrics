@@ -256,6 +256,15 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                     .withOwnerStatus(409)),
             Map.entry("createPortalSession", Case.tenant().withOwnerStatus(409)),
             Map.entry("listInvoices", Case.tenant()),
+            Map.entry("listNotifications", Case.account()),
+            Map.entry("markNotificationsRead", Case.account(fixture -> json(Map.of("all", true)))),
+            Map.entry("getNotificationSettings", Case.account()),
+            Map.entry("updateNotificationSettings", Case.account(fixture -> json(Map.of("settings",
+                    List.of(Map.of("kind", "alert_traffic", "email", false, "in_app", true)))))),
+            Map.entry("listAlertRules", Case.tenant()),
+            Map.entry("createAlertRule", Case.tenant(fixture -> json(Map.of("type", "goal_below",
+                    "goal_id", fixture.goal(), "threshold", 5)))),
+            Map.entry("deleteAlertRule", Case.tenant()),
             // Public: the Stripe-Signature header is the only authorization; without one it is 400 for everyone.
             Map.entry("receiveStripeEvent", Case.account(fixture -> json(Map.of("id", "evt_test", "type", "ping")))
                     .withOwnerStatus(400)),
@@ -391,7 +400,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
     record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
             String report, String reportSchedule, String sharedLink, String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
-            String member, String invitation, String suffix) {
+            String member, String invitation, String alertRule, String suffix) {
     }
 
     Fixture fixture() throws IOException, InterruptedException {
@@ -425,6 +434,9 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
         final HttpResponse<String> report = send("POST", "/api/v1/sites/" + site + "/reports", owner,
                 json(Map.of("name", "Visitors", "definition", REPORT)));
         assertThat(report.statusCode()).as("status code of saving A's report (%s)", report.body()).isEqualTo(201);
+        final String alertRule = jdbc.queryForObject("""
+                INSERT INTO alert_rules (site_id, type, metric, threshold)
+                VALUES (?::uuid, 'traffic_drop', 'visitors', 50) RETURNING id::text""", String.class, site);
         final String reportSchedule = jdbc.queryForObject("""
                 INSERT INTO report_schedules (site_id, standard_report, frequency, next_run_at)
                 VALUES (?::uuid, 'overview', 'weekly', now() + interval '7 days') RETURNING id::text""",
@@ -485,7 +497,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
                 json(funnel).get("id").asString(), json(report).get("id").asString(), reportSchedule, sharedLink, deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
-                statsKey, other, otherStatsKey, member, invitation, suffix);
+                statsKey, other, otherStatsKey, member, invitation, alertRule, suffix);
     }
 
     /** Signs up a user, makes them a member of the organization with the role, and returns their user ID. */
@@ -531,6 +543,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             case "api_key_id" -> fixture.apiKey;
             case "user_id" -> fixture.member;
             case "invitation_id" -> fixture.invitation;
+            case "alert_rule_id" -> fixture.alertRule;
             case "session_id" -> "301234567890123456";
             default -> UUID.randomUUID().toString();
         });

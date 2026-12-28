@@ -226,6 +226,20 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
         assertThat(state.get("trial_ends_at").asString()).as("trial end").isEqualTo("2031-01-15T10:00:00Z");
         assertThat(state.get("trial_available").asBoolean()).as("trial available after one").isFalse();
 
+        // WHEN Stripe says the trial ends in three days, in two events (as after a resend)
+        for (int i = 0; i < 2; i++) {
+            assertThat(webhook(event("customer.subscription.trial_will_end", Map.of("id", "sub_lifecycle",
+                    "object", "subscription")), null).statusCode()).as("status code of trial_will_end").isEqualTo(200);
+        }
+
+        // THEN the owners are told once, by email and in the app
+        assertThat(emails()).as("emails before the trial ends").containsExactly("billing-trial-ending");
+        assertThat(jdbc.queryForObject("""
+                SELECT payload->'variables'->>'trial_ends' FROM jobs WHERE type = 'email' AND payload->>'to' = ?
+                """, String.class, ownerEmail)).as("the email names the day").isEqualTo("15 January 2031");
+        assertThat(jdbc.queryForList("SELECT kind FROM notifications WHERE organization_id = ? AND in_app",
+                String.class, organization)).as("notifications").containsExactly("billing_trial_ending");
+
         // WHEN the same event is delivered again after the subscription changed at Stripe
         STRIPE.subscription("sub_lifecycle", customer(), "canceled", "price_team", trialEnd, trialEnd, false);
         final HttpResponse<String> replayed = webhook(completed, null);
@@ -263,7 +277,8 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
         state = billing();
         assertThat(state.get("status").asString()).as("status while retrying").isEqualTo("past_due");
         assertThat(state.get("plan").get("id").asString()).as("plan while retrying").isEqualTo("billing_business");
-        assertThat(emails()).as("emails after the failed payments").containsExactly("billing-payment-failed");
+        assertThat(emails()).as("emails after the failed payments").containsExactly("billing-trial-ending",
+                "billing-payment-failed");
 
         // WHEN the owner cancels at the end of the period
         STRIPE.subscription("sub_lifecycle", customer(), "active", "price_business", trialEnd, periodEnd, true);
@@ -283,7 +298,8 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
         assertThat(state.get("status").asString()).as("status at the end").isEqualTo("canceled");
         assertThat(state.get("plan").get("id").asString()).as("plan at the end")
                 .isNotIn("billing_team", "billing_business");
-        assertThat(emails()).as("emails at the end").containsExactly("billing-payment-failed", "billing-ended");
+        assertThat(emails()).as("emails at the end").containsExactly("billing-trial-ending",
+                "billing-payment-failed", "billing-ended");
 
         // WHEN the owner subscribes again
         STRIPE.requests.clear();
