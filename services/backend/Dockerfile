@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Backend image. Build from the repository root, because the API interfaces are generated from
-# contracts/openapi.yaml and the Flyway migrations come from db/:
+# contracts/openapi.yaml and contracts/admin-openapi.yaml, and the Flyway migrations come from db/:
 #   docker build -f services/backend/Dockerfile -t openmetrics-backend .
 # Run in a role (all, app, ingest, worker; default all), with PostgreSQL and ClickHouse (the
 # migrations run on startup); scripts/smoke-test.sh does this against deploy/docker-compose.yml:
@@ -20,7 +20,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # The same layout as the repository, so pom.xml finds ../../contracts and ../../db.
-COPY contracts/openapi.yaml contracts/problem-details.schema.json contracts/
+COPY contracts/openapi.yaml contracts/admin-openapi.yaml contracts/problem-details.schema.json contracts/
 COPY db/postgres db/postgres
 COPY db/clickhouse db/clickhouse
 WORKDIR /workspace/services/backend

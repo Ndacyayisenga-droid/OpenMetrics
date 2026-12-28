@@ -95,7 +95,8 @@ class AdminSecurityConfiguration {
         return http
                 .securityMatcher(AdminServer.PATH + "**")
                 .authorizeHttpRequests(requests -> requests.anyRequest().access(staffAccess()))
-                .csrf(AbstractHttpConfigurer::disable)
+                // Bearer tokens only, no cookies: nothing for a cross-site request to ride on.
+                .csrf(csrf -> csrf.ignoringRequestMatchers(AdminServer.PATH + "**"))
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt
                                 .decoder(decoder(identity))
