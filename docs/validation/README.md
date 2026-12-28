@@ -8,6 +8,7 @@ Records of the validation activities in [docs/ARCHITECTURE.md](../ARCHITECTURE.m
 | 1 | Observed installs by 3–5 developers, side-by-side comparison on volunteer sites, early-access sites and activation measures | [phase-1.md](phase-1.md), [phase-1-install-guide.md](phase-1-install-guide.md), [activation-measures.sql](../../db/runbooks/activation-measures.sql) | Prepared; not yet conducted |
 | 2 | Usefulness of reports: which reports and filters are used (usage counters), interviews with 5–8 early-access site owners | [phase-2.md](phase-2.md), [interview-notes-template.md](interview-notes-template.md) | Prepared; usage counters running; interviews not yet conducted |
 | 3 (round 1) | Developer tests of schemas, Explorer and Playground with at least 5 developers; held on the built pages, after the build (see the file) | [phase-3-round-1.md](phase-3-round-1.md), [interview-notes-template.md](interview-notes-template.md) | Prepared; not yet conducted |
+| 5 | Pricing interviews with 8–12 early-access users and prospects; conversion from early access to paid, per cohort | [phase-5.md](phase-5.md), [interview-notes-template.md](interview-notes-template.md), [conversion-measures.sql](../../db/runbooks/conversion-measures.sql) | Prepared; not yet conducted (needs prices from #382) |
 
 ## Rules for interview records
 
