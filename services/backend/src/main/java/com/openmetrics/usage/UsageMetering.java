@@ -106,14 +106,17 @@ public class UsageMetering {
 
     private final Clock clock;
 
+    private final UsagePeriods periods;
+
     @Autowired
     UsageMetering(@ClickHouse final DataSource clickHouse, final JdbcTemplate jdbc, final Jobs jobs,
-            final MeterRegistry meters) {
-        this(clickHouse, jdbc, jobs, meters, Clock.systemUTC());
+            final MeterRegistry meters, final UsagePeriods periods) {
+        this(clickHouse, jdbc, jobs, meters, Clock.systemUTC(), periods);
     }
 
     UsageMetering(final DataSource clickHouse, final JdbcTemplate jdbc, final Jobs jobs, final MeterRegistry meters,
-            final Clock clock) {
+            final Clock clock, final UsagePeriods periods) {
+        this.periods = Objects.requireNonNull(periods, "periods must not be null");
         this.clickHouse = new JdbcTemplate(Objects.requireNonNull(clickHouse, "clickHouse must not be null"));
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.jobs = Objects.requireNonNull(jobs, "jobs must not be null");
@@ -133,10 +136,14 @@ public class UsageMetering {
         return now.minus(GRACE).atZone(ZoneOffset.UTC).toLocalDate().minusDays(1);
     }
 
-    /** Meters the last closed days of every site; {@link #run} calls it under the job's lock. */
+    /**
+     * Meters the last closed days of every site, then writes the billing periods that include them
+     * ({@link UsagePeriods#refresh}); {@link #run} calls it under the job's lock.
+     */
     void meterClosedDays() {
         final LocalDate last = lastClosedDay(clock.instant());
         meter(last.minusDays(CATCH_UP_DAYS - 1), last, null);
+        periods.refresh(last.minusDays(CATCH_UP_DAYS - 1), last);
     }
 
     /**

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ClickHouse;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.plans.Feature;
+import com.openmetrics.plans.TestPlans;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -203,6 +205,28 @@ class SharedLinksIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertProblem(created, 409, "conflict");
+        }
+
+        @Test
+        void shouldRefuseTheLinkAfterThePlansLimit() throws Exception {
+            // GIVEN: a plan with one link per site, used
+            new TestPlans(jdbc).onPlan(organization, Map.of(Feature.SHARED_LINKS, 1L));
+            create(List.of("traffic"), null);
+
+            // WHEN
+            final HttpResponse<String> refused = send("POST", links(), owner,
+                    JSON.writeValueAsString(Map.of("name", "One more", "sections", List.of("traffic"))));
+            new TestPlans(jdbc).onPlan(organization, Map.of());
+            final HttpResponse<String> notIncluded = send("POST", links(), owner,
+                    JSON.writeValueAsString(Map.of("name", "Another", "sections", List.of("traffic"))));
+
+            // THEN
+            assertProblem(refused, 409, "conflict");
+            assertThat(json(refused).get("detail").asString()).as("detail")
+                    .isEqualTo("Your plan allows a site at most 1 shared links. Revoke one to add another.");
+            assertProblem(notIncluded, 409, "conflict");
+            assertThat(json(notIncluded).get("detail").asString()).as("detail without links in the plan")
+                    .isEqualTo("Your plan does not include shared links.");
         }
 
         @Test

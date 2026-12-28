@@ -205,6 +205,25 @@ export interface UsageSummary {
   countedThrough: string | null;
   /** Billable events per month, oldest first. */
   history: UsageMonth[];
+  /** The billing period that includes today, or null without an organization. */
+  period: UsagePeriodSummary | null;
+}
+
+/** A billing period (a calendar month in UTC) with the plan's allowances, as Billing & Usage shows it. */
+export interface UsagePeriodSummary {
+  /** First and last UTC day (YYYY-MM-DD), both included. */
+  startsOn: string;
+  endsOn: string;
+  /** The plan in force today. */
+  planName: string;
+  /** Billable events in production, and in every other environment, on the closed days. */
+  productionEvents: number;
+  nonProductionEvents: number;
+  /** What the plan includes for the period; null for no limit. */
+  productionAllowance: number | null;
+  nonProductionAllowance: number | null;
+  /** Production events at the current daily average, or null before the first day is closed. */
+  productionForecast: number | null;
 }
 
 /** The dates a dashboard shows, as the API resolved them. */

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.plans.Feature;
+import com.openmetrics.plans.TestPlans;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -113,6 +115,46 @@ class UsageApiIntegrationTests extends AbstractIntegrationTest {
     private static List<Object> counts(final JsonNode node) {
         return List.of(node.get("billable_events").asLong(), node.get("duplicate_events").asLong(),
                 node.get("rejected_events").asLong());
+    }
+
+    @Test
+    void shouldReturnTheCurrentPeriodWithThePlanAndAForecastWhateverTheRange()
+            throws IOException, InterruptedException {
+        // GIVEN: production and staging events on the closed days of this month, and a plan with allowances
+        final LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        final LocalDate start = today.withDayOfMonth(1);
+        final UUID shop = site("Shop");
+        final boolean closedThisMonth = !CLOSED.isBefore(start);
+        if (closedThisMonth) {
+            metered(organization, shop, "production", start, 400, 3, 2);
+            metered(organization, shop, "staging", CLOSED, 40, 0, 0);
+        }
+        final String plan = new TestPlans(jdbc).onPlan(organization, Map.of(Feature.EVENTS, 10000L,
+                Feature.NON_PRODUCTION_EVENTS, 1000L));
+
+        // WHEN: a range of last year
+        final HttpResponse<String> response = usage("from=2025-01-01&to=2025-01-31");
+
+        // THEN
+        assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+        final JsonNode period = json(response).get("current_period");
+        assertThat(period.get("starts_on").asString()).as("start").isEqualTo(start.toString());
+        assertThat(period.get("ends_on").asString()).as("end")
+                .isEqualTo(start.withDayOfMonth(start.lengthOfMonth()).toString());
+        assertThat(period.get("plan").get("id").asString()).as("plan").isEqualTo(plan);
+        assertThat(period.get("production_allowance").asLong()).as("production allowance").isEqualTo(10000);
+        assertThat(period.get("non_production_allowance").asLong()).as("other allowance").isEqualTo(1000);
+        if (closedThisMonth) {
+            final long days = CLOSED.getDayOfMonth();
+            assertThat(period.get("complete_through").asString()).as("complete through").isEqualTo(CLOSED.toString());
+            assertThat(period.get("production_events").asLong()).as("production events").isEqualTo(400);
+            assertThat(period.get("non_production_events").asLong()).as("other events").isEqualTo(40);
+            assertThat(period.get("production_forecast").asLong()).as("forecast")
+                    .isEqualTo((400 * start.lengthOfMonth() + days / 2) / days);
+        } else {
+            assertThat(period.get("complete_through").isNull()).as("nothing closed yet").isTrue();
+            assertThat(period.get("production_forecast").isNull()).as("no forecast yet").isTrue();
+        }
     }
 
     @Test

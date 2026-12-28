@@ -2,22 +2,26 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
+import { Progress } from "@/components/ui/progress";
 import { ComingSoonBadge } from "@/components/billing/ComingSoonBadge";
 import { UsageHistoryChart } from "@/components/billing/UsageHistoryChart";
 import { getSites } from "@/lib/data/sites";
+import type { UsagePeriodSummary } from "@/lib/data/types";
 import { getUsageSummary } from "@/lib/data/usage";
 import { formatLongDate, formatNumber, t } from "@/lib/messages";
 
 export const metadata: Metadata = { title: t("billingPage.title") };
 
 /**
- * Billing & Usage (docs/ARCHITECTURE.md section 11.3): billable events from the usage ledger. Nobody is charged in
- * Phase 1, so plans and payment are marked as coming soon.
+ * Billing & Usage (docs/ARCHITECTURE.md section 11.3): billable events from the usage ledger, this billing period's
+ * production and other events against the plan's allowances, and a forecast. Nobody is charged yet, so payment is
+ * marked as coming soon.
  */
 export default async function BillingPage() {
   // Usage depends on today's date, so this page renders per request.
   await connection();
   const [usage, sites] = await Promise.all([getUsageSummary(new Date()), getSites()]);
+  const period = usage.period;
 
   return (
     <PageShell>
@@ -25,10 +29,14 @@ export default async function BillingPage() {
 
       <section className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[1fr_1.4fr_1fr]">
         <Panel title={t("billingPage.usage")} contentClassName="flex flex-1 flex-col gap-5">
-          <div>
-            <p className="text-[32px] leading-tight font-normal tabular-nums">{formatNumber(usage.eventsUsed)}</p>
-            <p className="text-sm text-muted-foreground">{t("billingPage.billableEvents")}</p>
-          </div>
+          {period ? (
+            <PeriodUsage period={period} />
+          ) : (
+            <div>
+              <p className="text-[32px] leading-tight font-normal tabular-nums">{formatNumber(usage.eventsUsed)}</p>
+              <p className="text-sm text-muted-foreground">{t("billingPage.billableEvents")}</p>
+            </div>
+          )}
           <p className="text-[13px] text-muted-foreground">
             {usage.countedThrough
               ? t("billingPage.countedThrough", { date: formatLongDate(usage.countedThrough) })
@@ -51,10 +59,48 @@ export default async function BillingPage() {
           className="lg:col-span-2 xl:col-span-1"
           contentClassName="flex flex-1 flex-col gap-3"
         >
+          {period && <p className="text-sm font-medium">{t("billingPage.currentPlan", { plan: period.planName })}</p>}
           <p className="text-sm">{t("billingPage.earlyAccess")}</p>
           <p className="text-[13px] text-muted-foreground">{t("billingPage.planText")}</p>
         </Panel>
       </section>
     </PageShell>
+  );
+}
+
+/** This period's production events against the allowance, the other environments, and the forecast. */
+function PeriodUsage({ period }: { period: UsagePeriodSummary }) {
+  const allowance = period.productionAllowance;
+  const share = allowance ? Math.min(1, period.productionEvents / allowance) : null;
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="text-[32px] leading-tight font-normal tabular-nums">{formatNumber(period.productionEvents)}</p>
+        <p className="text-sm text-muted-foreground">{t("billingPage.productionEvents")}</p>
+        <p className="text-sm">
+          {allowance === null
+            ? t("billingPage.noLimit")
+            : t("billingPage.ofAllowance", { allowance: formatNumber(allowance) })}
+        </p>
+      </div>
+      {share !== null && (
+        <Progress value={Math.round(share * 100)} aria-label={t("billingPage.allowanceUsed")} />
+      )}
+      <p className="text-sm">
+        {t("billingPage.otherEnvironments", { count: formatNumber(period.nonProductionEvents) })} (
+        {period.nonProductionAllowance === null
+          ? t("billingPage.otherNoLimit")
+          : t("billingPage.otherAllowance", { allowance: formatNumber(period.nonProductionAllowance) })}
+        )
+      </p>
+      {period.productionForecast !== null && (
+        <p className="text-sm">
+          {t("billingPage.forecast", {
+            count: formatNumber(period.productionForecast),
+            date: formatLongDate(period.endsOn),
+          })}
+        </p>
+      )}
+    </div>
   );
 }

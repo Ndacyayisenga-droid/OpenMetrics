@@ -448,6 +448,16 @@ describe("data functions on the mock source", () => {
         { month: "2026-11-01", events: 690_000 },
         { month: "2026-12-01", events: 640_000 },
       ],
+      period: {
+        startsOn: "2026-12-01",
+        endsOn: "2026-12-31",
+        planName: "Early access",
+        productionEvents: 600_000,
+        nonProductionEvents: 40_000,
+        productionAllowance: null,
+        nonProductionAllowance: null,
+        productionForecast: 1_550_000,
+      },
     });
   });
 });

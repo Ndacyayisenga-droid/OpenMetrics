@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.plans.Feature;
+import com.openmetrics.plans.TestPlans;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -317,6 +319,22 @@ class TeamsIntegrationTests extends AbstractIntegrationTest {
         }
 
         @Test
+        void shouldCountMembersAndOpenInvitationsAgainstThePlan() throws IOException, InterruptedException {
+            // GIVEN: a plan with two members, the owner one of them, and an open invitation
+            new TestPlans(jdbc).onPlan(organization, Map.of(Feature.TEAM_MEMBERS, 2L));
+            final HttpResponse<String> first = invite(owner, "first-" + suffix + "@example.com", "viewer");
+
+            // WHEN
+            final HttpResponse<String> second = invite(owner, "second-" + suffix + "@example.com", "viewer");
+
+            // THEN
+            assertThat(first.statusCode()).as("status code within the plan (%s)", first.body()).isEqualTo(201);
+            assertThat(second.statusCode()).as("status code (%s)", second.body()).isEqualTo(409);
+            assertThat(json(second).get("detail").asString()).as("detail").isEqualTo("Your plan allows at most 2 "
+                    + "members, open invitations included: remove a member or revoke an invitation first.");
+        }
+
+        @Test
         void shouldListOpenInvitationsWithTheirStatus() throws IOException, InterruptedException {
             // GIVEN
             final String expired = json(invite(owner, "alan-" + suffix + "@example.com", "viewer")).get("id").asString();
@@ -424,6 +442,26 @@ class TeamsIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertThat(again.statusCode()).as("status code of reusing (%s)", again.body()).isEqualTo(404);
+        }
+
+        @Test
+        void shouldRefuseTheInviteeWhenThePlanHasNoRoomLeft() throws IOException, InterruptedException {
+            // GIVEN: an invitation within a plan of two members, then a member added another way
+            new TestPlans(jdbc).onPlan(organization, Map.of(Feature.TEAM_MEMBERS, 2L));
+            final String email = "grace-" + suffix + "@example.com";
+            assertThat(invite(owner, email, "viewer").statusCode()).as("status code of inviting").isEqualTo(201);
+            member("viewer", "Alan Turing");
+            final String invitee = signedUp(email, "Grace Hopper");
+
+            // WHEN
+            final HttpResponse<String> accepted = accept(invitee, token(email));
+
+            // THEN
+            assertThat(accepted.statusCode()).as("status code (%s)", accepted.body()).isEqualTo(409);
+            assertThat(json(accepted).get("detail").asString()).as("detail").isEqualTo("The organization has as many "
+                    + "members as its plan allows: ask an owner or admin to make room.");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM memberships WHERE organization_id = ?",
+                    Integer.class, organization)).as("members").isEqualTo(2);
         }
 
         @Test

@@ -325,8 +325,22 @@ function usage({ from = "2026-12-01", to = "2026-12-31" }: { from?: string; to?:
     totals,
     days,
     sites: totals.billable_events ? [{ site_id: siteId, site_name: site.name, ...totals }] : [],
+    current_period: currentPeriod,
   };
 }
+
+/** December 2026 up to the 12th on early access: no limits; 640,000 billable events, 40,000 of them in staging. */
+const currentPeriod: Schemas["UsagePeriod"] = {
+  starts_on: "2026-12-01",
+  ends_on: "2026-12-31",
+  complete_through: "2026-12-12",
+  plan: { id: "early_access", name: "Early access" },
+  production_events: 600_000,
+  non_production_events: 40_000,
+  production_allowance: null,
+  non_production_allowance: null,
+  production_forecast: 1_550_000,
+};
 
 const thirtyDayVisitors = aggregate(resolveRange(new URLSearchParams({ range: "30d" }))!).results.visitors!.value;
 

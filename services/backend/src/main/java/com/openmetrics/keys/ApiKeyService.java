@@ -10,6 +10,8 @@ import com.openmetrics.audit.Target;
 import com.openmetrics.keys.ApiKeyRepository.StoredApiKey;
 import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.OrganizationRole;
+import com.openmetrics.plans.Entitlements;
+import com.openmetrics.plans.Feature;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @OnlyInRoles(Role.APP)
 class ApiKeyService {
 
-    /** Keys an organization may have that are not revoked. */
+    /** {@code ApiKeyList}'s limit (contracts/openapi.yaml): no plan allows more keys that are not revoked. */
     static final int MAX_KEYS = 50;
 
     /**
@@ -51,7 +53,11 @@ class ApiKeyService {
 
     private final AuditLog auditLog;
 
-    ApiKeyService(final ApiKeyRepository keys, final Authorization authorization, final AuditLog auditLog) {
+    private final Entitlements entitlements;
+
+    ApiKeyService(final ApiKeyRepository keys, final Authorization authorization, final AuditLog auditLog,
+            final Entitlements entitlements) {
+        this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.authorization = Objects.requireNonNull(authorization, "authorization must not be null");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog must not be null");
@@ -77,7 +83,8 @@ class ApiKeyService {
      * @param name what the key is for; stripped, not blank
      * @param scopes what it may do; at least one
      * @return the key and its secret
-     * @throws ApiKeyConflictException if the organization has {@value #MAX_KEYS} keys
+     * @throws ApiKeyConflictException if the organization has as many keys as its plan allows
+     *     ({@link Feature#API_KEYS}, at most {@value #MAX_KEYS})
      */
     @Transactional
     KeyWithSecret create(final UUID userId, final UUID organizationId, final String name,
@@ -92,9 +99,10 @@ class ApiKeyService {
                     "Must name at least one scope."));
         }
         keys.lockOrganization(organizationId);
-        if (keys.list(organizationId).size() >= MAX_KEYS) {
-            throw new ApiKeyConflictException("An organization can have at most " + MAX_KEYS
-                    + " API keys. Revoke one that is no longer used.");
+        final long limit = entitlements.allowance(organizationId, Feature.API_KEYS).limit(MAX_KEYS);
+        if (keys.list(organizationId).size() >= limit) {
+            throw new ApiKeyConflictException(limit == 0 ? "Your plan does not include API keys."
+                    : "Your plan allows at most " + limit + " API keys. Revoke one that is no longer used.");
         }
         final String secret = ApiKeySecrets.newSecret();
         final StoredApiKey key = keys.insert(organizationId, stripped, scopes, ApiKeySecrets.prefix(secret),

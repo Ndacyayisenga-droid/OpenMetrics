@@ -4472,6 +4472,9 @@ paths:
 
         The range is `from` to `to` in UTC dates, both included, at most 366 days. The default
         is the current calendar month.
+
+        `current_period` is the billing period that includes today, with the plan's
+        allowances and a forecast, whatever the range is.
       x-required-role: viewer
       parameters:
         - name: from
@@ -9474,7 +9477,7 @@ components:
 
     Usage:
       type: object
-      required: [organization_id, from, to, ledger_complete_through, totals, days, sites]
+      required: [organization_id, from, to, ledger_complete_through, totals, days, sites, current_period]
       properties:
         organization_id:
           $ref: "#/components/schemas/Id"
@@ -9519,6 +9522,76 @@ components:
                     description: The site's name, or null if the site has been deleted.
                     type: [string, "null"]
                     maxLength: 100
+        current_period:
+          description: The billing period that includes today, whatever `from` and `to` are.
+          $ref: "#/components/schemas/UsagePeriod"
+
+    UsagePeriod:
+      description: |
+        A billing period: a calendar month in UTC. Billable events in the `production`
+        environment and in every other environment are counted separately, each against its
+        own allowance. Only closed days are counted, as in the rest of the usage.
+
+        The allowances come from the plan in force on each day of the period: after a plan
+        change during the period, each plan counts for its share of the days. A null allowance
+        means no limit.
+      type: object
+      required: [starts_on, ends_on, complete_through, plan, production_events, non_production_events,
+        production_allowance, non_production_allowance, production_forecast]
+      properties:
+        starts_on:
+          description: The first UTC day of the period.
+          type: string
+          format: date
+        ends_on:
+          description: The last UTC day of the period, included.
+          type: string
+          format: date
+        complete_through:
+          description: The last closed day of the period, or null if none is closed yet.
+          type: [string, "null"]
+          format: date
+        plan:
+          description: The plan in force today.
+          $ref: "#/components/schemas/PlanSummary"
+        production_events:
+          description: Billable events in the `production` environment on the closed days of the period.
+          type: integer
+          format: int64
+          minimum: 0
+        non_production_events:
+          description: Billable events in every other environment on the closed days of the period.
+          type: integer
+          format: int64
+          minimum: 0
+        production_allowance:
+          description: Billable events the plan includes in the `production` environment for the period, or null for no limit.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        non_production_allowance:
+          description: Billable events the plan includes in the other environments for the period, or null for no limit.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        production_forecast:
+          description: |
+            The production events the period will have at the current daily average of its
+            closed days, or null if none is closed yet.
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+
+    PlanSummary:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,39}$"
+        name:
+          type: string
+          maxLength: 100
 
   responses:
     BadRequest:
@@ -11579,6 +11652,18 @@ components:
             billable_events: 2510
             duplicate_events: 2
             rejected_events: 12
+        current_period:
+          starts_on: "2026-12-01"
+          ends_on: "2026-12-31"
+          complete_through: "2026-12-02"
+          plan:
+            id: early_access
+            name: Early access
+          production_events: 18000
+          non_production_events: 2110
+          production_allowance: null
+          non_production_allowance: null
+          production_forecast: 279000
     SiteDeletionRunning:
       summary: A site deletion in progress
       value:

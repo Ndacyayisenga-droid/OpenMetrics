@@ -53,6 +53,9 @@ class UsageMeteringIntegrationTests extends AbstractIntegrationTest {
 
     private JdbcTemplate clickHouse;
 
+    @Autowired
+    private UsagePeriods periods;
+
     private SimpleMeterRegistry meters;
 
     private UsageMetering metering;
@@ -66,7 +69,7 @@ class UsageMeteringIntegrationTests extends AbstractIntegrationTest {
         clickHouse = new JdbcTemplate(clickHouseDataSource);
         meters = new SimpleMeterRegistry();
         metering = new UsageMetering(clickHouseDataSource, jdbc, jobs, meters,
-                Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+                Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC), periods);
         organization = jdbc.queryForObject("INSERT INTO organizations (name) VALUES ('Usage tests') RETURNING id",
                 UUID.class);
         site = newSite();
