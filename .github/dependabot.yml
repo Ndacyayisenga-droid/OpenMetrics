@@ -65,6 +65,11 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    # A PostgreSQL major version cannot open the previous one's data directory: it needs pg_upgrade or a dump and
+    # restore on every server (issues.md, entry 113). Minor versions still come.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: chore(deps)
 
@@ -75,5 +80,10 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    # A PostgreSQL major version cannot open the previous one's data directory: it needs pg_upgrade or a dump and
+    # restore on every server (issues.md, entry 113). Minor versions still come.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: chore(deps)
