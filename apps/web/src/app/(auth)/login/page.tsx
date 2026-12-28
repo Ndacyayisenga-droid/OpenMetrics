@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { KeepInvitationToken } from "@/components/invitations/KeepInvitationToken";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { auth } from "@/auth";
 import { login } from "@/lib/auth/actions";
 import { safeCallbackUrl } from "@/lib/auth/callback-url";
 import { authMode, FIXTURES_SIGNED_OUT_COOKIE } from "@/lib/auth/mode";
+import { INVITATION_PAGE } from "@/lib/invitation-token";
 import { t, type MessageKey } from "@/lib/messages";
 
 export const metadata: Metadata = {
@@ -48,10 +50,13 @@ async function SignIn({ searchParams }: Pick<PageProps<"/login">, "searchParams"
 
   return (
     <Card className="w-full max-w-sm gap-5 px-6 py-8">
+      {callbackUrl === INVITATION_PAGE && <KeepInvitationToken />}
       <div className="flex flex-col gap-2 text-center">
         <p className="text-sm font-medium text-violet-600">{t("app.name")}</p>
         <h1 className="text-xl font-medium">{t("auth.signIn.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("auth.signIn.text")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(callbackUrl === INVITATION_PAGE ? "auth.signIn.invitationText" : "auth.signIn.text")}
+        </p>
       </div>
       {error && (
         <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">

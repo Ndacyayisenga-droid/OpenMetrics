@@ -1,4 +1,5 @@
 import type { Schemas } from "@openmetrics/api-client";
+import { t, type MessageKey } from "@/lib/messages";
 
 /**
  * What the caller's role in the organization lets them change (contracts/openapi.yaml, "Authorization"). The web app
@@ -10,7 +11,9 @@ export type RoleAccess = {
   canEditAnalysis: boolean;
   /** Change sites, their settings, keys, event schemas and sharing; read the audit log; export, import and delete data. */
   canManageSite: boolean;
-  /** Manage the organization itself: its members, and removing websites. */
+  /** Invite people, change members' roles up to their own, and remove members. */
+  canManageMembers: boolean;
+  /** Manage the organization itself: its owners, and removing websites. */
   canManageOrganization: boolean;
 };
 
@@ -22,6 +25,30 @@ export function roleAccess(role: string | null | undefined): RoleAccess {
   return {
     canEditAnalysis: EDITING_ROLES.includes(role ?? ""),
     canManageSite: MANAGING_ROLES.includes(role ?? ""),
+    canManageMembers: MANAGING_ROLES.includes(role ?? ""),
     canManageOrganization: role === "owner",
   };
 }
+
+/** The roles from the most to the least access (contracts/openapi.yaml, `Role`). */
+export const ROLES: readonly Schemas["Role"][] = ["owner", "admin", "editor", "viewer"];
+
+/**
+ * The roles someone with `role` may give or invite: their own and those below it (the API's
+ * `OrganizationRole.includes`). Nothing for a role this app does not know.
+ */
+export function assignableRoles(role: string | null | undefined): Schemas["Role"][] {
+  const rank = ROLES.indexOf(role as Schemas["Role"]);
+  return rank < 0 ? [] : ROLES.slice(rank);
+}
+
+const ROLE_LABELS: Record<Schemas["Role"], MessageKey> = {
+  owner: "team.role.owner",
+  admin: "team.role.admin",
+  editor: "team.role.editor",
+  viewer: "team.role.viewer",
+};
+
+/** A role in words, for example "Editor"; a role this app does not know as it is. */
+export const roleLabel = (role: string): string =>
+  role in ROLE_LABELS ? t(ROLE_LABELS[role as Schemas["Role"]]) : role;

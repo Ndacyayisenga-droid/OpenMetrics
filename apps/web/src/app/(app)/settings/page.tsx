@@ -8,6 +8,7 @@ import { getDataManagement } from "@/lib/data/data-management";
 import { getAccountProfile } from "@/lib/data/me";
 import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
+import { getTeam } from "@/lib/data/team";
 import { t } from "@/lib/messages";
 import { roleAccess } from "@/lib/roles";
 import { loadSiteParam } from "@/lib/search-params";
@@ -24,7 +25,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     site ? getDataManagement(site) : undefined,
   ]);
   // Owners and admins change a site's settings (the API's `canManageSite`).
-  const { canManageSite: canManage } = roleAccess(organization?.role);
+  const { canManageSite: canManage, canManageMembers } = roleAccess(organization?.role);
   const audit = organization && {
     organizationId: organization.id,
     canRead: canManage,
@@ -39,10 +40,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     canManage,
   };
   const sharing = site && canManage ? { siteId: site.id, links: await getSharedLinks(site.id) } : undefined;
+  const team = organization && (await getTeam(organization, canManageMembers));
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

@@ -394,6 +394,85 @@ export function createApiSource(client: ApiClient): DataSource {
     describeSharedDashboard: (token) =>
       callBackend(client.POST("/api/v1/public/shared-dashboards/describe", { body: { token } })),
 
+    listMembers: async (organizationId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/organizations/{organization_id}/members", { params: { path: { organization_id: organizationId } } }),
+        )
+      ).data,
+
+    updateMember: (organizationId, userId, role, idempotencyKey) =>
+      callBackend(
+        client.PATCH("/api/v1/organizations/{organization_id}/members/{user_id}", {
+          params: { path: { organization_id: organizationId, user_id: userId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { role },
+        }),
+      ),
+
+    removeMember: async (organizationId, userId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/organizations/{organization_id}/members/{user_id}", {
+          params: { path: { organization_id: organizationId, user_id: userId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    leaveOrganization: async (organizationId, idempotencyKey) => {
+      await callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/leave", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    listInvitations: async (organizationId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/organizations/{organization_id}/invitations", {
+            params: { path: { organization_id: organizationId } },
+          }),
+        )
+      ).data,
+
+    createInvitation: (organizationId, invitation, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/invitations", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: invitation,
+        }),
+      ),
+
+    resendInvitation: (organizationId, invitationId, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/invitations/{invitation_id}/resend", {
+          params: {
+            path: { organization_id: organizationId, invitation_id: invitationId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      ),
+
+    revokeInvitation: async (organizationId, invitationId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/organizations/{organization_id}/invitations/{invitation_id}", {
+          params: {
+            path: { organization_id: organizationId, invitation_id: invitationId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      );
+    },
+
+    describeInvitation: (token) => callBackend(client.POST("/api/v1/invitations/describe", { body: { token } })),
+
+    acceptInvitation: (token, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/invitations/accept", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: { token },
+        }),
+      ),
+
     viewSharedDashboard: (request) => callBackend(client.POST("/api/v1/public/shared-dashboards/view", { body: request })),
 
     previewReport: (siteId, definition, idempotencyKey) =>
