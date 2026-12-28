@@ -9,6 +9,8 @@ The `backup` service of [`deploy/docker-compose.prod.yml`](../deploy/docker-comp
 | What | Object | How |
 | --- | --- | --- |
 | PostgreSQL | `postgres/<stamp>.dump.age` | `pg_dump` of the whole database, custom format, every night |
+| | `base/<stamp>_<wal>.tar.gz.age` | `pg_basebackup` of the server, every night, for point-in-time recovery. `<wal>` is the WAL file it starts at or after |
+| | `wal/<file>.gz.age` | PostgreSQL's WAL, uploaded every minute ([`wal.sh`](../deploy/backup/wal.sh)): every finished WAL file, and one at least every minute while there are writes |
 | ClickHouse | `clickhouse/full-<stamp>/full-<stamp>.tar.age` | `BACKUP DATABASE` in full, on Sundays (`BACKUP_FULL_WEEKDAY`) or when the server has no full backup yet |
 | | `clickhouse/full-<stamp>/incr-<stamp>.tar.age` | `BACKUP DATABASE` incremental against that week's full, on the other nights |
 | Deletion journal | `journal/<stamp>.csv.age` | Every deletion request that was not cancelled, every night |
@@ -19,8 +21,9 @@ The `backup` service of [`deploy/docker-compose.prod.yml`](../deploy/docker-comp
 - **Encryption:** everything is encrypted with [age](https://age-encryption.org) to the public key `BACKUP_AGE_RECIPIENT` before it leaves the server. The private key is not on the server. A copy of the bucket alone, or the server with its storage credentials, cannot read the backups.
 - **Separate credentials:** the storage access key belongs to the backup job only. It can list, read, write and delete in the backup bucket and nothing else. The databases and the application never see it.
 - **No internet for the databases:** ClickHouse writes its backups to a local disk, the `clickhouse-backups` volume ([`deploy/clickhouse/backups.xml`](../deploy/clickhouse/backups.xml)). The backup job reads them there, encrypts and uploads them. Only the backup job has a network to the internet (`openmetrics-backup`). The week's full backup stays on the volume, because the incrementals refer to it, and an incremental is removed once uploaded.
-- **Retention:** each run deletes dumps, journals and retention periods older than 30 days (`BACKUP_RETENTION_DAYS`). A week's ClickHouse backups are deleted together once the newest of them may be older than 30 days, that is when the full is more than 37 days old. So every night of the last 30 days can be restored.
-- **What can be lost:** up to a day of data: everything after the last backup. That is the promise on [`/docs/guarantees`](../apps/web/src/app/(docs)/docs/guarantees/page.tsx).
+- **Retention:** each run deletes dumps, base backups, journals and retention periods older than 30 days (`BACKUP_RETENTION_DAYS`), and the WAL older than the oldest base backup left. A week's ClickHouse backups are deleted together once the newest of them may be older than 30 days, that is when the full is more than 37 days old. So every night of the last 30 days can be restored.
+- **Point-in-time recovery:** PostgreSQL copies each WAL file to the `postgres-wal` volume when it is full, and at least every minute while there are writes (`archive_mode`, `archive_timeout=60` and `hba_file` in [`docker-compose.prod.yml`](../deploy/docker-compose.prod.yml); [`deploy/postgres/pg_hba.conf`](../deploy/postgres/pg_hba.conf) allows the backup job's replication connection). The backup job's `wal.sh` runs every minute: it compresses, encrypts and uploads each file and removes it. With `wal_recycle=off`, the unused rest of a WAL file is zeros, so a file closed after a minute compresses to almost nothing. If the uploads fail, the files wait on the volume and are retried. Above `BACKUP_WAL_MAX_MB` (4096) the oldest are dropped so that the disk cannot fill, and the log says that point-in-time recovery has a gap until the next base backup.
+- **What can be lost:** for PostgreSQL (accounts, sites, settings, billing), about two minutes: the WAL not yet closed and uploaded. For ClickHouse (the events), up to a day: everything after the last backup. That is the promise on [`/docs/guarantees`](../apps/web/src/app/(docs)/docs/guarantees/page.tsx).
 - **Deleted data in backups:** data deleted in the live databases stays in the backups until they expire, within 30 days. The backups are never edited. A restore brings it back, and the journal deletes it again (below). The same goes for data hidden by a lowered retention period: the restore sets the period again.
 
 ## Setting it up
@@ -60,17 +63,44 @@ To see the last runs: `docker compose ... logs backup`. The file `last-success` 
 
 Deletions requested after the newest journal (at most a day) are not in it. The audit log of the lost day is lost too, so ask support to repeat any deletion confirmed in that time. issues.md entry 23 tracks writing the journal at each completion instead.
 
+## Point-in-time recovery
+
+[`pitr.sh`](../deploy/backup/pitr.sh) recovers PostgreSQL to a chosen second, for example just before a bad migration or a mistaken bulk change. ClickHouse is not touched; restore it with `restore.sh` if it is lost too.
+
+1. **Choose the moment** in UTC, for example from the audit log or the deploy log: the last second whose state you want back.
+2. **Stop the application and PostgreSQL:** stop the active color's web app and backend (step 1 of the restore), then `docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env stop postgres`. Zitadel uses another database server and keeps running.
+3. **The private key:** as in the restore.
+4. **Recover:**
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file /etc/openmetrics/prod.env run --rm --no-deps \
+     -v /root/openmetrics-backup.key:/run/age.key:ro -e BACKUP_AGE_IDENTITY=/run/age.key \
+     -v openmetrics-prod_postgres-data:/var/lib/postgresql \
+     backup pitr.sh '2026-12-28 14:05:00'
+   ```
+5. **What happens:**
+   - The newest base backup that started before the moment is downloaded and unpacked in place of the data directory. The current one is kept beside it as `18/before-pitr-<stamp>` on the volume.
+   - The WAL from that base backup on is downloaded. A PostgreSQL server in the job's container replays it up to the moment and promotes, starting a new timeline. A moment after the newest uploaded WAL fails, because PostgreSQL does not end recovery early.
+   - The deletion journal and the retention periods are re-applied, as in the restore.
+   - Each step prints its duration.
+6. **Start PostgreSQL and the application:** `up -d postgres`, then `deploy.sh` with the running version's commit SHA.
+7. **Take a base backup** on the new timeline: `docker compose ... run --rm backup backup.sh`.
+8. **Check**, as after a restore. Then delete the kept data directory: `docker compose ... run --rm --no-deps -v openmetrics-prod_postgres-data:/var/lib/postgresql --entrypoint sh backup -c 'rm -rf /var/lib/postgresql/18/before-pitr-*'`.
+
+The first time, recreate PostgreSQL so that it archives its WAL (`up -d --force-recreate postgres`; deploy.sh does not restart the databases). This stops it for a few seconds.
+
 ## Restore drill
 
 | Date | Where | Data | Restore time | By |
 | --- | --- | --- | --- | --- |
 | 2026-12-24 | CI (`deploy/test-backup.sh`, GitHub runner, 4 vCPUs) | 1,000,000 events in two sites, all migrations | full: 7 s; full + incremental with the journal: 8 s (each about 3 s download and decryption, 1 s PostgreSQL, 2 s ClickHouse) | Automated test of #77 |
+| 2026-12-28 | Locally (`deploy/test-backup.sh`, Docker Desktop on an Apple silicon laptop) | As on 2026-12-27, plus point-in-time recovery of PostgreSQL to a chosen second | full: 9 s; full + incremental with the journal and the retention periods: 10 s; point-in-time recovery: 13 s (5 s base backup, 4 s for 5 WAL files, 1 s replay, 3 s journal and retention periods) | Automated test of #399 |
 | 2026-12-27 | Locally (`deploy/test-backup.sh`, Docker Desktop on an Apple silicon laptop) | 1,000,000 events in two sites, all migrations; after the backups a site deletion, two granular deletions (an event property, an environment) and a lowered retention period | full: 9 s; full + incremental with the journal and the retention periods: 10 s (about 4 s download and decryption, 1 s PostgreSQL, 1 s ClickHouse download, 2 s ClickHouse, 2 s journal, under 1 s retention periods) | Automated test of #352 |
 
 The CI test runs on every change to the backups:
 1. It backs up three times: full, incremental, then incremental after a site deletion, two granular deletions (an event property, an environment) and a lowered retention period.
 2. It checks the encryption and the retention.
-3. It removes the databases and their volumes, as on a new server.
-4. It restores the full backup, then the incremental one, and checks every count, the re-applied deletions and the re-applied retention period with its retention run.
+3. It writes a row before and one after a chosen second, stops PostgreSQL and recovers it to that second with `pitr.sh`. Then it checks that only the first row is there, that the recovery settings are gone, that the old data directory is kept and that the new timeline's history reaches object storage.
+4. It removes the databases and their volumes, as on a new server.
+5. It restores the full backup, then the incremental one, and checks every count, the re-applied deletions and the re-applied retention period with its retention run.
 
 The first drill on production follows once production holds data (issues.md entry 38). Record each drill in the table, with the restore time from the script's output.

@@ -945,7 +945,7 @@ Deleting daily salts means **nobody, including us, can recompute a stored `visit
 
 | | Phase 1 | Later |
 | --- | --- | --- |
-| PostgreSQL | Nightly logical or physical backup to object storage in another location; WAL archiving evaluated | Point-in-time recovery (Phase 5 at the latest) |
+| PostgreSQL | Nightly logical or physical backup to object storage in another location; WAL archiving evaluated | Point-in-time recovery (Phase 5, #399): a nightly base backup and the WAL uploaded every minute, so PostgreSQL can be recovered to any second of the last 30 days; tested and timed in the restore drill ([backups.md](backups.md)) |
 | ClickHouse | Nightly `BACKUP` to S3-compatible storage (incremental against a weekly full) | More frequent incrementals if cost allows; replication (Phase 6) |
 | Retention of backups | 30 days (proposed) | Same, documented |
 | Restore test | Once before Phase 1 is done, then on a schedule (at least quarterly), timed | Automated restore drill |

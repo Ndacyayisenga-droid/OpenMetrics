@@ -42,18 +42,14 @@ newest() {
 # --- Choose ---
 dump="$(s3 ls "$bucket/postgres/" | newest "^")"
 clickhouse_key="$(s3 ls --recursive "$bucket/clickhouse/" | newest "^clickhouse/[^/]*/(full|incr)-")"
-journal="$(s3 ls "$bucket/journal/" | sort | tail -n 1 | awk '{ print $NF }')"
 [ -n "$dump" ] || fail "no PostgreSQL dump at or before $target"
 [ -n "$clickhouse_key" ] || fail "no ClickHouse backup at or before $target"
-[ -n "$journal" ] || fail "no deletion journal"
-# Backups made before #352 have no retention periods.
-retention="$(s3 ls "$bucket/retention/" 2>/dev/null | sort | tail -n 1 | awk '{ print $NF }' || true)"
+# Checked before anything is replaced; reapply.sh uses the newest.
+[ -n "$(s3 ls "$bucket/journal/")" ] || fail "no deletion journal"
 week="$(echo "$clickhouse_key" | cut -d/ -f2)"
 name="$(basename "$clickhouse_key" .tar.age)"
 log "PostgreSQL: postgres/$dump"
 log "ClickHouse: $clickhouse_key$([ "$name" = "$week" ] || echo " on clickhouse/$week/$week.tar.age")"
-log "Deletion journal: journal/$journal"
-log "Retention periods: ${retention:+retention/}${retention:-none}"
 
 # --- PostgreSQL: a new, empty database, then the dump ---
 s3 cp --only-show-errors "$bucket/postgres/$dump" - | decrypt > "$work/postgres.dump" || fail "download of the dump"
@@ -84,36 +80,8 @@ while :; do
 done
 step "ClickHouse restored"
 
-# --- The deletion journal ---
-s3 cp --only-show-errors "$bucket/journal/$journal" - | decrypt > "$work/journal.csv" || fail "download of the journal"
-# Journals written before data deletions (#337) end at completed_at, and before environment deletions at
-# property_value.
-columns="id, scope, requested_by, organization_id, site_id, status, requested_at, completed_at"
-case "$(head -n 1 "$work/journal.csv")" in
-  *deletes_environment*) columns="$columns, environment, from_date, to_date, event_name, property_path, property_value"
-    columns="$columns, received_before, deletes_environment" ;;
-  *property_value*) columns="$columns, environment, from_date, to_date, event_name, property_path, property_value" ;;
-esac
-psql -v ON_ERROR_STOP=1 -q <<EOF
-CREATE TEMPORARY TABLE journal (id uuid, scope varchar(20), requested_by uuid, organization_id uuid, site_id uuid,
-    status varchar(20), requested_at timestamptz, completed_at timestamptz, environment varchar(32), from_date date,
-    to_date date, event_name varchar(120), property_path varchar(200), property_value varchar(1024),
-    received_before timestamptz, deletes_environment boolean NOT NULL DEFAULT false);
-\copy journal ($columns) FROM '$work/journal.csv' WITH (FORMAT csv, HEADER)
-\i /usr/local/share/openmetrics/reapply-deletions.sql
-EOF
-step "Deletion journal re-applied"
-
-# --- The retention periods ---
-if [ -n "$retention" ]; then
-  s3 cp --only-show-errors "$bucket/retention/$retention" - | decrypt > "$work/retention.csv" \
-    || fail "download of the retention periods"
-  psql -v ON_ERROR_STOP=1 -q <<EOF
-CREATE TEMPORARY TABLE retention (site_id uuid, retention_months smallint);
-\copy retention FROM '$work/retention.csv' WITH (FORMAT csv, HEADER)
-\i /usr/local/share/openmetrics/reapply-retention.sql
-EOF
-  step "Retention periods re-applied"
-fi
+# --- The deletion journal and the retention periods ---
+reapply.sh || fail "re-applying the deletion journal and the retention periods"
+step "Deletion journal and retention periods re-applied"
 
 log "Restore finished in $(($(date +%s) - started)) s"
