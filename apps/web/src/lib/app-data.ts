@@ -11,10 +11,3 @@ export const integrations = [
   { id: "search-console", name: "Search Console", description: "See the search terms that bring visitors.", connected: false },
   { id: "webhooks", name: "Webhooks", description: "Send events to your own endpoint.", connected: false },
 ];
-
-export const notificationSettings = [
-  { id: "weekly", label: "Weekly traffic report", enabled: true },
-  { id: "spikes", label: "Traffic spike alerts", enabled: true },
-  { id: "goals", label: "Goal completions", enabled: false },
-  { id: "product", label: "Product updates", enabled: false },
-];

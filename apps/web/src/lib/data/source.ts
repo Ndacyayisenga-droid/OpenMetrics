@@ -34,6 +34,14 @@ export interface DataSource {
   endSession(sessionId: string, idempotencyKey: string): Promise<void>;
   /** Ends every session of the user except `except`. */
   endSessions(except: string | undefined, idempotencyKey: string): Promise<void>;
+  /** The user's 50 newest notifications of the notification centre and how many are unread (Notifications tag). */
+  listNotifications(): Promise<Schemas["NotificationList"]>;
+  /** Marks the listed notifications of the user read, or all of them. */
+  markNotificationsRead(read: Schemas["NotificationsRead"], idempotencyKey: string): Promise<void>;
+  /** The user's channels for every kind of notification. */
+  getNotificationSettings(): Promise<Schemas["NotificationSettings"]>;
+  /** Changes the channels of the kinds listed; returns every kind's. */
+  updateNotificationSettings(update: Schemas["NotificationSettingsUpdate"], idempotencyKey: string): Promise<Schemas["NotificationSettings"]>;
   /** All organizations of the user, every page. */
   listOrganizations(): Promise<Schemas["Organization"][]>;
   /** All sites of the organization, every page. */
@@ -118,6 +126,11 @@ export interface DataSource {
   /** Replaces a goal's definition. Owners and admins only. */
   updateGoal(siteId: string, goalId: string, goal: Schemas["GoalInput"], idempotencyKey: string): Promise<Schemas["Goal"]>;
   deleteGoal(siteId: string, goalId: string, idempotencyKey: string): Promise<void>;
+  /** The site's traffic and goal alert rules, oldest first (Alerts tag). */
+  listAlertRules(siteId: string): Promise<Schemas["AlertRule"][]>;
+  /** Adds an alert rule. Owners, admins and editors only. */
+  createAlertRule(siteId: string, rule: Schemas["AlertRuleInput"], idempotencyKey: string): Promise<Schemas["AlertRule"]>;
+  deleteAlertRule(siteId: string, ruleId: string, idempotencyKey: string): Promise<void>;
   /** The visits at each step of a funnel in the range (contracts/openapi.yaml, `getStatsFunnel`). */
   getFunnelStats(siteId: string, funnelId: string, query: FunnelQuery): Promise<Schemas["StatsFunnel"]>;
   /** The site's funnels, sorted by name (Funnels tag). */

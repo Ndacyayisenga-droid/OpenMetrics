@@ -5,7 +5,7 @@ Each member of an organization has a role. The role decides what the member can 
 | Role | Can |
 | --- | --- |
 | **Viewer** | See the websites, their numbers and settings. Save reports and segments, add annotations, and change or delete their own. |
-| **Editor** | Everything a viewer can, and create, change and delete goals, funnels and email reports. Change or delete any report, segment or annotation. |
+| **Editor** | Everything a viewer can, and create, change and delete goals, funnels, email reports and [alerts](notifications.md#alerts). Change or delete any report, segment or annotation. |
 | **Admin** | Everything an editor can, and add websites and change their settings, hostnames, environments and tracking keys. Manage event schemas, API keys and shared links. Read the audit log. Export, import and delete data. Invite people and change or remove members, up to the admin role. |
 | **Owner** | Everything an admin can, and remove websites. Invite owners and change or remove other owners. |
 

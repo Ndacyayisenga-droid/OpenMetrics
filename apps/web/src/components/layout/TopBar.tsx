@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MobileNav } from "@/components/layout/MobileNav";
+import { NotificationCentre } from "@/components/layout/NotificationCentre";
 import { OrganizationSwitcher } from "@/components/layout/OrganizationSwitcher";
 import { ComparePicker } from "@/components/layout/ComparePicker";
 import { EnvironmentPicker } from "@/components/layout/EnvironmentPicker";
@@ -42,7 +43,8 @@ const pillClass =
 
 /**
  * The organization switcher ({@link OrganizationSwitcher}; in the menu below `lg`), the site picker, the environment of a site with more than production ({@link EnvironmentPicker}), the comparison
- * ({@link ComparePicker}), the date range ({@link RangePicker}) and the account menu. The selected site is the `site` URL
+ * ({@link ComparePicker}), the date range ({@link RangePicker}), the notification centre ({@link NotificationCentre}) and the
+ * account menu. The selected site is the `site` URL
  * parameter; without one, or with one that names no site of the organization, the first site is shown, as the pages
  * do.
  */
@@ -51,6 +53,7 @@ export function TopBar({
   sites,
   organizations = [],
   organizationId,
+  notifications,
 }: {
   user: Pick<CurrentUser, "fullName" | "email" | "initial">;
   sites: SiteOption[];
@@ -58,6 +61,8 @@ export function TopBar({
   organizations?: readonly Schemas["Organization"][];
   /** The organization shown. */
   organizationId?: string;
+  /** The notification centre's first list; null when it could not be loaded, undefined to leave the centre out. */
+  notifications?: Schemas["NotificationList"] | null;
 }) {
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
@@ -71,8 +76,8 @@ export function TopBar({
   const selected = sites.find((s) => s.id === (settingsOf ?? site)) ?? sites[0];
 
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-border/70 px-4 py-4 sm:px-6 lg:px-10 compact:py-3">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 border-b border-border/70 px-4 py-4 sm:flex-nowrap sm:gap-4 sm:px-6 lg:px-10 compact:py-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial">
         <MobileNav
           header={
             organizations.length > 0 && (
@@ -108,9 +113,10 @@ export function TopBar({
         </DropdownMenu>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+      {/* Below sm the pickers of the range take a row of their own, so the site picker keeps its room. */}
+      <div className="contents sm:flex sm:shrink-0 sm:items-center sm:gap-4">
         {RANGE_PAGES.includes(pathname) && (
-          <div className="flex items-center gap-2">
+          <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto">
             {selected && selected.environments.length > 1 && (
               <EnvironmentPicker key={selected.id} environments={selected.environments} className={pillClass} />
             )}
@@ -118,6 +124,8 @@ export function TopBar({
             <RangePicker className={pillClass} />
           </div>
         )}
+
+        {notifications !== undefined && <NotificationCentre initial={notifications} organizationId={organizationId} />}
 
         <DropdownMenu>
           <DropdownMenuTrigger

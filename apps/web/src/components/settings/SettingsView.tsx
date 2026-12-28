@@ -7,7 +7,6 @@ import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
@@ -15,18 +14,20 @@ import { PrivacySettings, type SitePrivacySettings } from "@/components/settings
 import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
 import { SecuritySettings } from "@/components/settings/security/SecuritySettings";
 import { TeamSettings } from "@/components/settings/team/TeamSettings";
+import { NotificationSettings } from "@/components/settings/notifications/NotificationSettings";
 import type { Schemas } from "@openmetrics/api-client";
 import type { SettingsTab } from "@/components/settings/tabs";
 import type { AuditPage } from "@/lib/data/audit-log";
 import type { DataManagement } from "@/lib/data/data-management";
+import type { NotificationPreferences } from "@/lib/data/notifications";
 import type { Security } from "@/lib/data/security";
 import type { Team } from "@/lib/data/team";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
 
-// The account, delete-account and privacy settings are backed by the API; see the TODOs in src/lib/data/mock-only.ts.
-const { integrations, notificationSettings } = settingsMocks;
+// Every tab but Integrations is backed by the API; see the TODO in src/lib/data/mock-only.ts.
+const { integrations } = settingsMocks;
 
 const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
@@ -45,17 +46,6 @@ const integrationIcons: Record<string, LucideIcon> = {
   "search-console": Search,
   webhooks: Webhook,
 };
-
-function ToggleRow({ id, label, defaultChecked }: { id: string; label: string; defaultChecked: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-1">
-      <label htmlFor={id} className="text-sm">
-        {label}
-      </label>
-      <Switch id={id} defaultChecked={defaultChecked} className="data-checked:bg-chart-1" />
-    </div>
-  );
-}
 
 function AccountCard({ account }: { account: AccountProfile }) {
   return (
@@ -116,18 +106,6 @@ function IntegrationsCard() {
   );
 }
 
-function NotificationsCard() {
-  return (
-    <Panel title={t("settingsPage.notifications")} action={<SampleDataBadge />}>
-      <div className="flex max-w-xl flex-col gap-3">
-        {notificationSettings.map((n) => (
-          <ToggleRow key={n.id} id={`notify-${n.id}`} label={n.label} defaultChecked={n.enabled} />
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
 export function SettingsView({
   account,
   privacy,
@@ -136,6 +114,7 @@ export function SettingsView({
   sharing,
   team,
   security,
+  notifications,
   tab = "general",
 }: {
   account: AccountProfile;
@@ -151,6 +130,8 @@ export function SettingsView({
   team?: Team;
   /** The organization's two-factor requirement and the user's sessions; undefined where they are not loaded. */
   security?: Security;
+  /** The user's notification channels and the current website's alerts; undefined where they are not loaded. */
+  notifications?: NotificationPreferences;
   tab?: SettingsTab;
 }) {
   return (
@@ -201,7 +182,7 @@ export function SettingsView({
         <IntegrationsCard />
       </TabsContent>
       <TabsContent value="notifications">
-        <NotificationsCard />
+        <NotificationSettings preferences={notifications ?? { settings: null }} />
       </TabsContent>
     </Tabs>
   );

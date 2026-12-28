@@ -7,6 +7,7 @@ import { firstAuditPage } from "@/lib/data/audit-actions";
 import { getDataManagement } from "@/lib/data/data-management";
 import { getSecurity } from "@/lib/data/security";
 import { getAccountProfile } from "@/lib/data/me";
+import { getNotificationPreferences } from "@/lib/data/notifications";
 import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
 import { getTeam } from "@/lib/data/team";
@@ -26,7 +27,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     site ? getDataManagement(site) : undefined,
   ]);
   // Owners and admins change a site's settings (the API's `canManageSite`).
-  const { canManageSite: canManage, canManageMembers } = roleAccess(organization?.role);
+  const { canManageSite: canManage, canManageMembers, canEditAnalysis } = roleAccess(organization?.role);
   const audit = organization && {
     organizationId: organization.id,
     canRead: canManage,
@@ -41,14 +42,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     canManage,
   };
   const sharing = site && canManage ? { siteId: site.id, links: await getSharedLinks(site.id) } : undefined;
-  const [team, security] = await Promise.all([
+  const [team, security, notifications] = await Promise.all([
     organization ? getTeam(organization, canManageMembers) : undefined,
     getSecurity(organization),
+    getNotificationPreferences(site, canEditAnalysis),
   ]);
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

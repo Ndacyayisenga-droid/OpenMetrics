@@ -14,7 +14,7 @@ During a subscription, **Manage billing** opens Stripe's billing portal, where o
 
 Owners also see the organization's **Invoices**, newest first, with Stripe's page of each invoice (where a due one can be paid) and its PDF.
 
-If a payment fails, the owners get an email, and Stripe tries again over the next days. If no attempt succeeds, the subscription ends. Only owners can choose or change the plan; other members see it.
+If a payment fails, the owners get an email and a [notification](notifications.md), and Stripe tries again over the next days. A few days before a trial ends, they're reminded the same way. If no attempt succeeds, the subscription ends. Only owners can choose or change the plan; other members see it.
 
 Your plan also sets how much you can have of some features:
 
@@ -44,6 +44,8 @@ If your plan includes a number of events, production and the other environments 
 1. **At 80%** of an allowance, the organization's owners get an email and a banner appears at the top of the app.
 2. **At 100%**, a grace period of 7 days starts. Events are still accepted; the owners get an email saying when the grace period ends, and the banner says so too.
 3. **After the grace period**, if the organization is still above the allowance, new events of that kind are refused until the next month starts. The tracking endpoint answers `429 quota_exceeded`, and the owners get a last email.
+
+Each of these emails also shows up in the [notification centre](notifications.md). Owners can turn off the first two in **Settings → Notifications**; the last one is required.
 
 Moving to a plan with a larger allowance ends the grace period or the refusal at the next check. Nothing already stored is deleted.
 
