@@ -404,6 +404,54 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateMe
+      tags: [Me]
+      summary: Change the signed-in user's settings
+      description: |
+        Changes the user's own settings. Today the language (`locale`), which the dashboard uses
+        when this browser has no language chosen, and which emails to the user are written in.
+        Sending the same settings again changes nothing.
+      x-required-role: self
+      x-idempotency: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+            examples:
+              german:
+                summary: Switch to German
+                value:
+                  locale: de
+      responses:
+        "200":
+          description: The user's profile with the new settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              examples:
+                user:
+                  $ref: "#/components/examples/UserGerman"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     delete:
       operationId: deleteMe
       tags: [Me]
@@ -9778,6 +9826,16 @@ components:
         checked_at:
           $ref: "#/components/schemas/Timestamp"
 
+    UserUpdate:
+      description: The user's own settings to change; members left out stay as they are.
+      type: object
+      additionalProperties: false
+      properties:
+        locale:
+          description: The language of the dashboard and of emails to the user. The app has English and German.
+          type: string
+          enum: [en, de]
+
     DeletionRequest:
       description: |
         A request to delete data, processed in the background (docs/ARCHITECTURE.md, section
@@ -11815,6 +11873,15 @@ components:
         email: ada@example.com
         display_name: Ada Lovelace
         locale: en
+        account_management_url: https://auth.open-metrics.com/ui/console/users/me
+        created_at: "2026-12-13T09:00:00Z"
+    UserGerman:
+      summary: The user after switching to German
+      value:
+        id: 0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a
+        email: ada@example.com
+        display_name: Ada Lovelace
+        locale: de
         account_management_url: https://auth.open-metrics.com/ui/console/users/me
         created_at: "2026-12-13T09:00:00Z"
     OrganizationCreate:

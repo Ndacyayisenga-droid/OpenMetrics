@@ -119,6 +119,80 @@ class MeControllerTests {
             });
         }
 
+        private HttpResponse<String> updateMe(final String token, final String body)
+                throws IOException, InterruptedException {
+            return send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
+                    .header("Authorization", "Bearer " + token).header("Content-Type", "application/json")
+                    .method("PATCH", HttpRequest.BodyPublishers.ofString(body)).build());
+        }
+
+        @Nested
+        class UpdatingTheLanguage {
+
+            @Test
+            void shouldStoreTheChosenLanguage() throws IOException, InterruptedException {
+                // GIVEN
+                verifiedUser("ada@example.com", "Ada Lovelace");
+                getMe(IDP.token(subject));
+
+                // WHEN
+                final HttpResponse<String> response = updateMe(IDP.token(subject), "{\"locale\":\"en\"}");
+
+                // THEN
+                assertThat(response.statusCode()).as("status code").isEqualTo(200);
+                assertThat(JSON.readTree(response.body()).get("locale").asString()).as("answered locale").isEqualTo("en");
+                assertThat(JSON.readTree(getMe(IDP.token(subject)).body()).get("locale").asString())
+                        .as("locale read again").isEqualTo("en");
+                assertThat(jdbc.queryForObject("SELECT locale FROM users WHERE idp_subject = ?", String.class, subject))
+                        .as("stored locale").isEqualTo("en");
+            }
+
+            @Test
+            void shouldKeepTheChosenLanguageWhenTheProfileIsRefreshed() throws IOException, InterruptedException {
+                // GIVEN: the provider says de-DE, the user chooses English
+                verifiedUser("ada@example.com", "Ada Lovelace");
+                updateMe(IDP.token(subject), "{\"locale\":\"en\"}");
+                backdate(null);
+
+                // WHEN
+                final HttpResponse<String> response = getMe(IDP.token(subject));
+
+                // THEN
+                assertThat(JSON.readTree(response.body()).get("locale").asString()).as("locale after a refresh").isEqualTo("en");
+            }
+
+            @Test
+            void shouldChangeNothingWithoutSettings() throws IOException, InterruptedException {
+                verifiedUser("ada@example.com", "Ada Lovelace");
+
+                final HttpResponse<String> response = updateMe(IDP.token(subject), "{}");
+
+                assertThat(response.statusCode()).as("status code").isEqualTo(200);
+                assertThat(JSON.readTree(response.body()).get("locale").asString()).as("locale").isEqualTo("de-DE");
+            }
+
+            @Test
+            void shouldRefuseALanguageTheAppDoesNotHave() throws IOException, InterruptedException {
+                verifiedUser("ada@example.com", "Ada Lovelace");
+                getMe(IDP.token(subject));
+
+                final HttpResponse<String> response = updateMe(IDP.token(subject), "{\"locale\":\"fr\"}");
+
+                assertThat(response.statusCode()).as("status code").isEqualTo(422);
+                assertThat(jdbc.queryForObject("SELECT locale FROM users WHERE idp_subject = ?", String.class, subject))
+                        .as("stored locale").isEqualTo("de-DE");
+            }
+
+            @Test
+            void shouldRefuseUnknownMembers() throws IOException, InterruptedException {
+                verifiedUser("ada@example.com", "Ada Lovelace");
+
+                final HttpResponse<String> response = updateMe(IDP.token(subject), "{\"email\":\"eve@example.com\"}");
+
+                assertThat(response.statusCode()).as("status code").isEqualTo(422);
+            }
+        }
+
         private void verifiedUser(final String email, final String name) {
             IDP.userinfo(subject, Map.of("sub", subject, "email", email, "email_verified", true, "name", name, "locale", "de-DE"));
         }

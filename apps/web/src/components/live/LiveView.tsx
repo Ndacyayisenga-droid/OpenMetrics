@@ -13,7 +13,7 @@ import { formatClock, formatNumber, t } from "@/lib/messages";
 /** How often the numbers refresh. The API caches them for up to 5 seconds and asks for no more than one call per 5. */
 export const LIVE_REFRESH_MS = 5_000;
 
-const chartConfig = { pageviews: { label: t("traffic.pageviews"), color: "var(--chart-2)" } } satisfies ChartConfig;
+const chartConfig = { pageviews: { get label() { return t("traffic.pageviews"); }, color: "var(--chart-2)" } } satisfies ChartConfig;
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
 

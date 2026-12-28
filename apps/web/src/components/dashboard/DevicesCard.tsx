@@ -11,9 +11,9 @@ import type { DeviceShare } from "@/lib/data/types";
 import { formatPercent, t } from "@/lib/messages";
 
 const chartConfig = {
-  desktop: { label: t("devices.desktop"), color: "var(--chart-1)" },
-  mobile: { label: t("devices.mobile"), color: "var(--chart-2)" },
-  tablet: { label: t("devices.tablet"), color: "var(--chart-4)" },
+  desktop: { get label() { return t("devices.desktop"); }, color: "var(--chart-1)" },
+  mobile: { get label() { return t("devices.mobile"); }, color: "var(--chart-2)" },
+  tablet: { get label() { return t("devices.tablet"); }, color: "var(--chart-4)" },
 } satisfies ChartConfig;
 
 export function DevicesCard({ items }: { items: readonly DeviceShare[] }) {

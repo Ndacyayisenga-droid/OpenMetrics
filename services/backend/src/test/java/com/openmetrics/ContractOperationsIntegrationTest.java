@@ -135,6 +135,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
     /** Every operation of the contract, by operationId. */
     static final Map<String, Case> CASES = Map.ofEntries(
             Map.entry("getMe", Case.account()),
+            Map.entry("updateMe", Case.account(fixture -> "{\"locale\":\"en\"}")),
             Map.entry("deleteMe", Case.account()),
             Map.entry("listOrganizations", Case.account()),
             Map.entry("createOrganization", Case.account(fixture -> json(Map.of("name", "Client Ltd")))),

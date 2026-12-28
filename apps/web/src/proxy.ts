@@ -11,6 +11,9 @@
  *
  * - Requests that can change something must come from this site (src/lib/csrf.ts).
  * - Every page gets the Content Security Policy (src/lib/security-headers.ts).
+ * - Every page is rendered in the request's language (src/lib/i18n/proxy-locale.ts): the path gets the language in
+ *   front (`/settings` is rendered as `/de/settings`) without changing the address in the browser. A signed-in user's
+ *   language is copied into the language cookie at their first request in a browser without one.
  *
  * The sign-in page is matched for its policy only; it needs no session, and its form is a server action, which
  * Next.js checks itself. Auth.js endpoints (`/api/auth/*`, protected by Auth.js's own CSRF token), static files and
@@ -23,6 +26,10 @@ import { authMode, FIXTURES_SIGNED_OUT_COOKIE } from "@/lib/auth/mode";
 import { oidcClient, userinfoEndpoint } from "@/lib/auth/oidc";
 import { checkSession, needsRefresh, needsSessionCheck, refreshTokens, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/tokens";
 import { isSameOriginRequest } from "@/lib/csrf";
+import { backendUrl } from "@/lib/api/backend";
+import { LOCALE_COOKIE_MAX_AGE } from "@/lib/i18n/cookie";
+import { toLocale } from "@/lib/i18n/locales";
+import { LOCALE_COOKIE, localizedPath, requestLocale } from "@/lib/i18n/proxy-locale";
 import { reportRequestError } from "@/lib/error-tracking";
 import { contentSecurityPolicy } from "@/lib/security-headers";
 
@@ -86,7 +93,8 @@ async function guard(request: NextRequest): Promise<NextResponse> {
     token = refreshed;
     changed = true;
   }
-  if (!changed) return pass(request);
+  const locale = await syncLocale(request, token.accessToken!);
+  if (!changed) return withLocaleCookie(pass(request), locale);
 
   const value = await encode({ token, secret: secret!, salt: session.cookieName, maxAge: SESSION_MAX_AGE_SECONDS });
   const parts = sessionCookieParts(session.cookieName, value);
@@ -97,7 +105,7 @@ async function guard(request: NextRequest): Promise<NextResponse> {
   // The page rendered for this request reads the new cookie, the browser stores it for the next ones.
   for (const name of stale) request.cookies.delete(name);
   for (const part of parts) request.cookies.set(part.name, part.value);
-  const response = NextResponse.next({ request: { headers: request.headers } });
+  const response = withLocaleCookie(pass(request), locale);
   for (const name of stale) response.cookies.delete(name);
   for (const part of parts) {
     response.cookies.set(part.name, part.value, {
@@ -111,9 +119,48 @@ async function guard(request: NextRequest): Promise<NextResponse> {
   return response;
 }
 
-/** Renders the page, with the request's headers (a refreshed session cookie, if any). */
+/** Renders the page in the request's language, with the request's headers (a refreshed session cookie, if any). */
 function pass(request: NextRequest) {
-  return NextResponse.next({ request: { headers: request.headers } });
+  const locale = requestLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
+  const url = request.nextUrl.clone();
+  url.pathname = localizedPath(locale, request.nextUrl.pathname);
+  return NextResponse.rewrite(url, { request: { headers: request.headers } });
+}
+
+/**
+ * Copies the signed-in user's language (`users.locale`) into the language cookie when this browser has none yet, so
+ * the account's language applies in every browser. Returns the language it set, or undefined when it set none (a
+ * cookie already there, or the account cannot be read right now: the browser's language applies until next time).
+ */
+async function syncLocale(request: NextRequest, accessToken: string): Promise<string | undefined> {
+  if (request.cookies.has(LOCALE_COOKIE)) return undefined;
+  try {
+    const response = await fetch(`${backendUrl()}/api/v1/me`, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(2_000),
+    });
+    if (!response.ok) return undefined;
+    const locale = toLocale(((await response.json()) as { locale?: string }).locale);
+    if (!locale) return undefined;
+    request.cookies.set(LOCALE_COOKIE, locale);
+    return locale;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Stores the language `syncLocale` copied in the browser, so the next requests need not ask again. */
+function withLocaleCookie(response: NextResponse, locale: string | undefined): NextResponse {
+  if (locale) {
+    response.cookies.set(LOCALE_COOKIE, locale, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+    });
+  }
+  return response;
 }
 
 /** Pages anyone may open: the sign-in page, the public documentation (installation, glossary, privacy) the links in report emails and shared dashboards. */
