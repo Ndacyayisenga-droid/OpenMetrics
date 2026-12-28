@@ -262,6 +262,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                     .withOwnerStatus(409)),
             Map.entry("createPortalSession", Case.tenant().withOwnerStatus(409)),
             Map.entry("listInvoices", Case.tenant()),
+            Map.entry("listPublicPlans", Case.account()),
             Map.entry("listNotifications", Case.account()),
             Map.entry("markNotificationsRead", Case.account(fixture -> json(Map.of("all", true)))),
             Map.entry("getNotificationSettings", Case.account()),

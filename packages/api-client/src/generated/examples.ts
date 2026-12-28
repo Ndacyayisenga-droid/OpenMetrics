@@ -3400,6 +3400,78 @@ export const operationExamples = {
       } satisfies JsonBody<"listInvoices", 200>,
     },
   },
+  listPublicPlans: {
+    method: "get",
+    path: "/api/v1/public/plans",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "plans": {
+        "data": [
+          {
+            "id": "early_access",
+            "name": "Early access",
+            "entitlements": {
+              "events": {
+                "included": true,
+                "limit": null
+              },
+              "non_production_events": {
+                "included": true,
+                "limit": null
+              },
+              "team_members": {
+                "included": true,
+                "limit": 500
+              },
+              "api_keys": {
+                "included": true,
+                "limit": 50
+              },
+              "shared_links": {
+                "included": true,
+                "limit": 50
+              },
+              "require_mfa": {
+                "included": true,
+                "limit": null
+              }
+            }
+          },
+          {
+            "id": "team",
+            "name": "Team",
+            "entitlements": {
+              "events": {
+                "included": true,
+                "limit": 1000000
+              },
+              "non_production_events": {
+                "included": true,
+                "limit": 100000
+              },
+              "team_members": {
+                "included": true,
+                "limit": 10
+              },
+              "api_keys": {
+                "included": true,
+                "limit": 50
+              },
+              "shared_links": {
+                "included": true,
+                "limit": 50
+              },
+              "require_mfa": {
+                "included": true,
+                "limit": null
+              }
+            }
+          }
+        ]
+      } satisfies JsonBody<"listPublicPlans", 200>,
+    },
+  },
   receiveStripeEvent: {
     method: "post",
     path: "/api/v1/public/billing/stripe-events",
@@ -4291,6 +4363,7 @@ export type OperationSuccessBody = {
   createCheckoutSession: JsonBody<"createCheckoutSession", 201>;
   createPortalSession: JsonBody<"createPortalSession", 201>;
   listInvoices: JsonBody<"listInvoices", 200>;
+  listPublicPlans: JsonBody<"listPublicPlans", 200>;
   receiveStripeEvent: JsonBody<"receiveStripeEvent", 200>;
   listMembers: JsonBody<"listMembers", 200>;
   updateMember: JsonBody<"updateMember", 200>;

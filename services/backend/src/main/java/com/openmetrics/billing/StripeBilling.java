@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -95,6 +96,23 @@ class StripeBilling {
         this.transactions = new TransactionTemplate(
                 Objects.requireNonNull(transactionManager, "transactionManager must not be null"));
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    /**
+     * The plans anyone may see on the pricing page: the plan new organizations get, then the plans checkout offers
+     * when this server bills through Stripe, each once.
+     *
+     * @return the plans, the default first
+     */
+    List<Plan> publicPlans() {
+        final Map<String, Plan> plans = new LinkedHashMap<>();
+        subscriptions.defaultPlanId().flatMap(subscriptions::plan).ifPresent(plan -> plans.put(plan.id(), plan));
+        if (properties.enabled()) {
+            for (final String planId : properties.pricesByPlan().keySet()) {
+                subscriptions.plan(planId).ifPresent(plan -> plans.putIfAbsent(plan.id(), plan));
+            }
+        }
+        return List.copyOf(plans.values());
     }
 
     /**

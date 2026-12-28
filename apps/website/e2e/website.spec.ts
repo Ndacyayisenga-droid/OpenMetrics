@@ -1,0 +1,84 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function blockingViolations(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  return violations
+    .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
+    .map((violation) => `${violation.impact} ${violation.id}: ${violation.help} (${violation.nodes[0]?.target.join(" ")})`);
+}
+
+const PAGES = [
+  { path: "/", heading: "Website analytics without cookies" },
+  { path: "/features", heading: "Features" },
+  { path: "/pricing", heading: "Pricing" },
+  { path: "/status", heading: "Status" },
+  { path: "/imprint", heading: "Imprint" },
+  { path: "/terms", heading: "Terms of service" },
+  { path: "/privacy", heading: "Privacy policy" },
+  { path: "/dpa", heading: "Data processing agreement" },
+  { path: "/subprocessors", heading: "Sub-processors" },
+];
+
+for (const { path, heading } of PAGES) {
+  test(`${path} renders its heading, the navigation and the legal links without serious axe violations`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign up" })).toBeVisible();
+    const footer = page.getByRole("navigation", { name: "Legal and help" });
+    for (const name of ["Imprint", "Terms", "Privacy policy", "Data processing agreement", "Sub-processors"]) {
+      await expect(footer.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
+  });
+}
+
+test("links to sign-up and the docs at the configured addresses", async ({ request }) => {
+  const signup = await request.get("/signup", { maxRedirects: 0 });
+  expect(signup.status()).toBe(307);
+  expect(signup.headers().location).toBe("https://app.example.com/login");
+  const docs = await request.get("/docs", { maxRedirects: 0 });
+  expect(docs.status()).toBe(307);
+  expect(docs.headers().location).toBe("https://docs.example.com/");
+});
+
+test("shows the plans from the backend", async ({ page }) => {
+  await page.goto("/pricing");
+  const table = page.getByRole("table", { name: "What each plan includes" });
+  await expect(table.getByRole("columnheader", { name: "Early access" })).toBeVisible();
+  await expect(table.getByRole("row", { name: /^Team members/ })).toContainText("500");
+});
+
+test("shows each component's state", async ({ page }) => {
+  await page.goto("/status");
+  await expect(page.getByRole("status")).toHaveText("All systems operational");
+  const components = page.getByRole("list", { name: "Components" });
+  for (const name of ["Event collection", "API", "Dashboard"]) {
+    await expect(components.getByRole("listitem").filter({ hasText: name })).toContainText("Operational");
+  }
+  await expect(page.getByText("No incidents reported.")).toBeVisible();
+});
+
+test("answers an unknown address with a 404 page", async ({ page }) => {
+  const response = await page.goto("/no-such-page");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+});
+
+test("sends the security headers and loads nothing from other sites", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  const response = await page.goto("/");
+  const headers = response?.headers() ?? {};
+  expect(headers["content-security-policy"]).toContain("default-src 'self'");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["strict-transport-security"]).toContain("max-age=");
+  expect(headers["set-cookie"]).toBeUndefined();
+  const origin = new URL(page.url()).origin;
+  expect(requests.filter((url) => !url.startsWith(origin) && !url.startsWith("data:"))).toEqual([]);
+});

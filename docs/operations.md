@@ -53,6 +53,17 @@ GitHub runs scheduled workflows on a best-effort basis: a run can start minutes 
 2. Read the logs of the failing service (next section).
 3. If the last deploy caused it, deploy the previous release ([production.md](production.md), "Deploying from GitHub").
 
+## Status page
+
+The website's `/status` ([website.md](website.md)) shows visitors whether the dashboard, event collection and the API
+work, checked each time the page is requested at the origins in `STATUS_ORIGIN` and `STATUS_API_ORIGIN`, with the
+same rules as the uptime check (plus the API: an unknown secret key must get anything but a server error). Below the
+components it lists the incident notes in [`apps/website/src/content/incidents.ts`](../apps/website/src/content/incidents.ts).
+
+**When a component is down for more than a few minutes:** add a note at the top of that list (an `id`, a `title`, the
+`components` affected, `startedAt` in UTC, `resolvedAt: null` and `notes` on what visitors notice), merge it and deploy
+the website. Update the notes as you learn more; when it is fixed, set `resolvedAt`. Keep resolved notes for 90 days.
+
 ## Logs
 
 Every container logs to Docker's `json-file` driver, five files of 10 MB each.
