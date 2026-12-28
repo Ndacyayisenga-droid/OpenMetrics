@@ -20,6 +20,7 @@ const PAGES = [
   { path: "/privacy", heading: "Privacy policy" },
   { path: "/dpa", heading: "Data processing agreement" },
   { path: "/subprocessors", heading: "Sub-processors" },
+  { path: "/support", heading: "Support" },
 ];
 
 for (const { path, heading } of PAGES) {
@@ -31,7 +32,7 @@ for (const { path, heading } of PAGES) {
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign up" })).toBeVisible();
     const footer = page.getByRole("navigation", { name: "Legal and help" });
-    for (const name of ["Imprint", "Terms", "Privacy policy", "Data processing agreement", "Sub-processors"]) {
+    for (const name of ["Imprint", "Terms", "Privacy policy", "Data processing agreement", "Sub-processors", "Support"]) {
       await expect(footer.getByRole("link", { name, exact: true })).toBeVisible();
     }
     expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
@@ -62,6 +63,15 @@ test("shows each component's state", async ({ page }) => {
     await expect(components.getByRole("listitem").filter({ hasText: name })).toContainText("Operational");
   }
   await expect(page.getByText("No incidents reported.")).toBeVisible();
+});
+
+test("gives the support address and the honest response times", async ({ page }) => {
+  await page.goto("/support");
+  await expect(page.getByRole("link", { name: "support@open-metrics.com" })).toHaveAttribute("href", "mailto:support@open-metrics.com");
+  const times = page.getByRole("table", { name: "Response times" });
+  await expect(times.getByRole("row", { name: /^An outage/ })).toContainText("within 4 working hours");
+  await expect(times.getByRole("row", { name: /^Anything else/ })).toContainText("within 2 working days");
+  await expect(page.getByRole("main")).toContainText("Support cannot see your analytics unless you allow it.");
 });
 
 test("answers an unknown address with a 404 page", async ({ page }) => {

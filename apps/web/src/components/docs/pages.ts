@@ -8,4 +8,5 @@ export const DOCS_PAGES: { href: string; title: MessageKey; summary: MessageKey 
   { href: "/docs/guarantees", title: "docs.guarantees.title", summary: "docs.guarantees.summary" },
   { href: "/docs/proxy", title: "docs.proxy.title", summary: "docs.proxy.summary" },
   { href: "/docs/stats-api", title: "docs.statsApi.title", summary: "docs.statsApi.summary" },
+  { href: "/docs/support", title: "docs.support.title", summary: "docs.support.summary" },
 ];

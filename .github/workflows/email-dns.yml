@@ -1,0 +1,50 @@
+# Email DNS of the sending domain (issue #400; docs/production.md, "Email"): every Monday, checks the SPF, DKIM and
+# DMARC records of the domain in the repository variable EMAIL_DOMAIN (tools/email-dns.mjs). A failing check fails
+# the run, which emails whoever last changed the schedule (GitHub's rule). Nothing runs while EMAIL_DOMAIN is
+# unset. EMAIL_DKIM_SELECTORS (comma-separated, default brevo1,brevo2) and EMAIL_SPF_INCLUDE (default
+# spf.brevo.com) fit another provider.
+#
+# Pull requests that change the check run its tests instead.
+name: Email DNS
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/email-dns*.mjs'
+      - '.github/workflows/email-dns.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the email DNS check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node --test tools/email-dns.test.mjs
+
+  check:
+    name: Check the sending domain
+    if: github.event_name != 'pull_request' && vars.EMAIL_DOMAIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EMAIL_DOMAIN: ${{ vars.EMAIL_DOMAIN }}
+      SELECTORS: ${{ vars.EMAIL_DKIM_SELECTORS || 'brevo1,brevo2' }}
+      SPF_INCLUDE: ${{ vars.EMAIL_SPF_INCLUDE || 'spf.brevo.com' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check SPF, DKIM and DMARC
+        run: node tools/email-dns.mjs "$EMAIL_DOMAIN" --selectors "$SELECTORS" --spf-include "$SPF_INCLUDE"

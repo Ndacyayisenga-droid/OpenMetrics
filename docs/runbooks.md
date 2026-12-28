@@ -28,7 +28,7 @@ ClickHouse to any night. A day of downtime loses the events sent during it, but 
 | Prometheus alerts | Email to `ALERTS_EMAIL_TO` ([operations.md](operations.md), "Alerts") |
 | Errors | The Sentry-compatible project |
 | Backup or WAL failures | The `backup` container's log, lines with `FAILED` |
-| Customers | The support address on the website |
+| Customers | The support address on the website ([support.md](support.md)) |
 
 ## During an incident
 
