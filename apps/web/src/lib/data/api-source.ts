@@ -546,6 +546,13 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    listInvoices: (organizationId) =>
+      callBackend(
+        client.GET("/api/v1/organizations/{organization_id}/billing/invoices", {
+          params: { path: { organization_id: organizationId } },
+        }),
+      ),
+
     createPortalSession: (organizationId, idempotencyKey) =>
       callBackend(
         client.POST("/api/v1/organizations/{organization_id}/billing/portal", {

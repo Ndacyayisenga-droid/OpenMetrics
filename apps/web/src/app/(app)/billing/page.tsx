@@ -4,9 +4,13 @@ import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { Progress } from "@/components/ui/progress";
 import { ComingSoonBadge } from "@/components/billing/ComingSoonBadge";
+import { InvoiceList } from "@/components/billing/InvoiceList";
+import { PlanComparison } from "@/components/billing/PlanComparison";
 import { PlanPanel } from "@/components/billing/PlanPanel";
+import { quotaMessage } from "@/components/layout/QuotaBanner";
 import { UsageHistoryChart } from "@/components/billing/UsageHistoryChart";
 import { getBillingState } from "@/lib/data/billing";
+import { getQuotaNotice, type QuotaNotice } from "@/lib/data/quota";
 import { getSites } from "@/lib/data/sites";
 import type { UsagePeriodSummary } from "@/lib/data/types";
 import { getUsageSummary } from "@/lib/data/usage";
@@ -22,10 +26,11 @@ export const metadata: Metadata = { title: t("billingPage.title") };
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string | string[] }> }) {
   // Usage depends on today's date, so this page renders per request.
   await connection();
-  const [usage, sites, billing, { checkout }] = await Promise.all([
+  const [usage, sites, billing, quota, { checkout }] = await Promise.all([
     getUsageSummary(new Date()),
     getSites(),
     getBillingState(),
+    getQuotaNotice(),
     searchParams,
   ]);
   const period = usage.period;
@@ -43,7 +48,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <section className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[1fr_1.4fr_1fr]">
         <Panel title={t("billingPage.usage")} contentClassName="flex flex-1 flex-col gap-5">
           {period ? (
-            <PeriodUsage period={period} />
+            <PeriodUsage period={period} quota={quota} />
           ) : (
             <div>
               <p className="text-[32px] leading-tight font-normal tabular-nums">{formatNumber(usage.eventsUsed)}</p>
@@ -83,12 +88,25 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           )}
         </Panel>
       </section>
+
+      {billing?.billing.enabled && (
+        <section className="grid gap-5">
+          <Panel title={t("billingPage.compare")} contentClassName="flex flex-col gap-3">
+            <PlanComparison organizationId={billing.organizationId} billing={billing.billing} />
+          </Panel>
+          {billing.billing.can_manage && (
+            <Panel title={t("billingPage.invoices")} contentClassName="flex flex-col gap-3">
+              <InvoiceList invoices={billing.invoices} />
+            </Panel>
+          )}
+        </section>
+      )}
     </PageShell>
   );
 }
 
-/** This period's production events against the allowance, the other environments, and the forecast. */
-function PeriodUsage({ period }: { period: UsagePeriodSummary }) {
+/** This period's production events against the allowance, the other environments, the forecast and the limit state. */
+function PeriodUsage({ period, quota }: { period: UsagePeriodSummary; quota: QuotaNotice | null }) {
   const allowance = period.productionAllowance;
   const share = allowance ? Math.min(1, period.productionEvents / allowance) : null;
   return (
@@ -112,6 +130,11 @@ function PeriodUsage({ period }: { period: UsagePeriodSummary }) {
           : t("billingPage.otherAllowance", { allowance: formatNumber(period.nonProductionAllowance) })}
         )
       </p>
+      {quota && (
+        <p className={quota.state === "hard" ? "text-sm text-destructive" : "text-sm text-amber-800 dark:text-amber-300"}>
+          {quotaMessage(quota)}
+        </p>
+      )}
       {period.productionForecast !== null && (
         <p className="text-sm">
           {t("billingPage.forecast", {

@@ -545,7 +545,18 @@ export const seeds: SeedResolvers = {
   getBilling: () => ({
     organization_id: organizationId,
     enabled: false,
-    plan: { id: "early_access", name: "Early access" },
+    plan: {
+      id: "early_access",
+      name: "Early access",
+      entitlements: {
+        events: { included: true, limit: null },
+        non_production_events: { included: true, limit: null },
+        team_members: { included: true, limit: 500 },
+        api_keys: { included: true, limit: 50 },
+        shared_links: { included: true, limit: 50 },
+        require_mfa: { included: true, limit: null },
+      },
+    },
     status: "none",
     trial_ends_at: null,
     current_period_ends_at: null,

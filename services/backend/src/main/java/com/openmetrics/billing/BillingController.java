@@ -4,17 +4,24 @@ import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.api.BillingApi;
 import com.openmetrics.api.model.Billing;
+import com.openmetrics.api.model.BillingPlan;
 import com.openmetrics.api.model.BillingRedirect;
 import com.openmetrics.api.model.CheckoutCreate;
-import com.openmetrics.api.model.PlanSummary;
+import com.openmetrics.api.model.Entitlement;
+import com.openmetrics.api.model.Invoice;
+import com.openmetrics.api.model.InvoiceList;
+import com.openmetrics.api.model.PlanEntitlements;
 import com.openmetrics.api.model.StripeEventReceived;
 import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.Membership;
 import com.openmetrics.organizations.OrganizationRole;
+import com.openmetrics.plans.Allowance;
+import com.openmetrics.plans.Feature;
 import com.openmetrics.plans.Plan;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -104,8 +111,50 @@ class BillingController implements BillingApi {
         }
     }
 
-    private static PlanSummary summary(final Plan plan) {
-        return new PlanSummary(plan.id(), plan.name());
+    @Override
+    public ResponseEntity<InvoiceList> listInvoices(final UUID organizationId) {
+        final Membership membership = authorization.authorize(userProfiles.current().id(), organizationId,
+                OrganizationRole::canManageOrganization);
+        return ResponseEntity.ok(new InvoiceList(billing.invoices(membership.organizationId()).stream()
+                .map(BillingController::invoice).toList()));
+    }
+
+    static Invoice invoice(final StripeInvoice invoice) {
+        Invoice.StatusEnum status;
+        try {
+            status = Invoice.StatusEnum.fromValue(invoice.status());
+        } catch (final IllegalArgumentException exception) {
+            status = Invoice.StatusEnum.OPEN;
+        }
+        return new Invoice(invoice.id(), invoice.number(), status, invoice.createdAt().atOffset(ZoneOffset.UTC),
+                invoice.total(), invoice.currency(), uri(invoice.hostedInvoiceUrl()), uri(invoice.pdfUrl()));
+    }
+
+    /** Only Stripe's own HTTPS addresses are passed on; anything else is left out. */
+    private static @Nullable URI uri(final @Nullable String url) {
+        if (url == null) {
+            return null;
+        }
+        try {
+            final URI uri = new URI(url);
+            final String host = uri.getHost();
+            return "https".equals(uri.getScheme()) && host != null
+                    && (host.equals("stripe.com") || host.endsWith(".stripe.com")) ? uri : null;
+        } catch (final URISyntaxException exception) {
+            return null;
+        }
+    }
+
+    static BillingPlan summary(final Plan plan) {
+        return new BillingPlan(plan.id(), plan.name(), new PlanEntitlements(
+                entitlement(plan, Feature.EVENTS), entitlement(plan, Feature.NON_PRODUCTION_EVENTS),
+                entitlement(plan, Feature.TEAM_MEMBERS), entitlement(plan, Feature.API_KEYS),
+                entitlement(plan, Feature.SHARED_LINKS), entitlement(plan, Feature.REQUIRE_MFA)));
+    }
+
+    private static Entitlement entitlement(final Plan plan, final Feature feature) {
+        final Allowance allowance = plan.allowance(feature);
+        return new Entitlement(allowance.included(), allowance.included() ? allowance.quantity() : null);
     }
 
     private static @Nullable OffsetDateTime time(final @Nullable Instant instant) {

@@ -192,6 +192,7 @@ export interface DataSource {
   getBilling(organizationId: string): Promise<Schemas["Billing"]>;
   createCheckoutSession(organizationId: string, planId: string, idempotencyKey: string): Promise<Schemas["BillingRedirect"]>;
   createPortalSession(organizationId: string, idempotencyKey: string): Promise<Schemas["BillingRedirect"]>;
+  listInvoices(organizationId: string): Promise<Schemas["InvoiceList"]>;
   /** One page of the events of an environment received in the last 7 days, newest first (Event Explorer tag). */
   listExplorerEvents(siteId: string, query: ExplorerEventsQuery): Promise<Schemas["ExplorerEventPage"]>;
   /** One page of the rejected and warned events of an environment, newest first (Diagnostics tag). */

@@ -385,6 +385,60 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Nested
+    class Invoices {
+
+        @Test
+        void shouldListTheCustomersInvoicesWithStripesLinksOnly() throws Exception {
+            // GIVEN an organization without a customer
+            final String path = "/api/v1/organizations/" + organization + "/billing/invoices";
+            final HttpResponse<String> none = send("GET", path, owner, null);
+            assertThat(none.statusCode()).as("status code without a customer").isEqualTo(200);
+            assertThat(json(none).get("data")).as("invoices without a customer").isEmpty();
+            assertThat(STRIPE.paths()).as("requests to Stripe without a customer").isEmpty();
+
+            // GIVEN a customer with two invoices, one of them with a link that is not Stripe's
+            checkout("billing_team");
+            STRIPE.invoices = """
+                    {"object":"list","data":[
+                     {"id":"in_2","number":"A-0002","status":"open","created":1798761600,"total":5950,"currency":"eur",
+                      "hosted_invoice_url":"https://invoice.stripe.com/i/2","invoice_pdf":"https://evil.example/2.pdf"},
+                     {"id":"in_1","number":null,"status":"draft","created":1796083200,"total":0,"currency":"eur",
+                      "hosted_invoice_url":null,"invoice_pdf":null}]}
+                    """;
+
+            // WHEN
+            final HttpResponse<String> response = send("GET", path, owner, null);
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+            final JsonNode first = json(response).get("data").get(0);
+            assertThat(first.get("id").asString()).isEqualTo("in_2");
+            assertThat(first.get("number").asString()).isEqualTo("A-0002");
+            assertThat(first.get("status").asString()).isEqualTo("open");
+            assertThat(first.get("created_at").asString()).isEqualTo("2027-01-01T00:00:00Z");
+            assertThat(first.get("total").asLong()).isEqualTo(5950);
+            assertThat(first.get("hosted_invoice_url").asString()).isEqualTo("https://invoice.stripe.com/i/2");
+            assertThat(first.get("pdf_url").isNull()).as("a link that is not Stripe's").isTrue();
+            assertThat(json(response).get("data").get(1).get("number").isNull()).as("a draft's number").isTrue();
+            assertThat(STRIPE.form("/v1/invoices")).containsEntry("customer", customer()).containsEntry("limit", "24");
+        }
+
+        @Test
+        void shouldDescribeEveryPlanWithItsEntitlements() throws Exception {
+            // WHEN
+            final JsonNode plans = billing().get("plans");
+
+            // THEN
+            final JsonNode team = plans.get(0).get("entitlements");
+            assertThat(team.get("events").get("included").asBoolean()).isTrue();
+            assertThat(team.get("events").get("limit").asLong()).isEqualTo(1_000_000L);
+            assertThat(team.get("non_production_events").get("included").asBoolean()).as("not included").isFalse();
+            assertThat(team.get("non_production_events").get("limit").isNull()).isTrue();
+            assertThat(plans.get(1).get("entitlements").get("events").get("limit").asLong()).isEqualTo(10_000_000L);
+        }
+    }
+
+    @Nested
     class Sessions {
 
         @Test
@@ -442,6 +496,9 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
 
         private final AtomicInteger ids = new AtomicInteger();
 
+        /** The answer to the invoice list. */
+        private volatile String invoices = "{\"object\":\"list\",\"data\":[]}";
+
         private record Recorded(String method, String path, Map<String, String> form) {
         }
 
@@ -457,7 +514,9 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
                 final boolean authorized = "Bearer sk_test_billing".equals(
                         exchange.getRequestHeaders().getFirst("Authorization"))
                         && StripeClient.API_VERSION.equals(exchange.getRequestHeaders().getFirst("Stripe-Version"));
-                requests.add(new Recorded(exchange.getRequestMethod(), path, parseForm(body)));
+                requests.add(new Recorded(exchange.getRequestMethod(), path,
+                        parseForm(exchange.getRequestURI().getRawQuery() != null
+                                ? exchange.getRequestURI().getRawQuery() : body)));
                 final int id = ids.incrementAndGet();
                 int status = 200;
                 final String response;
@@ -469,6 +528,8 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
                 } else if (path.equals("/v1/checkout/sessions")) {
                     response = "{\"id\":\"cs_test" + id + "\",\"url\":\"https://checkout.stripe.test/cs_test" + id
                             + "\"}";
+                } else if (path.equals("/v1/invoices")) {
+                    response = invoices;
                 } else if (path.equals("/v1/billing_portal/sessions")) {
                     response = "{\"id\":\"bps_" + id + "\",\"url\":\"https://billing.stripe.test/p/" + id + "\"}";
                 } else if (path.startsWith("/v1/subscriptions/")

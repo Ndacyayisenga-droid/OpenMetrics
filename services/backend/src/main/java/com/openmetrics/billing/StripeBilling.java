@@ -152,6 +152,21 @@ class StripeBilling {
     }
 
     /**
+     * The organization's most recent invoices, newest first; none if billing is off or it never had a customer.
+     *
+     * @param organizationId the organization
+     * @return the invoices
+     * @throws BillingUnavailableException if Stripe failed
+     */
+    List<StripeInvoice> invoices(final UUID organizationId) {
+        if (!properties.enabled()) {
+            return List.of();
+        }
+        return repository.customer(organizationId).map(customer -> stripe.invoices(customer.customerId()))
+                .orElse(List.of());
+    }
+
+    /**
      * Handles a webhook request: checks its signature, then handles the event once.
      *
      * @param body the request body, as received

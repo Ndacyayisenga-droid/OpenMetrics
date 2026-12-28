@@ -42,20 +42,30 @@ async function renderPage(checkout?: string) {
   render(await BillingPage({ searchParams: Promise.resolve(checkout ? { checkout } : {}) }));
 }
 
+const plan = (id: string, name: string, events: number | null, mfa = true): Schemas["BillingPlan"] => ({
+  id,
+  name,
+  entitlements: {
+    events: { included: true, limit: events },
+    non_production_events: { included: events !== null, limit: events === null ? null : events / 10 },
+    team_members: { included: true, limit: 10 },
+    api_keys: { included: true, limit: 50 },
+    shared_links: { included: true, limit: 50 },
+    require_mfa: { included: mfa, limit: null },
+  },
+});
+
 const billing = (changes: Partial<Schemas["Billing"]> = {}): Schemas["Billing"] => ({
   organization_id: "o",
   enabled: true,
-  plan: { id: "early_access", name: "Early access" },
+  plan: plan("early_access", "Early access", null, false),
   status: "none",
   trial_ends_at: null,
   current_period_ends_at: null,
   cancel_at_period_end: false,
   trial_available: true,
   can_manage: true,
-  plans: [
-    { id: "team", name: "Team" },
-    { id: "business", name: "Business" },
-  ],
+  plans: [plan("team", "Team", 1_000_000), plan("business", "Business", 10_000_000)],
   ...changes,
 });
 
@@ -161,7 +171,19 @@ describe("Billing & Usage page", () => {
       vi.useRealTimers();
 
       expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
-      expect(screen.getByText("Choose a plan. It starts with a free trial:")).toBeInTheDocument();
+      expect(screen.getByText(/^Your first subscription starts with a free trial\./)).toBeInTheDocument();
+      // The comparison: the current plan first, then the plans offered, feature by feature.
+      const table = screen.getByRole("table", { name: "Compare plans" });
+      const headers = within(table).getAllByRole("columnheader").map((header) => header.textContent);
+      expect(headers).toEqual(["Feature", "Early accessYour plan", "Team", "Business"]);
+      const events = within(table).getByRole("rowheader", { name: "Production events per month" }).closest("tr")!;
+      expect(within(events).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+        "No limit",
+        "1,000,000",
+        "10,000,000",
+      ]);
+      const mfa = within(table).getByRole("rowheader", { name: "Requiring two-factor authentication" }).closest("tr")!;
+      expect(within(mfa).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Not included", "Included", "Included"]);
       await userEvent.click(screen.getByRole("button", { name: "Choose Team" }));
 
       await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1"));
@@ -183,7 +205,7 @@ describe("Billing & Usage page", () => {
       await renderPage();
       vi.useRealTimers();
 
-      expect(screen.getByText("Choose a plan:")).toBeInTheDocument();
+      expect(screen.queryByText(/free trial/)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Choose Business" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/already has a subscription/);
@@ -193,7 +215,7 @@ describe("Billing & Usage page", () => {
 
     it("offers the portal during a subscription and says where it stands", async () => {
       withBilling({
-        plan: { id: "team", name: "Team" },
+        plan: plan("team", "Team", 1_000_000),
         status: "active",
         current_period_ends_at: "2027-01-15T10:00:00Z",
         cancel_at_period_end: true,
@@ -213,13 +235,14 @@ describe("Billing & Usage page", () => {
     });
 
     it("warns about a failed payment and shows members other than owners no buttons", async () => {
-      withBilling({ plan: { id: "team", name: "Team" }, status: "past_due", can_manage: false });
+      withBilling({ plan: plan("team", "Team", 1_000_000), status: "past_due", can_manage: false });
 
       await renderPage();
 
       expect(screen.getByText(/The last payment failed/)).toBeInTheDocument();
-      expect(screen.getByText("Only owners can change the plan or the payment details.")).toBeInTheDocument();
+      expect(screen.getAllByText("Only owners can change the plan or the payment details.")).toHaveLength(2);
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.queryByRole("table", { name: "Invoices" })).not.toBeInTheDocument();
     });
 
     it("thanks the owner after checkout", async () => {
@@ -228,6 +251,66 @@ describe("Billing & Usage page", () => {
       await renderPage("success");
 
       expect(screen.getByRole("status")).toHaveTextContent("Stripe is setting up the subscription");
+    });
+
+    it("lists the invoices with Stripe's links for owners", async () => {
+      withBilling({ plan: plan("team", "Team", 1_000_000), status: "active" });
+
+      await renderPage();
+
+      const table = screen.getByRole("table", { name: "Invoices" });
+      const rows = within(table).getAllByRole("row").slice(1);
+      // The contract's example: an open invoice and a paid one.
+      expect(within(rows[0]!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+        "Feb 11, 2027",
+        "4F2A1B3C-0002",
+        "Due",
+        "€59.50",
+        "PayPDF",
+      ]);
+      expect(within(rows[0]!).getByRole("link", { name: "Pay" })).toHaveAttribute(
+        "href",
+        "https://invoice.stripe.com/i/acct_1Qabc/test_YWNjdF8x",
+      );
+      expect(within(rows[1]!).getByRole("link", { name: "View" })).toBeInTheDocument();
+      expect(screen.getByText("To change the plan, open Manage billing: Stripe prorates the price.")).toBeInTheDocument();
+    });
+
+    it("says when the invoices could not be loaded", async () => {
+      withBilling({ plan: plan("team", "Team", 1_000_000), status: "active" });
+      server.use(
+        http.get("*/api/v1/organizations/:organization_id/billing/invoices", () =>
+          HttpResponse.json(
+            { type: "https://docs.open-metrics.com/problems/service_unavailable", title: "x", status: 503, code: "service_unavailable", request_id: "t" },
+            { status: 503, headers: { "Content-Type": "application/problem+json" } },
+          ),
+        ),
+      );
+
+      await renderPage();
+
+      expect(screen.getByText(/The invoices could not be loaded/)).toBeInTheDocument();
+    });
+
+    it("shows the limit state of the period in the usage", async () => {
+      withBilling({});
+      server.use(
+        ...createHandlers({
+          ...seeds,
+          getBilling: () => billing({}),
+          getQuota: () => ({
+            organization_id: "o",
+            period_starts_on: "2026-12-01",
+            period_ends_on: "2026-12-31",
+            production: { state: "soft", events: 850_000, allowance: 1_000_000, grace_ends_at: null, refused_until: null },
+            non_production: { state: "normal", events: 0, allowance: null, grace_ends_at: null, refused_until: null },
+          }),
+        }),
+      );
+
+      await renderPage();
+
+      expect(screen.getByText("Your organization has used 85% of its production event allowance this month.")).toBeInTheDocument();
     });
   });
 });

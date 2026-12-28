@@ -4980,6 +4980,44 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/organizations/{organization_id}/billing/invoices:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: listInvoices
+      tags: [Billing]
+      summary: List the invoices
+      description: |
+        The organization's 24 most recent Stripe invoices, newest first, with links to Stripe's
+        invoice page and PDF. Owners only: invoices show the billing details. Empty when billing
+        is not enabled or the organization never subscribed.
+      x-required-role: owner
+      responses:
+        "200":
+          description: The invoices.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceList"
+              examples:
+                invoices:
+                  $ref: "#/components/examples/Invoices"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/public/billing/stripe-events:
     post:
       operationId: receiveStripeEvent
@@ -10227,7 +10265,7 @@ components:
           type: boolean
           description: Whether this server bills through Stripe.
         plan:
-          $ref: "#/components/schemas/PlanSummary"
+          $ref: "#/components/schemas/BillingPlan"
         status:
           type: string
           description: The Stripe subscription's status, `none` before the first one.
@@ -10252,7 +10290,89 @@ components:
           description: The plans checkout offers.
           maxItems: 20
           items:
-            $ref: "#/components/schemas/PlanSummary"
+            $ref: "#/components/schemas/BillingPlan"
+    BillingPlan:
+      type: object
+      description: A plan with what it includes, for comparing plans.
+      required: [id, name, entitlements]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,39}$"
+        name:
+          type: string
+          maxLength: 100
+        entitlements:
+          $ref: "#/components/schemas/PlanEntitlements"
+    PlanEntitlements:
+      type: object
+      description: What a plan includes of each feature. Events are per billing period; the others at any time.
+      required: [events, non_production_events, team_members, api_keys, shared_links, require_mfa]
+      properties:
+        events:
+          $ref: "#/components/schemas/Entitlement"
+        non_production_events:
+          $ref: "#/components/schemas/Entitlement"
+        team_members:
+          $ref: "#/components/schemas/Entitlement"
+        api_keys:
+          $ref: "#/components/schemas/Entitlement"
+        shared_links:
+          $ref: "#/components/schemas/Entitlement"
+        require_mfa:
+          $ref: "#/components/schemas/Entitlement"
+    Entitlement:
+      type: object
+      required: [included, limit]
+      properties:
+        included:
+          type: boolean
+        limit:
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+          description: How much is included, null for no limit (or for a feature that is not included).
+    InvoiceList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 24
+          items:
+            $ref: "#/components/schemas/Invoice"
+    Invoice:
+      type: object
+      required: [id, number, status, created_at, total, currency, hosted_invoice_url, pdf_url]
+      properties:
+        id:
+          type: string
+          maxLength: 255
+        number:
+          type: [string, "null"]
+          maxLength: 100
+        status:
+          type: string
+          enum: [draft, open, paid, uncollectible, void]
+        created_at:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          format: int64
+          description: The total in the currency's smallest unit, for example cents, VAT included.
+        currency:
+          type: string
+          pattern: "^[a-z]{3}$"
+        hosted_invoice_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 2000
+          description: Stripe's page of the invoice, where an open invoice can be paid.
+        pdf_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 2000
     CheckoutCreate:
       type: object
       additionalProperties: false
@@ -12408,6 +12528,13 @@ components:
         plan:
           id: team
           name: Team
+          entitlements:
+            events: {included: true, limit: 1000000}
+            non_production_events: {included: true, limit: 100000}
+            team_members: {included: true, limit: 10}
+            api_keys: {included: true, limit: 50}
+            shared_links: {included: true, limit: 50}
+            require_mfa: {included: true, limit: null}
         status: trialing
         trial_ends_at: "2027-01-11T09:30:00Z"
         current_period_ends_at: "2027-01-11T09:30:00Z"
@@ -12417,8 +12544,42 @@ components:
         plans:
           - id: team
             name: Team
+            entitlements:
+              events: {included: true, limit: 1000000}
+              non_production_events: {included: true, limit: 100000}
+              team_members: {included: true, limit: 10}
+              api_keys: {included: true, limit: 50}
+              shared_links: {included: true, limit: 50}
+              require_mfa: {included: true, limit: null}
           - id: business
             name: Business
+            entitlements:
+              events: {included: true, limit: 10000000}
+              non_production_events: {included: true, limit: 1000000}
+              team_members: {included: true, limit: 50}
+              api_keys: {included: true, limit: 50}
+              shared_links: {included: true, limit: 50}
+              require_mfa: {included: true, limit: null}
+    Invoices:
+      summary: Two invoices
+      value:
+        data:
+          - id: in_1QabcdEFGHijkl
+            number: 4F2A1B3C-0002
+            status: open
+            created_at: "2027-02-11T09:31:00Z"
+            total: 5950
+            currency: eur
+            hosted_invoice_url: https://invoice.stripe.com/i/acct_1Qabc/test_YWNjdF8x
+            pdf_url: https://pay.stripe.com/invoice/acct_1Qabc/test_YWNjdF8x/pdf
+          - id: in_1QabcdEFGHijkm
+            number: 4F2A1B3C-0001
+            status: paid
+            created_at: "2027-01-11T09:31:00Z"
+            total: 5950
+            currency: eur
+            hosted_invoice_url: https://invoice.stripe.com/i/acct_1Qabc/test_YWNjdF8y
+            pdf_url: https://pay.stripe.com/invoice/acct_1Qabc/test_YWNjdF8y/pdf
     SiteDeletionRunning:
       summary: A site deletion in progress
       value:

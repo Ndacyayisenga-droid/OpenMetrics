@@ -2097,6 +2097,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the invoices
+         * @description The organization's 24 most recent Stripe invoices, newest first, with links to Stripe's
+         *     invoice page and PDF. Owners only: invoices show the billing details. Empty when billing
+         *     is not enabled or the organization never subscribed.
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/billing/stripe-events": {
         parameters: {
             query?: never;
@@ -4813,7 +4841,7 @@ export interface components {
             organization_id: string;
             /** @description Whether this server bills through Stripe. */
             enabled: boolean;
-            plan: components["schemas"]["PlanSummary"];
+            plan: components["schemas"]["BillingPlan"];
             /**
              * @description The Stripe subscription's status, `none` before the first one.
              * @enum {string}
@@ -4830,7 +4858,54 @@ export interface components {
             /** @description The caller may open checkout and the portal. */
             can_manage: boolean;
             /** @description The plans checkout offers. */
-            plans: components["schemas"]["PlanSummary"][];
+            plans: components["schemas"]["BillingPlan"][];
+        };
+        /** @description A plan with what it includes, for comparing plans. */
+        BillingPlan: {
+            id: string;
+            name: string;
+            entitlements: components["schemas"]["PlanEntitlements"];
+        };
+        /** @description What a plan includes of each feature. Events are per billing period; the others at any time. */
+        PlanEntitlements: {
+            events: components["schemas"]["Entitlement"];
+            non_production_events: components["schemas"]["Entitlement"];
+            team_members: components["schemas"]["Entitlement"];
+            api_keys: components["schemas"]["Entitlement"];
+            shared_links: components["schemas"]["Entitlement"];
+            require_mfa: components["schemas"]["Entitlement"];
+        };
+        Entitlement: {
+            included: boolean;
+            /**
+             * Format: int64
+             * @description How much is included, null for no limit (or for a feature that is not included).
+             */
+            limit: number | null;
+        };
+        InvoiceList: {
+            data: components["schemas"]["Invoice"][];
+        };
+        Invoice: {
+            id: string;
+            number: string | null;
+            /** @enum {string} */
+            status: "draft" | "open" | "paid" | "uncollectible" | "void";
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description The total in the currency's smallest unit, for example cents, VAT included.
+             */
+            total: number;
+            currency: string;
+            /**
+             * Format: uri
+             * @description Stripe's page of the invoice, where an open invoice can be paid.
+             */
+            hosted_invoice_url: string | null;
+            /** Format: uri */
+            pdf_url: string | null;
         };
         CheckoutCreate: {
             plan_id: string;
@@ -9162,6 +9237,39 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoices. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
