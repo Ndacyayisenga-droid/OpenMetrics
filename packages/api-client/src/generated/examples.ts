@@ -70,9 +70,9 @@ export const operationExamples = {
             "id": "0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e02",
             "kind": "alert_traffic",
             "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
-            "title": "shop.example.com: visitors dropped by 62%",
-            "body": "1,204 visitors on Dec 18, 2026, against an average of 3,170 over the 7 days before.",
-            "link": "/dashboard?site=0193b9f0-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+            "title": "Shop: visitors down 62% on 18 December 2026",
+            "body": "Shop had 1,204 visitors on 18 December 2026, against a daily mean of 3,170 in the seven days before. The rule fires at 50% below the mean.",
+            "link": "/?site=0193b9f0-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
             "created_at": "2026-12-19T05:00:00Z",
             "read_at": "2026-12-19T08:31:00Z"
           }
@@ -133,7 +133,7 @@ export const operationExamples = {
           },
           {
             "kind": "team_invited",
-            "email": true,
+            "email": false,
             "in_app": true,
             "required": false
           },
@@ -205,7 +205,7 @@ export const operationExamples = {
           },
           {
             "kind": "team_invited",
-            "email": true,
+            "email": false,
             "in_app": true,
             "required": false
           },

@@ -35,6 +35,7 @@ nav = [
     "use/metrics.md",
     "use/custom-reports.md",
     "use/email-reports.md",
+    "use/notifications.md",
     "use/share-dashboards.md",
     "use/roles.md",
     "use/organizations.md",

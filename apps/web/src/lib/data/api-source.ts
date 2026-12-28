@@ -69,6 +69,27 @@ export function createApiSource(client: ApiClient): DataSource {
       );
     },
 
+    listNotifications: () => callBackend(client.GET("/api/v1/me/notifications")),
+
+    markNotificationsRead: async (read, idempotencyKey) => {
+      await callBackend(
+        client.POST("/api/v1/me/notifications/read", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: read,
+        }),
+      );
+    },
+
+    getNotificationSettings: () => callBackend(client.GET("/api/v1/me/notification-settings")),
+
+    updateNotificationSettings: (update, idempotencyKey) =>
+      callBackend(
+        client.PUT("/api/v1/me/notification-settings", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: update,
+        }),
+      ),
+
     listSites: (organizationId) =>
       allPages((cursor) =>
         callBackend(
@@ -295,6 +316,25 @@ export function createApiSource(client: ApiClient): DataSource {
       await callBackend(
         client.DELETE("/api/v1/sites/{site_id}/goals/{goal_id}", {
           params: { path: { site_id: siteId, goal_id: goalId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      );
+    },
+
+    listAlertRules: async (siteId) =>
+      (await callBackend(client.GET("/api/v1/sites/{site_id}/alert-rules", { params: { path: { site_id: siteId } } }))).data,
+
+    createAlertRule: (siteId, rule, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/sites/{site_id}/alert-rules", {
+          params: { path: { site_id: siteId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: rule,
+        }),
+      ),
+
+    deleteAlertRule: async (siteId, ruleId, idempotencyKey) => {
+      await callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/alert-rules/{alert_rule_id}", {
+          params: { path: { site_id: siteId, alert_rule_id: ruleId }, header: { "Idempotency-Key": idempotencyKey } },
         }),
       );
     },
