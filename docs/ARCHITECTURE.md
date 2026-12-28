@@ -1022,6 +1022,7 @@ A test suite checks that every Stats and Management endpoint refuses public trac
 
 - Billing periods sum `usage_daily` rows into `usage_periods`.
 - **Plan changes:** Stripe handles proration of the subscription price. Usage limits are evaluated against the current period's ledger total and the plan in force on each day.
+- **Plans, prices and the limit numbers** are decided in [ADR 022](adr/022-plans-limits-and-prices.md): soft limit at 80 %, a 7-day grace period, production events billed and other environments counted separately.
 - **Limits:** soft limit → notification → grace period → hard limit. At the hard limit, the site's tracking key returns `429` with a reason code (`quota_exceeded`) and the dashboard shows it. Customers are warned before any data is refused.
 - **Entitlements** (plan → features and limits) are checked in one place, so cloud plans and self-hosted licences use the same mechanism (section 18).
 - In Phase 1, usage is shown on Billing & Usage and used for abuse protection, but nobody is charged.
@@ -1547,13 +1548,13 @@ Decisions 1–7 were approved on 13 December 2026 (issue #1).
 | 5 | Default retention period for the cloud service | Choose a value that suits most customers and keeps storage cost predictable, for example 24 months; per-site values from Phase 4 | **Approved: 24 months** |
 | 6 | Deletion guarantee wording | Invisible immediately; removed from live systems within 7 days; removed from backups within the 30-day backup retention | **Approved** as recommended |
 | 7 | Hosting provider and whether to use Coolify | An EU provider with S3-compatible storage in a second location; Coolify only if its deploy and zero-downtime features save more time than they cost | **Approved: Hetzner** (VM in Germany; backups to Hetzner Object Storage in a second location, e.g. Helsinki). **No Coolify** in production: plain Docker Compose with a zero-downtime deploy script run from CI. Staging runs on Coolify ([ADR 011](adr/011-docker-compose-zero-downtime.md), amendment). |
-| 8 | Whether non-production environments count as billable events (needed by Phase 3, decided before Phase 5) | Counted separately, with their own smaller allowance | Open; decide before Phase 3 |
+| 8 | Whether non-production environments count as billable events (needed by Phase 3, decided before Phase 5) | Counted separately, with their own smaller allowance | **Decided on 29 December 2026 ([ADR 022](adr/022-plans-limits-and-prices.md)):** only production events are billed; other environments are counted separately against a tenth of the plan's allowance, included in the price, with the same soft limit, grace period and hard limit |
 
 ### 21.2 Product and business questions
 
 1. **Licence and edition model:** stay fully open source (EPL-2.0 today, or AGPL-3.0) or open core. This decides what Phase 7 sells and how entitlements work.
-2. **Pricing model:** events per month, sites, seats, features, or a combination.
-3. **Free tier:** a permanent free tier, or trials only.
+2. **Pricing model:** events per month, sites, seats, features, or a combination. Decided in [ADR 022](adr/022-plans-limits-and-prices.md): monthly production events, with members, API keys, shared links and required two-factor sign-in growing with the plan; sites unlimited.
+3. **Free tier:** a permanent free tier, or trials only. Decided in [ADR 022](adr/022-plans-limits-and-prices.md): a permanent Free plan (10,000 events a month), and a 14-day trial of the paid plans.
 4. **Self-hosted feature parity:** which capabilities the self-hosted edition includes.
 5. **Mobile-app analytics:** stay out of scope, or plan after Phase 8.
 6. **Early usable release scope:** if a near-term date is kept, which Phase 1 features are in the first cut, given that foundations, metric correctness and the legal assessment are not negotiable.

@@ -56,6 +56,13 @@ test("shows the plans from the backend", async ({ page }) => {
   await expect(table.getByRole("row", { name: /^Team members/ })).toContainText("500");
 });
 
+test("shows the plans and prices of paid plans", async ({ page }) => {
+  await page.goto("/pricing");
+  const table = page.getByRole("table", { name: "Plans and prices" });
+  await expect(table.getByRole("columnheader", { name: "Business" })).toBeVisible();
+  await expect(table.getByRole("row", { name: /^Price per month/ })).toHaveText(/Free\s*€12\s*€49\s*€149/);
+});
+
 test("shows each component's state", async ({ page }) => {
   await page.goto("/status");
   await expect(page.getByRole("status")).toHaveText("All systems operational");

@@ -32,6 +32,23 @@ describe("PlanTable", () => {
     expect(cells(table, "Require two-factor sign-in")).toEqual(["Not included", "Included"]);
   });
 
+  it("shows a price row when prices are given", () => {
+    render(
+      <PlanTable
+        plans={[plan("free", "Free", 10000, false), plan("other", "Other", null, true)]}
+        caption="Plans and prices"
+        prices={{ free: "Free" }}
+      />,
+    );
+    const table = screen.getByRole("table", { name: "Plans and prices" });
+    expect(cells(table, "Price per month")).toEqual(["Free", "—"]);
+  });
+
+  it("has no price row without prices", () => {
+    render(<PlanTable plans={[plan("free", "Free", 10000, false)]} />);
+    expect(screen.queryByRole("rowheader", { name: "Price per month" })).not.toBeInTheDocument();
+  });
+
   it("describes an entitlement in words", () => {
     expect(describeEntitlement(undefined, true)).toBe("Not included");
     expect(describeEntitlement({ included: true, limit: 1234 }, true)).toBe("1,234");

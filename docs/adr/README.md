@@ -25,6 +25,7 @@ Each significant technical decision is recorded here as `NNN-short-title.md`, so
 | [019](019-clickhouse-ordering-key.md) | ClickHouse ordering key: the benchmarked hypothesis `(site_id, environment, local_date, name, timestamp)`, no skip indexes or projection | Accepted |
 | [020](020-content-security-policy.md) | Content Security Policy without nonces while pages are partially prerendered: scripts from this site with inline ones allowed, every other directive strict | Accepted |
 | [021](021-job-runner.md) | A small PostgreSQL job runner of our own (`FOR UPDATE SKIP LOCKED`, leases, retries with backoff) behind the `jobs` module | Accepted |
+| [022](022-plans-limits-and-prices.md) | Plans, limits and prices: production events billed, other environments a tenth on top; Free, Starter, Team, Business; 80 % soft limit and 7-day grace; early access ends 60 days after paid plans start | Accepted |
 
 ## Writing an ADR
 
