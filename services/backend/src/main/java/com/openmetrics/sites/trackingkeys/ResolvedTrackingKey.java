@@ -19,10 +19,12 @@ import java.util.UUID;
  * @param exclusions the site's excluded paths and IP ranges, compiled
  * @param respectDnt whether the site drops requests with the {@code DNT: 1} or {@code Sec-GPC: 1} header
  * @param locationPrecision how precisely the site stores visitors' locations
+ * @param suspended whether staff suspended the event collection of the site, or of its whole organization, for abuse
+ *     (table {@code suspensions}); ingest refuses its events with {@code 403 ingest_suspended}
  */
 public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environmentId, String environment,
         Set<String> hostnames, String timezone, ValidationMode validationMode, PersonalDataGuard personalDataGuard,
-        Exclusions.Matcher exclusions, boolean respectDnt, LocationPrecision locationPrecision) {
+        Exclusions.Matcher exclusions, boolean respectDnt, LocationPrecision locationPrecision, boolean suspended) {
 
     /**
      * Creates a resolved key.
@@ -38,6 +40,7 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
      * @param exclusions the site's exclusions
      * @param respectDnt whether the site honours Do-Not-Track and Global Privacy Control
      * @param locationPrecision the site's location precision
+     * @param suspended whether the site's event collection is suspended
      */
     public ResolvedTrackingKey {
         Objects.requireNonNull(organizationId, "organizationId must not be null");
@@ -50,6 +53,29 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
         Objects.requireNonNull(personalDataGuard, "personalDataGuard must not be null");
         Objects.requireNonNull(exclusions, "exclusions must not be null");
         Objects.requireNonNull(locationPrecision, "locationPrecision must not be null");
+    }
+
+    /**
+     * Creates a resolved key of a site whose event collection is not suspended.
+     *
+     * @param organizationId the organization
+     * @param siteId the site
+     * @param environmentId the environment
+     * @param environment the environment's name
+     * @param hostnames the allowed hostnames
+     * @param timezone the timezone
+     * @param validationMode the environment's validation mode
+     * @param personalDataGuard the site's personal-data guard
+     * @param exclusions the site's exclusions
+     * @param respectDnt whether the site honours Do-Not-Track and Global Privacy Control
+     * @param locationPrecision the site's location precision
+     */
+    public ResolvedTrackingKey(final UUID organizationId, final UUID siteId, final UUID environmentId,
+            final String environment, final Set<String> hostnames, final String timezone,
+            final ValidationMode validationMode, final PersonalDataGuard personalDataGuard,
+            final Exclusions.Matcher exclusions, final boolean respectDnt, final LocationPrecision locationPrecision) {
+        this(organizationId, siteId, environmentId, environment, hostnames, timezone, validationMode,
+                personalDataGuard, exclusions, respectDnt, locationPrecision, false);
     }
 
     /**
@@ -69,6 +95,6 @@ public record ResolvedTrackingKey(UUID organizationId, UUID siteId, UUID environ
             final String environment, final Set<String> hostnames, final String timezone,
             final ValidationMode validationMode, final PersonalDataGuard personalDataGuard) {
         this(organizationId, siteId, environmentId, environment, hostnames, timezone, validationMode,
-                personalDataGuard, Exclusions.NONE.matcher(), false, LocationPrecision.CITY);
+                personalDataGuard, Exclusions.NONE.matcher(), false, LocationPrecision.CITY, false);
     }
 }

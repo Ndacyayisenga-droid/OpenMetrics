@@ -14,8 +14,10 @@ import org.springframework.stereotype.Service;
  * cache's lifetime.
  *
  * <p>A key works while it is its environment's current key ({@code expires_at} null) or a previous key in its grace
- * period ({@code expires_at} in the future), and its site is not being deleted. A tracking key is an identifier,
- * never a credential: it can only be resolved here, and every Management and Stats endpoint refuses it.
+ * period ({@code expires_at} in the future), and its site is not being deleted. A key of a suspended site still
+ * resolves, marked {@link ResolvedTrackingKey#suspended()}, so ingest can say why it refuses the events. A tracking
+ * key is an identifier, never a credential: it can only be resolved here, and every Management and Stats endpoint
+ * refuses it.
  */
 @Service
 public class TrackingKeyLookup {
@@ -37,7 +39,10 @@ public class TrackingKeyLookup {
         final List<ResolvedTrackingKey> resolved = jdbc.query("""
                 SELECT s.organization_id, s.id AS site_id, e.id AS environment_id, e.name AS environment, e.validation_mode, s.personal_data_guard, s.timezone,
                        s.excluded_paths, s.excluded_ip_ranges, s.respect_dnt, s.location_precision,
-                       array(SELECT h.hostname FROM site_hostnames h WHERE h.site_id = s.id) AS hostnames
+                       array(SELECT h.hostname FROM site_hostnames h WHERE h.site_id = s.id) AS hostnames,
+                       EXISTS (SELECT 1 FROM suspensions u
+                               WHERE u.organization_id = s.organization_id AND u.lifted_at IS NULL
+                                 AND (u.site_id IS NULL OR u.site_id = s.id)) AS suspended
                 FROM tracking_keys k
                 JOIN environments e ON e.id = k.environment_id
                 JOIN sites s ON s.id = e.site_id
@@ -54,7 +59,8 @@ public class TrackingKeyLookup {
                         Exclusions.of(List.of((String[]) row.getArray("excluded_paths").getArray()),
                                 List.of((String[]) row.getArray("excluded_ip_ranges").getArray())).matcher(),
                         row.getBoolean("respect_dnt"),
-                        LocationPrecision.fromApiName(row.getString("location_precision"))), key);
+                        LocationPrecision.fromApiName(row.getString("location_precision")),
+                        row.getBoolean("suspended")), key);
         return resolved.stream().findFirst();
     }
 }

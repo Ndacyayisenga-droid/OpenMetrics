@@ -10,6 +10,7 @@ import { getAccountProfile } from "@/lib/data/me";
 import { getNotificationPreferences } from "@/lib/data/notifications";
 import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
+import { getSupportAccess } from "@/lib/data/support-access";
 import { getTeam } from "@/lib/data/team";
 import { t } from "@/lib/messages";
 import { roleAccess } from "@/lib/roles";
@@ -42,15 +43,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     canManage,
   };
   const sharing = site && canManage ? { siteId: site.id, links: await getSharedLinks(site.id) } : undefined;
-  const [team, security, notifications] = await Promise.all([
+  const [team, security, notifications, support] = await Promise.all([
     organization ? getTeam(organization, canManageMembers) : undefined,
     getSecurity(organization),
     getNotificationPreferences(site, canEditAnalysis),
+    getSupportAccess(organization),
   ]);
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} support={support} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

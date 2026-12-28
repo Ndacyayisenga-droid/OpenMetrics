@@ -2667,6 +2667,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the organization's support access grants
+         * @description The grants of the last 90 days, newest first, each with whether it is in force, how
+         *     often staff viewed data through it and when they last did. Every view is also a
+         *     `support_access.viewed` record in the audit log. Owners and admins.
+         */
+        get: operations["listSupportGrants"];
+        put?: never;
+        /**
+         * Grant support access
+         * @description Lets Open Metrics staff see the analytics of one site (`site_id`), or of every site of
+         *     the organization (`site_id` null), read-only, for `hours` hours (at most 168, seven
+         *     days). Staff never see more than the Stats API shows, and never change anything. The
+         *     grant can be revoked at any time. Owners only.
+         */
+        post: operations["createSupportGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/support-access/{grant_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+                /**
+                 * @description The grant's ID. A grant of another organization returns `404`.
+                 * @example 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+                 */
+                grant_id: components["parameters"]["SupportGrantId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke support access
+         * @description Ends the grant at once: staff calls that need it are refused from now on. Revoking a
+         *     grant that has already ended changes nothing. Owners only.
+         */
+        post: operations["revokeSupportGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/suspensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the organization's suspensions
+         * @description Suspensions of event collection that staff put in place for abuse, newest first, with
+         *     the notice the owners were sent; those in force first. While a site, or the whole
+         *     organization, is suspended, the Tracking API answers `403 ingest_suspended` for its
+         *     events. Signing in, reading, exporting and deleting data keep working. Every member.
+         */
+        get: operations["listSuspensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{site_id}/deletion-requests": {
         parameters: {
             query?: never;
@@ -4147,6 +4243,77 @@ export interface components {
              */
             previous_key_expires_at: string | null;
         };
+        /** @description Read-only access of Open Metrics staff to analytics, given by an owner. */
+        SupportGrant: {
+            id: components["schemas"]["Id"];
+            /**
+             * Format: uuid
+             * @description The site staff may see; null for every site of the organization.
+             */
+            site_id: string | null;
+            /** @description Why access was granted, for example a ticket number. */
+            note: string | null;
+            /**
+             * Format: uuid
+             * @description The owner who granted it; null once their account is deleted.
+             */
+            granted_by: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            /**
+             * Format: date-time
+             * @description When the grant ends by itself.
+             */
+            expires_at: string;
+            /**
+             * Format: date-time
+             * @description When an owner ended it early; null if not revoked.
+             */
+            revoked_at: string | null;
+            /** @description Whether staff may see data through it now. */
+            in_force: boolean;
+            /** @description How often staff viewed data through it. */
+            views: number;
+            /**
+             * Format: date-time
+             * @description When staff last viewed data through it; null if never.
+             */
+            last_viewed_at: string | null;
+        };
+        SupportGrantList: {
+            data: components["schemas"]["SupportGrant"][];
+        };
+        SupportGrantCreate: {
+            /**
+             * Format: uuid
+             * @description A site of the organization; null for every site.
+             */
+            site_id: string | null;
+            /** @description How long the grant lasts, from 1 hour to 168 hours (seven days). */
+            hours: number;
+            /** @description Why access is granted, for example a ticket number; shown to staff. */
+            note?: string | null;
+        };
+        /** @description Event collection stopped by staff for abuse. */
+        Suspension: {
+            id: components["schemas"]["Id"];
+            /**
+             * Format: uuid
+             * @description The suspended site; null when every site of the organization is suspended.
+             */
+            site_id: string | null;
+            /** @description What staff told the owners, and what to do. */
+            notice: string;
+            created_at: components["schemas"]["Timestamp"];
+            /**
+             * Format: date-time
+             * @description When collection resumed; null while in force.
+             */
+            lifted_at: string | null;
+            in_force: boolean;
+        };
+        SuspensionList: {
+            data: components["schemas"]["Suspension"][];
+        };
         ApiKeyList: {
             data: components["schemas"]["ApiKey"][];
         };
@@ -5028,10 +5195,11 @@ export interface components {
         /**
          * @description `usage_*`: the organization's event allowance (owners). `billing_*`: its subscription
          *     (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
-         *     user's role. `alert_*`: a site's alert rules (every member).
+         *     user's role. `alert_*`: a site's alert rules (every member). `suspension`: staff
+         *     suspended or resumed event collection for abuse (owners).
          * @enum {string}
          */
-        NotificationKind: "usage_soft" | "usage_grace" | "usage_hard" | "billing_trial_ending" | "billing_payment_failed" | "billing_ended" | "team_invited" | "team_role_changed" | "alert_traffic" | "alert_goal";
+        NotificationKind: "usage_soft" | "usage_grace" | "usage_hard" | "billing_trial_ending" | "billing_payment_failed" | "billing_ended" | "team_invited" | "team_role_changed" | "alert_traffic" | "alert_goal" | "suspension";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -5390,6 +5558,11 @@ export interface components {
          * @example 0193bb10-2c3d-7e4f-8a5b-6c7d8e9f0a1b
          */
         ApiKeyId: components["schemas"]["Id"];
+        /**
+         * @description The grant's ID. A grant of another organization returns `404`.
+         * @example 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+         */
+        SupportGrantId: components["schemas"]["Id"];
         /**
          * @description The member's user ID. A user who is not a member of the organization returns `404`.
          * @example 0193ba02-7c1d-7e2f-8a3b-4c5d6e7f8a9b
@@ -10412,6 +10585,165 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidQuery"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSupportGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grants. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrantList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createSupportGrant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportGrantCreate"];
+            };
+        };
+        responses: {
+            /** @description The new grant. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    revokeSupportGrant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+                /**
+                 * @description The grant's ID. A grant of another organization returns `404`.
+                 * @example 0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+                 */
+                grant_id: components["parameters"]["SupportGrantId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grant, ended. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrant"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSuspensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suspensions. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

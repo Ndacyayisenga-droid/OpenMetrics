@@ -83,6 +83,53 @@ export interface OrganizationDetail {
   }[];
   overrides: PlanOverride[];
   abuse_flags: AbuseFlag[];
+  /** The customer's support access grants in force, newest first. */
+  support_grants: SupportGrant[];
+  /** At most 50 suspensions, those in force first. */
+  suspensions: Suspension[];
+}
+
+export interface SupportGrant {
+  id: string;
+  /** The site staff may see; null for every site. */
+  site_id: string | null;
+  note: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface Suspension {
+  id: string;
+  /** The suspended site; null for every site of the organization. */
+  site_id: string | null;
+  reason: string;
+  notice: string;
+  abuse_flag_id: string | null;
+  created_by: string;
+  created_at: string;
+  lifted_by: string | null;
+  lifted_at: string | null;
+  lift_reason: string | null;
+  active: boolean;
+}
+
+export type SupportRange = "today" | "7d" | "30d" | "90d";
+
+export const SUPPORT_RANGES: SupportRange[] = ["today", "7d", "30d", "90d"];
+
+export interface SupportOverview {
+  site_id: string;
+  from: string;
+  to: string;
+  grant_id: string;
+  grant_expires_at: string;
+  visitors: number;
+  visits: number;
+  pageviews: number;
+  bounce_rate: number | null;
+  visit_duration: number | null;
+  breakdowns: { dimension: "channel" | "source" | "page" | "country" | "device";
+    rows: { value: string; visitors: number; pageviews: number }[] }[];
 }
 
 export interface AdminPlan {

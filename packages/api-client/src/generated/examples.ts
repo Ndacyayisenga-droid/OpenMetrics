@@ -3683,6 +3683,102 @@ export const operationExamples = {
       } satisfies JsonBody<"listAuditRecords", 200>,
     },
   },
+  listSupportGrants: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/support-access",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "grants": {
+        "data": [
+          {
+            "id": "0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f",
+            "site_id": "0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "note": "Ticket 4711, numbers since the redesign",
+            "granted_by": "0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f",
+            "created_at": "2026-12-28T09:00:00Z",
+            "expires_at": "2026-12-30T09:00:00Z",
+            "revoked_at": null,
+            "in_force": true,
+            "views": 2,
+            "last_viewed_at": "2026-12-28T10:12:00Z"
+          },
+          {
+            "id": "0193cb10-4f5a-7b6c-8d7e-9f0a1b2c3d4e",
+            "site_id": null,
+            "note": null,
+            "granted_by": "0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f",
+            "created_at": "2026-12-20T14:00:00Z",
+            "expires_at": "2026-12-27T14:00:00Z",
+            "revoked_at": "2026-12-21T08:30:00Z",
+            "in_force": false,
+            "views": 0,
+            "last_viewed_at": null
+          }
+        ]
+      } satisfies JsonBody<"listSupportGrants", 200>,
+    },
+  },
+  createSupportGrant: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/support-access",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "created": {
+        "id": "0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f",
+        "site_id": "0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "note": "Ticket 4711, numbers since the redesign",
+        "granted_by": "0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f",
+        "created_at": "2026-12-28T09:00:00Z",
+        "expires_at": "2026-12-30T09:00:00Z",
+        "revoked_at": null,
+        "in_force": true,
+        "views": 0,
+        "last_viewed_at": null
+      } satisfies JsonBody<"createSupportGrant", 201>,
+    },
+  },
+  revokeSupportGrant: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/support-access/{grant_id}/revoke",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "revoked": {
+        "id": "0193cc20-5a6b-7c8d-9e0f-1a2b3c4d5e6f",
+        "site_id": "0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "note": "Ticket 4711, numbers since the redesign",
+        "granted_by": "0193b8e0-0a1b-7c2d-8e3f-4a5b6c7d8e9f",
+        "created_at": "2026-12-28T09:00:00Z",
+        "expires_at": "2026-12-30T09:00:00Z",
+        "revoked_at": "2026-12-28T11:00:00Z",
+        "in_force": false,
+        "views": 2,
+        "last_viewed_at": "2026-12-28T10:12:00Z"
+      } satisfies JsonBody<"revokeSupportGrant", 200>,
+    },
+  },
+  listSuspensions: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/suspensions",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "suspended": {
+        "data": [
+          {
+            "id": "0193cc30-6b7c-7d8e-9f0a-1b2c3d4e5f6a",
+            "site_id": "0193b8f0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "notice": "The site sends automated spam traffic. Reply to support to have collection resumed.",
+            "created_at": "2026-12-28T12:00:00Z",
+            "lifted_at": null,
+            "in_force": true
+          }
+        ]
+      } satisfies JsonBody<"listSuspensions", 200>,
+    },
+  },
   listDeletionRequests: {
     method: "get",
     path: "/api/v1/sites/{site_id}/deletion-requests",
@@ -4194,6 +4290,10 @@ export type OperationSuccessBody = {
   revokeApiKey: never;
   rotateApiKey: JsonBody<"rotateApiKey", 200>;
   listAuditRecords: JsonBody<"listAuditRecords", 200>;
+  listSupportGrants: JsonBody<"listSupportGrants", 200>;
+  createSupportGrant: JsonBody<"createSupportGrant", 201>;
+  revokeSupportGrant: JsonBody<"revokeSupportGrant", 200>;
+  listSuspensions: JsonBody<"listSuspensions", 200>;
   listDeletionRequests: JsonBody<"listDeletionRequests", 200>;
   createDeletionRequest: JsonBody<"createDeletionRequest", 202>;
   getDeletionRequest: JsonBody<"getDeletionRequest", 200>;

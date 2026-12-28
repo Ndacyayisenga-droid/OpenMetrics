@@ -13,6 +13,7 @@ import { DataSettings } from "@/components/settings/data/DataSettings";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
 import { SecuritySettings } from "@/components/settings/security/SecuritySettings";
+import { SupportAccessSettings } from "@/components/settings/support/SupportAccessSettings";
 import { TeamSettings } from "@/components/settings/team/TeamSettings";
 import { NotificationSettings } from "@/components/settings/notifications/NotificationSettings";
 import type { Schemas } from "@openmetrics/api-client";
@@ -21,6 +22,7 @@ import type { AuditPage } from "@/lib/data/audit-log";
 import type { DataManagement } from "@/lib/data/data-management";
 import type { NotificationPreferences } from "@/lib/data/notifications";
 import type { Security } from "@/lib/data/security";
+import type { SupportAccess } from "@/lib/data/support-access";
 import type { Team } from "@/lib/data/team";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
@@ -115,6 +117,7 @@ export function SettingsView({
   team,
   security,
   notifications,
+  support,
   tab = "general",
 }: {
   account: AccountProfile;
@@ -132,6 +135,8 @@ export function SettingsView({
   security?: Security;
   /** The user's notification channels and the current website's alerts; undefined where they are not loaded. */
   notifications?: NotificationPreferences;
+  /** Support access grants and suspensions of the current organization; undefined without one. */
+  support?: SupportAccess;
   tab?: SettingsTab;
 }) {
   return (
@@ -150,6 +155,7 @@ export function SettingsView({
       <TabsContent value="general" className="grid gap-5 xl:grid-cols-2">
         <AccountCard account={account} />
         {security && <SecuritySettings security={security} />}
+        {support && <SupportAccessSettings support={support} />}
         <div className="xl:col-span-2">
           <DeleteAccountCard />
         </div>

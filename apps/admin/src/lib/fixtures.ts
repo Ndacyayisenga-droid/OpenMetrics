@@ -2,9 +2,21 @@
  * The Admin API in fixture mode (src/lib/config.ts): an organization like the contract's example, held in memory so
  * the forms work, answered as the backend would. Never used with a staff identity provider configured.
  */
-import type { AbuseFlag, AdminPlan, AuditEntry, OrganizationDetail, PlanOverride, StaffMember } from "@/lib/types";
+import type {
+  AbuseFlag,
+  AdminPlan,
+  AuditEntry,
+  OrganizationDetail,
+  PlanOverride,
+  StaffMember,
+  SupportOverview,
+  Suspension,
+} from "@/lib/types";
 
 const ORGANIZATION = "01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10";
+const SHOP = "01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01";
+const BLOG = "01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a02";
+const GRANT = "01937d40-5f6a-7b7c-8d8e-9f0a1b2c3d40";
 
 export const FIXTURE_STAFF: StaffMember = {
   subject: "301234567890123456",
@@ -53,11 +65,18 @@ function initialOrganization(): OrganizationDetail {
     ],
     sites: [
       {
-        id: "01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01",
+        id: SHOP,
         name: "Acme Shop",
         status: "active",
         created_at: "2026-11-02T09:20:00Z",
         hostnames: ["shop.acme.example", "www.acme.example"],
+      },
+      {
+        id: BLOG,
+        name: "Acme Blog",
+        status: "active",
+        created_at: "2026-11-10T09:20:00Z",
+        hostnames: ["blog.acme.example"],
       },
     ],
     plan: {
@@ -80,6 +99,42 @@ function initialOrganization(): OrganizationDetail {
     ],
     overrides: [],
     abuse_flags: [],
+    // The shop's owner granted support access for two days; the blog is not covered.
+    support_grants: [{
+      id: GRANT,
+      site_id: SHOP,
+      note: "Ticket 4711, numbers since the redesign",
+      created_at: new Date(Date.now() - 3_600_000).toISOString(),
+      expires_at: new Date(Date.now() + 47 * 3_600_000).toISOString(),
+    }],
+    suspensions: [],
+  };
+}
+
+function overview(siteId: string, range: string): SupportOverview {
+  const days = range === "today" ? 1 : Number.parseInt(range, 10) || 30;
+  const to = today();
+  const from = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  return {
+    site_id: siteId,
+    from,
+    to,
+    grant_id: GRANT,
+    grant_expires_at: organization.support_grants[0]?.expires_at ?? new Date().toISOString(),
+    visitors: 40 * days,
+    visits: 55 * days,
+    pageviews: 140 * days,
+    bounce_rate: 41.2,
+    visit_duration: 96,
+    breakdowns: [
+      { dimension: "channel", rows: [{ value: "Direct", visitors: 22 * days, pageviews: 70 * days },
+        { value: "Organic search", visitors: 18 * days, pageviews: 70 * days }] },
+      { dimension: "source", rows: [{ value: "google.com", visitors: 18 * days, pageviews: 70 * days }] },
+      { dimension: "page", rows: [{ value: "/", visitors: 27 * days, pageviews: 43 * days },
+        { value: "/pricing", visitors: 10 * days, pageviews: 13 * days }] },
+      { dimension: "country", rows: [{ value: "DE", visitors: 25 * days, pageviews: 90 * days }] },
+      { dimension: "device", rows: [{ value: "desktop", visitors: 30 * days, pageviews: 110 * days }] },
+    ],
   };
 }
 
@@ -143,6 +198,18 @@ export function fixtureResponse(method: string, path: string, body?: unknown): R
     }] : [];
     return json(200, { data: found });
   }
+  const lift = route.match(/^\/suspensions\/([^/]+)\/lift$/);
+  if (method === "POST" && lift) {
+    const found = organization.suspensions.find((suspension) => suspension.id === lift[1]);
+    if (!found) return problem(404, "not_found", "No suspension with this ID.");
+    if (!found.active) return problem(409, "conflict", "The suspension was already lifted.");
+    const lifted: Suspension = { ...found, active: false, lifted_by: FIXTURE_STAFF.email, lifted_at: new Date().toISOString(),
+      lift_reason: String(input.reason) };
+    organization = { ...organization,
+      suspensions: organization.suspensions.map((suspension) => (suspension.id === found.id ? lifted : suspension)) };
+    record("POST", url.pathname, 200, "suspension.lifted", found.id, lifted.lift_reason ?? undefined);
+    return json(200, lifted);
+  }
   if (!route.startsWith(base)) return problem(404, "not_found", "No organization with this ID.");
   if (method === "GET" && route === base) {
     record("GET", url.pathname, 200, "organization.viewed", ORGANIZATION);
@@ -205,6 +272,40 @@ export function fixtureResponse(method: string, path: string, body?: unknown): R
       abuse_flags: organization.abuse_flags.map((flag) => (flag.id === found.id ? resolved : flag)) };
     record("POST", url.pathname, 200, "abuse_flag.resolved", found.id, String(input.reason));
     return json(200, resolved);
+  }
+  const site = route.match(new RegExp(`^${base}/sites/([^/]+)/overview$`));
+  if (method === "GET" && site) {
+    if (!organization.sites.some((candidate) => candidate.id === site[1])) {
+      return problem(404, "not_found", "No site with this ID.");
+    }
+    const covered = organization.support_grants.some((grant) => grant.site_id === null || grant.site_id === site[1]);
+    record("GET", url.pathname, covered ? 200 : 403, "support.viewed", site[1]);
+    if (!covered) {
+      return problem(403, "support_access_required", "No support access to this site is granted.");
+    }
+    return json(200, overview(site[1], url.searchParams.get("range") ?? "30d"));
+  }
+  if (method === "POST" && route === `${base}/suspensions`) {
+    const siteId = typeof input.site_id === "string" ? input.site_id : null;
+    if (organization.suspensions.some((suspension) => suspension.active && suspension.site_id === siteId)) {
+      return problem(409, "conflict", siteId ? "The site is already suspended." : "The organization is already suspended.");
+    }
+    const suspension: Suspension = {
+      id: crypto.randomUUID(),
+      site_id: siteId,
+      reason: String(input.reason),
+      notice: String(input.notice),
+      abuse_flag_id: typeof input.abuse_flag_id === "string" ? input.abuse_flag_id : null,
+      created_by: FIXTURE_STAFF.email ?? FIXTURE_STAFF.subject,
+      created_at: new Date().toISOString(),
+      lifted_by: null,
+      lifted_at: null,
+      lift_reason: null,
+      active: true,
+    };
+    organization = { ...organization, suspensions: [suspension, ...organization.suspensions] };
+    record("POST", url.pathname, 201, "suspension.created", siteId ?? ORGANIZATION, suspension.reason);
+    return json(201, suspension);
   }
   return problem(404, "not_found", "No endpoint serves this path.");
 }

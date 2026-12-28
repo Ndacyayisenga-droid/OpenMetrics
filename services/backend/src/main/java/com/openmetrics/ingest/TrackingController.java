@@ -50,7 +50,8 @@ import tools.jackson.databind.json.JsonMapper;
  * code from contracts/reason-codes.yaml: too many requests from the client ({@code 429 rate_limited}; the client
  * address comes from {@link ClientAddresses}), a full bulkhead ({@code 503 service_unavailable}), no tracking key
  * ({@code 401 missing_key}), the content type ({@code 415}), a key that does not work ({@code 401 invalid_key};
- * resolved through the {@link TrackingKeyCache}, {@code 503 service_unavailable} if that fails), too many requests
+ * resolved through the {@link TrackingKeyCache}, {@code 503 service_unavailable} if that fails), a site whose event
+ * collection staff suspended ({@code 403 ingest_suspended}), too many requests
  * for the key ({@code 429 rate_limited}; both limits from the {@link RateLimiter}, answered with {@code Retry-After}
  * and {@code RateLimit-*} headers), an {@code Origin}
  * or {@code Referer} that is not an allowed hostname of the key's site ({@code 403 origin_not_allowed}), the body
@@ -295,6 +296,11 @@ class TrackingController {
         if (organizationId != null && !organizationId.equals(site.organizationId())) {
             return problem(HttpStatus.UNAUTHORIZED, "invalid_key", "Tracking key is not valid",
                     "The tracking key belongs to a site of another organization than the API key.");
+        }
+        if (site.suspended()) {
+            return problem(HttpStatus.FORBIDDEN, "ingest_suspended", "Event collection is suspended",
+                    "Open Metrics suspended the event collection of this site for abuse. The owners were notified; "
+                            + "collection resumes when the suspension is lifted.");
         }
         if (apiKey == null) {
             final RateLimiter.Decision perKey = limits.key(key);

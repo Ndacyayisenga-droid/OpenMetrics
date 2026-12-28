@@ -33,6 +33,8 @@ export const AUDIT_GROUPS: { value: string; label: MessageKey }[] = [
   { value: "annotation", label: "auditLog.groupAnnotation" },
   { value: "member", label: "auditLog.groupMember" },
   { value: "organization", label: "auditLog.groupOrganization" },
+  { value: "support_access", label: "auditLog.groupSupportAccess" },
+  { value: "suspension", label: "auditLog.groupSuspension" },
 ];
 
 /** An action in words, for example "Changed the retention period"; the action itself when it is not known. */

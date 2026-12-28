@@ -779,5 +779,41 @@ export function createApiSource(client: ApiClient): DataSource {
           params: { path: { organization_id: organizationId }, query },
         }),
       ),
+
+    listSupportGrants: async (organizationId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/organizations/{organization_id}/support-access", {
+            params: { path: { organization_id: organizationId } },
+          }),
+        )
+      ).data,
+
+    createSupportGrant: (organizationId, grant, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/support-access", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: grant,
+        }),
+      ),
+
+    revokeSupportGrant: (organizationId, grantId, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/support-access/{grant_id}/revoke", {
+          params: {
+            path: { organization_id: organizationId, grant_id: grantId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+        }),
+      ),
+
+    listSuspensions: async (organizationId) =>
+      (
+        await callBackend(
+          client.GET("/api/v1/organizations/{organization_id}/suspensions", {
+            params: { path: { organization_id: organizationId } },
+          }),
+        )
+      ).data,
   };
 }

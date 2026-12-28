@@ -8,6 +8,8 @@ vi.mock("@/lib/actions", () => ({
   revokeOverride: vi.fn(),
   createAbuseFlag: vi.fn(),
   resolveAbuseFlag: vi.fn(),
+  createSuspension: vi.fn(),
+  liftSuspension: vi.fn(),
 }));
 
 const override: PlanOverride = {
@@ -32,8 +34,10 @@ const organization: OrganizationDetail = {
   require_mfa: true,
   members: [{ user_id: "u-1", email: "jane@acme.example", display_name: "Jane", role: "owner",
     joined_at: "2026-11-02T09:15:00Z", disabled: true }],
-  sites: [{ id: "s-1", name: "Shop", status: "active", created_at: "2026-11-02T09:20:00Z",
-    hostnames: ["shop.acme.example"] }],
+  sites: [
+    { id: "s-1", name: "Shop", status: "active", created_at: "2026-11-02T09:20:00Z", hostnames: ["shop.acme.example"] },
+    { id: "s-2", name: "Blog", status: "active", created_at: "2026-11-02T09:20:00Z", hostnames: ["blog.acme.example"] },
+  ],
   plan: { id: "early_access", name: "Early access", entitlements: [{ feature: "events", quantity: 2_000_000 }],
     subscription_plan: { id: "early_access", name: "Early access" }, overridden: true },
   quotas: [{ scope: "production", state: "grace", events: 1_200_000, allowance: 1_000_000,
@@ -41,6 +45,11 @@ const organization: OrganizationDetail = {
   overrides: [override],
   abuse_flags: [{ id: "f-1", category: "spam", note: "Referrer spam", created_by: "ada@staff.test",
     created_at: "2026-12-28T11:00:00Z", resolved_by: null, resolved_at: null, resolution: null }],
+  support_grants: [{ id: "g-1", site_id: "s-1", note: "Ticket 4711", created_at: "2026-12-28T09:00:00Z",
+    expires_at: "2026-12-30T09:00:00Z" }],
+  suspensions: [{ id: "u-1", site_id: "s-2", reason: "Spam continues", notice: "Your blog sends spam.",
+    abuse_flag_id: "f-1", created_by: "grace@staff.test", created_at: "2026-12-28T12:00:00Z", lifted_by: null,
+    lifted_at: null, lift_reason: null, active: true }],
 };
 
 describe("OrganizationView", () => {
@@ -73,6 +82,36 @@ describe("OrganizationView", () => {
     expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resolve" })).toBeInTheDocument();
     expect(screen.getByLabelText("Reason")).toBeRequired();
+  });
+
+  it("links to the analytics only of sites the customer granted access to", () => {
+    render(<OrganizationView organization={organization} plans={[]} admin={false} />);
+
+    expect(screen.getByRole("link", { name: "View with consent" })).toHaveAttribute("href",
+      "/organizations/01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10/sites/s-1");
+    expect(screen.getByText("Not granted")).toBeInTheDocument();
+    expect(screen.getByText("Ticket 4711")).toBeInTheDocument();
+  });
+
+  it("says when the customer granted no access", () => {
+    render(<OrganizationView organization={{ ...organization, support_grants: [] }} plans={[]} admin={false} />);
+
+    expect(screen.getByText(/has not granted support access/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View with consent" })).not.toBeInTheDocument();
+  });
+
+  it("shows suspensions with their notice, and lets only admins suspend and lift", () => {
+    const { unmount } = render(<OrganizationView organization={organization} plans={[]} admin={false} />);
+    expect(screen.getByText("Spam continues")).toBeInTheDocument();
+    expect(screen.getByText("Notice: Your blog sends spam.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Suspend" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lift" })).not.toBeInTheDocument();
+    unmount();
+
+    render(<OrganizationView organization={organization} plans={[]} admin />);
+    expect(screen.getByRole("button", { name: "Suspend" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lift" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Notice to the owners")).toBeRequired();
   });
 
   it("describes overrides", () => {

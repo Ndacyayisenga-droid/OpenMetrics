@@ -70,6 +70,42 @@ export async function createAbuseFlag(_state: ActionState, form: FormData): Prom
   return { ok: true, message: "Flagged." };
 }
 
+/** Suspends the event collection of a site, or of every site when no site is chosen. */
+export async function createSuspension(_state: ActionState, form: FormData): Promise<ActionState> {
+  const organizationId = text(form, "organization_id");
+  const site = text(form, "site_id");
+  const reason = text(form, "reason");
+  const notice = text(form, "notice");
+  const flag = text(form, "abuse_flag_id");
+  if (site !== "" && !UUID.test(site)) return { ok: false, message: "Choose a site." };
+  if (flag !== "" && !UUID.test(flag)) return { ok: false, message: "Choose a flag." };
+  if (reason.length < 3) return { ok: false, message: "Give a reason, for example the ticket." };
+  if (notice.length < 3) return { ok: false, message: "Write the notice the owners get." };
+  const result = await adminApi("POST", `${organizationPath(organizationId)}/suspensions`, {
+    site_id: site === "" ? null : site,
+    reason,
+    notice,
+    abuse_flag_id: flag === "" ? null : flag,
+  });
+  if (!result.ok) return { ok: false, message: describeProblem(result.problem) };
+  revalidatePath(`/organizations/${organizationId}`);
+  return { ok: true, message: "Suspended. The owners were notified." };
+}
+
+/** Lifts a suspension. */
+export async function liftSuspension(_state: ActionState, form: FormData): Promise<ActionState> {
+  const organizationId = text(form, "organization_id");
+  const suspensionId = text(form, "suspension_id");
+  const reason = text(form, "reason");
+  organizationPath(organizationId);
+  if (!UUID.test(suspensionId)) return { ok: false, message: "Not a suspension." };
+  if (reason.length < 3) return { ok: false, message: "Give a reason." };
+  const result = await adminApi("POST", `/internal/admin/v1/suspensions/${suspensionId}/lift`, { reason });
+  if (!result.ok) return { ok: false, message: describeProblem(result.problem) };
+  revalidatePath(`/organizations/${organizationId}`);
+  return { ok: true, message: "Lifted. The owners were notified." };
+}
+
 /** Resolves an abuse flag. */
 export async function resolveAbuseFlag(_state: ActionState, form: FormData): Promise<ActionState> {
   const organizationId = text(form, "organization_id");

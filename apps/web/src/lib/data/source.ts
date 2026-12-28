@@ -275,6 +275,14 @@ export interface DataSource {
   deleteImport(importId: string, idempotencyKey: string): Promise<void>;
   /** A page of the organization's audit records, newest first; owners and admins only. */
   listAuditRecords(organizationId: string, query: AuditQuery): Promise<Schemas["AuditRecordPage"]>;
+  /** The organization's support access grants of the last 90 days, newest first. Owners and admins. */
+  listSupportGrants(organizationId: string): Promise<Schemas["SupportGrant"][]>;
+  /** Grants staff read-only access to one site or every site for a number of hours. Owners only. */
+  createSupportGrant(organizationId: string, grant: Schemas["SupportGrantCreate"], idempotencyKey: string): Promise<Schemas["SupportGrant"]>;
+  /** Ends a grant at once. Owners only. */
+  revokeSupportGrant(organizationId: string, grantId: string, idempotencyKey: string): Promise<Schemas["SupportGrant"]>;
+  /** Suspensions of event collection, those in force first. Every member. */
+  listSuspensions(organizationId: string): Promise<Schemas["Suspension"][]>;
   /** The organization's members, owners first (Team tag). */
   listMembers(organizationId: string): Promise<Schemas["Member"][]>;
   /** Gives a member another role; owners and admins only. */
