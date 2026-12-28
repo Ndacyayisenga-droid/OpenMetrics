@@ -6,11 +6,14 @@
 # 3. deletes site B the way the deletion executor does, deletes some of site A's data and one of its environments
 #    (granular deletions), lowers site A's retention period, and backs up a third time, which writes the journal and
 #    the retention periods with it;
-# 4. checks that everything uploaded is age-encrypted and that backups older than the retention are deleted;
-# 5. removes the databases with their volumes, as on a new server, and restores the full backup, then the
+# 4. checks that everything uploaded is age-encrypted and that backups older than the retention are deleted, with the
+#    WAL before the oldest base backup;
+# 5. writes a row before and one after a chosen second, stops PostgreSQL and recovers it to that second from the base
+#    backup and the uploaded WAL (point-in-time recovery), timing it: the first row must be there, the second not;
+# 6. removes the databases with their volumes, as on a new server, and restores the full backup, then the
 #    incremental one, timing each: the second restore brings site B, site A's deleted data and its old retention
 #    period back, and the journal and the retention periods must take them away again.
-# Prints the restore times for docs/backups.md. Needs Docker; builds deploy/backup.
+# Prints the restore and recovery times for docs/backups.md. Needs Docker; builds deploy/backup.
 #
 # Usage: deploy/test-backup.sh
 set -eu
@@ -33,6 +36,7 @@ docker compose ls --all --format json | grep -q "\"$project\"" && fail "a Compos
 mkdir "$work/caddy"
 cp "$here/docker-compose.prod.yml" "$work/"
 cp -R "$here/backup" "$here/clickhouse" "$work/"
+mkdir "$work/postgres" && cp "$here/postgres/pg_hba.conf" "$work/postgres/"
 cat > "$work/s3.yml" <<EOF
 services:
   s3:
@@ -137,7 +141,8 @@ chq "DELETE FROM events WHERE site_id = '$site_b'"
 old="$(date -u -d "@$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ 2>/dev/null || date -u -r "$(($(date +%s) - 400 * 86400))" +%Y-%m-%dT%H%M%SZ)"
 echo stale > "$work/stale"
 compose run --rm -T --no-deps -v "$work/stale:/stale:ro" --entrypoint sh backup -c "
-  for key in postgres/$old.dump.age journal/$old.csv.age retention/$old.csv.age clickhouse/full-$old/full-$old.tar.age; do
+  for key in postgres/$old.dump.age journal/$old.csv.age retention/$old.csv.age clickhouse/full-$old/full-$old.tar.age \
+      base/${old}_000000010000000000000000.tar.gz.age wal/000000010000000000000000.gz.age; do
     aws --endpoint-url http://s3:9090 s3 cp --only-show-errors /stale s3://openmetrics-backups/\$key
   done"
 log "Backup 3 (incremental, with site B's deletion in the journal)"
@@ -149,6 +154,10 @@ echo "$listing"
 expect "PostgreSQL dumps" "$(echo "$listing" | grep -c ' postgres/')" 3
 expect "journals" "$(echo "$listing" | grep -c ' journal/')" 3
 expect "retention periods" "$(echo "$listing" | grep -c ' retention/')" 3
+expect "base backups" "$(echo "$listing" | grep -c ' base/')" 3
+[ "$(echo "$listing" | grep -c ' wal/')" -gt 0 ] || fail "no WAL uploaded"
+log "✔ WAL: $(echo "$listing" | grep -c ' wal/') file(s)"
+expect "WAL before the oldest base backup" "$(echo "$listing" | grep -c ' wal/000000010000000000000000' || true)" 0
 expect "ClickHouse backups" "$(echo "$listing" | grep -c " clickhouse/full-$first/")" 3
 expect "backups older than the retention" "$(echo "$listing" | grep -c "$old" || true)" 0
 for key in $(echo "$listing" | awk '{ print $NF }'); do
@@ -156,6 +165,37 @@ for key in $(echo "$listing" | awk '{ print $NF }'); do
   [ "$header" = "age-encryption.org/v1" ] || fail "$key is not age-encrypted"
 done
 log "✔ every upload is age-encrypted"
+
+log "Point-in-time recovery"
+pitr_before=0193b9f0-0000-7000-8000-0000000000b1
+pitr_after=0193b9f0-0000-7000-8000-0000000000b2
+psql -c "INSERT INTO organizations (id, name) VALUES ('$pitr_before', 'Before the target')"
+sleep 2
+# The server's clock, which the commits are stamped with.
+target="$(psql -c "SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')")"
+sleep 2
+psql -c "INSERT INTO organizations (id, name) VALUES ('$pitr_after', 'After the target')"
+archived="$(psql -c 'SELECT archived_count FROM pg_stat_archiver')"
+psql -c 'SELECT pg_switch_wal()' >/dev/null
+for _ in $(seq 1 30); do [ "$(psql -c 'SELECT archived_count FROM pg_stat_archiver')" -gt "$archived" ] && break; sleep 1; done
+compose run --rm -T --no-deps backup wal.sh >&2
+compose stop postgres >/dev/null
+compose run --rm -T --no-deps -v "$work/age.key:/run/age.key:ro" -e BACKUP_AGE_IDENTITY=/run/age.key \
+  -v "${project}_postgres-data:/var/lib/postgresql" backup pitr.sh "$target" | tee "$work/pitr.log" >&2
+pitr_seconds="$(sed -n 's/.*Point-in-time recovery finished in \([0-9]*\) s.*/\1/p' "$work/pitr.log")"
+[ -n "$pitr_seconds" ] || fail "point-in-time recovery did not finish"
+compose up -d --wait postgres
+expect "the row before the target" "$(psql -c "SELECT count(*) FROM organizations WHERE id = '$pitr_before'")" 1
+expect "the row after the target" "$(psql -c "SELECT count(*) FROM organizations WHERE id = '$pitr_after'")" 0
+expect "the kept data directory" "$(compose run --rm -T --no-deps -v "${project}_postgres-data:/var/lib/postgresql" \
+  --entrypoint sh backup -c 'ls -d /var/lib/postgresql/18/before-pitr-* | wc -l' | tr -d ' ')" 1
+expect "the recovery settings after recovery" "$(psql -c "SELECT count(*) FROM pg_file_settings
+  WHERE name IN ('restore_command', 'recovery_target_time', 'recovery_target_action')")" 0
+psql -c 'SELECT pg_switch_wal()' >/dev/null
+for _ in $(seq 1 30); do compose exec -T postgres sh -c 'ls /wal' | grep -q '^00000002.history$' && break; sleep 1; done
+compose run --rm -T --no-deps backup wal.sh >&2
+expect "the new timeline's history in object storage" \
+  "$(s3 ls s3://openmetrics-backups/wal/ | grep -c ' 00000002.history.gz.age$' || true)" 1
 
 restore() {
   compose run --rm -T -v "$work/age.key:/run/age.key:ro" -e BACKUP_AGE_IDENTITY=/run/age.key backup restore.sh "$1" \
@@ -220,4 +260,4 @@ expect "the retention run" "$(psql -c "SELECT count(*) FROM jobs WHERE type = 'r
 expect "its audit record" "$(psql -c "SELECT concat_ws('|', target_id, details ->> 'from_months', details ->> 'to_months')
   FROM audit_log WHERE action = 'site.retention_reapplied'")" "$site_a|24|1"
 
-log "✔ Backups and restores work. Restore of 1,000,000 events: ${full_seconds} s (full), ${incremental_seconds} s (full + incremental, with the journal)"
+log "✔ Backups and restores work. Restore of 1,000,000 events: ${full_seconds} s (full), ${incremental_seconds} s (full + incremental, with the journal); point-in-time recovery of PostgreSQL: ${pitr_seconds} s"

@@ -66,8 +66,26 @@ services:
       POSTGRES_DB: openmetrics
       POSTGRES_USER: openmetrics
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Point-in-time recovery (docs/backups.md): every finished WAL segment, and one at least every minute while there
+    # are writes (archive_timeout), is copied to the postgres-wal volume, from which the backup job encrypts and
+    # uploads it. Without recycling, a segment's unused rest is zeros and compresses to almost nothing.
+    entrypoint: ["sh", "-c", "mkdir -p /wal && chown postgres:postgres /wal && exec docker-entrypoint.sh \"$$@\"", "--"]
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=if [ -f /wal/%f ]; then cmp -s %p /wal/%f; else cp %p /wal/%f.tmp && mv /wal/%f.tmp /wal/%f; fi
+      - -c
+      - archive_timeout=60
+      - -c
+      - wal_recycle=off
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
     volumes:
       - postgres-data:/var/lib/postgresql
+      - postgres-wal:/wal
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U openmetrics -d openmetrics"]
@@ -134,8 +152,12 @@ services:
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-30 2 * * *}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      # Point-in-time recovery: WAL waiting for upload above this size is dropped oldest first, so that a failing
+      # upload cannot fill the disk (docs/backups.md).
+      BACKUP_WAL_MAX_MB: ${BACKUP_WAL_MAX_MB:-4096}
     volumes:
       - clickhouse-backups:/backups
+      - postgres-wal:/wal
     networks: [data, backup]
     depends_on:
       postgres:
@@ -168,6 +190,8 @@ volumes:
   caddy-data:
   caddy-config:
   postgres-data:
+  # PostgreSQL's archived WAL before upload (point-in-time recovery).
+  postgres-wal:
   clickhouse-data:
   # ClickHouse's backups before upload; the current week's full backup stays here for the incrementals.
   clickhouse-backups:

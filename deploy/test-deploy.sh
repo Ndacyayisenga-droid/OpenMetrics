@@ -36,6 +36,7 @@ mkdir "$work/caddy"
 cp "$here/docker-compose.prod.yml" "$here/docker-compose.prod-app.yml" "$here/deploy.sh" "$work/"
 cp "$here/caddy/Caddyfile" "$work/caddy/"
 cp -R "$here/backup" "$here/clickhouse" "$work/"
+mkdir "$work/postgres" && cp "$here/postgres/pg_hba.conf" "$work/postgres/"
 # Two free ports for Caddy: the operating system names one for each listener, which is then closed again.
 free_port() { node -e 'const s = require("net").createServer(); s.listen(0, () => { console.log(s.address().port); s.close(); })'; }
 http_port="$(free_port)"
