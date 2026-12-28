@@ -5,6 +5,7 @@ import { SettingsView } from "@/components/settings/SettingsView";
 import { settingsTab } from "@/components/settings/tabs";
 import { firstAuditPage } from "@/lib/data/audit-actions";
 import { getDataManagement } from "@/lib/data/data-management";
+import { getSecurity } from "@/lib/data/security";
 import { getAccountProfile } from "@/lib/data/me";
 import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
@@ -40,11 +41,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     canManage,
   };
   const sharing = site && canManage ? { siteId: site.id, links: await getSharedLinks(site.id) } : undefined;
-  const team = organization && (await getTeam(organization, canManageMembers));
+  const [team, security] = await Promise.all([
+    organization ? getTeam(organization, canManageMembers) : undefined,
+    getSecurity(organization),
+  ]);
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

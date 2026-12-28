@@ -21,6 +21,10 @@ export interface SessionTokens {
   idToken?: string;
   /** Expiry of the access token, in seconds since the epoch. */
   expiresAt?: number;
+  /** The identity provider's session ID (the ID token's `sid`), to mark this browser among the user's sessions. */
+  sessionId?: string;
+  /** When the provider last confirmed that the session is still active, in seconds since the epoch. */
+  checkedAt?: number;
   /** Set when the tokens could not be refreshed; the user must sign in again. */
   error?: "RefreshFailed";
 }
@@ -31,7 +35,54 @@ declare module "next-auth/jwt" {
     refreshToken?: SessionTokens["refreshToken"];
     idToken?: SessionTokens["idToken"];
     expiresAt?: SessionTokens["expiresAt"];
+    sessionId?: SessionTokens["sessionId"];
+    checkedAt?: SessionTokens["checkedAt"];
     error?: SessionTokens["error"];
+  }
+}
+
+/** How often the proxy asks the provider whether the session is still active, so an ended session signs out within a minute. */
+export const SESSION_CHECK_SECONDS = 60;
+
+/** Whether the session is due for a check with the provider. */
+export function needsSessionCheck(token: SessionTokens, nowSeconds = Date.now() / 1000): boolean {
+  return typeof token.checkedAt !== "number" || nowSeconds - token.checkedAt >= SESSION_CHECK_SECONDS;
+}
+
+/**
+ * The `sid` claim of an ID token, or undefined. The token is not verified here: it came from the provider's token
+ * endpoint over TLS, and the session ID only marks a list entry.
+ */
+export function idTokenSessionId(idToken: string | undefined): string | undefined {
+  const payload = idToken?.split(".")[1];
+  if (!payload) return undefined;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+    return typeof claims.sid === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(claims.sid) ? claims.sid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Asks the provider's userinfo endpoint whether the access token's session is still active. Only a refusal
+ * (401 or 403) counts as ended; when the provider cannot be reached the session is kept, so an outage signs nobody out.
+ */
+export async function sessionIsActive(accessToken: string, userinfoEndpoint: string, doFetch: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const response = await doFetch(userinfoEndpoint, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(5_000),
+      cache: "no-store",
+    });
+    if (response.status === 401 || response.status === 403) {
+      console.warn(`Session check refused: HTTP ${response.status}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.warn(`Session check failed: ${error instanceof Error ? error.message : String(error)}`);
+    return true;
   }
 }
 
@@ -90,6 +141,7 @@ async function requestRefresh(token: JWT, refreshToken: string, client: OidcClie
       // Zitadel returns a new refresh token every time; keep the old one only if a provider does not.
       refreshToken: typeof body.refresh_token === "string" ? body.refresh_token : refreshToken,
       idToken: typeof body.id_token === "string" ? body.id_token : token.idToken,
+      sessionId: (typeof body.id_token === "string" ? idTokenSessionId(body.id_token) : undefined) ?? token.sessionId,
       expiresAt: Math.floor(Date.now() / 1000) + (typeof body.expires_in === "number" ? body.expires_in : 300),
       error: undefined,
     };
@@ -105,7 +157,20 @@ export function basicCredentials(clientId: string, clientSecret: string): string
   return Buffer.from(`${encode(clientId)}:${encode(clientSecret)}`).toString("base64");
 }
 
-/** Forgets shared refreshes (tests). */
+const checksInFlight = new Map<string, Promise<boolean>>();
+
+/** Like `sessionIsActive`, but parallel requests with the same access token share one check (per server instance). */
+export function checkSession(accessToken: string, userinfoEndpoint: string, doFetch: typeof fetch = fetch): Promise<boolean> {
+  const pending = checksInFlight.get(accessToken);
+  if (pending) return pending;
+  const result = sessionIsActive(accessToken, userinfoEndpoint, doFetch);
+  checksInFlight.set(accessToken, result);
+  setTimeout(() => checksInFlight.delete(accessToken), SHARE_FOR_MS).unref?.();
+  return result;
+}
+
+/** Forgets shared refreshes and session checks (tests). */
 export function resetRefreshes(): void {
   inFlight.clear();
+  checksInFlight.clear();
 }

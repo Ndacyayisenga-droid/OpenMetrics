@@ -24,7 +24,22 @@ describe("jwtCallback", () => {
       refreshToken: "refresh-token-value",
       idToken: "id-token-value",
       expiresAt: 2000,
+      sessionId: undefined,
+      checkedAt: expect.any(Number),
     });
+  });
+
+  it("keeps the session ID of the ID token, and counts the sign-in as a session check", () => {
+    // GIVEN: an ID token whose payload has the provider's session ID
+    const payload = Buffer.from(JSON.stringify({ sub: "user-1", sid: "301234567890123456" })).toString("base64url");
+    const now = Math.floor(Date.now() / 1000);
+
+    // WHEN
+    const token = jwtCallback({ token: { sub: "user-1" }, account: { ...account, id_token: `header.${payload}.signature` } });
+
+    // THEN
+    expect(token.sessionId).toBe("301234567890123456");
+    expect(token.checkedAt).toBeGreaterThanOrEqual(now);
   });
 
   it("leaves the token unchanged on later requests", () => {

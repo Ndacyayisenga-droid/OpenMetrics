@@ -5,6 +5,7 @@ import com.openmetrics.api.OrganizationsApi;
 import com.openmetrics.api.model.Organization;
 import com.openmetrics.api.model.OrganizationCreate;
 import com.openmetrics.api.model.OrganizationPage;
+import com.openmetrics.api.model.OrganizationUpdate;
 import com.openmetrics.api.model.Role;
 import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.organizations.OrganizationRepository.MemberOrganization;
@@ -31,11 +32,14 @@ class OrganizationsController implements OrganizationsApi {
 
     private final OrganizationCreation creation;
 
+    private final OrganizationSettings settings;
+
     OrganizationsController(final UserProfiles userProfiles, final OrganizationRepository organizations,
-            final OrganizationCreation creation) {
+            final OrganizationCreation creation, final OrganizationSettings settings) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.organizations = Objects.requireNonNull(organizations, "organizations must not be null");
         this.creation = Objects.requireNonNull(creation, "creation must not be null");
+        this.settings = Objects.requireNonNull(settings, "settings must not be null");
     }
 
     @Override
@@ -64,8 +68,15 @@ class OrganizationsController implements OrganizationsApi {
                 .orElseThrow(OrganizationNotFoundException::new);
     }
 
+    @Override
+    public ResponseEntity<Organization> updateOrganization(final UUID organizationId,
+            final OrganizationUpdate organizationUpdate, final @Nullable String idempotencyKey) {
+        return ResponseEntity.ok(organization(settings.update(userProfiles.current().id(), organizationId,
+                organizationUpdate.requireMfa())));
+    }
+
     private static Organization organization(final MemberOrganization organization) {
         return new Organization(organization.id(), organization.name(), Role.fromValue(organization.role().value()),
-                organization.createdAt().atOffset(ZoneOffset.UTC));
+                organization.requireMfa(), organization.createdAt().atOffset(ZoneOffset.UTC));
     }
 }

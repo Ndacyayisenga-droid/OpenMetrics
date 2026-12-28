@@ -138,7 +138,12 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("deleteMe", Case.account()),
             Map.entry("listOrganizations", Case.account()),
             Map.entry("createOrganization", Case.account(fixture -> json(Map.of("name", "Client Ltd")))),
+            // No identity provider admin access in the tests, so sessions cannot be managed: 503 for everyone.
+            Map.entry("listSessions", Case.account().withOwnerStatus(503)),
+            Map.entry("endSessions", Case.account().withOwnerStatus(503)),
+            Map.entry("endSession", Case.account().withOwnerStatus(503)),
             Map.entry("getOrganization", Case.tenant()),
+            Map.entry("updateOrganization", Case.tenant(fixture -> json(Map.of("require_mfa", false)))),
             Map.entry("listSites", Case.tenant()),
             Map.entry("createSite", Case.tenant(fixture -> json(Map.of("name", "Another site",
                     "timezone", "Europe/Berlin", "hostnames", List.of("another-" + fixture.suffix + ".example.com"))))),
@@ -516,6 +521,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             case "api_key_id" -> fixture.apiKey;
             case "user_id" -> fixture.member;
             case "invitation_id" -> fixture.invitation;
+            case "session_id" -> "301234567890123456";
             default -> UUID.randomUUID().toString();
         });
     }

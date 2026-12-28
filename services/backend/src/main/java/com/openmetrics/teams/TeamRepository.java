@@ -102,11 +102,12 @@ class TeamRepository {
                 organizationId, userId) == 1;
     }
 
-    /** The organization's name and creation time, for the organization a user joined. */
+    /** The organization's name, two-factor setting and creation time, for the organization a user joined. */
     Optional<OrganizationRow> organization(final UUID organizationId) {
-        return jdbc.query("SELECT id, name, created_at FROM organizations WHERE id = ?",
+        return jdbc.query("SELECT id, name, require_mfa, created_at FROM organizations WHERE id = ?",
                 (row, number) -> new OrganizationRow(row.getObject("id", UUID.class), row.getString("name"),
-                        row.getTimestamp("created_at").toInstant()), organizationId).stream().findFirst();
+                        row.getBoolean("require_mfa"), row.getTimestamp("created_at").toInstant()), organizationId)
+                .stream().findFirst();
     }
 
     /** The open (neither accepted nor revoked) invitations, newest first. */
@@ -232,8 +233,9 @@ class TeamRepository {
      *
      * @param id its ID
      * @param name its name
+     * @param requireMfa whether it requires two-factor authentication
      * @param createdAt when it was created
      */
-    record OrganizationRow(UUID id, String name, Instant createdAt) {
+    record OrganizationRow(UUID id, String name, boolean requireMfa, Instant createdAt) {
     }
 }

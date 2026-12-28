@@ -69,6 +69,7 @@ export function createBackendClient({ log = console, ...options }: BackendClient
  * The data of a backend call. Otherwise:
  * - 401: the backend refused the access token (revoked, or the session ended at the identity provider),
  *   so the user signs in again;
+ * - 403 `mfa_required`: the organization requires two-factor authentication, so the user is sent to set it up;
  * - any other error response: the `ApiError`, with a digest naming its reason code and request id;
  * - no response at all: an error with the code `backend_unreachable`.
  */
@@ -79,6 +80,8 @@ export async function callBackend<T>(call: Promise<{ data?: T; error?: unknown; 
     unstable_rethrow(error);
     if (error instanceof ApiError) {
       if (error.status === 401) redirect("/login?error=SessionExpired");
+      // The organization requires two-factor authentication and the user has none yet.
+      if (error.status === 403 && error.code === "mfa_required") redirect("/mfa-required");
       throw Object.assign(error, { digest: apiErrorDigest(error.code, error.requestId ?? fingerprint(error)) });
     }
     const unreachable = new Error("The backend could not be reached", { cause: error });

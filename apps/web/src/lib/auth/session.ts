@@ -34,3 +34,15 @@ export async function getAccessToken(): Promise<string | null> {
   const session = await readSessionToken((await cookies()).toString(), requestProtocol(headerList, "http"));
   return session && !session.token.error ? (session.token.accessToken ?? null) : null;
 }
+
+/**
+ * The identity provider's ID of this browser's session, to mark it among the user's sessions. Server only; undefined
+ * in fixture mode, without a session, or when the provider sent no session ID.
+ */
+export async function getSessionId(): Promise<string | undefined> {
+  await connection();
+  if (authMode() === "fixtures") return undefined;
+  const headerList = await headers();
+  const session = await readSessionToken((await cookies()).toString(), requestProtocol(headerList, "http"));
+  return session && !session.token.error ? session.token.sessionId : undefined;
+}

@@ -2,8 +2,11 @@ package com.openmetrics.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.openmetrics.identity.IdentityProviderAdmin.IdentitySession;
 import com.openmetrics.identity.IdentityProviderAdmin.InviteeAccount;
+import com.openmetrics.identity.IdentityProviderAdmin.SecondFactor;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -11,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +22,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@link ZitadelIdentityProviderAdmin} against a stub of Zitadel's v2 user API, which records the requests it gets.
+ * {@link ZitadelIdentityProviderAdmin} against a stub of Zitadel's v2 user and session API, which records the requests it
+ * gets.
  */
 class ZitadelIdentityProviderAdminTests {
 
@@ -41,7 +49,7 @@ class ZitadelIdentityProviderAdminTests {
     private record Response(int status, String body) {
     }
 
-    private record Request(String path, @Nullable String authorization, JsonNode body) {
+    private record Request(String method, String path, @Nullable String authorization, JsonNode body) {
     }
 
     @BeforeEach
@@ -51,7 +59,8 @@ class ZitadelIdentityProviderAdminTests {
             final String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             final String path = exchange.getRequestURI().getPath();
             synchronized (requests) {
-                requests.add(new Request(path, exchange.getRequestHeaders().getFirst("Authorization"),
+                requests.add(new Request(exchange.getRequestMethod(), path,
+                        exchange.getRequestHeaders().getFirst("Authorization"),
                         JSON.readTree(body.isEmpty() ? "{}" : body)));
             }
             final Response response = responses.getOrDefault(path, new Response(404, "{\"code\":5}"));
@@ -185,6 +194,153 @@ class ZitadelIdentityProviderAdminTests {
     @Test
     void shouldNotShowTheTokenInItsSettings() {
         assertThat(settings("org-1", null).toString()).as("settings").doesNotContain(TOKEN).contains("token=***");
+    }
+
+    @Nested
+    class SecondFactors {
+
+        @ParameterizedTest
+        @CsvSource({
+            "AUTHENTICATION_METHOD_TYPE_TOTP, SET_UP",
+            "AUTHENTICATION_METHOD_TYPE_U2F, SET_UP",
+            "AUTHENTICATION_METHOD_TYPE_PASSKEY, SET_UP",
+            "AUTHENTICATION_METHOD_TYPE_OTP_SMS, SET_UP",
+            "AUTHENTICATION_METHOD_TYPE_OTP_EMAIL, SET_UP",
+            "AUTHENTICATION_METHOD_TYPE_IDP, MISSING",
+            "AUTHENTICATION_METHOD_TYPE_RECOVERY_CODE, MISSING"
+        })
+        void shouldTellWhetherAMethodIsASecondFactor(final String method, final SecondFactor expected) {
+            // GIVEN
+            responses.put("/v2/users/u-42/authentication_methods", new Response(200,
+                    "{\"authMethodTypes\":[\"AUTHENTICATION_METHOD_TYPE_PASSWORD\",\"" + method + "\"]}"));
+
+            // WHEN
+            final SecondFactor answer = admin("org-1", null).secondFactor("u-42");
+
+            // THEN
+            assertThat(answer).as("answer for %s", method).isEqualTo(expected);
+            assertThat(requests).extracting(Request::method, Request::authorization).as("requests")
+                    .containsExactly(tuple("GET", "Bearer " + TOKEN));
+        }
+
+        @Test
+        void shouldReportAPasswordAloneAsMissing() {
+            // GIVEN
+            responses.put("/v2/users/u-42/authentication_methods", new Response(200,
+                    "{\"authMethodTypes\":[\"AUTHENTICATION_METHOD_TYPE_PASSWORD\"]}"));
+
+            // WHEN / THEN
+            assertThat(admin("org-1", null).secondFactor("u-42")).as("answer").isEqualTo(SecondFactor.MISSING);
+        }
+
+        @Test
+        void shouldReportAnUnknownUserAsMissing() {
+            // GIVEN: nothing configured, so the stub answers 404
+
+            // WHEN / THEN
+            assertThat(admin("org-1", null).secondFactor("u-42")).as("answer").isEqualTo(SecondFactor.MISSING);
+        }
+
+        @Test
+        void shouldNotAskWithoutCredentials() {
+            // WHEN
+            final SecondFactor answer = admin(null, null).secondFactor("u-42");
+
+            // THEN
+            assertThat(answer).as("answer").isEqualTo(SecondFactor.UNKNOWN);
+            assertThat(requests).as("requests").isEmpty();
+        }
+
+        @Test
+        void shouldFailWhenTheProviderFails() {
+            // GIVEN
+            responses.put("/v2/users/u-42/authentication_methods", new Response(500, "{}"));
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> admin("org-1", null).secondFactor("u-42"))
+                    .isInstanceOf(IdentityProviderUnavailableException.class);
+        }
+    }
+
+    @Nested
+    class Sessions {
+
+        @Test
+        void shouldListTheUsersSessionsMostRecentlyUsedFirst() {
+            // GIVEN
+            responses.put("/v2/sessions/search", new Response(200, """
+                    {"sessions":[
+                      {"id":"s-old","creationDate":"2026-12-20T10:00:00.123456Z","changeDate":"2026-12-21T10:00:00Z",
+                       "userAgent":{"header":{"User-Agent":{"values":["Firefox"]}}}},
+                      {"id":"s-new","creationDate":"2026-12-27T10:00:00Z","changeDate":"2026-12-28T09:00:00Z",
+                       "userAgent":{"description":"Safari on macOS","header":{"user-agent":{"values":["Safari"]}}}},
+                      {"id":"s-plain","creationDate":"2026-12-25T10:00:00Z"},
+                      {"id":"bad id","creationDate":"2026-12-25T10:00:00Z"},
+                      {"creationDate":"2026-12-25T10:00:00Z"}
+                    ]}"""));
+
+            // WHEN
+            final List<IdentitySession> sessions = admin("org-1", null).sessions("u-42");
+
+            // THEN
+            assertThat(sessions).as("sessions").containsExactly(
+                    new IdentitySession("s-new", "Safari on macOS", Instant.parse("2026-12-27T10:00:00Z"),
+                            Instant.parse("2026-12-28T09:00:00Z")),
+                    new IdentitySession("s-plain", null, Instant.parse("2026-12-25T10:00:00Z"),
+                            Instant.parse("2026-12-25T10:00:00Z")),
+                    new IdentitySession("s-old", "Firefox", Instant.parse("2026-12-20T10:00:00.123456Z"),
+                            Instant.parse("2026-12-21T10:00:00Z")));
+            assertThat(requests.getFirst().body()).as("search").isEqualTo(JSON.readTree("""
+                    {"query":{"limit":100},"queries":[{"userIdQuery":{"id":"u-42"}}]}"""));
+        }
+
+        @Test
+        void shouldEndASessionAndAcceptOneThatIsGone() {
+            // GIVEN
+            responses.put("/v2/sessions/s-1", new Response(200, "{\"details\":{}}"));
+
+            // WHEN
+            admin("org-1", null).endSession("s-1");
+            admin("org-1", null).endSession("s-gone");
+
+            // THEN
+            assertThat(requests).extracting(Request::method, Request::path).as("requests")
+                    .containsExactly(tuple("DELETE", "/v2/sessions/s-1"), tuple("DELETE", "/v2/sessions/s-gone"));
+        }
+
+        @Test
+        void shouldRefuseWithoutCredentials() {
+            // GIVEN
+            final ZitadelIdentityProviderAdmin admin = admin(null, null);
+
+            // WHEN / THEN
+            assertThat(admin.managesSessions()).as("manages sessions").isFalse();
+            assertThatThrownBy(() -> admin.sessions("u-42")).isInstanceOf(IdentityProviderUnavailableException.class);
+            assertThatThrownBy(() -> admin.endSession("s-1")).isInstanceOf(IdentityProviderUnavailableException.class);
+            assertThat(requests).as("requests").isEmpty();
+        }
+
+        @Test
+        void shouldFailWhenTheProviderFails() {
+            // GIVEN
+            responses.put("/v2/sessions/search", new Response(503, "{}"));
+            responses.put("/v2/sessions/s-1", new Response(500, "{}"));
+
+            // WHEN / THEN
+            assertThatThrownBy(() -> admin("org-1", null).sessions("u-42"))
+                    .isInstanceOf(IdentityProviderUnavailableException.class);
+            assertThatThrownBy(() -> admin("org-1", null).endSession("s-1"))
+                    .isInstanceOf(IdentityProviderUnavailableException.class);
+        }
+
+        @Test
+        void shouldShortenALongDevice() {
+            // WHEN
+            final String device = ZitadelIdentityProviderAdmin.device(Map.of("description", " " + "x".repeat(600)));
+
+            // THEN
+            assertThat(device).as("device").hasSize(500);
+        }
     }
 
     private ZitadelIdentityProviderAdmin admin(final @Nullable String organizationId,

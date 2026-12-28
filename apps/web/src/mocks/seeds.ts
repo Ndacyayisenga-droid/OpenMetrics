@@ -39,6 +39,7 @@ const organization: Schemas["Organization"] = {
   id: organizationId,
   name: "Open Metrics",
   role: "owner",
+  require_mfa: false,
   created_at: "2026-12-10T08:55:00Z",
 };
 
@@ -46,6 +47,7 @@ const clientOrganization: Schemas["Organization"] = {
   id: "0193c2a0-1b2c-7d3e-8f4a-5b6c7d8e9f01",
   name: "Riverside Bakery",
   role: "admin",
+  require_mfa: false,
   created_at: "2026-12-28T12:00:00Z",
 };
 
@@ -441,6 +443,11 @@ export const seeds: SeedResolvers = {
   listOrganizations: () => ({ data: [organization, clientOrganization], next_cursor: null }),
   getOrganization: ({ params }) =>
     [organization, clientOrganization].find((candidate) => candidate.id === params.organization_id),
+  // Seeds cannot read the request body: the change answered is the contract's example, requiring two-factor authentication.
+  updateOrganization: ({ params }) => {
+    const found = [organization, clientOrganization].find((candidate) => candidate.id === params.organization_id);
+    return found && { ...found, require_mfa: true };
+  },
   listSites: ({ params }) => ({ data: params.organization_id === organizationId ? [site] : [], next_cursor: null }),
   getSite: ({ params }) => (params.site_id === siteId ? site : undefined),
   getInstallation: ({ params }) => (params.site_id === siteId ? installation : undefined),

@@ -39,6 +39,7 @@ nav = [
     "use/roles.md",
     "use/organizations.md",
     "use/team.md",
+    "use/account-security.md",
   ] },
   { "Your data" = [
     "data/guarantees.md",
