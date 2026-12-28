@@ -20,7 +20,7 @@ describe("mockFetch", () => {
     const source = createApiSource(createApiClient({ baseUrl: "http://localhost:8080", fetch: mockFetch }));
 
     await expect(source.getMe()).resolves.toEqual(seeds.getMe?.({ params: {} } as never));
-    await expect(source.listOrganizations()).resolves.toHaveLength(1);
+    await expect(source.listOrganizations()).resolves.toHaveLength(2);
     expect(globalFetch).not.toHaveBeenCalled();
   });
 

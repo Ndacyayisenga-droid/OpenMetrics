@@ -1,20 +1,30 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { ApiError, type Schemas } from "@openmetrics/api-client";
 import { isoDate } from "@/lib/data/dates";
 import { toWebsite } from "@/lib/data/mappers";
 import { getDataSource } from "@/lib/data/source";
+import { ORGANIZATION_COOKIE } from "@/lib/organization-cookie";
 import type { Website } from "@/lib/data/types";
 import { productionKey, snippetConfig, trackingSnippets, type TrackingSnippet } from "@/lib/tracking-snippet";
 
+/** The user's organizations, sorted by name, with their role in each. Cached per request. */
+export const getOrganizations = cache(async (): Promise<Schemas["Organization"][]> =>
+  (await getDataSource()).listOrganizations(),
+);
+
 /**
- * The organization shown in the app: the user's first one. Phase 1 users have exactly one.
- * Cached per request.
+ * The organization shown in the app: the one chosen in the switcher (src/lib/organization-cookie.ts), or the user's
+ * first one when none is chosen or the user is no longer a member of it. Cached per request.
  */
 export const getCurrentOrganization = cache(async (): Promise<Schemas["Organization"] | undefined> => {
-  const source = await getDataSource();
-  const [organization] = await source.listOrganizations();
-  return organization;
+  const [organizations, chosen] = await Promise.all([getOrganizations(), chosenOrganizationId()]);
+  return organizations.find((organization) => organization.id === chosen) ?? organizations[0];
 });
+
+async function chosenOrganizationId(): Promise<string | undefined> {
+  return (await cookies()).get(ORGANIZATION_COOKIE)?.value;
+}
 
 /** The organization's sites, sorted by name. Cached per request. */
 export const getSites = cache(async (): Promise<Schemas["Site"][]> => {

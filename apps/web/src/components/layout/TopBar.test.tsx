@@ -36,7 +36,31 @@ function renderTopBar({
   );
 }
 
+vi.mock("@/lib/data/organization-actions", () => ({ selectOrganization: vi.fn(), createOrganization: vi.fn() }));
+
 describe("TopBar", () => {
+  it("shows the organization switcher with the organization shown", () => {
+    render(
+      <NuqsTestingAdapter>
+        <TopBar
+          user={user}
+          sites={sites}
+          organizations={[
+            { id: "org-1", name: "Example Ltd", role: "owner", created_at: "2026-12-13T09:00:00Z" },
+            { id: "org-2", name: "Riverside Bakery", role: "viewer", created_at: "2026-12-20T09:00:00Z" },
+          ]}
+          organizationId="org-2"
+        />
+      </NuqsTestingAdapter>,
+    );
+    expect(screen.getByRole("button", { name: /^Organization:\s*Riverside Bakery$/ })).toBeInTheDocument();
+  });
+
+  it("shows no switcher without organizations", () => {
+    renderTopBar();
+    expect(screen.queryByRole("button", { name: /^Organization:/ })).toBeNull();
+  });
+
   // WCAG 2.5.3: the accessible name must contain the visible text.
   it("names the site picker with the visible site name", () => {
     renderTopBar();

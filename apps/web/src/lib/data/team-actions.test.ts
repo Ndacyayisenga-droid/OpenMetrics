@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
+import { cookieJar } from "@/mocks/cookie-jar";
+import { ORGANIZATION_COOKIE } from "@/lib/organization-cookie";
 import {
   acceptInvitation,
   changeMemberRole,
@@ -71,6 +73,9 @@ describe("Team actions", () => {
     // GIVEN
     const sent = recording(204);
 
+    // GIVEN the organization left is the one shown
+    cookieJar.set(ORGANIZATION_COOKIE, "org-1");
+
     // WHEN
     await revokeInvitation("org-1", "i-1", "k1");
     await removeMember("org-1", "u-1", "k2");
@@ -82,6 +87,7 @@ describe("Team actions", () => {
       "DELETE /api/v1/organizations/org-1/members/u-1 k2",
       "POST /api/v1/organizations/org-1/leave k3",
     ]);
+    expect(cookieJar.has(ORGANIZATION_COOKIE)).toBe(false);
   });
 
   it("changes a role and resends", async () => {
@@ -146,6 +152,8 @@ describe("invitation actions", () => {
       { method: "POST", path: "/api/v1/invitations/accept", body: { token: TOKEN }, key: "k1" },
     ]);
     expect(revalidatePath).toHaveBeenCalledTimes(1);
+    // The app shows the organization joined (the mock answered with this body for both calls).
+    expect(cookieJar.has(ORGANIZATION_COOKIE)).toBe(true);
   });
 
   it("refuses a malformed token without calling the backend", async () => {

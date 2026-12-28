@@ -35,6 +35,14 @@ export function createApiSource(client: ApiClient): DataSource {
     listOrganizations: () =>
       allPages((cursor) => callBackend(client.GET("/api/v1/organizations", { params: { query: { cursor, limit: 100 } } }))),
 
+    createOrganization: (organization, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: organization,
+        }),
+      ),
+
     listSites: (organizationId) =>
       allPages((cursor) =>
         callBackend(

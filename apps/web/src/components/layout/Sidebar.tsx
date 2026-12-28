@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
@@ -146,13 +146,14 @@ function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => voi
  * Logo, navigation and plan card. Shared by the desktop sidebar and the
  * mobile navigation sheet, so both always show the same links.
  */
-export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarContent({ onNavigate, header }: { onNavigate?: () => void; header?: ReactNode }) {
   return (
     <>
       <Link href="/" onClick={onNavigate} className="mb-8 flex items-center gap-2.5 px-3">
         <Logo className="size-7" />
         <span className="text-lg font-medium tracking-tight text-white">{t("app.name")}</span>
       </Link>
+      {header && <div className="-mt-3 mb-6">{header}</div>}
 
       <nav className="flex flex-col gap-0.5" aria-label={t("nav.primary")}>
         <Links items={primaryNav} onNavigate={onNavigate} />

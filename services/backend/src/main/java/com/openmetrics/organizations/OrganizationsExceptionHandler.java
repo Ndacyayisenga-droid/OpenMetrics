@@ -22,6 +22,11 @@ class OrganizationsExceptionHandler {
         return problem(Problems.of(HttpStatus.FORBIDDEN, "forbidden", "Not allowed", exception.getMessage()));
     }
 
+    @ExceptionHandler(OrganizationLimitException.class)
+    ResponseEntity<ProblemDetail> limit(final OrganizationLimitException exception) {
+        return problem(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state", exception.getMessage()));
+    }
+
     private static ResponseEntity<ProblemDetail> problem(final ProblemDetail problem) {
         return ResponseEntity.status(problem.getStatus())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)

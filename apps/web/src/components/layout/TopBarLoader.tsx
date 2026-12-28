@@ -1,12 +1,19 @@
 import { TopBar } from "@/components/layout/TopBar";
 import { getSessionUser } from "@/lib/auth/session";
 import { toSiteOption } from "@/lib/data/mappers";
-import { getSites } from "@/lib/data/sites";
+import { getCurrentOrganization, getOrganizations, getSites } from "@/lib/data/sites";
 
-/** Loads the signed-in user and the organization's sites on the server for the top bar. Render inside <Suspense>. */
+/** Loads the signed-in user, their organizations and the shown organization's sites on the server for the top bar. Render inside <Suspense>. */
 export async function TopBarLoader() {
-  const [user, sites] = await Promise.all([getSessionUser(), getSites()]);
-  return <TopBar user={user} sites={sites.map(toSiteOption)} />;
+  const [user, sites, organizations, organization] = await Promise.all([
+    getSessionUser(),
+    getSites(),
+    getOrganizations(),
+    getCurrentOrganization(),
+  ]);
+  return (
+    <TopBar user={user} sites={sites.map(toSiteOption)} organizations={organizations} organizationId={organization?.id} />
+  );
 }
 
 /** Shown while the top bar loads: an empty bar of the same height, so the page does not jump. */

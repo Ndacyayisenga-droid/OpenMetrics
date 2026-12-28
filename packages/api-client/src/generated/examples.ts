@@ -67,6 +67,20 @@ export const operationExamples = {
       } satisfies JsonBody<"listOrganizations", 200>,
     },
   },
+  createOrganization: {
+    method: "post",
+    path: "/api/v1/organizations",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "client": {
+        "id": "0193c2a0-1b2c-7d3e-8f4a-5b6c7d8e9f01",
+        "name": "Client Ltd",
+        "role": "owner",
+        "created_at": "2026-12-28T12:00:00Z"
+      } satisfies JsonBody<"createOrganization", 201>,
+    },
+  },
   getOrganization: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}",
@@ -3567,6 +3581,7 @@ export type OperationSuccessBody = {
   getMe: JsonBody<"getMe", 200>;
   deleteMe: JsonBody<"deleteMe", 202>;
   listOrganizations: JsonBody<"listOrganizations", 200>;
+  createOrganization: JsonBody<"createOrganization", 201>;
   getOrganization: JsonBody<"getOrganization", 200>;
   listSites: JsonBody<"listSites", 200>;
   createSite: JsonBody<"createSite", 201>;

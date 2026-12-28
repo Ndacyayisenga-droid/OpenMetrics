@@ -26,6 +26,8 @@ export type AuditQuery = Query<"listAuditRecords">;
  */
 export interface DataSource {
   getMe(): Promise<Schemas["User"]>;
+  /** Creates another organization with the caller as its owner. */
+  createOrganization(organization: Schemas["OrganizationCreate"], idempotencyKey: string): Promise<Schemas["Organization"]>;
   /** All organizations of the user, every page. */
   listOrganizations(): Promise<Schemas["Organization"][]>;
   /** All sites of the organization, every page. */
