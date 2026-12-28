@@ -6,7 +6,9 @@ import { toWebsite } from "@/lib/data/mappers";
 import { getDataSource } from "@/lib/data/source";
 import { ORGANIZATION_COOKIE } from "@/lib/organization-cookie";
 import type { Website } from "@/lib/data/types";
-import { productionKey, snippetConfig, trackingSnippets, type TrackingSnippet } from "@/lib/tracking-snippet";
+import { frameworkGuide, type FrameworkGuide } from "@/lib/onboarding-guide";
+import type { Framework } from "@/lib/search-params";
+import { packageApiUrl, productionKey, snippetConfig, trackingSnippets, type TrackingSnippet } from "@/lib/tracking-snippet";
 
 /** The user's organizations, sorted by name, with their role in each. Cached per request. */
 export const getOrganizations = cache(async (): Promise<Schemas["Organization"][]> =>
@@ -100,4 +102,25 @@ export async function getTrackingSnippets(siteId: string): Promise<TrackingSnipp
   const settings = await getSiteSettings(siteId);
   const key = productionKey(settings?.trackingKeys ?? []);
   return key ? trackingSnippets(key, snippetConfig(), { dnt: settings?.privacy.respect_dnt }) : null;
+}
+
+/** What onboarding needs to install the script: the guide for `framework` and the key it carries. */
+export interface InstallGuide {
+  key: string;
+  guide: FrameworkGuide;
+  /** The origin the script is loaded from, which a Content Security Policy must allow. */
+  scriptOrigin: string;
+}
+
+/**
+ * Onboarding's guide for installing the script with `framework`, with the site's production key, or `null` when the
+ * site or its key cannot be found.
+ */
+export async function getInstallGuide(siteId: string, framework: Framework): Promise<InstallGuide | null> {
+  const settings = await getSiteSettings(siteId);
+  const key = productionKey(settings?.trackingKeys ?? []);
+  if (!key) return null;
+  const snippet = snippetConfig();
+  const guide = frameworkGuide(framework, key, { snippet, options: { dnt: settings?.privacy.respect_dnt }, api: packageApiUrl() });
+  return { key, guide, scriptOrigin: new URL(snippet.scriptUrl).origin };
 }

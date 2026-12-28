@@ -34,6 +34,17 @@ export const explorerEventParser = parseAsString.withOptions({ shallow: false })
 /** Reads the Event Explorer's `?event=` from its `searchParams`. */
 export const loadExplorerParams = createLoader({ event: explorerEventParser });
 
+/** The frameworks onboarding has a guide for (`?framework=`), in the picker's order. */
+export const FRAMEWORKS = ["html", "react", "next", "vue", "cms", "server"] as const;
+
+export type Framework = (typeof FRAMEWORKS)[number];
+
+/** `?framework=`: the guide onboarding shows for installing the script; plain HTML without it. */
+export const frameworkParser = parseAsStringLiteral(FRAMEWORKS).withDefault("html").withOptions({ shallow: false });
+
+/** Reads onboarding's `?site=` and `?framework=` from its `searchParams`. */
+export const loadOnboardingParams = createLoader({ site: siteParser, framework: frameworkParser });
+
 /** The ranges of the data-quality view, in UTC days including today; diagnostics are kept for 14 days. */
 export const QUALITY_DAYS = ["1", "7", "14"] as const;
 
