@@ -1,0 +1,52 @@
+#cloud-config
+# The production server's first boot (docs/infrastructure.md): Docker Engine and the Compose plugin from Docker's own
+# packages, a `deploy` user for the deploy workflow, the folders deploy.sh uses, SSH with keys only and automatic
+# security updates. Changes here apply to new servers only.
+package_update: true
+package_upgrade: true
+
+apt:
+  sources:
+    docker.list:
+      source: "deb [arch=amd64 signed-by=$KEY_FILE] https://download.docker.com/linux/ubuntu $RELEASE stable"
+      # Docker's release signing key.
+      keyid: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+
+packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-compose-plugin
+  - unattended-upgrades
+
+# Created before the packages, so that `deploy` can join it; Docker's package keeps an existing group.
+groups:
+  - docker
+
+users:
+  - name: deploy
+    groups: [docker]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+%{ for key in ssh_public_keys ~}
+      - ${key}
+%{ endfor ~}
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/90-openmetrics.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /etc/docker/daemon.json
+    permissions: "0644"
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "5"}}
+
+runcmd:
+  - install -d -o deploy -g deploy -m 0755 /opt/openmetrics /opt/openmetrics/caddy /opt/openmetrics/postgres
+  - install -d -o deploy -g deploy -m 0700 /etc/openmetrics
+  - systemctl enable --now docker
+  - systemctl restart ssh

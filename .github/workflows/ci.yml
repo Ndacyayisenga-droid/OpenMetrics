@@ -33,6 +33,7 @@ jobs:
       journeys: ${{ steps.filter.outputs.journeys }}
       docs-site: ${{ steps.filter.outputs.docs-site }}
       website: ${{ steps.filter.outputs.website }}
+      infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -115,6 +116,10 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'turbo.json'
               - '.nvmrc'
+              - '.github/workflows/ci.yml'
+            # Production's infrastructure as code (infra/tofu/).
+            infra:
+              - 'infra/**'
               - '.github/workflows/ci.yml'
             # The user journeys run the web app, the backend and the local stack together.
             journeys:
@@ -559,6 +564,42 @@ jobs:
           docker tag openmetrics-website "$image"
           docker push "$image"
           echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Production's infrastructure (infra/tofu/, docs/infrastructure.md): formatted, valid with the locked providers, and
+  # its plan checked against mocked providers (tests/production.tftest.hcl). Nothing is applied from CI.
+  infra:
+    name: Infrastructure (OpenTofu fmt, validate, test)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/tofu
+    env:
+      # The state encryption needs a passphrase even to validate; nothing is encrypted here.
+      TF_VAR_state_passphrase: ci-validate-only-passphrase
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.13
+          tofu_wrapper: false
+
+      - name: Format
+        run: tofu fmt -check -recursive -diff
+
+      - name: Init (no backend)
+        run: tofu init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate
+        run: tofu validate
+
+      - name: Test against mocked providers
+        run: tofu test
 
   # Starts the local development stack (deploy/docker-compose.yml) and checks that every service
   # becomes healthy and the Zitadel and Mailpit endpoints answer.

@@ -1,0 +1,5 @@
+# Copy to backend.hcl (ignored by git) and run `tofu init -backend-config=backend.hcl`. The access key of the state
+# bucket comes from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, not from this file.
+bucket    = "openmetrics-tofu-state"
+region    = "nbg1"
+endpoints = { s3 = "https://nbg1.your-objectstorage.com" }
