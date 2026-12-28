@@ -36,6 +36,7 @@ sign-up, onboarding, the dashboard, reports, billing and settings. The public st
 | 2 | Every row of the event explorer is a Tab stop, so getting past a long list takes many presses | 2.4.1 (not a failure) | Recorded: the skip link and the filters before the list help; a roving focus (arrow keys within the list) is a later improvement |
 | 3 | `/terms` and `/mfa-required` have no skip link | 2.4.1 | No change needed: they have no navigation or other repeated block to skip |
 | 4 | Sign-in and sign-up run on Zitadel's hosted pages | — | Outside this code; the statement says so. Checked by the owner with screen readers (below) |
+| 5 | The confirm buttons of removals and revocations (Team, Sharing, Goals, Funnels) used red text on a light red tint, below 4.5:1 at 14 px. Found by the team journey (`apps/web/journeys/teams.spec.ts`, #405) | 1.4.3 | Fixed: the `destructive` button variant uses a darker red in light mode (`components/ui/button.tsx`) |
 
 ## Manual checks (owner)
 

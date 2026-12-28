@@ -255,7 +255,8 @@ jobs:
 
   # User journeys (apps/web/journeys/, tools/journeys.mjs): the production build of the web app with the
   # backend jar against the local stack, signing up through Zitadel with the verification email from
-  # Mailpit, sending an event with the tracking script and managing a website, with axe checks.
+  # Mailpit, sending an event with the tracking script and managing a website, inviting a member and switching
+  # organizations, and reaching the event quota, with axe checks.
   journeys:
     name: User journeys (full stack, axe)
     needs: changes

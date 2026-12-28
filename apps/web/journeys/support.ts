@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -70,12 +71,20 @@ export async function emailHeaders(email: Email): Promise<Record<string, string[
   return (await (await fetch(`${MAILPIT_URL}/api/v1/message/${email.ID}/headers`)).json()) as Record<string, string[]>;
 }
 
+/** A new, unique address for a journey's user. */
+export function journeyEmail(): string {
+  return `journey-${Date.now()}-${randomBytes(3).toString("hex")}@example.test`;
+}
+
 /**
  * Signs up a new user through the web app's sign-in page and Zitadel's hosted registration (password, email
- * verification code from Mailpit). New users have no website, so the web app sends them to the onboarding.
+ * verification code from Mailpit). New users have no website, so the web app sends them to the onboarding. Their
+ * personal organization is named after them: "{firstName} Tester".
  */
-export async function signUp(page: Page): Promise<{ email: string }> {
-  const email = `journey-${Date.now()}-${randomBytes(3).toString("hex")}@example.test`;
+export async function signUp(
+  page: Page,
+  { email = journeyEmail(), firstName = "Journey" }: { email?: string; firstName?: string } = {},
+): Promise<{ email: string }> {
   const password = `Journey-${randomBytes(9).toString("base64url")}-9!`;
 
   await page.goto("/");
@@ -89,7 +98,7 @@ export async function signUp(page: Page): Promise<{ email: string }> {
     await page.getByRole("button", { name: "Register new user" }).click();
     await expect(page).toHaveURL(/\/register\?/, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  await page.getByLabel("First name").fill("Journey");
+  await page.getByLabel("First name").fill(firstName);
   await page.getByLabel("Last name").fill("Tester");
   await page.getByLabel("E-mail").fill(email);
   await page.getByRole("radio", { name: "Password" }).click();
@@ -126,4 +135,22 @@ export function panel(page: Page, title: string): Locator {
 /** The value of a stat card of the dashboard by its label. */
 export function statValue(page: Page, label: string): Locator {
   return page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: label, exact: true }) }).locator("p").first();
+}
+
+/**
+ * Runs SQL in the journeys' PostgreSQL (the Compose project openmetrics-journeys that tools/journeys.mjs starts)
+ * and returns psql's unaligned output, for the few steps the app cannot do by itself, such as a plan with a small
+ * allowance. Values must be literals the journey created itself.
+ */
+export function sql(statement: string): string {
+  const container = execFileSync("docker", [
+    "ps", "-q",
+    "--filter", "label=com.docker.compose.project=openmetrics-journeys",
+    "--filter", "label=com.docker.compose.service=postgres",
+  ], { encoding: "utf8" }).trim();
+  expect(container, "the journeys' PostgreSQL container").not.toBe("");
+  return execFileSync("docker", ["exec", "-i", container, "psql", "-U", "openmetrics", "-d", "openmetrics", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"], {
+    input: statement,
+    encoding: "utf8",
+  }).trim();
 }
