@@ -31,6 +31,7 @@ export const AUDIT_GROUPS: { value: string; label: MessageKey }[] = [
   { value: "shared_link", label: "auditLog.groupSharedLink" },
   { value: "annotation", label: "auditLog.groupAnnotation" },
   { value: "member", label: "auditLog.groupMember" },
+  { value: "organization", label: "auditLog.groupOrganization" },
 ];
 
 /** An action in words, for example "Changed the retention period"; the action itself when it is not known. */

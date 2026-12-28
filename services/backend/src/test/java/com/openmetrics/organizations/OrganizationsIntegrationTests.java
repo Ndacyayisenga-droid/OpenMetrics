@@ -62,6 +62,8 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
 
     @AfterEach
     void deleteUsersAndTheirOrganizations() {
+        jdbc.update("DELETE FROM audit_log WHERE actor_id IN (SELECT id FROM users WHERE idp_issuer = ?)",
+                TestIdentityProvider.ISSUER);
         jdbc.update("""
                 DELETE FROM organizations WHERE id IN (
                     SELECT m.organization_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.idp_issuer = ?)
@@ -81,6 +83,18 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
         final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("Authorization", "Bearer " + token)
                 .GET()
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private HttpResponse<String> post(final String path, final String token, final String body)
+            throws IOException, InterruptedException {
+        final HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -219,6 +233,72 @@ class OrganizationsIntegrationTests extends AbstractIntegrationTest {
 
             // THEN
             assertThat(response.statusCode()).as("status code").isEqualTo(401);
+        }
+    }
+
+    @Nested
+    class CreateOrganization {
+
+        @Test
+        void shouldCreateAnOrganizationOwnedByTheCallerAndRecordIt() throws IOException, InterruptedException {
+            // GIVEN
+            final String token = signedUp("Ada Lovelace");
+            final UUID user = userId(token);
+
+            // WHEN
+            final HttpResponse<String> response = post("/api/v1/organizations", token, "{\"name\":\"  Client Ltd \"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(201);
+            final JsonNode organization = json(response);
+            assertThat(organization.get("name").asString()).as("name").isEqualTo("Client Ltd");
+            assertThat(organization.get("role").asString()).as("role").isEqualTo("owner");
+            assertThat(response.headers().firstValue("Location")).as("location")
+                    .hasValue("/api/v1/organizations/" + organization.get("id").asString());
+            assertThat(names(json(get("/api/v1/organizations", token)))).as("organizations")
+                    .containsExactly("Ada Lovelace", "Client Ltd");
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM audit_log WHERE action = 'organization.created' AND actor_id = ?
+                      AND organization_id = ?::uuid AND target_id = ?::uuid""", Integer.class, user,
+                    organization.get("id").asString(), organization.get("id").asString())).as("audit records").isEqualTo(1);
+        }
+
+        @Test
+        void shouldRefuseABlankName() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = post("/api/v1/organizations", signedUp("Ada"), "{\"name\":\"   \"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(422);
+            assertThat(json(response).get("errors").get(0).get("pointer").asString()).as("pointer").isEqualTo("/name");
+        }
+
+        @Test
+        void shouldLimitTheOrganizationsAUserOwns() throws IOException, InterruptedException {
+            // GIVEN a user who owns their personal organization and 19 more, and is an admin elsewhere
+            final String token = signedUp("Ada Lovelace");
+            final UUID user = userId(token);
+            for (int i = 1; i < OrganizationCreation.MAX_OWNED; i++) {
+                member(organization("Client " + i), user, OrganizationRole.OWNER);
+            }
+            member(organization("Bletchley"), user, OrganizationRole.ADMIN);
+
+            // WHEN
+            final HttpResponse<String> response = post("/api/v1/organizations", token, "{\"name\":\"One more\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(409);
+            assertThat(json(response).get("code").asString()).as("code").isEqualTo("conflict");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM organizations WHERE name = 'One more'", Integer.class))
+                    .as("organizations created").isZero();
+
+            // WHEN one is handed over
+            jdbc.update("UPDATE memberships SET role = 'admin' WHERE user_id = ? AND organization_id = "
+                    + "(SELECT id FROM organizations WHERE name = 'Client 1' ORDER BY id DESC LIMIT 1)", user);
+
+            // THEN
+            assertThat(post("/api/v1/organizations", token, "{\"name\":\"One more\"}").statusCode())
+                    .as("status code below the limit").isEqualTo(201);
         }
     }
 

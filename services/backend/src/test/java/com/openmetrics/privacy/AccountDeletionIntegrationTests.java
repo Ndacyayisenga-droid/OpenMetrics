@@ -396,6 +396,53 @@ class AccountDeletionIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldDeleteTheSitesOfEveryOrganizationTheUserAloneBelongsTo() throws IOException, InterruptedException {
+        // GIVEN: a user with a second organization of their own, and a viewer of someone else's
+        final Account account = signedUpWithSite();
+        final HttpResponse<String> client = send("POST", "/api/v1/organizations", account.token(),
+                JSON.writeValueAsString(Map.of("name", "Client Ltd")));
+        assertThat(client.statusCode()).as("status code of creating the organization (%s)", client.body()).isEqualTo(201);
+        final UUID second = UUID.fromString(json(client).get("id").asString());
+        organizations.add(second);
+        final HttpResponse<String> site = send("POST", "/api/v1/organizations/" + second + "/sites", account.token(),
+                JSON.writeValueAsString(Map.of("name", "Client shop", "timezone", "Europe/Berlin",
+                        "hostnames", List.of("client-" + account.id() + ".example.com"))));
+        assertThat(site.statusCode()).as("status code of creating the site (%s)", site.body()).isEqualTo(201);
+        final Account other = signedUpWithSite();
+        jdbc.update("INSERT INTO memberships (organization_id, user_id, role) VALUES (?, ?, 'viewer')",
+                other.organization(), account.id());
+
+        // WHEN
+        final DeletionRequest request = deleteAccount(account);
+        scheduling(AFTER_GRACE).scheduleRequested();
+
+        // THEN the sites of both of the user's own organizations are deleted, not the other one's
+        assertThat(status(request.id())).as("status").isEqualTo(DeletionStatus.SCHEDULED);
+        assertThat(siteRequests(account.id())).as("site deletion requests").extracting(DeletionRequest::siteId)
+                .containsExactlyInAnyOrder(account.site(), UUID.fromString(json(site).get("id").asString()));
+        assertThat(jdbc.queryForObject("SELECT status FROM sites WHERE id = ?", String.class, other.site()))
+                .as("the other organization's site").isEqualTo("active");
+    }
+
+    @Test
+    void shouldRefuseTheOnlyOwnerOfASecondOrganizationWithOtherMembers() throws IOException, InterruptedException {
+        // GIVEN: a member in the user's second organization, not in their personal one
+        final Account account = signedUpWithSite();
+        final UUID second = UUID.fromString(json(send("POST", "/api/v1/organizations", account.token(),
+                JSON.writeValueAsString(Map.of("name", "Client Ltd")))).get("id").asString());
+        organizations.add(second);
+        final Account viewer = signedUpWithSite();
+        jdbc.update("INSERT INTO memberships (organization_id, user_id, role) VALUES (?, ?, 'viewer')", second,
+                viewer.id());
+
+        // WHEN
+        final HttpResponse<String> response = send("DELETE", "/api/v1/me", account.token(), null);
+
+        // THEN
+        assertThat(response.statusCode()).as("status code").isEqualTo(409);
+    }
+
+    @Test
     void shouldNeverDeleteAnActiveAccountOrAnOrganizationWithSites() throws IOException, InterruptedException {
         // GIVEN: an account request whose site is still there, and one whose account is active again
         final Account withSite = signedUpWithSite();

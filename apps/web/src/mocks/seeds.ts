@@ -42,6 +42,13 @@ const organization: Schemas["Organization"] = {
   created_at: "2026-12-10T08:55:00Z",
 };
 
+const clientOrganization: Schemas["Organization"] = {
+  id: "0193c2a0-1b2c-7d3e-8f4a-5b6c7d8e9f01",
+  name: "Riverside Bakery",
+  role: "admin",
+  created_at: "2026-12-28T12:00:00Z",
+};
+
 const site: Schemas["Site"] = {
   id: siteId,
   organization_id: organizationId,
@@ -428,8 +435,12 @@ export const trackingKeys: Schemas["TrackingKey"][] = [
 /** Per operation, a response built from the request; see SeedResolvers. */
 export const seeds: SeedResolvers = {
   getMe: () => user,
-  listOrganizations: () => ({ data: [organization], next_cursor: null }),
-  getOrganization: ({ params }) => (params.organization_id === organizationId ? organization : undefined),
+  // A second organization, where the user is an admin, for the organization switcher; sorted after the first, which
+  // the app shows by default. Its ID is the contract's example of a created organization, so creating one in the mock
+  // shows it.
+  listOrganizations: () => ({ data: [organization, clientOrganization], next_cursor: null }),
+  getOrganization: ({ params }) =>
+    [organization, clientOrganization].find((candidate) => candidate.id === params.organization_id),
   listSites: ({ params }) => ({ data: params.organization_id === organizationId ? [site] : [], next_cursor: null }),
   getSite: ({ params }) => (params.site_id === siteId ? site : undefined),
   getInstallation: ({ params }) => (params.site_id === siteId ? installation : undefined),

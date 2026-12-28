@@ -3,10 +3,12 @@
 import type { Schemas } from "@openmetrics/api-client";
 import { ApiError } from "@openmetrics/api-client";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { keepsIdempotencyKey } from "@/lib/data/idempotency";
 import { getDataSource } from "@/lib/data/source";
 import type { MessageKey } from "@/lib/messages";
+import { ORGANIZATION_COOKIE, organizationCookieOptions } from "@/lib/organization-cookie";
 
 // Server actions for Settings → Team and the invitation page (/invitations/accept). They run with the user's session
 // and send the caller's Idempotency-Key. The invitation token comes from the link's URL fragment, which browsers never
@@ -84,7 +86,12 @@ export async function removeMember(organizationId: string, userId: string, idemp
 
 /** Ends the caller's membership. */
 export async function leaveOrganization(organizationId: string, idempotencyKey: string): Promise<TeamWriteResult> {
-  return write(() => getDataSource().then((source) => source.leaveOrganization(organizationId, idempotencyKey)).then(() => undefined), {
+  return write(async () => {
+    await (await getDataSource()).leaveOrganization(organizationId, idempotencyKey);
+    // Back to the user's first organization.
+    (await cookies()).delete(ORGANIZATION_COOKIE);
+    return undefined;
+  }, {
     failed: "team.leaveFailed",
     conflict: "team.lastOwner",
   });
@@ -111,6 +118,8 @@ export async function acceptInvitation(
   if (!TOKEN.test(token)) return { ok: false, error: "invitation.unknown", keepKey: false };
   try {
     const organization = await (await getDataSource()).acceptInvitation(token, idempotencyKey);
+    // The app shows the organization just joined.
+    (await cookies()).set(ORGANIZATION_COOKIE, organization.id, organizationCookieOptions());
     revalidatePath("/", "layout");
     return { ok: true, value: organization };
   } catch (error) {

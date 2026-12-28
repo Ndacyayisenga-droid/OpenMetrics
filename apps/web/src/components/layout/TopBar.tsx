@@ -18,10 +18,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MobileNav } from "@/components/layout/MobileNav";
+import { OrganizationSwitcher } from "@/components/layout/OrganizationSwitcher";
 import { ComparePicker } from "@/components/layout/ComparePicker";
 import { EnvironmentPicker } from "@/components/layout/EnvironmentPicker";
 import { RangePicker } from "@/components/layout/RangePicker";
 import { logout } from "@/lib/auth/actions";
+import type { Schemas } from "@openmetrics/api-client";
 import type { CurrentUser, SiteOption } from "@/lib/data/types";
 import { siteParser, withSite } from "@/lib/search-params";
 import { t } from "@/lib/messages";
@@ -39,7 +41,7 @@ const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
 
 /**
- * The site picker, the environment of a site with more than production ({@link EnvironmentPicker}), the comparison
+ * The organization switcher ({@link OrganizationSwitcher}; in the menu below `lg`), the site picker, the environment of a site with more than production ({@link EnvironmentPicker}), the comparison
  * ({@link ComparePicker}), the date range ({@link RangePicker}) and the account menu. The selected site is the `site` URL
  * parameter; without one, or with one that names no site of the organization, the first site is shown, as the pages
  * do.
@@ -47,9 +49,15 @@ const pillClass =
 export function TopBar({
   user,
   sites,
+  organizations = [],
+  organizationId,
 }: {
   user: Pick<CurrentUser, "fullName" | "email" | "initial">;
   sites: SiteOption[];
+  /** The user's organizations, for the switcher. */
+  organizations?: readonly Schemas["Organization"][];
+  /** The organization shown. */
+  organizationId?: string;
 }) {
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
@@ -65,7 +73,16 @@ export function TopBar({
   return (
     <header className="flex items-center justify-between gap-4 border-b border-border/70 px-4 py-4 sm:px-6 lg:px-10 compact:py-3">
       <div className="flex min-w-0 items-center gap-2">
-        <MobileNav />
+        <MobileNav
+          header={
+            organizations.length > 0 && (
+              <OrganizationSwitcher organizations={organizations} currentId={organizationId} />
+            )
+          }
+        />
+        {organizations.length > 0 && (
+          <OrganizationSwitcher organizations={organizations} currentId={organizationId} className="hidden w-52 lg:flex" />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={sites.length === 0}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -12,10 +12,10 @@ const DESKTOP_QUERY = "(min-width: 1024px)";
 
 /**
  * Navigation for screens below the `lg` breakpoint: a menu button that opens
- * the sidebar content in a sheet. Focus trapping, Escape and returning focus to
+ * the sidebar content in a sheet, below the `header` (the organization switcher). Focus trapping, Escape and returning focus to
  * the button are handled by the Base UI dialog behind the sheet.
  */
-export function MobileNav() {
+export function MobileNav({ header }: { header?: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   // Close the sheet if the window grows to the desktop layout while it is open.
@@ -56,7 +56,7 @@ export function MobileNav() {
         >
           <X aria-hidden />
         </SheetClose>
-        <SidebarContent onNavigate={() => setOpen(false)} />
+        <SidebarContent onNavigate={() => setOpen(false)} header={header} />
       </SheetContent>
     </Sheet>
   );

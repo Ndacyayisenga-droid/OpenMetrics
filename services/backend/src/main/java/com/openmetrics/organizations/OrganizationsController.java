@@ -3,10 +3,12 @@ package com.openmetrics.organizations;
 import com.openmetrics.PageCursor;
 import com.openmetrics.api.OrganizationsApi;
 import com.openmetrics.api.model.Organization;
+import com.openmetrics.api.model.OrganizationCreate;
 import com.openmetrics.api.model.OrganizationPage;
 import com.openmetrics.api.model.Role;
 import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.organizations.OrganizationRepository.MemberOrganization;
+import java.net.URI;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -27,9 +29,20 @@ class OrganizationsController implements OrganizationsApi {
 
     private final OrganizationRepository organizations;
 
-    OrganizationsController(final UserProfiles userProfiles, final OrganizationRepository organizations) {
+    private final OrganizationCreation creation;
+
+    OrganizationsController(final UserProfiles userProfiles, final OrganizationRepository organizations,
+            final OrganizationCreation creation) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.organizations = Objects.requireNonNull(organizations, "organizations must not be null");
+        this.creation = Objects.requireNonNull(creation, "creation must not be null");
+    }
+
+    @Override
+    public ResponseEntity<Organization> createOrganization(final OrganizationCreate organizationCreate,
+            final @Nullable String idempotencyKey) {
+        final MemberOrganization created = creation.create(userProfiles.current().id(), organizationCreate.name());
+        return ResponseEntity.created(URI.create("/api/v1/organizations/" + created.id())).body(organization(created));
     }
 
     @Override

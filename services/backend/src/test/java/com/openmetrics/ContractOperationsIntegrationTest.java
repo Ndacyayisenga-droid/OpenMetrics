@@ -137,6 +137,7 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("getMe", Case.account()),
             Map.entry("deleteMe", Case.account()),
             Map.entry("listOrganizations", Case.account()),
+            Map.entry("createOrganization", Case.account(fixture -> json(Map.of("name", "Client Ltd")))),
             Map.entry("getOrganization", Case.tenant()),
             Map.entry("listSites", Case.tenant()),
             Map.entry("createSite", Case.tenant(fixture -> json(Map.of("name", "Another site",
@@ -462,6 +463,9 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
         final String otherStatsKey = secret(other, json(send("GET", "/api/v1/organizations", other, null))
                 .get("data").get(0).get("id").asString());
+        // B is in a second organization too, so isolation holds for users of several organizations.
+        assertThat(send("POST", "/api/v1/organizations", other, json(Map.of("name", "Grace's client"))).statusCode())
+                .as("status code of B's second organization").isEqualTo(201);
         return new Fixture(owner, me.get("id").asString(), me.get("email").asString(), organization, site,
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),

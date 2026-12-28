@@ -100,6 +100,26 @@ class OrganizationRepository {
         return organizationId;
     }
 
+    /**
+     * Locks the user's row until the transaction ends.
+     *
+     * @param userId the user
+     */
+    void lockUser(final UUID userId) {
+        jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR UPDATE", UUID.class, userId);
+    }
+
+    /**
+     * Counts the organizations the user is an owner of.
+     *
+     * @param userId the user
+     * @return the number of organizations
+     */
+    int ownedCount(final UUID userId) {
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "SELECT count(*) FROM memberships WHERE user_id = ? AND role = 'owner'", Integer.class, userId));
+    }
+
     private static MemberOrganization memberOrganization(final ResultSet row, final int rowNumber) throws SQLException {
         return new MemberOrganization(
                 row.getObject("id", UUID.class),
