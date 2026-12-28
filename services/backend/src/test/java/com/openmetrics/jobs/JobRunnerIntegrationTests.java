@@ -46,6 +46,9 @@ class JobRunnerIntegrationTests extends AbstractIntegrationTest {
 
     private static final Duration WAIT = Duration.ofSeconds(20);
 
+    /** A job type that only the manual workers of single tests handle, never the application's worker. */
+    private static final String MANUAL_TYPE = "test-manual";
+
     @Autowired
     private JobQueue queue;
 
@@ -245,32 +248,52 @@ class JobRunnerIntegrationTests extends AbstractIntegrationTest {
 
     @Test
     void shouldSkipAJobAnotherWorkerIsClaiming() throws Exception {
-        // GIVEN a job whose row another worker has locked in its claim transaction
-        final UUID id = queue.enqueue("test-succeeding", null);
+        // GIVEN a job whose row another worker has locked in its claim transaction. Its type has a handler in this
+        // test's worker only, so the application's own worker, which polls every 50 ms, cannot claim it first.
+        final UUID id = queue.enqueue(MANUAL_TYPE, null);
         final JobsProperties manual = new JobsProperties(Duration.ofHours(1), 4, properties.lease(),
                 properties.retryDelay(), properties.maxRetryDelay(), properties.maxAttempts(), properties.retention());
-        final JobWorker worker = new JobWorker(jdbc, json, manual, new SimpleMeterRegistry(), handlers);
-        try (Connection other = dataSource.getConnection()) {
-            other.setAutoCommit(false);
-            try (PreparedStatement lock = other.prepareStatement("SELECT id FROM jobs WHERE id = ? FOR UPDATE")) {
-                lock.setObject(1, id);
-                lock.executeQuery().close();
+        final JobHandler handler = new JobHandler() {
+            @Override
+            public String type() {
+                return MANUAL_TYPE;
             }
-            worker.start();
-            try {
-                // WHEN
-                final CompletableFuture<Void> poll = CompletableFuture.runAsync(worker::poll);
 
-                // THEN the claim neither waits for the lock nor takes the job
-                poll.get(5, TimeUnit.SECONDS);
-                assertThat(status(id)).isEqualTo(JobStatus.QUEUED);
-            } finally {
-                other.rollback();
-                worker.stop();
+            @Override
+            public void handle(final Job job) {
+                runs.record(job);
             }
+        };
+        final JobWorker worker = new JobWorker(jdbc, json, manual, new SimpleMeterRegistry(), List.of(handler));
+        worker.start();
+        try {
+            try (Connection other = dataSource.getConnection()) {
+                other.setAutoCommit(false);
+                try (PreparedStatement lock = other.prepareStatement("SELECT id FROM jobs WHERE id = ? FOR UPDATE")) {
+                    lock.setObject(1, id);
+                    lock.executeQuery().close();
+                }
+                try {
+                    // WHEN
+                    final CompletableFuture<Void> poll = CompletableFuture.runAsync(worker::poll);
+
+                    // THEN the claim neither waits for the lock nor takes the job
+                    poll.get(5, TimeUnit.SECONDS);
+                    assertThat(status(id)).isEqualTo(JobStatus.QUEUED);
+                } finally {
+                    other.rollback();
+                }
+            }
+
+            // WHEN the lock is released
+            worker.poll();
+
+            // THEN the next poll claims and runs it once
+            awaitStatus(id, JobStatus.SUCCEEDED);
+            assertThat(runs.count(id)).isEqualTo(1);
+        } finally {
+            worker.stop();
         }
-        awaitStatus(id, JobStatus.SUCCEEDED);
-        assertThat(runs.count(id)).isEqualTo(1);
     }
 
     @Test
