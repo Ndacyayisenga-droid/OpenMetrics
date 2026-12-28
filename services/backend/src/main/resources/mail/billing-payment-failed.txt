@@ -1,0 +1,8 @@
+Hello,
+
+Stripe could not collect the latest payment for the subscription of {{organization_name}}. Stripe will try again over the next days.
+
+To keep the subscription, check the payment method in the billing portal. If no payment succeeds, the subscription ends and the organization returns to the free plan.
+
+Open billing:
+{{billing_url}}

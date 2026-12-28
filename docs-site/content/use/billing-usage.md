@@ -4,7 +4,13 @@ See how many events your websites sent this month and what your plan includes. O
 
 ## Your plan
 
-The **Plan** card shows the plan your organization is on. During early access every organization is on **Early access**: nobody is charged, and there's no limit on events. Prices and payment come later.
+The **Plan** card shows the plan your organization is on. During early access every organization is on **Early access**: nobody is charged, and there's no limit on events.
+
+Once paid plans are offered, owners choose one on the **Plan** card. Open Metrics sends you to Stripe, our payment provider, to enter your payment method, billing address and VAT number; Open Metrics never sees your card or bank details. Your organization's first subscription starts with a free trial. The plan changes as soon as Stripe confirms the subscription, usually within a minute.
+
+During a subscription, **Manage billing** opens Stripe's billing portal, where owners change the plan (the price is prorated), update the payment method or billing details, download invoices and cancel. A cancelled subscription runs until the end of the period you paid for; then the organization returns to the free plan and keeps its data.
+
+If a payment fails, the owners get an email, and Stripe tries again over the next days. If no attempt succeeds, the subscription ends. Only owners can choose or change the plan; other members see it.
 
 Your plan also sets how much you can have of some features:
 

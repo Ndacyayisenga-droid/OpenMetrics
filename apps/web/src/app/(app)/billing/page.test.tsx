@@ -1,6 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BillingPage from "@/app/(app)/billing/page";
+import { navigation } from "@/components/billing/PlanPanel";
+import { http, HttpResponse } from "msw";
 import { createHandlers } from "@/mocks/handlers";
 import { server } from "@/mocks/node";
 import { seeds } from "@/mocks/seeds";
@@ -35,8 +38,29 @@ function withPeriod(changes: Partial<Schemas["UsagePeriod"]>) {
   );
 }
 
-async function renderPage() {
-  render(await BillingPage());
+async function renderPage(checkout?: string) {
+  render(await BillingPage({ searchParams: Promise.resolve(checkout ? { checkout } : {}) }));
+}
+
+const billing = (changes: Partial<Schemas["Billing"]> = {}): Schemas["Billing"] => ({
+  organization_id: "o",
+  enabled: true,
+  plan: { id: "early_access", name: "Early access" },
+  status: "none",
+  trial_ends_at: null,
+  current_period_ends_at: null,
+  cancel_at_period_end: false,
+  trial_available: true,
+  can_manage: true,
+  plans: [
+    { id: "team", name: "Team" },
+    { id: "business", name: "Business" },
+  ],
+  ...changes,
+});
+
+function withBilling(changes: Partial<Schemas["Billing"]>) {
+  server.use(...createHandlers({ ...seeds, getBilling: () => billing(changes) }));
 }
 
 describe("Billing & Usage page", () => {
@@ -120,5 +144,90 @@ describe("Billing & Usage page", () => {
     expect(screen.getByText("Open Metrics is free during early access.")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByText(/\$|€/)).not.toBeInTheDocument();
+  });
+
+  describe("with billing through Stripe", () => {
+    it("lets an owner choose a plan and sends them to Stripe's checkout", async () => {
+      withBilling({});
+      const assign = vi.spyOn(navigation, "assign").mockImplementation(() => {});
+      let sent: unknown;
+      server.use(
+        http.post("*/api/v1/organizations/:organization_id/billing/checkout", async ({ request }) => {
+          sent = { body: await request.json(), key: request.headers.get("Idempotency-Key") };
+          return HttpResponse.json({ url: "https://checkout.stripe.com/c/pay/cs_test_1" }, { status: 201 });
+        }),
+      );
+      await renderPage();
+      vi.useRealTimers();
+
+      expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+      expect(screen.getByText("Choose a plan. It starts with a free trial:")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Choose Team" }));
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1"));
+      expect(sent).toMatchObject({ body: { plan_id: "team" }, key: expect.any(String) });
+      assign.mockRestore();
+    });
+
+    it("says why checkout failed and stays on the page", async () => {
+      withBilling({ trial_available: false });
+      const assign = vi.spyOn(navigation, "assign").mockImplementation(() => {});
+      server.use(
+        http.post("*/api/v1/organizations/:organization_id/billing/checkout", () =>
+          HttpResponse.json(
+            { type: "https://docs.open-metrics.com/problems/conflict", title: "x", status: 409, code: "conflict", request_id: "t" },
+            { status: 409, headers: { "Content-Type": "application/problem+json" } },
+          ),
+        ),
+      );
+      await renderPage();
+      vi.useRealTimers();
+
+      expect(screen.getByText("Choose a plan:")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Choose Business" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/already has a subscription/);
+      expect(assign).not.toHaveBeenCalled();
+      assign.mockRestore();
+    });
+
+    it("offers the portal during a subscription and says where it stands", async () => {
+      withBilling({
+        plan: { id: "team", name: "Team" },
+        status: "active",
+        current_period_ends_at: "2027-01-15T10:00:00Z",
+        cancel_at_period_end: true,
+      });
+      const assign = vi.spyOn(navigation, "assign").mockImplementation(() => {});
+      await renderPage();
+      vi.useRealTimers();
+
+      expect(screen.getByText("Your plan: Team")).toBeInTheDocument();
+      expect(screen.getByText(/the subscription ends on Jan 15, 2027/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Choose/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Manage billing" }));
+
+      // The contract's example portal session.
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/billing\.stripe\.com\//)));
+      assign.mockRestore();
+    });
+
+    it("warns about a failed payment and shows members other than owners no buttons", async () => {
+      withBilling({ plan: { id: "team", name: "Team" }, status: "past_due", can_manage: false });
+
+      await renderPage();
+
+      expect(screen.getByText(/The last payment failed/)).toBeInTheDocument();
+      expect(screen.getByText("Only owners can change the plan or the payment details.")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("thanks the owner after checkout", async () => {
+      withBilling({ status: "none" });
+
+      await renderPage("success");
+
+      expect(screen.getByRole("status")).toHaveTextContent("Stripe is setting up the subscription");
+    });
   });
 });

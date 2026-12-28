@@ -2005,6 +2005,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the billing state
+         * @description The organization's plan, its Stripe subscription as Stripe last reported it, and the
+         *     plans an owner can subscribe to (docs/ARCHITECTURE.md section 11.3). `enabled` is false
+         *     when this server does not bill through Stripe (for example a self-hosted server, or
+         *     before the prices are set up): then `plans` is empty and checkout and the portal answer
+         *     `409 conflict`. `status` is `none` before the first subscription. `can_manage` says
+         *     whether the caller may open checkout and the portal (owners only).
+         */
+        get: operations["getBilling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a subscription at Stripe
+         * @description Creates a Stripe Checkout session for a plan and returns its address; the web app sends
+         *     the owner there. Stripe collects the payment method, the billing address, the tax ID and
+         *     VAT; no card or bank data passes through Open Metrics. An organization that never had a
+         *     trial gets one. The plan changes when Stripe reports the subscription, not when the
+         *     session is created. Returns `409 conflict` if billing is not enabled or the organization
+         *     already has a subscription (change plans in the portal instead), and `422
+         *     validation_failed` for a plan that cannot be bought.
+         */
+        post: operations["createCheckoutSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the Stripe customer portal
+         * @description Creates a Stripe customer portal session and returns its address. In the portal an owner
+         *     changes the plan (Stripe prorates the price), the payment method and the billing
+         *     details, downloads invoices and cancels at the end of the period. Returns `409
+         *     conflict` if billing is not enabled or the organization has no Stripe customer yet.
+         */
+        post: operations["createPortalSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/billing/stripe-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a Stripe webhook event
+         * @description Stripe's webhook endpoint. The `Stripe-Signature` header must be a valid signature of
+         *     the body with the webhook's signing secret, made within the last 5 minutes (`400
+         *     bad_request` otherwise). Each event is handled once: a replayed event answers `200` and
+         *     changes nothing. For subscription, checkout and invoice events the subscription is
+         *     fetched from Stripe, so events arriving out of order cannot leave an older state. Other
+         *     event types are acknowledged and ignored. Answers `503` while billing is not enabled,
+         *     so Stripe retries.
+         */
+        post: operations["receiveStripeEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/members": {
         parameters: {
             query?: never;
@@ -4689,6 +4807,48 @@ export interface components {
         PlanSummary: {
             id: string;
             name: string;
+        };
+        Billing: {
+            /** Format: uuid */
+            organization_id: string;
+            /** @description Whether this server bills through Stripe. */
+            enabled: boolean;
+            plan: components["schemas"]["PlanSummary"];
+            /**
+             * @description The Stripe subscription's status, `none` before the first one.
+             * @enum {string}
+             */
+            status: "none" | "trialing" | "active" | "past_due" | "unpaid" | "canceled" | "incomplete" | "incomplete_expired" | "paused";
+            /** Format: date-time */
+            trial_ends_at: string | null;
+            /** Format: date-time */
+            current_period_ends_at: string | null;
+            /** @description The subscription ends, and the organization returns to the default plan, at `current_period_ends_at`. */
+            cancel_at_period_end: boolean;
+            /** @description Checkout would start with a trial. */
+            trial_available: boolean;
+            /** @description The caller may open checkout and the portal. */
+            can_manage: boolean;
+            /** @description The plans checkout offers. */
+            plans: components["schemas"]["PlanSummary"][];
+        };
+        CheckoutCreate: {
+            plan_id: string;
+        };
+        BillingRedirect: {
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description A Stripe event object (https://docs.stripe.com/api/events/object), passed through as
+         *     Stripe sends it: the signature covers the exact bytes. Only `id`, `type` and
+         *     `data.object` are read.
+         */
+        StripeEvent: {
+            [key: string]: unknown;
+        };
+        StripeEventReceived: {
+            received: boolean;
         };
         /**
          * @description A code from reason-codes.yaml. Clients must treat unknown codes like the generic code for the HTTP status, because new codes can be added in a minor release.
@@ -8879,6 +9039,165 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The billing state. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Billing"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createCheckoutSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutCreate"];
+            };
+        };
+        responses: {
+            /** @description The checkout session's address, valid for 24 hours. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRedirect"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createPortalSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portal session's address. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRedirect"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    receiveStripeEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Stripe's signature of the body.
+                 * @example t=1767225600,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+                 */
+                "Stripe-Signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StripeEvent"];
+            };
+        };
+        responses: {
+            /** @description The event was handled, or had been handled before. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripeEventReceived"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

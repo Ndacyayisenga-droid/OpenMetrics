@@ -4,7 +4,9 @@ import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { Progress } from "@/components/ui/progress";
 import { ComingSoonBadge } from "@/components/billing/ComingSoonBadge";
+import { PlanPanel } from "@/components/billing/PlanPanel";
 import { UsageHistoryChart } from "@/components/billing/UsageHistoryChart";
+import { getBillingState } from "@/lib/data/billing";
 import { getSites } from "@/lib/data/sites";
 import type { UsagePeriodSummary } from "@/lib/data/types";
 import { getUsageSummary } from "@/lib/data/usage";
@@ -14,18 +16,29 @@ export const metadata: Metadata = { title: t("billingPage.title") };
 
 /**
  * Billing & Usage (docs/ARCHITECTURE.md section 11.3): billable events from the usage ledger, this billing period's
- * production and other events against the plan's allowances, and a forecast. Nobody is charged yet, so payment is
- * marked as coming soon.
+ * production and other events against the plan's allowances, and a forecast; the plan, and for owners checkout and
+ * Stripe's customer portal (#390). On a server that does not bill through Stripe, payment is marked as coming soon.
  */
-export default async function BillingPage() {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string | string[] }> }) {
   // Usage depends on today's date, so this page renders per request.
   await connection();
-  const [usage, sites] = await Promise.all([getUsageSummary(new Date()), getSites()]);
+  const [usage, sites, billing, { checkout }] = await Promise.all([
+    getUsageSummary(new Date()),
+    getSites(),
+    getBillingState(),
+    searchParams,
+  ]);
   const period = usage.period;
+  const returned = checkout === "success" ? "billingPage.checkoutDone" : checkout === "cancelled" ? "billingPage.checkoutCancelled" : null;
 
   return (
     <PageShell>
       <PageHeader title={t("billingPage.title")} subtitle={t("billingPage.subtitle")} />
+      {returned && (
+        <p role="status" className="rounded-md border border-border bg-muted px-4 py-3 text-sm">
+          {t(returned)}
+        </p>
+      )}
 
       <section className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[1fr_1.4fr_1fr]">
         <Panel title={t("billingPage.usage")} contentClassName="flex flex-1 flex-col gap-5">
@@ -55,13 +68,19 @@ export default async function BillingPage() {
 
         <Panel
           title={t("billingPage.plan")}
-          action={<ComingSoonBadge />}
+          action={billing?.billing.enabled ? undefined : <ComingSoonBadge />}
           className="lg:col-span-2 xl:col-span-1"
           contentClassName="flex flex-1 flex-col gap-3"
         >
-          {period && <p className="text-sm font-medium">{t("billingPage.currentPlan", { plan: period.planName })}</p>}
-          <p className="text-sm">{t("billingPage.earlyAccess")}</p>
-          <p className="text-[13px] text-muted-foreground">{t("billingPage.planText")}</p>
+          {billing ? (
+            <PlanPanel organizationId={billing.organizationId} billing={billing.billing} />
+          ) : (
+            <>
+              {period && <p className="text-sm font-medium">{t("billingPage.currentPlan", { plan: period.planName })}</p>}
+              <p className="text-sm">{t("billingPage.earlyAccess")}</p>
+              <p className="text-[13px] text-muted-foreground">{t("billingPage.planText")}</p>
+            </>
+          )}
         </Panel>
       </section>
     </PageShell>

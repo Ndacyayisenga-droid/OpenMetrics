@@ -1,0 +1,6 @@
+Hello,
+
+the subscription of {{organization_name}} has ended. The organization is on the {{plan_name}} plan now, with its allowances and features. Your data is kept.
+
+To subscribe again, choose a plan on Billing & Usage:
+{{billing_url}}

@@ -56,6 +56,36 @@ class PlanRepository {
         return jdbc.queryForList("SELECT id FROM plans WHERE is_default", String.class).stream().findFirst();
     }
 
+    /** Whether a plan exists. */
+    boolean exists(final String id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM plans WHERE id = ?)", Boolean.class,
+                id));
+    }
+
+    /** The organization's current subscription (without an end), locked until the transaction ends. */
+    Optional<Subscription> lockCurrent(final UUID organizationId) {
+        jdbc.queryForList("SELECT id FROM organizations WHERE id = ? FOR UPDATE", UUID.class, organizationId);
+        return jdbc.query("""
+                SELECT plan_id, starts_on, ends_on FROM subscriptions
+                WHERE organization_id = ? AND ends_on IS NULL
+                """, (row, number) -> new Subscription(row.getString(1), row.getObject(2, LocalDate.class), null),
+                organizationId).stream().findFirst();
+    }
+
+    /** Ends the current subscription on a day (exclusive) and starts another plan on it. */
+    void change(final UUID organizationId, final String planId, final LocalDate from) {
+        jdbc.update("UPDATE subscriptions SET ends_on = ? WHERE organization_id = ? AND ends_on IS NULL",
+                Date.valueOf(from), organizationId);
+        jdbc.update("INSERT INTO subscriptions (organization_id, plan_id, starts_on) VALUES (?, ?, ?)", organizationId,
+                planId, Date.valueOf(from));
+    }
+
+    /** Replaces the plan of the current subscription, which started on that day. */
+    void replaceCurrent(final UUID organizationId, final String planId) {
+        jdbc.update("UPDATE subscriptions SET plan_id = ? WHERE organization_id = ? AND ends_on IS NULL", planId,
+                organizationId);
+    }
+
     /** The organization's subscriptions in force on some day from {@code from} through {@code through}, oldest first. */
     List<Subscription> subscriptions(final UUID organizationId, final LocalDate from, final LocalDate through) {
         return jdbc.query("""

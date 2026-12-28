@@ -531,6 +531,28 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    getBilling: (organizationId) =>
+      callBackend(
+        client.GET("/api/v1/organizations/{organization_id}/billing", {
+          params: { path: { organization_id: organizationId } },
+        }),
+      ),
+
+    createCheckoutSession: (organizationId, planId, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/billing/checkout", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { plan_id: planId },
+        }),
+      ),
+
+    createPortalSession: (organizationId, idempotencyKey) =>
+      callBackend(
+        client.POST("/api/v1/organizations/{organization_id}/billing/portal", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      ),
+
     listExplorerEvents: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/events", { params: { path: { site_id: siteId }, query } })),
 
