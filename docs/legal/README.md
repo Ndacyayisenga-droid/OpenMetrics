@@ -1,8 +1,8 @@
 # Legal documents
 
-The terms of service, the privacy policy, the data processing agreement (DPA) and the sub-processor list are
-published on the website (`/terms`, `/privacy`, `/dpa`, `/subprocessors`; [website.md](../website.md)). Until counsel
-has approved them (#401), those pages say what they will cover. The processing description for customers' own
+The terms of service, the privacy policy, the data processing agreement (DPA) and the sub-processor list are to
+be published on the website (`/terms`, `/privacy`, `/dpa`, `/subprocessors`). There is no website yet
+([issues.md](../../issues.md), entry 101), and counsel has not approved the texts (#401). The processing description for customers' own
 records is [privacy-assessment.md](privacy-assessment.md).
 Drafts of the texts, prepared for counsel's review, are in [drafts/](drafts/README.md).
 

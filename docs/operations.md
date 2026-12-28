@@ -57,14 +57,7 @@ GitHub runs scheduled workflows on a best-effort basis: a run can start minutes 
 
 ## Status page
 
-The website's `/status` ([website.md](website.md)) shows visitors whether the dashboard, event collection and the API
-work, checked each time the page is requested at the origins in `STATUS_ORIGIN` and `STATUS_API_ORIGIN`, with the
-same rules as the uptime check (plus the API: an unknown secret key must get anything but a server error). Below the
-components it lists the incident notes in [`apps/website/src/content/incidents.ts`](../apps/website/src/content/incidents.ts).
-
-**When a component is down for more than a few minutes:** add a note at the top of that list (an `id`, a `title`, the
-`components` affected, `startedAt` in UTC, `resolvedAt: null` and `notes` on what visitors notice), merge it and deploy
-the website. Update the notes as you learn more; when it is fixed, set `resolvedAt`. Keep resolved notes for 90 days.
+There is no public status page yet: it was part of the website that was removed ([issues.md](../issues.md), entry 101). Until a new website has one, tell affected customers by email when a component is down for more than a few minutes.
 
 ## Logs
 

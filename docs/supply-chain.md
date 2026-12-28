@@ -1,6 +1,6 @@
 # Supply chain: SBOMs and signatures
 
-Every image that CI publishes from `main` (`openmetrics-backend`, `openmetrics-web` and `openmetrics-website` on
+Every image that CI publishes from `main` (`openmetrics-backend` and `openmetrics-web` on
 GHCR) comes with a software bill of materials and two signed attestations. Anyone can therefore check which commit and
 workflow built an image, and what is inside it. The composite action
 [`.github/actions/publish-image`](../.github/actions/publish-image/action.yml) does this for each image:

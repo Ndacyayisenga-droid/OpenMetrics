@@ -7,7 +7,6 @@ Staging runs the whole stack at public HTTPS URLs, so sign-up, sign-in and the A
 | https://staging.open-metrics.com | `web` | Reads the data from the backend. Dashboard and Billing & Usage show no data until the stats and usage APIs exist (#59, #66) |
 | https://api.staging.open-metrics.com | `backend` | `/actuator/health`, `/api/v1/…` (needs an access token from the staging Zitadel) |
 | https://auth.staging.open-metrics.com | `zitadel-proxy` | Hosted login at `/ui/v2/login`, admin console at `/ui/console` |
-| https://www.staging.open-metrics.com | `website` | The marketing website ([website.md](website.md)) |
 | https://mail.staging.open-metrics.com | `mailpit` | Catches every email (verification codes, password reset) while no `SMTP_*` provider is set; browser basic auth |
 | https://docs.open-metrics.com | `docs` | The public documentation site ([docs-site.md](docs-site.md)) |
 
@@ -82,7 +81,7 @@ A deployment pulls the images, then starts the services in dependency order. The
 | Auto-deploy | Off: CI deploys once the images are pushed (above) |
 | Base directory | `/`; Compose paths are relative to the repository root, where Coolify runs Compose |
 | Compose file | `/deploy/docker-compose.staging.yml` |
-| Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com`, `docs` → `https://docs.open-metrics.com`, `website` → `https://www.staging.open-metrics.com` (port 3200) |
+| Domains | `web` → `https://staging.open-metrics.com`, `backend` → `https://api.staging.open-metrics.com`, `zitadel-proxy` → `https://auth.staging.open-metrics.com`, `mailpit` → `https://mail.staging.open-metrics.com`, `docs` → `https://docs.open-metrics.com` |
 
 To check the Compose file locally (it warns about the unset secrets; Coolify's own key `exclude_from_hc` fails the local schema check and can be ignored):
 

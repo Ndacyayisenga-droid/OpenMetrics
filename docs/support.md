@@ -1,14 +1,13 @@
 # Support
 
-How customers get help, what they can expect, and how support uses access to their analytics. The website's
-[support page](../apps/website/src/app/support/page.tsx) and the dashboard's documentation page
+How customers get help, what they can expect, and how support uses access to their analytics. The dashboard's documentation page
 [/docs/support](../apps/web/src/app/[lang]/(docs)/docs/support/page.tsx) say the same to customers; change all three
 together. The expectations match [runbooks.md](runbooks.md), "On-call, honestly".
 
 ## Contact
 
 - **Email:** `support@open-metrics.com`, the only support channel. There is no phone line and no chat.
-- **Outages:** the status page (`/status` on the website) first; incidents are posted there.
+- **Outages:** customers are told by email until a public status page exists ([issues.md](../issues.md), entry 101).
 - **Security vulnerabilities:** privately through GitHub, as [SECURITY.md](../SECURITY.md) describes, not by email to
   support.
 - **Exports and deletions:** customers do these themselves in the dashboard (Settings → Data); support helps when that

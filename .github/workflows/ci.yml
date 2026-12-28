@@ -32,7 +32,6 @@ jobs:
       backup: ${{ steps.filter.outputs.backup }}
       journeys: ${{ steps.filter.outputs.journeys }}
       docs-site: ${{ steps.filter.outputs.docs-site }}
-      website: ${{ steps.filter.outputs.website }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,15 +108,6 @@ jobs:
             # The documentation site (docs-site/), built and served as its own image.
             docs-site:
               - 'docs-site/**'
-              - '.github/workflows/ci.yml'
-            # The marketing website (apps/website/), built and served as its own image.
-            website:
-              - 'apps/website/**'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - 'pnpm-workspace.yaml'
-              - 'turbo.json'
-              - '.nvmrc'
               - '.github/workflows/ci.yml'
             # Production's infrastructure as code (infra/tofu/).
             infra:
@@ -497,81 +487,6 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-  # The marketing website (apps/website/, docs/website.md): every page renders without serious axe violations at
-  # desktop and mobile widths against a mock backend, then the image serves its pages, redirects and headers with
-  # the backend unreachable, and is scanned.
-  website:
-    name: Website (Playwright, axe, image, scan)
-    needs: changes
-    if: needs.changes.outputs.website == 'true' || github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write # push to GHCR, on main only
-      id-token: write # sign the attestations (Sigstore), on main only
-      attestations: write # store them, on main only
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Installs the pnpm version pinned in the root package.json ("packageManager").
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter @openmetrics/website
-
-      - name: Build
-        run: pnpm --filter @openmetrics/website build
-
-      - name: Install Playwright's Chromium
-        run: pnpm --filter @openmetrics/website exec playwright install --with-deps chromium
-
-      - name: Pages, axe checks, redirects and headers
-        run: pnpm --filter @openmetrics/website test:e2e
-
-      - name: Upload the Playwright report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: website-playwright-report
-          path: |
-            apps/website/playwright-report
-            apps/website/test-results
-          retention-days: 14
-
-      - name: Build image
-        run: >-
-          docker build -f apps/website/Dockerfile -t openmetrics-website
-          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          --label org.opencontainers.image.revision=${{ github.sha }} .
-
-      - name: Smoke-test image
-        run: apps/website/scripts/smoke-test-image.sh openmetrics-website
-
-      # Fails on critical vulnerabilities that have a fixed version to update to.
-      - name: Scan image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: openmetrics-website
-          scanners: vuln
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-
-      # With its SBOM and signed provenance and SBOM attestations (docs/supply-chain.md).
-      - name: Publish to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: ./.github/actions/publish-image
-        with:
-          local: openmetrics-website
-          name: openmetrics-website
-          token: ${{ secrets.GITHUB_TOKEN }}
-
   # Production's infrastructure (infra/tofu/, docs/infrastructure.md): formatted, valid with the locked providers, and
   # its plan checked against mocked providers (tests/production.tftest.hcl). Nothing is applied from CI.
   infra:
@@ -714,7 +629,7 @@ jobs:
   # when a newer commit is already on main (its own run deploys it), so staging never goes back to an older commit.
   staging:
     name: Staging (promote images, deploy)
-    needs: [backend-image, web-image, website]
+    needs: [backend-image, web-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -748,7 +663,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for image in backend web website; do
+          for image in backend web; do
             ref="oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-$image:$GITHUB_SHA"
             gh attestation verify "$ref" --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" > /dev/null
@@ -762,7 +677,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for image in backend web website; do
+          for image in backend web; do
             ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-$image"
             docker buildx imagetools create -t "$ref:staging" "$ref:$GITHUB_SHA"
             echo "\`$ref:staging\` → \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

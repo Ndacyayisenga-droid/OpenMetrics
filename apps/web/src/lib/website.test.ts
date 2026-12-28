@@ -3,7 +3,7 @@ import { websiteUrl } from "@/lib/website";
 
 describe("websiteUrl", () => {
   it("uses WEBSITE_URL without a trailing slash", () => {
-    expect(websiteUrl("https://www.staging.open-metrics.com/")).toBe("https://www.staging.open-metrics.com");
+    expect(websiteUrl("https://www.example.com/")).toBe("https://www.example.com");
     expect(websiteUrl("http://localhost:3200")).toBe("http://localhost:3200");
   });
 

@@ -87,7 +87,6 @@ The backend builds and tests with Maven, from `services/backend`:
 - [docs.open-metrics.com](https://docs.open-metrics.com): the user documentation: what Open Metrics is and how to add it to your website (source in [`docs-site/`](docs-site), see [docs/docs-site.md](docs/docs-site.md))
 - [apps/web/README.md](apps/web/README.md): the web app's structure, tests and data loading
 - [apps/admin/README.md](apps/admin/README.md) and [docs/admin.md](docs/admin.md): the internal admin console for staff and the Admin API
-- [apps/website/README.md](apps/website/README.md) and [docs/website.md](docs/website.md): the public website with pricing, the status page and the legal pages
 - [services/backend/README.md](services/backend/README.md): backend configuration
 - [infra/tofu](infra/tofu) and [docs/infrastructure.md](docs/infrastructure.md): production's server, firewall, DNS and buckets as OpenTofu code
 - [docs/runbooks.md](docs/runbooks.md) and [docs/supply-chain.md](docs/supply-chain.md): incidents and on-call, and the images' SBOMs and signatures
