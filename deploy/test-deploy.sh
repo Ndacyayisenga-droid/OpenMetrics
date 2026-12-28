@@ -137,8 +137,8 @@ log "Load: $result"
 [ "$status" -eq 0 ] || fail "not every request got 202 with its event accepted"
 
 accepted="$(echo "$result" | sed -n 's/.*"accepted":\([0-9]*\).*/\1/p')"
-stored="$(infra exec -T clickhouse sh -c \
-  "clickhouse-client --user openmetrics --password \"\$CLICKHOUSE_PASSWORD\" --query \"SELECT count() FROM openmetrics.events WHERE site_id = '$site'\"")"
+stored="$(infra exec -T clickhouse clickhouse-client \
+  --query "SELECT count() FROM openmetrics.events WHERE site_id = '$site'")"
 [ "$stored" = "$accepted" ] || fail "ClickHouse holds $stored events, $accepted were accepted"
 
 grep -qx 'import routes blue' "$work/caddy/active.caddy" || fail "the route does not name blue"

@@ -99,7 +99,7 @@ services:
     logging: *logging
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.11.19.9
+    image: clickhouse/clickhouse-server:26.12.3.7
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: openmetrics
@@ -115,7 +115,7 @@ services:
       - ./clickhouse/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
     networks: [data]
     healthcheck:
-      test: ["CMD-SHELL", "clickhouse-client --user \"$$CLICKHOUSE_USER\" --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1'"]
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 5s
       timeout: 5s
       retries: 30
