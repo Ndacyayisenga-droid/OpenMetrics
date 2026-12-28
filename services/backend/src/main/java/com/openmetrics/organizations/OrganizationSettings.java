@@ -5,6 +5,8 @@ import com.openmetrics.ValidationFailedException;
 import com.openmetrics.identity.IdentityProviderAdmin.SecondFactor;
 import com.openmetrics.identity.SecondFactors;
 import com.openmetrics.organizations.OrganizationRepository.MemberOrganization;
+import com.openmetrics.plans.Entitlements;
+import com.openmetrics.plans.Feature;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -13,9 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Changes an organization's settings; for its owners. Requiring two-factor authentication is refused while the owner
- * has no second factor themselves, so they do not lock themselves out, and while Open Metrics cannot ask the identity
- * provider, so it could not be enforced. A change publishes {@link OrganizationMfaRequirementChanged}.
+ * Changes an organization's settings; for its owners. Requiring two-factor authentication needs a plan that includes
+ * it ({@link Feature#REQUIRE_MFA}). It is refused while the owner has no second factor themselves, so they do not lock
+ * themselves out, and while Open Metrics cannot ask the identity provider, so it could not be enforced. A change publishes {@link OrganizationMfaRequirementChanged}.
  */
 @Service
 class OrganizationSettings {
@@ -26,6 +28,8 @@ class OrganizationSettings {
     static final String MFA_CHECK_UNAVAILABLE = "Two-factor authentication cannot be required, because Open Metrics "
             + "cannot check the identity provider's sign-in methods.";
 
+    static final String PLAN_WITHOUT_MFA = "Your plan does not include requiring two-factor authentication.";
+
     private final Authorization authorization;
 
     private final OrganizationRepository organizations;
@@ -34,8 +38,12 @@ class OrganizationSettings {
 
     private final ApplicationEventPublisher events;
 
+    private final Entitlements entitlements;
+
     OrganizationSettings(final Authorization authorization, final OrganizationRepository organizations,
-            final SecondFactors secondFactors, final ApplicationEventPublisher events) {
+            final SecondFactors secondFactors, final ApplicationEventPublisher events,
+            final Entitlements entitlements) {
+        this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.authorization = Objects.requireNonNull(authorization, "authorization must not be null");
         this.organizations = Objects.requireNonNull(organizations, "organizations must not be null");
         this.secondFactors = Objects.requireNonNull(secondFactors, "secondFactors must not be null");
@@ -58,6 +66,9 @@ class OrganizationSettings {
             throw new ValidationFailedException(new FieldError("", "required", "Send require_mfa."));
         }
         if (requireMfa) {
+            if (!entitlements.allows(organizationId, Feature.REQUIRE_MFA)) {
+                throw new MfaRequirementConflictException(PLAN_WITHOUT_MFA);
+            }
             final SecondFactor own = secondFactors.check(userId);
             if (own == SecondFactor.UNKNOWN) {
                 throw new MfaRequirementConflictException(MFA_CHECK_UNAVAILABLE);

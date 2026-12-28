@@ -96,6 +96,7 @@ flowchart LR
     mail --> jobs
     organizations --> api
     organizations --> identity
+    organizations --> plans
     privacy --> api
     privacy --> audit
     privacy --> identity

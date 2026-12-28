@@ -6,6 +6,8 @@ import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.identity.IdentityProviderAdmin;
 import com.openmetrics.identity.IdentityProviderAdmin.IdentitySession;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.plans.Feature;
+import com.openmetrics.plans.TestPlans;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -167,6 +169,24 @@ class AccountSecurityIntegrationTests extends AbstractIntegrationTest {
             assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(409);
             assertThat(json(response).get("detail").asString()).as("detail").contains("your own account");
             assertThat(requireMfa()).as("stored setting").isFalse();
+        }
+
+        @Test
+        void shouldRefuseItWhenThePlanDoesNotIncludeIt() throws IOException, InterruptedException {
+            // GIVEN: an owner with a second factor on a plan without the feature
+            admin.withSecondFactor.add(owner.subject());
+            new TestPlans(jdbc).onPlan(organization, Map.of(Feature.API_KEYS, 1L));
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", base, owner.token(), "{\"require_mfa\":true}");
+            final HttpResponse<String> off = send("PATCH", base, owner.token(), "{\"require_mfa\":false}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(409);
+            assertThat(json(response).get("detail").asString()).as("detail")
+                    .isEqualTo("Your plan does not include requiring two-factor authentication.");
+            assertThat(requireMfa()).as("stored setting").isFalse();
+            assertThat(off.statusCode()).as("status code of turning it off (%s)", off.body()).isEqualTo(200);
         }
 
         @Test

@@ -5367,9 +5367,10 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /**
-             * @description `conflict`: two-factor authentication cannot be required, because the caller has no
-             *     second factor, or because Open Metrics cannot check members' second factors (no
-             *     identity provider admin access is configured). Or `idempotency_key_in_use`: a request
+             * @description `conflict`: two-factor authentication cannot be required, because the organization's
+             *     plan does not include it, because the caller has no second factor, or because Open
+             *     Metrics cannot check members' second factors (no identity provider admin access is
+             *     configured). Or `idempotency_key_in_use`: a request
              *     with the same `Idempotency-Key` is still being processed.
              */
             409: {
