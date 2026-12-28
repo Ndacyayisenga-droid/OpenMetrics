@@ -1,0 +1,8 @@
+# Copy to production.tfvars (ignored by git). No secrets here: the tokens and the state passphrase come from the
+# environment (docs/infrastructure.md).
+cloudflare_zone_id = "<the zone ID of open-metrics.com>"
+
+ssh_public_keys = {
+  deploy = "ssh-ed25519 AAAA... github-actions-deploy"
+  owner  = "ssh-ed25519 AAAA... owner"
+}

@@ -60,7 +60,7 @@ To check it:
 
 ## The virtual machine
 
-The machine itself (provider account, server, firewall, SSH keys, DNS) is set up and documented in the private `infrastructure` repository. It needs:
+The machine itself (server, firewall, SSH keys, DNS and the buckets) is described with OpenTofu in [`infra/tofu`](../infra/tofu) and applied by the owner ([infrastructure.md](infrastructure.md)). It needs:
 
 | What | Value |
 | --- | --- |

@@ -1401,7 +1401,7 @@ Create a dedicated organization (for example `open-metrics`; check availability)
 | --- | --- | --- | --- |
 | `openmetrics` | Public | Phase 0 | Product monorepo |
 | `.github` | Public | Phase 0 | Organization profile, community health files, reusable workflows |
-| `infrastructure` | **Private** | Phase 1 | Deployment configuration, environment files (without secrets), OpenTofu (later), runbooks |
+| `infrastructure` | **Private** | Not created | Deployment configuration, OpenTofu and runbooks live in the product monorepo (`deploy/`, `infra/tofu`, `docs/`, #399); environment files stay on the server and in the password manager |
 | `website` | Public | Not created | The marketing site, pricing and legal pages are `apps/website` in the product monorepo (#398) |
 | `helm-charts` | Public | Phase 7 | Helm charts as OCI artifacts |
 | `openmetrics-java`, `openmetrics-python`, … | Public | Phase 8 | Non-JavaScript SDKs |

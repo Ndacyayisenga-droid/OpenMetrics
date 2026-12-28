@@ -89,6 +89,7 @@ The backend builds and tests with Maven, from `services/backend`:
 - [apps/admin/README.md](apps/admin/README.md) and [docs/admin.md](docs/admin.md): the internal admin console for staff and the Admin API
 - [apps/website/README.md](apps/website/README.md) and [docs/website.md](docs/website.md): the public website with pricing, the status page and the legal pages
 - [services/backend/README.md](services/backend/README.md): backend configuration
+- [infra/tofu](infra/tofu) and [docs/infrastructure.md](docs/infrastructure.md): production's server, firewall, DNS and buckets as OpenTofu code
 - [docs/](docs): architecture, metric definitions, operations and deployment
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute
 
