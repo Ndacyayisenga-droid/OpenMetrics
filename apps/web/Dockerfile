@@ -9,7 +9,8 @@
 
 FROM node:26-alpine AS build
 WORKDIR /workspace
-RUN corepack enable
+# Node 25 and later no longer bundle corepack; install it to use the pnpm version pinned in package.json.
+RUN npm install -g corepack@0.37.0 && corepack enable
 
 # Manifests first, so the dependency layer is reused while only source files change.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

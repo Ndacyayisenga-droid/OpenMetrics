@@ -27,7 +27,7 @@ It is built as a Next.js web app ([`apps/web`](apps/web)) and a Spring Boot back
 
 | Tool | Version | Needed for |
 | --- | --- | --- |
-| [Node.js](https://nodejs.org) | 24 (see `.nvmrc`) | Everything |
+| [Node.js](https://nodejs.org) | 26 (see `.nvmrc`) | Everything |
 | [pnpm](https://pnpm.io) | pinned in `package.json`; `corepack enable` installs it | Everything |
 | JDK | 25 (see `.sdkmanrc`; with [SDKMAN!](https://sdkman.io) run `sdk env install`) | The backend |
 | [Docker](https://docs.docker.com/get-docker/) with Compose v2 | Docker Desktop or Docker Engine | The backend and its databases |
