@@ -75,6 +75,8 @@ Run these from the repository root:
 | `pnpm test:e2e` | Browser tests with accessibility checks (run `pnpm build` first) |
 | `pnpm test:journeys` | End-to-end user journeys against the full stack |
 
+**TypeScript versions:** `tsc` (and so `pnpm typecheck` and the packages' builds) is TypeScript 7. TypeScript 7 has no JavaScript API like TypeScript 5 had, so Next.js, typescript-eslint and openapi-typescript use the TypeScript 6 API: in `apps/web`, `apps/admin` and `packages/api-client` the package named `typescript` is the alias `npm:@typescript/typescript6` (its compiler is `tsc6`), and TypeScript 7 is installed as `@typescript/native`. Keep this until those tools support TypeScript 7's API.
+
 The backend builds and tests with Maven, from `services/backend`:
 
 | Command | What it does |
