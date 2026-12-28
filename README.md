@@ -91,6 +91,7 @@ The backend builds and tests with Maven, from `services/backend`:
 - [services/backend/README.md](services/backend/README.md): backend configuration
 - [infra/tofu](infra/tofu) and [docs/infrastructure.md](docs/infrastructure.md): production's server, firewall, DNS and buckets as OpenTofu code
 - [docs/runbooks.md](docs/runbooks.md) and [docs/supply-chain.md](docs/supply-chain.md): incidents and on-call, and the images' SBOMs and signatures
+- [docs/accessibility.md](docs/accessibility.md): the accessibility audit of the main journeys and its findings
 - [docs/support.md](docs/support.md): how customers reach support, response times, and how support access is used
 - [docs/](docs): architecture, metric definitions, operations and deployment
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute

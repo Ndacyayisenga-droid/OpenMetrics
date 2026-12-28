@@ -5,7 +5,30 @@ import { t } from "../src/lib/messages";
 // shows where the focus is, and charts have a name and their values in a table for screen readers.
 
 const SEED_SITE = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
-const PAGES = ["/", "/onboarding", "/websites", `/websites/${SEED_SITE}/settings`, "/billing", "/settings", "/docs", "/docs/installation"];
+// The Phase 1 pages, and the main journeys of the commercial launch (#402): reports, billing, settings with team,
+// notifications and data, the notification centre's pages, and the pages a user is sent to before the dashboard.
+const PAGES = [
+  "/",
+  "/onboarding",
+  "/websites",
+  `/websites/${SEED_SITE}/settings`,
+  "/billing",
+  "/settings",
+  "/settings?tab=team",
+  "/settings?tab=notifications",
+  "/settings?tab=data",
+  "/settings?tab=privacy",
+  "/reports",
+  "/goals",
+  "/funnels",
+  "/events",
+  "/explorer",
+  "/terms",
+  "/mfa-required",
+  "/docs",
+  "/docs/installation",
+  "/docs/support",
+];
 
 /** Tabs through the page until the focus comes back round; returns the stops without a visible focus indicator. */
 async function stopsWithoutFocusIndicator(page: Page): Promise<{ stops: number; missing: string[] }> {
@@ -31,8 +54,12 @@ async function stopsWithoutFocusIndicator(page: Page): Promise<{ stops: number; 
   return { stops, missing };
 }
 
+// Pages without the dashboard's navigation, so there is no block to skip (WCAG 2.4.1); the Tab-stop check still runs.
+const WITHOUT_NAVIGATION = new Set(["/terms", "/mfa-required"]);
+
 for (const path of PAGES) {
   test(`${path}: the skip link comes first and moves the focus to the page`, async ({ page }) => {
+    test.skip(WITHOUT_NAVIGATION.has(path), "no navigation to skip");
     await page.goto(path);
     await expect(page.getByRole("main")).toBeVisible();
 
@@ -50,7 +77,7 @@ for (const path of PAGES) {
     await page.waitForLoadState("networkidle");
 
     const { stops, missing } = await stopsWithoutFocusIndicator(page);
-    expect(stops, "Tab stops").toBeGreaterThan(3);
+    expect(stops, "Tab stops").toBeGreaterThan(WITHOUT_NAVIGATION.has(path) ? 1 : 3);
     expect(missing, "Tab stops without a visible focus indicator").toEqual([]);
   });
 }
