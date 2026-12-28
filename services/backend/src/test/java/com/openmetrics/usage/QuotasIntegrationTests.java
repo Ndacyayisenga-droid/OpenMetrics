@@ -123,8 +123,16 @@ class QuotasIntegrationTests extends AbstractIntegrationTest {
         assertThat(state("production")).as("state at 85%").isEqualTo("soft");
         assertThat(emails()).as("emails").containsExactly("quota-soft");
 
+        // WHEN it is evaluated again still below the allowance
+        metered("production", "2031-03-08", 50);
+        quotas("2031-03-10T13:00:00Z").evaluate(organization);
+
+        // THEN the owner is not warned twice
+        assertThat(state("production")).as("state at 90%").isEqualTo("soft");
+        assertThat(emails()).as("emails after the second evaluation").containsExactly("quota-soft");
+
         // WHEN the allowance is reached
-        metered("production", "2031-03-10", 200);
+        metered("production", "2031-03-10", 150);
         quotas("2031-03-11T12:00:00Z").evaluate(organization);
 
         // THEN the grace period starts, events are still accepted, and the owner is told

@@ -3,7 +3,6 @@ package com.openmetrics.usage.quotas;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.github.benmanes.caffeine.cache.Ticker;
-import java.sql.Date;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -74,9 +73,8 @@ public class QuotaLookup {
     private Optional<LocalDate> load(final Key key) {
         final List<LocalDate> ends = jdbc.query("""
                 SELECT period_ends_on FROM organization_quotas
-                WHERE organization_id = ? AND scope = ? AND state = 'hard' AND period_ends_on >= ?
-                """, (row, number) -> row.getObject(1, LocalDate.class), key.organizationId(), key.scope(),
-                Date.valueOf(clock.instant().atZone(ZoneOffset.UTC).toLocalDate()));
+                WHERE organization_id = ? AND scope = ? AND state = 'hard'
+                """, (row, number) -> row.getObject(1, LocalDate.class), key.organizationId(), key.scope());
         return ends.stream().findFirst();
     }
 }

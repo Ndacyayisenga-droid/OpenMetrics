@@ -524,6 +524,13 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    getQuota: (organizationId) =>
+      callBackend(
+        client.GET("/api/v1/organizations/{organization_id}/quota", {
+          params: { path: { organization_id: organizationId } },
+        }),
+      ),
+
     listExplorerEvents: (siteId, query) =>
       callBackend(client.GET("/api/v1/sites/{site_id}/events", { params: { path: { site_id: siteId }, query } })),
 

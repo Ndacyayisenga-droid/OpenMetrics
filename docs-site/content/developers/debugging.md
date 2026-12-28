@@ -33,3 +33,4 @@ together with the code that sends it. A quick way to test an event before you ad
 | `422 schema_violation` | The event doesn't match its schema. | See the field and reason in the message, or in the Event Explorer. |
 | `422 unknown_event` | Enforce mode, and the event name has no schema. | Add a schema, or use Warn mode. |
 | `429` | Too many events at once. | The script retries on its own. |
+| `429 quota_exceeded` | The organization stayed above its plan's event allowance after the grace period. | Events are accepted again when the next month starts, or sooner with a larger plan. See [Billing & Usage](../use/billing-usage.md#when-you-reach-your-allowance). |

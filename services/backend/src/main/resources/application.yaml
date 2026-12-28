@@ -137,6 +137,13 @@ openmetrics:
   usage:
     # Time between two runs of the usage metering job (UsageMetering, worker role).
     metering-interval: 1h
+    # Quotas (QuotaProperties, Quotas, QuotaLookup): the share of an event allowance that warns the owners, how
+    # long events are still accepted above it, and the app address the emails link to
+    # (OPENMETRICS_USAGE_QUOTA_APP_URL). The share and the grace period are placeholders until #382 is decided.
+    quota:
+      app-url: http://localhost:3000
+      soft-share: 0.8
+      grace-period: 7d
   # Object storage (StorageProperties, docs/production.md "Object storage"): an S3-compatible bucket for exports.
   # Off until OPENMETRICS_STORAGE_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY are set;
   # OPENMETRICS_STORAGE_CLICKHOUSE_ENDPOINT when ClickHouse reaches the store under another address.

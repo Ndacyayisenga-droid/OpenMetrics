@@ -75,6 +75,20 @@ class QuotaLookupIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldNotRefuseWithAHardStateOfAnEarlierPeriod() {
+        // GIVEN a hard state of February that no evaluation of March has replaced yet
+        quota("production", "hard");
+        jdbc.update("UPDATE organization_quotas SET period_starts_on = ?, period_ends_on = ? WHERE organization_id = ?",
+                Date.valueOf("2031-02-01"), Date.valueOf("2031-02-28"), organization);
+
+        // WHEN
+        final QuotaLookup lookup = TestQuotaLookups.at(jdbc, NOW);
+
+        // THEN
+        assertThat(lookup.refusedUntil(organization, "production")).isEmpty();
+    }
+
+    @Test
     void shouldFollowAChangeOnceTheCachedAnswerExpires() {
         // GIVEN an answer cached while the organization was refused
         quota("production", "hard");
