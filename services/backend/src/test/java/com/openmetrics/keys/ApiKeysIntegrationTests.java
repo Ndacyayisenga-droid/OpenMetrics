@@ -7,6 +7,8 @@ import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.ValidationFailedAssertions;
 import com.openmetrics.identity.TestIdentityProvider;
 import com.openmetrics.keys.ApiKeyRefusedException.Reason;
+import com.openmetrics.plans.Feature;
+import com.openmetrics.plans.TestPlans;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -193,6 +195,29 @@ class ApiKeysIntegrationTests extends AbstractIntegrationTest {
             assertThat(refused.statusCode()).as("status code of the 51st key (%s)", refused.body()).isEqualTo(409);
             assertThat(json(refused).get("code").asString()).as("code").isEqualTo("conflict");
             assertThat(afterRevoking.statusCode()).as("status code after revoking one").isEqualTo(201);
+        }
+
+        @Test
+        void shouldRefuseTheKeyAfterThePlansLimit() throws IOException, InterruptedException {
+            // GIVEN: a plan with two keys, both used, and a plan without keys
+            new TestPlans(jdbc).onPlan(organization, Map.of(Feature.API_KEYS, 2L));
+            final HttpResponse<String> first = create("First", List.of("stats:read"));
+            final HttpResponse<String> second = create("Second", List.of("stats:read"));
+
+            // WHEN
+            final HttpResponse<String> refused = create("Third", List.of("stats:read"));
+            new TestPlans(jdbc).onPlan(organization, Map.of());
+            final HttpResponse<String> notIncluded = create("Fourth", List.of("stats:read"));
+
+            // THEN
+            assertThat(List.of(first.statusCode(), second.statusCode())).as("status codes within the plan")
+                    .containsExactly(201, 201);
+            assertThat(refused.statusCode()).as("status code of the third key (%s)", refused.body()).isEqualTo(409);
+            assertThat(json(refused).get("detail").asString()).as("detail")
+                    .isEqualTo("Your plan allows at most 2 API keys. Revoke one that is no longer used.");
+            assertThat(notIncluded.statusCode()).as("status code without keys in the plan").isEqualTo(409);
+            assertThat(json(notIncluded).get("detail").asString()).as("detail without keys in the plan")
+                    .isEqualTo("Your plan does not include API keys.");
         }
 
         @Test

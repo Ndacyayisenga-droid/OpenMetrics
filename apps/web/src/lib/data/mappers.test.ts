@@ -356,6 +356,17 @@ const usage: Schemas["Usage"] = {
     { date: "2026-12-12", billable_events: 30, duplicate_events: 0, rejected_events: 0 },
   ],
   sites: [{ site_id: siteId, site_name: "Shop", billable_events: 60, duplicate_events: 0, rejected_events: 0 }],
+  current_period: {
+    starts_on: "2026-12-01",
+    ends_on: "2026-12-31",
+    complete_through: "2026-12-12",
+    plan: { id: "team", name: "Team" },
+    production_events: 45,
+    non_production_events: 5,
+    production_allowance: 1000,
+    non_production_allowance: null,
+    production_forecast: 116,
+  },
 };
 
 describe("toUsageSummary", () => {
@@ -367,6 +378,16 @@ describe("toUsageSummary", () => {
         { month: "2026-11-01", events: 10 },
         { month: "2026-12-01", events: 50 },
       ],
+      period: {
+        startsOn: "2026-12-01",
+        endsOn: "2026-12-31",
+        planName: "Team",
+        productionEvents: 45,
+        nonProductionEvents: 5,
+        productionAllowance: 1000,
+        nonProductionAllowance: null,
+        productionForecast: 116,
+      },
     });
   });
 });

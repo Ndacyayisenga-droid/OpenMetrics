@@ -13,6 +13,8 @@ import com.openmetrics.mail.Mailer;
 import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.Membership;
 import com.openmetrics.organizations.OrganizationRole;
+import com.openmetrics.plans.Entitlements;
+import com.openmetrics.plans.Feature;
 import com.openmetrics.teams.TeamRepository.Invitation;
 import com.openmetrics.teams.TeamRepository.Member;
 import com.openmetrics.teams.TeamRepository.OrganizationRow;
@@ -70,8 +72,12 @@ class Teams {
 
     private final Clock clock;
 
+    private final Entitlements entitlements;
+
     Teams(final TeamRepository team, final Authorization authorization, final AuditLog auditLog, final Mailer mailer,
-            final IdentityProviderAdmin identityProvider, final TeamProperties properties, final Clock clock) {
+            final IdentityProviderAdmin identityProvider, final TeamProperties properties, final Clock clock,
+            final Entitlements entitlements) {
+        this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.team = Objects.requireNonNull(team, "team must not be null");
         this.authorization = Objects.requireNonNull(authorization, "authorization must not be null");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog must not be null");
@@ -167,9 +173,15 @@ class Teams {
         if (open != null) {
             team.revokeInvitation(organizationId, open.id(), now);
         }
-        if (team.openInvitationCount(organizationId) >= properties.maxOpenInvitations()) {
+        final int openInvitations = team.openInvitationCount(organizationId);
+        if (openInvitations >= properties.maxOpenInvitations()) {
             throw new TeamConflictException("The organization has " + properties.maxOpenInvitations()
                     + " open invitations: revoke one first.");
+        }
+        final long members = memberLimit(organizationId);
+        if (team.memberCount(organizationId) + openInvitations >= members) {
+            throw new TeamConflictException("Your plan allows at most " + members
+                    + " members, open invitations included: remove a member or revoke an invitation first.");
         }
         final InviteeAccount account = identityProvider.prepareInvitee(email);
         final String token = token();
@@ -228,6 +240,11 @@ class Teams {
                     + "address to accept it.");
         }
         team.lock(invitation.organizationId());
+        if (team.memberCount(invitation.organizationId()) >= memberLimit(invitation.organizationId())
+                && team.member(invitation.organizationId(), user.id()).isEmpty()) {
+            throw new TeamConflictException("The organization has as many members as its plan allows: ask an owner "
+                    + "or admin to make room.");
+        }
         if (!team.addMember(invitation.organizationId(), user.id(), invitation.role())) {
             throw new TeamConflictException("You are already a member of this organization.");
         }
@@ -237,6 +254,11 @@ class Teams {
                         "role", invitation.role().value()));
         final OrganizationRow organization = team.organization(invitation.organizationId()).orElseThrow();
         return new AcceptedInvitation(organization, invitation.role());
+    }
+
+    /** The most members the organization's plan allows ({@link Feature#TEAM_MEMBERS}). */
+    private long memberLimit(final UUID organizationId) {
+        return entitlements.allowance(organizationId, Feature.TEAM_MEMBERS).limit(TeamRepository.MAX_MEMBERS);
     }
 
     private Invitation acceptable(final String token) {

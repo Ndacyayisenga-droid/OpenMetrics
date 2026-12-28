@@ -15,6 +15,7 @@ import type {
   SiteOption,
   StatMetric,
   TrafficPoint,
+  UsagePeriodSummary,
   UsageSummary,
   ValueShare,
   Website,
@@ -277,5 +278,19 @@ export function toUsageSummary(usage: Schemas["Usage"]): UsageSummary {
     eventsUsed: months.get(`${usage.to.slice(0, 7)}-01`) ?? 0,
     countedThrough: usage.ledger_complete_through,
     history,
+    period: toUsagePeriod(usage.current_period),
+  };
+}
+
+export function toUsagePeriod(period: Schemas["UsagePeriod"]): UsagePeriodSummary {
+  return {
+    startsOn: period.starts_on,
+    endsOn: period.ends_on,
+    planName: period.plan.name,
+    productionEvents: period.production_events,
+    nonProductionEvents: period.non_production_events,
+    productionAllowance: period.production_allowance,
+    nonProductionAllowance: period.non_production_allowance,
+    productionForecast: period.production_forecast,
   };
 }

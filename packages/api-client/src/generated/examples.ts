@@ -2942,7 +2942,21 @@ export const operationExamples = {
             "duplicate_events": 2,
             "rejected_events": 12
           }
-        ]
+        ],
+        "current_period": {
+          "starts_on": "2026-12-01",
+          "ends_on": "2026-12-31",
+          "complete_through": "2026-12-02",
+          "plan": {
+            "id": "early_access",
+            "name": "Early access"
+          },
+          "production_events": 18000,
+          "non_production_events": 2110,
+          "production_allowance": null,
+          "non_production_allowance": null,
+          "production_forecast": 279000
+        }
       } satisfies JsonBody<"getUsage", 200>,
     },
   },

@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 class TeamRepository {
 
-    /** {@code MemberList}'s limit (contracts/openapi.yaml). */
+    /** {@code MemberList}'s limit (contracts/openapi.yaml): no plan allows more members. */
     static final int MAX_MEMBERS = 500;
 
     private static final RowMapper<Member> MEMBER = TeamRepository::member;

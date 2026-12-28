@@ -9,6 +9,8 @@ import com.openmetrics.api.model.SharedSection;
 import com.openmetrics.audit.Actor;
 import com.openmetrics.audit.AuditLog;
 import com.openmetrics.audit.Target;
+import com.openmetrics.plans.Entitlements;
+import com.openmetrics.plans.Feature;
 import com.openmetrics.sites.SiteAccess;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
 import com.openmetrics.stats.SharedLinkRepository.OpenLink;
@@ -46,7 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
 @OnlyInRoles(Role.APP)
 class SharedLinks {
 
-    /** A site has at most this many links (contracts/openapi.yaml, {@code SharedLinkList.data}). */
+    /**
+     * {@code SharedLinkList.data}'s limit (contracts/openapi.yaml): no plan allows a site more links
+     * ({@link Feature#SHARED_LINKS}).
+     */
     static final int MAX_LINKS = 50;
 
     /** A link expires at most this far ahead. */
@@ -72,14 +77,18 @@ class SharedLinks {
 
     private final Clock clock;
 
+    private final Entitlements entitlements;
+
     @Autowired
     SharedLinks(final SiteAccess siteAccess, final SharedLinkRepository links, final SharedLinkRateLimiter limiter,
-            final AuditLog auditLog, final SharingProperties properties) {
-        this(siteAccess, links, limiter, auditLog, properties, Clock.systemUTC());
+            final AuditLog auditLog, final SharingProperties properties, final Entitlements entitlements) {
+        this(siteAccess, links, limiter, auditLog, properties, entitlements, Clock.systemUTC());
     }
 
     SharedLinks(final SiteAccess siteAccess, final SharedLinkRepository links, final SharedLinkRateLimiter limiter,
-            final AuditLog auditLog, final SharingProperties properties, final Clock clock) {
+            final AuditLog auditLog, final SharingProperties properties, final Entitlements entitlements,
+            final Clock clock) {
+        this.entitlements = Objects.requireNonNull(entitlements, "entitlements must not be null");
         this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
         this.links = Objects.requireNonNull(links, "links must not be null");
         this.limiter = Objects.requireNonNull(limiter, "limiter must not be null");
@@ -146,9 +155,10 @@ class SharedLinks {
             throw new ValidationFailedException(errors.toArray(FieldError[]::new));
         }
         links.lock(siteId);
-        if (links.count(siteId) >= MAX_LINKS) {
-            throw new SharedLinkConflictException("A site has at most " + MAX_LINKS + " shared links. "
-                    + "Revoke one to add another.");
+        final long limit = entitlements.allowance(site.organizationId(), Feature.SHARED_LINKS).limit(MAX_LINKS);
+        if (links.count(siteId) >= limit) {
+            throw new SharedLinkConflictException(limit == 0 ? "Your plan does not include shared links."
+                    : "Your plan allows a site at most " + limit + " shared links. Revoke one to add another.");
         }
         final String token = ReportSchedules.token();
         final List<String> sections = Arrays.stream(SharedSection.values())

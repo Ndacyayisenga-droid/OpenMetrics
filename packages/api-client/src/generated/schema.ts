@@ -1956,6 +1956,9 @@ export interface paths {
          *
          *     The range is `from` to `to` in UTC dates, both included, at most 366 days. The default
          *     is the current calendar month.
+         *
+         *     `current_period` is the billing period that includes today, with the plan's
+         *     allowances and a forecast, whatever the range is.
          */
         get: operations["getUsage"];
         put?: never;
@@ -4549,6 +4552,66 @@ export interface components {
                 /** @description The site's name, or null if the site has been deleted. */
                 site_name: string | null;
             })[];
+            /** @description The billing period that includes today, whatever `from` and `to` are. */
+            current_period: components["schemas"]["UsagePeriod"];
+        };
+        /**
+         * @description A billing period: a calendar month in UTC. Billable events in the `production`
+         *     environment and in every other environment are counted separately, each against its
+         *     own allowance. Only closed days are counted, as in the rest of the usage.
+         *
+         *     The allowances come from the plan in force on each day of the period: after a plan
+         *     change during the period, each plan counts for its share of the days. A null allowance
+         *     means no limit.
+         */
+        UsagePeriod: {
+            /**
+             * Format: date
+             * @description The first UTC day of the period.
+             */
+            starts_on: string;
+            /**
+             * Format: date
+             * @description The last UTC day of the period, included.
+             */
+            ends_on: string;
+            /**
+             * Format: date
+             * @description The last closed day of the period, or null if none is closed yet.
+             */
+            complete_through: string | null;
+            /** @description The plan in force today. */
+            plan: components["schemas"]["PlanSummary"];
+            /**
+             * Format: int64
+             * @description Billable events in the `production` environment on the closed days of the period.
+             */
+            production_events: number;
+            /**
+             * Format: int64
+             * @description Billable events in every other environment on the closed days of the period.
+             */
+            non_production_events: number;
+            /**
+             * Format: int64
+             * @description Billable events the plan includes in the `production` environment for the period, or null for no limit.
+             */
+            production_allowance: number | null;
+            /**
+             * Format: int64
+             * @description Billable events the plan includes in the other environments for the period, or null for no limit.
+             */
+            non_production_allowance: number | null;
+            /**
+             * Format: int64
+             * @description The production events the period will have at the current daily average of its
+             *     closed days, or null if none is closed yet.
+             */
+            production_forecast: number | null;
+        };
+        PlanSummary: {
+            id: string;
+            name: string;
         };
         /**
          * @description A code from reason-codes.yaml. Clients must treat unknown codes like the generic code for the HTTP status, because new codes can be added in a minor release.
@@ -5304,9 +5367,10 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /**
-             * @description `conflict`: two-factor authentication cannot be required, because the caller has no
-             *     second factor, or because Open Metrics cannot check members' second factors (no
-             *     identity provider admin access is configured). Or `idempotency_key_in_use`: a request
+             * @description `conflict`: two-factor authentication cannot be required, because the organization's
+             *     plan does not include it, because the caller has no second factor, or because Open
+             *     Metrics cannot check members' second factors (no identity provider admin access is
+             *     configured). Or `idempotency_key_in_use`: a request
              *     with the same `Idempotency-Key` is still being processed.
              */
             409: {
