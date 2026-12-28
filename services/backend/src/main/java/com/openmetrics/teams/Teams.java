@@ -128,10 +128,10 @@ class Teams {
                 Map.of("user_id", memberId.toString(), "role", member.role().value()));
     }
 
-    /** Removes the caller from the organization. */
+    /** Removes the caller from the organization; possible without two-factor authentication, even if it is required. */
     @Transactional
     void leave(final UUID userId, final UUID organizationId) {
-        final Membership caller = authorization.authorize(userId, organizationId, OrganizationRole::canReadSite);
+        final Membership caller = authorization.authorizeWithoutMfa(userId, organizationId, OrganizationRole::canReadSite);
         team.lock(organizationId);
         if (caller.role() == OrganizationRole.OWNER && team.owners(organizationId) == 1) {
             throw new TeamConflictException(LAST_OWNER);

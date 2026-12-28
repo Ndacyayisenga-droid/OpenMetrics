@@ -3,6 +3,8 @@
  *
  * - Pages need a signed-in user; anyone else is sent to `/login`, which sends them back afterwards. The sign-in
  *   page and the documentation under `/docs` are public.
+ * - Once a minute the identity provider is asked whether the session is still active, so a session the user ended
+ *   elsewhere (Settings → General) signs this browser out within a minute.
  * - The access token is refreshed here, shortly before it expires. This is the only place that can both
  *   store the new session cookie and pass the new token to the page rendered in the same request
  *   (src/lib/auth/tokens.ts explains why it must be one place).
@@ -18,8 +20,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { encode } from "next-auth/jwt";
 import { isSessionCookiePart, readSessionToken, requestProtocol, SECURE_SESSION_COOKIE, sessionCookieParts } from "@/lib/auth/cookie";
 import { authMode, FIXTURES_SIGNED_OUT_COOKIE } from "@/lib/auth/mode";
-import { oidcClient } from "@/lib/auth/oidc";
-import { needsRefresh, refreshTokens, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/tokens";
+import { oidcClient, userinfoEndpoint } from "@/lib/auth/oidc";
+import { checkSession, needsRefresh, needsSessionCheck, refreshTokens, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/tokens";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { reportRequestError } from "@/lib/error-tracking";
 import { contentSecurityPolicy } from "@/lib/security-headers";
@@ -48,7 +50,10 @@ async function handle(request: NextRequest) {
   return response;
 }
 
-/** Sends a request without a usable session to the sign-in page, and refreshes the access token when it is due. */
+/**
+ * Sends a request without a usable session to the sign-in page, checks once a minute that the session is still active
+ * at the identity provider, and refreshes the access token when it is due.
+ */
 async function guard(request: NextRequest): Promise<NextResponse> {
   if (isPublicPage(request.nextUrl.pathname)) return pass(request);
 
@@ -61,12 +66,29 @@ async function guard(request: NextRequest): Promise<NextResponse> {
   if (!session || session.token.error || !session.token.accessToken) {
     return toLogin(request, session?.token.error ? "SessionExpired" : undefined, session?.cookieName);
   }
-  if (!needsRefresh(session.token)) return pass(request);
+  const now = Date.now() / 1000;
+  let token = session.token;
+  let changed = false;
+  // Is the session still active at the provider (it may have been ended from another browser)? Asked with the
+  // current access token, before any refresh, because a token issued after the session ended would pass. An expired
+  // token cannot be asked with; it is refreshed and asked with next time.
+  if ((needsSessionCheck(token, now) || needsRefresh(token, now)) && typeof token.expiresAt === "number" && token.expiresAt > now) {
+    const endpoint = await userinfoEndpoint().catch(() => undefined);
+    if (endpoint) {
+      if (!(await checkSession(token.accessToken!, endpoint))) return toLogin(request, "SessionExpired", session.cookieName);
+      token = { ...token, checkedAt: Math.floor(now) };
+      changed = true;
+    }
+  }
+  if (needsRefresh(token, now)) {
+    const refreshed = await refreshTokens(token, await oidcClient());
+    if (refreshed.error) return toLogin(request, "SessionExpired", session.cookieName);
+    token = refreshed;
+    changed = true;
+  }
+  if (!changed) return pass(request);
 
-  const refreshed = await refreshTokens(session.token, await oidcClient());
-  if (refreshed.error) return toLogin(request, "SessionExpired", session.cookieName);
-
-  const value = await encode({ token: refreshed, secret: secret!, salt: session.cookieName, maxAge: SESSION_MAX_AGE_SECONDS });
+  const value = await encode({ token, secret: secret!, salt: session.cookieName, maxAge: SESSION_MAX_AGE_SECONDS });
   const parts = sessionCookieParts(session.cookieName, value);
   const stale = request.cookies
     .getAll()

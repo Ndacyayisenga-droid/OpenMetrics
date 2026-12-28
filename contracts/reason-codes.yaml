@@ -437,6 +437,15 @@ codes:
     title: Account is being deleted
     meaning: The account's deletion was requested (DELETE /api/v1/me), so every request is refused. Support can cancel the deletion during its grace period; otherwise sign out.
 
+  - code: mfa_required
+    scopes: [api]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 5
+    title: Two-factor authentication required
+    meaning: The organization requires two-factor authentication and the user has no second factor at the identity provider. Set one up on the account page, then try again.
+
   - code: not_found
     scopes: [api]
     outcome: reject_request

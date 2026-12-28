@@ -2,6 +2,8 @@ package com.openmetrics.identity;
 
 import com.openmetrics.api.MeApi;
 import com.openmetrics.api.model.DeletionRequest;
+import com.openmetrics.api.model.Session;
+import com.openmetrics.api.model.SessionList;
 import com.openmetrics.api.model.User;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -12,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The Me endpoints of the contract ({@link MeApi}): the signed-in user's profile, and the deletion of their account
- * through {@link AccountDeletion}.
+ * through {@link AccountDeletion}, and their sessions at the identity provider through {@link AccountSessions}.
  */
 @RestController
 class MeController implements MeApi {
@@ -23,11 +25,14 @@ class MeController implements MeApi {
 
     private final AccountDeletion accountDeletion;
 
+    private final AccountSessions sessions;
+
     MeController(final UserProfiles userProfiles, final IdentityProperties properties,
-            final AccountDeletion accountDeletion) {
+            final AccountDeletion accountDeletion, final AccountSessions sessions) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.accountDeletion = Objects.requireNonNull(accountDeletion, "accountDeletion must not be null");
+        this.sessions = Objects.requireNonNull(sessions, "sessions must not be null");
     }
 
     @Override
@@ -46,5 +51,25 @@ class MeController implements MeApi {
     public ResponseEntity<DeletionRequest> deleteMe(final @Nullable String idempotencyKey) {
         final DeletionRequest request = accountDeletion.request(userProfiles.current().id());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(request);
+    }
+
+    @Override
+    public ResponseEntity<SessionList> listSessions() {
+        return ResponseEntity.ok(new SessionList(sessions.list(userProfiles.current()).stream()
+                .map(session -> new Session(session.id(), session.device(),
+                        session.createdAt().atOffset(ZoneOffset.UTC), session.lastUsedAt().atOffset(ZoneOffset.UTC)))
+                .toList()));
+    }
+
+    @Override
+    public ResponseEntity<Void> endSession(final String sessionId, final @Nullable String idempotencyKey) {
+        sessions.end(userProfiles.current(), sessionId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> endSessions(final @Nullable String idempotencyKey, final @Nullable String except) {
+        sessions.endAll(userProfiles.current(), except);
+        return ResponseEntity.noContent().build();
     }
 }

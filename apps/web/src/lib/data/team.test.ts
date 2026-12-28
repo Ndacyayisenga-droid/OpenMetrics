@@ -5,7 +5,7 @@ import { getTeam } from "@/lib/data/team";
 
 vi.mock("server-only", () => ({}));
 
-const ORGANIZATION = { id: "org-1", name: "Example Ltd", role: "owner" as const, created_at: "2026-12-13T09:00:00Z" };
+const ORGANIZATION = { id: "org-1", name: "Example Ltd", role: "owner" as const, require_mfa: false, created_at: "2026-12-13T09:00:00Z" };
 const failure = (status: number) =>
   HttpResponse.json(
     { type: "https://docs.open-metrics.com/problems/x", title: "x", status, code: status === 401 ? "unauthorized" : "internal_error", request_id: "t" },

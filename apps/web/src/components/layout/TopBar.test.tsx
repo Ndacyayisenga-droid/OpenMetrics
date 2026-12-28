@@ -46,8 +46,8 @@ describe("TopBar", () => {
           user={user}
           sites={sites}
           organizations={[
-            { id: "org-1", name: "Example Ltd", role: "owner", created_at: "2026-12-13T09:00:00Z" },
-            { id: "org-2", name: "Riverside Bakery", role: "viewer", created_at: "2026-12-20T09:00:00Z" },
+            { id: "org-1", name: "Example Ltd", role: "owner", require_mfa: false, created_at: "2026-12-13T09:00:00Z" },
+            { id: "org-2", name: "Riverside Bakery", role: "viewer", require_mfa: false, created_at: "2026-12-20T09:00:00Z" },
           ]}
           organizationId="org-2"
         />

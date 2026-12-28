@@ -13,11 +13,13 @@ import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
+import { SecuritySettings } from "@/components/settings/security/SecuritySettings";
 import { TeamSettings } from "@/components/settings/team/TeamSettings";
 import type { Schemas } from "@openmetrics/api-client";
 import type { SettingsTab } from "@/components/settings/tabs";
 import type { AuditPage } from "@/lib/data/audit-log";
 import type { DataManagement } from "@/lib/data/data-management";
+import type { Security } from "@/lib/data/security";
 import type { Team } from "@/lib/data/team";
 import type { AccountProfile } from "@/lib/data/types";
 import { settingsMocks } from "@/lib/data/mock-only";
@@ -133,6 +135,7 @@ export function SettingsView({
   audit,
   sharing,
   team,
+  security,
   tab = "general",
 }: {
   account: AccountProfile;
@@ -146,6 +149,8 @@ export function SettingsView({
   sharing?: { siteId: string; links: readonly Schemas["SharedLink"][] | null };
   /** The organization's members and, for owners and admins, its open invitations; undefined without an organization. */
   team?: Team;
+  /** The organization's two-factor requirement and the user's sessions; undefined where they are not loaded. */
+  security?: Security;
   tab?: SettingsTab;
 }) {
   return (
@@ -163,6 +168,7 @@ export function SettingsView({
       </TabsList>
       <TabsContent value="general" className="grid gap-5 xl:grid-cols-2">
         <AccountCard account={account} />
+        {security && <SecuritySettings security={security} />}
         <div className="xl:col-span-2">
           <DeleteAccountCard />
         </div>

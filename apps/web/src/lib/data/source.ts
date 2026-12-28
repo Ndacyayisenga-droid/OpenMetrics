@@ -28,6 +28,12 @@ export interface DataSource {
   getMe(): Promise<Schemas["User"]>;
   /** Creates another organization with the caller as its owner. */
   createOrganization(organization: Schemas["OrganizationCreate"], idempotencyKey: string): Promise<Schemas["Organization"]>;
+  updateOrganization(organizationId: string, update: Schemas["OrganizationUpdate"], idempotencyKey: string): Promise<Schemas["Organization"]>;
+  /** The user's sessions at the identity provider, most recently used first. */
+  listSessions(): Promise<Schemas["Session"][]>;
+  endSession(sessionId: string, idempotencyKey: string): Promise<void>;
+  /** Ends every session of the user except `except`. */
+  endSessions(except: string | undefined, idempotencyKey: string): Promise<void>;
   /** All organizations of the user, every page. */
   listOrganizations(): Promise<Schemas["Organization"][]>;
   /** All sites of the organization, every page. */

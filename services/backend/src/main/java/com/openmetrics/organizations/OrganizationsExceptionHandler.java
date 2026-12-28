@@ -22,6 +22,17 @@ class OrganizationsExceptionHandler {
         return problem(Problems.of(HttpStatus.FORBIDDEN, "forbidden", "Not allowed", exception.getMessage()));
     }
 
+    @ExceptionHandler(MfaRequiredException.class)
+    ResponseEntity<ProblemDetail> mfaRequired(final MfaRequiredException exception) {
+        return problem(Problems.of(HttpStatus.FORBIDDEN, "mfa_required", "Two-factor authentication required",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(MfaRequirementConflictException.class)
+    ResponseEntity<ProblemDetail> mfaRequirementConflict(final MfaRequirementConflictException exception) {
+        return problem(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state", exception.getMessage()));
+    }
+
     @ExceptionHandler(OrganizationLimitException.class)
     ResponseEntity<ProblemDetail> limit(final OrganizationLimitException exception) {
         return problem(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state", exception.getMessage()));

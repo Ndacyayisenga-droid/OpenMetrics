@@ -19,6 +19,19 @@ async function sessionCookie(token: Record<string, unknown>) {
 
 const signedIn = { sub: "user-1", name: "Ada", email: "ada@example.com", accessToken: "access-1", refreshToken: "refresh-1" };
 
+/** The identity provider: discovery, userinfo (the session check) and the token endpoint. */
+function idp({
+  userinfo = () => Response.json({ sub: "user-1" }),
+  token = () => Response.json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 43200 }),
+}: { userinfo?: () => Response | Promise<Response>; token?: () => Response } = {}) {
+  return async (url: string) => {
+    if (url.endsWith("/.well-known/openid-configuration")) {
+      return Response.json({ token_endpoint: "https://idp.test/oauth/v2/token", userinfo_endpoint: "https://idp.test/oidc/v1/userinfo" });
+    }
+    return url.endsWith("/userinfo") ? userinfo() : token();
+  };
+}
+
 describe("proxy in fixture mode", () => {
   beforeEach(() => {
     vi.stubEnv("API_MOCKING", "enabled");
@@ -77,11 +90,7 @@ describe("proxy with the identity provider", () => {
     vi.stubEnv("AUTH_ZITADEL_ID", "client");
     vi.stubEnv("AUTH_ZITADEL_SECRET", "s3cret");
     fetch.mockReset();
-    fetch.mockImplementation(async (url: string) =>
-      url.endsWith("/.well-known/openid-configuration")
-        ? Response.json({ token_endpoint: "https://idp.test/oauth/v2/token" })
-        : Response.json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 43200 }),
-    );
+    fetch.mockImplementation(idp());
     vi.stubGlobal("fetch", fetch);
   });
   afterEach(() => {
@@ -114,11 +123,72 @@ describe("proxy with the identity provider", () => {
     expect(response.headers.get("location")).toBe("http://localhost:3000/login");
   });
 
-  it("lets a valid session through without refreshing", async () => {
-    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600 })));
+  it("lets a valid session checked less than a minute ago through without asking the provider", async () => {
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 30 })));
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("checks a session once a minute and stores when it was checked", async () => {
+    // WHEN
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 61 })));
+
+    // THEN
+    expect(response.headers.get("location")).toBeNull();
+    const userinfo = fetch.mock.calls.find(([url]) => String(url).endsWith("/userinfo"));
+    expect(userinfo?.[1]?.headers).toEqual({ Authorization: "Bearer access-1" });
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/token"))).toBe(false);
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    const stored = await decode({ token: setCookie.split(";")[0].split("=").slice(1).join("="), secret: SECRET, salt: COOKIE });
+    expect(stored?.checkedAt).toBeGreaterThanOrEqual(now() - 1);
+    expect(stored).toMatchObject({ accessToken: "access-1", refreshToken: "refresh-1" });
+  });
+
+  it("checks a session that has never been checked", async () => {
+    await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600 })));
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/userinfo"))).toBe(true);
+  });
+
+  it("signs the browser out when the provider says the session has ended", async () => {
+    // GIVEN: the session was ended in another browser
+    fetch.mockImplementation(idp({ userinfo: () => new Response(null, { status: 401 }) }));
+
+    // WHEN
+    const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 61 })));
+
+    // THEN
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fwebsites&error=SessionExpired");
+    expect(response.headers.get("set-cookie")).toMatch(/authjs\.session-token=;/);
+  });
+
+  it("keeps the session when the provider cannot be reached", async () => {
+    fetch.mockImplementation(idp({ userinfo: () => Promise.reject(new Error("connect ECONNREFUSED")) }));
+
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() - 61 })));
+
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("checks the session with the current token before refreshing it", async () => {
+    // GIVEN: the session ended, and the token is about to expire
+    fetch.mockImplementation(idp({ userinfo: () => new Response(null, { status: 401 }) }));
+
+    // WHEN
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() + 30, checkedAt: now() - 10 })));
+
+    // THEN: signed out, and the refresh token was not used
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?error=SessionExpired");
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/token"))).toBe(false);
+  });
+
+  it("refreshes an expired token without checking it, because an expired token cannot be checked", async () => {
+    fetch.mockImplementation(idp({ userinfo: () => new Response(null, { status: 401 }) }));
+
+    const response = await proxy(request("/", await sessionCookie({ ...signedIn, expiresAt: now() - 10, checkedAt: now() - 3600 })));
+
+    expect(response.headers.get("location")).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/userinfo"))).toBe(false);
   });
 
   it("refreshes an access token that is about to expire and stores the new session", async () => {
@@ -154,11 +224,7 @@ describe("proxy with the identity provider", () => {
   });
 
   it("signs the user out when the refresh is refused", async () => {
-    fetch.mockImplementation(async (url: string) =>
-      url.endsWith("/.well-known/openid-configuration")
-        ? Response.json({ token_endpoint: "https://idp.test/oauth/v2/token" })
-        : Response.json({ error: "invalid_request" }, { status: 400 }),
-    );
+    fetch.mockImplementation(idp({ token: () => Response.json({ error: "invalid_request" }, { status: 400 }) }));
 
     const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() - 10 })));
 
@@ -195,7 +261,7 @@ describe("proxy Content Security Policy", () => {
   });
 
   it("sets the policy on a page the user may see", async () => {
-    const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() + 3600 })));
+    const response = await proxy(request("/websites", await sessionCookie({ ...signedIn, expiresAt: now() + 3600, checkedAt: now() })));
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
   });

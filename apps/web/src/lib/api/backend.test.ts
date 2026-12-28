@@ -101,6 +101,14 @@ describe("createBackendClient and callBackend", () => {
     expect((error as { digest?: string }).digest).toMatch(/^NEXT_REDIRECT;replace;\/login\?error=SessionExpired;/);
   });
 
+  it("sends a member without two-factor authentication to set it up, and other refusals to the error page", async () => {
+    const mfa = await setup(() => problem(403, "mfa_required")).getSite().catch((e: unknown) => e);
+    const forbidden = await setup(() => problem(403, "forbidden")).getSite().catch((e: unknown) => e);
+
+    expect((mfa as { digest?: string }).digest).toMatch(/^NEXT_REDIRECT;replace;\/mfa-required;/);
+    expect(digestOf(forbidden)?.code).toBe("forbidden");
+  });
+
   it("reports an unreachable backend as backend_unreachable", async () => {
     const { log, getSite } = setup(() => {
       throw new TypeError("fetch failed");

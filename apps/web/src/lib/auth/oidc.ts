@@ -17,6 +17,7 @@ export function oidcSettings(env: Partial<Record<string, string | undefined>> = 
 
 interface Endpoints {
   token_endpoint: string;
+  userinfo_endpoint?: string;
   end_session_endpoint?: string;
   revocation_endpoint?: string;
 }
@@ -40,6 +41,11 @@ export function oidcEndpoints(settings: OidcSettings = oidcSettings()): Promise<
 export async function oidcClient(settings: OidcSettings = oidcSettings()): Promise<OidcClient> {
   const { token_endpoint } = await oidcEndpoints(settings);
   return { tokenEndpoint: token_endpoint, clientId: settings.clientId, clientSecret: settings.clientSecret };
+}
+
+/** The provider's userinfo endpoint, where the proxy checks that a session is still active. */
+export async function userinfoEndpoint(settings: OidcSettings = oidcSettings()): Promise<string | undefined> {
+  return (await oidcEndpoints(settings)).userinfo_endpoint;
 }
 
 /** Revokes a refresh token at sign-out, so it cannot be used even if it was copied. Failures are only logged. */

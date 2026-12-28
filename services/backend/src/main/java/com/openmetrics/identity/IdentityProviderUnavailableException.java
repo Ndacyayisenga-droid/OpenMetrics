@@ -2,7 +2,7 @@ package com.openmetrics.identity;
 
 import java.io.Serial;
 
-/** The identity provider could not be reached to read a user's profile; answered with {@code 503}. */
+/** The identity provider could not be reached, or is needed without admin access configured; answered with {@code 503}. */
 class IdentityProviderUnavailableException extends RuntimeException {
 
     @Serial
@@ -10,5 +10,9 @@ class IdentityProviderUnavailableException extends RuntimeException {
 
     IdentityProviderUnavailableException(final String message, final Throwable cause) {
         super(message, cause);
+    }
+
+    IdentityProviderUnavailableException(final String message) {
+        super(message);
     }
 }
