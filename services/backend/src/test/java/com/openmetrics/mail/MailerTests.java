@@ -26,10 +26,10 @@ class MailerTests {
     @Test
     void shouldCheckTheSettings() {
         // WHEN / THEN
-        assertThatIllegalArgumentException().isThrownBy(() -> new MailProperties(" ", null, 8, null));
-        assertThatIllegalArgumentException().isThrownBy(() -> new MailProperties("a@example.com", null, 0, null));
-        assertThat(new MailProperties("a@example.com", " ", 8, "").replyTo()).isNull();
-        assertThat(new MailProperties("a@example.com", null, 8, " ops@example.com ").testTo())
+        assertThatIllegalArgumentException().isThrownBy(() -> new MailProperties(" ", null, 8, null, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new MailProperties("a@example.com", null, 0, null, null));
+        assertThat(new MailProperties("a@example.com", " ", 8, "", null).replyTo()).isNull();
+        assertThat(new MailProperties("a@example.com", null, 8, " ops@example.com ", null).testTo())
                 .isEqualTo("ops@example.com");
     }
 }

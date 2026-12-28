@@ -13,15 +13,19 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -34,13 +38,16 @@ import tools.jackson.databind.json.JsonMapper;
  * Sends email through the job runner to Mailpit (the SMTP server of the local stack, deploy/docker-compose.yml) and
  * reads what arrived through Mailpit's API.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "openmetrics.jobs.poll-interval=50ms",
+        "openmetrics.mail.webhook-token=" + MailIntegrationTests.WEBHOOK_TOKEN,
         "openmetrics.mail.from=Open Metrics <no-reply@openmetrics.test>",
         "openmetrics.mail.reply-to=support@openmetrics.test",
         "openmetrics.mail.test-to=operator@openmetrics.test"})
 @ExtendWith(OutputCaptureExtension.class)
 class MailIntegrationTests extends AbstractIntegrationTest {
+
+    static final String WEBHOOK_TOKEN = "test-webhook-token-0123456789";
 
     private static final Duration WAIT = Duration.ofSeconds(20);
 
@@ -53,6 +60,9 @@ class MailIntegrationTests extends AbstractIntegrationTest {
     }
 
     private final HttpClient http = HttpClient.newHttpClient();
+
+    @LocalServerPort
+    private int port;
 
     @Autowired
     private Mailer mailer;
@@ -153,6 +163,93 @@ class MailIntegrationTests extends AbstractIntegrationTest {
                 .isThrownBy(() -> mailer.send("ok@openmetrics.test", EmailTemplate.TEST, Map.of("x", "y")));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM jobs WHERE type = 'email'", Integer.class))
                 .isEqualTo(before);
+    }
+
+    @Test
+    void shouldRejectAnEmailEventWithoutTheWebhookToken() throws Exception {
+        // GIVEN
+        final String to = "nobody-" + UUID.randomUUID() + "@openmetrics.test";
+
+        // WHEN
+        final HttpResponse<String> missing = postEvent(null, "hard_bounce", to);
+        final HttpResponse<String> wrong = postEvent("not-the-webhook-token-at-all", "hard_bounce", to);
+
+        // THEN
+        assertThat(missing.statusCode()).isEqualTo(401);
+        assertThat(wrong.statusCode()).isEqualTo(401);
+        assertThat(json.readTree(wrong.body()).get("code").asString()).isEqualTo("unauthenticated");
+        assertThat(isSuppressed(to)).isFalse();
+    }
+
+    @Test
+    void shouldDropEmailsToAnAddressThatHardBounced(final CapturedOutput output) throws Exception {
+        // GIVEN
+        final String to = "bounce-" + UUID.randomUUID() + "@openmetrics.test";
+        final HttpResponse<String> response = postEvent(WEBHOOK_TOKEN, "hard_bounce", to.toUpperCase(Locale.ROOT));
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(response.body()).get("received").asBoolean()).isTrue();
+
+        // WHEN
+        final Optional<UUID> job = mailer.send(to, EmailTemplate.TEST, Map.of());
+
+        // THEN
+        assertThat(job).isPresent();
+        awaitStatus(job.get(), "succeeded");
+        assertThat(output.getAll()).contains("Dropped the test email of job " + job.get())
+                .contains("Suppressed an address after a hard_bounce event").doesNotContain(to);
+        final String query = URLEncoder.encode("to:\"" + to + "\"", StandardCharsets.UTF_8);
+        assertThat(get("/api/v1/search?query=" + query).get("messages_count").asInt()).isZero();
+    }
+
+    @Test
+    void shouldKeepSendingToAnAddressThatSoftBounced() throws Exception {
+        // GIVEN
+        final String to = "soft-" + UUID.randomUUID() + "@openmetrics.test";
+        assertThat(postEvent(WEBHOOK_TOKEN, "soft_bounce", to).statusCode()).isEqualTo(200);
+        assertThat(postEvent(WEBHOOK_TOKEN, "delivered", to).statusCode()).isEqualTo(200);
+
+        // WHEN
+        final Optional<UUID> job = mailer.send(to, EmailTemplate.TEST, Map.of());
+
+        // THEN
+        assertThat(isSuppressed(to)).isFalse();
+        assertThat(job).isPresent();
+        awaitMessage(to);
+    }
+
+    @Test
+    void shouldStoreOnlyAHashOfASuppressedAddress() throws Exception {
+        // GIVEN
+        final String to = "spam-" + UUID.randomUUID() + "@openmetrics.test";
+
+        // WHEN
+        assertThat(postEvent(WEBHOOK_TOKEN, "spam", to).statusCode()).isEqualTo(200);
+        assertThat(postEvent(WEBHOOK_TOKEN, "spam", to).statusCode()).isEqualTo(200);
+
+        // THEN
+        assertThat(jdbc.queryForObject("SELECT reason FROM email_suppressions WHERE address_hash = ?", String.class,
+                EmailSuppressions.hash(to))).isEqualTo("spam");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_suppressions WHERE address_hash = ?",
+                Integer.class, EmailSuppressions.hash(to))).isEqualTo(1);
+    }
+
+    private boolean isSuppressed(final String address) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM email_suppressions WHERE address_hash = ?)", Boolean.class,
+                EmailSuppressions.hash(address)));
+    }
+
+    private HttpResponse<String> postEvent(final @Nullable String token, final String event, final String email)
+            throws IOException, InterruptedException {
+        final HttpRequest.Builder request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/v1/public/email/events"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(
+                        Map.of("event", event, "email", email, "message-id", "<1@openmetrics.test>"))));
+        if (token != null) {
+            request.header("X-Webhook-Token", token);
+        }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private JsonNode awaitMessage(final String to) throws IOException, InterruptedException {

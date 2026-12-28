@@ -275,6 +275,10 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             // Public: the Stripe-Signature header is the only authorization; without one it is 400 for everyone.
             Map.entry("receiveStripeEvent", Case.account(fixture -> json(Map.of("id", "evt_test", "type", "ping")))
                     .withOwnerStatus(400)),
+            // Public, and off in these tests (no openmetrics.mail.webhook-token): 404 for everyone. MailIntegrationTests
+            // covers the token and the suppressions.
+            Map.entry("receiveEmailEvent", Case.account(fixture -> json(Map.of("event", "delivered",
+                    "email", "someone@example.com"))).withOwnerStatus(404)),
             Map.entry("getDeletionRequest", Case.tenant()),
             Map.entry("createDeletionRequest", Case.tenant(fixture -> json(Map.of("environment", "staging")))),
             Map.entry("listDeletionRequests", Case.tenant()),

@@ -15,13 +15,16 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param replyTo where replies go, or {@code null} for the sender
  * @param maxAttempts how often a delivery is tried before its job fails
  * @param testTo an address that gets a test email at startup, to check the SMTP settings; {@code null} for none
+ * @param webhookToken the token the email provider's webhook sends in {@code X-Webhook-Token}
+ *     ({@code receiveEmailEvent}); {@code null} turns the webhook off
  */
 @ConfigurationProperties("openmetrics.mail")
 public record MailProperties(
         @DefaultValue("Open Metrics <no-reply@localhost>") String from,
         @Nullable String replyTo,
         @DefaultValue("8") int maxAttempts,
-        @Nullable String testTo) {
+        @Nullable String testTo,
+        @Nullable String webhookToken) {
 
     /**
      * Creates the settings.
@@ -30,6 +33,7 @@ public record MailProperties(
      * @param replyTo an address or {@code null}
      * @param maxAttempts between 1 and 100
      * @param testTo an address or {@code null}
+     * @param webhookToken at least 16 characters, or {@code null}
      */
     public MailProperties {
         Objects.requireNonNull(from, "from must not be null");
@@ -41,5 +45,15 @@ public record MailProperties(
         }
         replyTo = replyTo == null || replyTo.isBlank() ? null : replyTo.strip();
         testTo = testTo == null || testTo.isBlank() ? null : testTo.strip();
+        webhookToken = webhookToken == null || webhookToken.isBlank() ? null : webhookToken.strip();
+        if (webhookToken != null && webhookToken.length() < 16) {
+            throw new IllegalArgumentException("openmetrics.mail.webhook-token must have at least 16 characters");
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "MailProperties[from=" + from + ", replyTo=" + replyTo + ", maxAttempts=" + maxAttempts + ", testTo="
+                + (testTo == null ? null : "[set]") + ", webhookToken=" + (webhookToken == null ? null : "[set]") + "]";
     }
 }

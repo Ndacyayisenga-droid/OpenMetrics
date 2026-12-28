@@ -4,7 +4,8 @@
 # - HSTS for a year on every response.
 # - Routing: the tracking endpoint (/t/*) goes to the backend, and so do the reads that accept a secret API key
 #   (`Authorization: Bearer om_sk_...`): the public Stats API (GET /api/v1/sites/<id>/stats/...) and the event
-#   schemas (GET /api/v1/sites/<id>/event-schemas..., for the openmetrics CLI); everything else goes to the web app. The backend's other paths (the rest of the API, /actuator) are not reachable from outside; the web
+#   schemas (GET /api/v1/sites/<id>/event-schemas..., for the openmetrics CLI), as do the Stripe and email provider
+#   webhooks (POST /api/v1/public/billing/stripe-events, /api/v1/public/email/events); everything else goes to the web app. The backend's other paths (the rest of the API, /actuator) are not reachable from outside; the web
 #   app calls the API on the Docker network.
 # - Colors: the web app and the backend run as blue or green (docker-compose.prod-app.yml). active.caddy, written by
 #   deploy.sh and not in Git, names the color that gets the traffic (`import routes green`); deploy.sh switches it
@@ -63,6 +64,15 @@
 		path /api/v1/public/billing/stripe-events
 	}
 	handle @stripeEvents {
+		reverse_proxy backend-{args[0]}:8080
+	}
+
+	# The email provider's webhook for bounces and complaints (docs/production.md, "Email").
+	@emailEvents {
+		method POST
+		path /api/v1/public/email/events
+	}
+	handle @emailEvents {
 		reverse_proxy backend-{args[0]}:8080
 	}
 

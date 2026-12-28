@@ -2321,6 +2321,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/email/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive an event from the email provider
+         * @description The email provider's webhook (Brevo's transactional events). The `X-Webhook-Token`
+         *     header must be the token set in `OPENMETRICS_MAIL_WEBHOOK_TOKEN` (`401
+         *     unauthenticated` otherwise); without that setting the endpoint does not exist (`404`).
+         *     A `hard_bounce`, `invalid_email`, `blocked` or `spam` (a complaint) suppresses the
+         *     address: emails to it are dropped instead of sent. Only a hash of the address is kept.
+         *     Other events, such as `soft_bounce` or `delivered`, are acknowledged and ignored.
+         */
+        post: operations["receiveEmailEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/members": {
         parameters: {
             query?: never;
@@ -5351,6 +5376,22 @@ export interface components {
             [key: string]: unknown;
         };
         StripeEventReceived: {
+            received: boolean;
+        };
+        /**
+         * @description A transactional email event as Brevo sends it
+         *     (https://developers.brevo.com/docs/transactional-webhooks). Only `event` and `email`
+         *     are read; the other fields are ignored.
+         */
+        EmailProviderEvent: {
+            /** @description The kind of event, for example `hard_bounce`, `spam` or `delivered`. */
+            event: string;
+            /** @description The recipient's address. */
+            email: string;
+        } & {
+            [key: string]: unknown;
+        };
+        EmailEventReceived: {
             received: boolean;
         };
         /**
@@ -10046,6 +10087,44 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    receiveEmailEvent: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The webhook token, which the provider sends as a custom header.
+                 * @example 3f9c1a7e5b2d48c6a0e1f2b3c4d5e6f7
+                 */
+                "X-Webhook-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailProviderEvent"];
+            };
+        };
+        responses: {
+            /** @description The event was handled, or ignored. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailEventReceived"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

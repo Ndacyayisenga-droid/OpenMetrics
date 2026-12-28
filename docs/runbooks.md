@@ -90,6 +90,8 @@ take a base backup as soon as uploads work again: `docker compose ... run --rm b
 Check the provider's dashboard (Brevo) for bounces and blocks, and the backend log for `Job email-delivery … failed`.
 Verification emails come from Zitadel, everything else from the backend ([production.md](production.md), "Email").
 A delivery is retried for about an hour, then the job fails and reports to error tracking.
+If only one person gets nothing, the backend may have suppressed their address after a bounce or a spam complaint:
+the log says `Dropped the … email of job …`. Lift it with the SQL in [production.md](production.md), "Bounces and complaints".
 
 ### Billing webhooks fail
 

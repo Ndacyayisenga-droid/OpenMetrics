@@ -87,6 +87,8 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-true}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: ${SMTP_STARTTLS:-true}
       OPENMETRICS_MAIL_FROM: ${MAIL_FROM:-Open Metrics <no-reply@localhost>}
+      # The email provider's webhook for bounces and complaints (docs/production.md, "Email"); unset turns it off.
+      OPENMETRICS_MAIL_WEBHOOK_TOKEN: ${MAIL_WEBHOOK_TOKEN:-}
       # The web app, for the links in scheduled report emails.
       OPENMETRICS_REPORTS_APP_URL: https://${DOMAIN:?}
       OPENMETRICS_TEAMS_APP_URL: https://${DOMAIN:?}

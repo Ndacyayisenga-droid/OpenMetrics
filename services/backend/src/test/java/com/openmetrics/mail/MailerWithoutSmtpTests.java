@@ -22,7 +22,7 @@ class MailerWithoutSmtpTests {
     void shouldSendNothingAndSaySoWithoutAnSmtpServer(final CapturedOutput output) {
         // GIVEN
         final JobQueue jobs = mock(JobQueue.class);
-        final Mailer mailer = new Mailer(jobs, new MailProperties("no-reply@example.com", null, 8, null),
+        final Mailer mailer = new Mailer(jobs, new MailProperties("no-reply@example.com", null, 8, null, null),
                 new StaticListableBeanFactory().getBeanProvider(JavaMailSender.class), "");
 
         // WHEN
@@ -43,7 +43,7 @@ class MailerWithoutSmtpTests {
         beans.addBean("mailSender", new JavaMailSenderImpl());
         final ObjectProvider<JavaMailSender> sender = beans.getBeanProvider(JavaMailSender.class);
         final JobQueue jobs = mock(JobQueue.class);
-        final MailProperties properties = new MailProperties("no-reply@example.com", null, 8, null);
+        final MailProperties properties = new MailProperties("no-reply@example.com", null, 8, null, null);
 
         // WHEN / THEN
         assertThat(new Mailer(jobs, properties, sender, " ").enabled()).isFalse();
