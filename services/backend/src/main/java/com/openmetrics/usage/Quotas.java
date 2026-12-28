@@ -3,7 +3,9 @@ package com.openmetrics.usage;
 import com.openmetrics.OnlyInRoles;
 import com.openmetrics.Role;
 import com.openmetrics.mail.EmailTemplate;
-import com.openmetrics.mail.Mailer;
+import com.openmetrics.notifications.Notice;
+import com.openmetrics.notifications.NotificationKind;
+import com.openmetrics.notifications.Notifications;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.text.NumberFormat;
@@ -34,11 +36,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * limit ({@link com.openmetrics.usage.quotas.QuotaLookup}).
  *
  * <p>Below the soft limit ({@link QuotaProperties#softShare()} of the allowance), with no allowance, or without events,
- * a scope is {@link State#NORMAL}. At the soft limit it becomes {@link State#SOFT} and the owners are emailed. At the
- * allowance the grace period starts ({@link State#GRACE}, emailed); events are still accepted. Only a scope that is
- * still at or above the allowance when its grace period has ended becomes {@link State#HARD} (emailed again), so no
+ * a scope is {@link State#NORMAL}. At the soft limit it becomes {@link State#SOFT} and the owners are notified
+ * (notifications module). At the allowance the grace period starts ({@link State#GRACE}, notified); events are still
+ * accepted. Only a scope that is still at or above the allowance when its grace period has ended becomes
+ * {@link State#HARD} (notified again, by email whatever the owners chose), so no
  * event is refused before the owners were told and the dashboard showed the grace period. A new period, or a plan with
- * a larger allowance, takes the scope back at its next evaluation. A state and its email are written in one
+ * a larger allowance, takes the scope back at its next evaluation. A state and its notification are written in one
  * transaction.
  */
 @Service
@@ -102,7 +105,7 @@ public class Quotas {
 
     private final UsagePeriods periods;
 
-    private final Mailer mailer;
+    private final Notifications notifications;
 
     private final QuotaProperties properties;
 
@@ -110,11 +113,11 @@ public class Quotas {
 
     private final Clock clock;
 
-    Quotas(final JdbcTemplate jdbc, final UsagePeriods periods, final Mailer mailer, final QuotaProperties properties,
-            final PlatformTransactionManager transactionManager, final Clock clock) {
+    Quotas(final JdbcTemplate jdbc, final UsagePeriods periods, final Notifications notifications,
+            final QuotaProperties properties, final PlatformTransactionManager transactionManager, final Clock clock) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.periods = Objects.requireNonNull(periods, "periods must not be null");
-        this.mailer = Objects.requireNonNull(mailer, "mailer must not be null");
+        this.notifications = Objects.requireNonNull(notifications, "notifications must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.transactions = new TransactionTemplate(
                 Objects.requireNonNull(transactionManager, "transactionManager must not be null"));
@@ -242,25 +245,39 @@ public class Quotas {
         variables.put("allowance", numbers.format(allowance));
         variables.put("usage_url", properties.link("/billing"));
         final EmailTemplate template = Objects.requireNonNull(next.email());
+        final String title;
+        final String body;
+        final NotificationKind kind;
         switch (template) {
             case QUOTA_SOFT -> {
-                variables.put("percent", Long.toString(allowance == 0 ? 100 : events * 100 / allowance));
+                final String percent = Long.toString(allowance == 0 ? 100 : events * 100 / allowance);
+                variables.put("percent", percent);
                 variables.put("period_ends", DAY.format(period.endsOn()));
+                kind = NotificationKind.USAGE_SOFT;
+                title = name + " used " + percent + "% of its " + scope.description;
+                body = name + " sent " + variables.get("events") + " of its " + variables.get("allowance")
+                        + " events this period, which ends on " + variables.get("period_ends") + ".";
             }
             case QUOTA_GRACE -> {
                 variables.put("grace_ends", WHEN.format(Objects.requireNonNull(next.graceEndsAt())));
                 variables.put("period_ends", DAY.format(period.endsOn()));
+                kind = NotificationKind.USAGE_GRACE;
+                title = name + " reached its " + scope.description;
+                body = "Events are accepted until " + variables.get("grace_ends")
+                        + ". Choose a larger plan to keep counting them after that.";
             }
-            case QUOTA_HARD -> variables.put("resumes", DAY.format(period.endsOn().plusDays(1)));
+            case QUOTA_HARD -> {
+                variables.put("resumes", DAY.format(period.endsOn().plusDays(1)));
+                kind = NotificationKind.USAGE_HARD;
+                title = name + " no longer counts events";
+                body = "The grace period of its " + scope.description + " ended, so events are refused until "
+                        + variables.get("resumes") + ". Choose a larger plan to count them again.";
+            }
             default -> throw new IllegalStateException("Not a quota email: " + template);
         }
-        for (final String owner : jdbc.queryForList("""
-                SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id
-                WHERE m.organization_id = ? AND m.role = 'owner' AND u.email IS NOT NULL AND u.email <> ''
-                ORDER BY u.email
-                """, String.class, organizationId)) {
-            mailer.send(owner, template, variables);
-        }
+        notifications.sendToOwners(Notice.of(kind, organizationId, title, body, "/billing",
+                kind.key() + ":" + organizationId + ":" + scope.value() + ":" + period.startsOn() + ":" + allowance)
+                .withEmail(template, variables));
     }
 
     /**

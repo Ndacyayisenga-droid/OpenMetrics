@@ -48,6 +48,189 @@ export const operationExamples = {
       } satisfies JsonBody<"deleteMe", 202>,
     },
   },
+  listNotifications: {
+    method: "get",
+    path: "/api/v1/me/notifications",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "notifications": {
+        "data": [
+          {
+            "id": "0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+            "kind": "usage_soft",
+            "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+            "title": "Acme: 80% of the production event allowance used",
+            "body": "812,000 of 1,000,000 billable events this month.",
+            "link": "/billing",
+            "created_at": "2026-12-20T05:10:00Z",
+            "read_at": null
+          },
+          {
+            "id": "0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e02",
+            "kind": "alert_traffic",
+            "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+            "title": "shop.example.com: visitors dropped by 62%",
+            "body": "1,204 visitors on Dec 18, 2026, against an average of 3,170 over the 7 days before.",
+            "link": "/dashboard?site=0193b9f0-1c2d-7e3f-8a4b-5c6d7e8f9a0b",
+            "created_at": "2026-12-19T05:00:00Z",
+            "read_at": "2026-12-19T08:31:00Z"
+          }
+        ],
+        "unread_count": 1
+      } satisfies JsonBody<"listNotifications", 200>,
+    },
+  },
+  markNotificationsRead: {
+    method: "post",
+    path: "/api/v1/me/notifications/read",
+    status: 204,
+    apiKey: false,
+  },
+  getNotificationSettings: {
+    method: "get",
+    path: "/api/v1/me/notification-settings",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "settings": {
+        "settings": [
+          {
+            "kind": "usage_soft",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "usage_grace",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "usage_hard",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_trial_ending",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_payment_failed",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_ended",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "team_invited",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "team_role_changed",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "alert_traffic",
+            "email": false,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "alert_goal",
+            "email": true,
+            "in_app": true,
+            "required": false
+          }
+        ]
+      } satisfies JsonBody<"getNotificationSettings", 200>,
+    },
+  },
+  updateNotificationSettings: {
+    method: "put",
+    path: "/api/v1/me/notification-settings",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "settings": {
+        "settings": [
+          {
+            "kind": "usage_soft",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "usage_grace",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "usage_hard",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_trial_ending",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_payment_failed",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_ended",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "team_invited",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "team_role_changed",
+            "email": true,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "alert_traffic",
+            "email": false,
+            "in_app": true,
+            "required": false
+          },
+          {
+            "kind": "alert_goal",
+            "email": true,
+            "in_app": true,
+            "required": false
+          }
+        ]
+      } satisfies JsonBody<"updateNotificationSettings", 200>,
+    },
+  },
   listSessions: {
     method: "get",
     path: "/api/v1/me/sessions",
@@ -1258,6 +1441,56 @@ export const operationExamples = {
         ]
       } satisfies JsonBody<"getStatsFunnel", 200>,
     },
+  },
+  listAlertRules: {
+    method: "get",
+    path: "/api/v1/sites/{site_id}/alert-rules",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "rules": {
+        "data": [
+          {
+            "id": "0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+            "type": "traffic_drop",
+            "metric": "visitors",
+            "goal_id": null,
+            "threshold": 50,
+            "created_at": "2026-12-10T09:00:00Z"
+          },
+          {
+            "id": "0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6e",
+            "type": "goal_below",
+            "metric": null,
+            "goal_id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+            "threshold": 5,
+            "created_at": "2026-12-11T09:00:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listAlertRules", 200>,
+    },
+  },
+  createAlertRule: {
+    method: "post",
+    path: "/api/v1/sites/{site_id}/alert-rules",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "drop": {
+        "id": "0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "type": "traffic_drop",
+        "metric": "visitors",
+        "goal_id": null,
+        "threshold": 50,
+        "created_at": "2026-12-10T09:00:00Z"
+      } satisfies JsonBody<"createAlertRule", 201>,
+    },
+  },
+  deleteAlertRule: {
+    method: "delete",
+    path: "/api/v1/sites/{site_id}/alert-rules/{alert_rule_id}",
+    status: 204,
+    apiKey: false,
   },
   listGoals: {
     method: "get",
@@ -3851,6 +4084,10 @@ export const operationExamples = {
 export type OperationSuccessBody = {
   getMe: JsonBody<"getMe", 200>;
   deleteMe: JsonBody<"deleteMe", 202>;
+  listNotifications: JsonBody<"listNotifications", 200>;
+  markNotificationsRead: never;
+  getNotificationSettings: JsonBody<"getNotificationSettings", 200>;
+  updateNotificationSettings: JsonBody<"updateNotificationSettings", 200>;
   listSessions: JsonBody<"listSessions", 200>;
   endSessions: never;
   endSession: never;
@@ -3887,6 +4124,9 @@ export type OperationSuccessBody = {
   getReportResults: JsonBody<"getReportResults", 200>;
   previewReport: JsonBody<"previewReport", 200>;
   getStatsFunnel: JsonBody<"getStatsFunnel", 200>;
+  listAlertRules: JsonBody<"listAlertRules", 200>;
+  createAlertRule: JsonBody<"createAlertRule", 201>;
+  deleteAlertRule: never;
   listGoals: JsonBody<"listGoals", 200>;
   createGoal: JsonBody<"createGoal", 201>;
   updateGoal: JsonBody<"updateGoal", 200>;

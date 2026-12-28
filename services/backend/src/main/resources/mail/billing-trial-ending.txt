@@ -1,0 +1,5 @@
+Hello,
+
+the trial of {{organization_name}} ends on {{trial_ends}}. To keep the plan after that day, add a payment method on Billing & Usage; without one, the organization returns to the free plan and its data is kept.
+
+{{billing_url}}

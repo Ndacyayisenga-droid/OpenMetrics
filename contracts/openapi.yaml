@@ -179,6 +179,14 @@ tags:
     description: |
       Subscriptions, invoices and VAT through Stripe (ARCHITECTURE.md section 11.3). Payment
       data stays at Stripe; Open Metrics keeps Stripe's identifiers and the subscription state.
+  - name: Alerts
+    description: |
+      The traffic and goal alerts of a site (ARCHITECTURE.md feature C8): rules checked once a day
+      against the day before, which notify every member of the organization.
+  - name: Notifications
+    description: |
+      Notifications by email and in the app (ARCHITECTURE.md feature C8): usage limits, billing,
+      team changes and the traffic and goal alerts of a site, with each user's channels per kind.
   - name: Deletion requests
     description: |
       Deletions of part of a site's data, and the progress of deletions started with
@@ -475,6 +483,170 @@ paths:
                     request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4C
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/me/notifications:
+    get:
+      operationId: listNotifications
+      tags: [Notifications]
+      summary: List the signed-in user's notifications
+      description: |
+        The user's 50 most recent in-app notifications, newest first, with the number of unread
+        ones (docs/ARCHITECTURE.md feature C8). Notifications are kept for 90 days. `link` is a
+        path in the web app to the notification's cause.
+      x-required-role: self
+      responses:
+        "200":
+          description: The notifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+              examples:
+                notifications:
+                  $ref: "#/components/examples/NotificationList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/me/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      tags: [Notifications]
+      summary: Mark notifications as read
+      description: |
+        Marks the listed notifications, or with `all` every notification of the user, as read.
+        Notifications already read, and IDs that are not the user's, are left as they are.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationsRead"
+            examples:
+              some:
+                summary: Two notifications
+                value:
+                  ids: [0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e01, 0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e02]
+              all:
+                summary: Every notification
+                value:
+                  all: true
+      responses:
+        "204":
+          description: The notifications are read.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/me/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      tags: [Notifications]
+      summary: Get the signed-in user's notification settings
+      description: |
+        For every kind of notification, whether the user gets it by email and in the app.
+        `required` kinds (billing, and the hard event limit) are always sent by both.
+      x-required-role: self
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+              examples:
+                settings:
+                  $ref: "#/components/examples/NotificationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    put:
+      operationId: updateNotificationSettings
+      tags: [Notifications]
+      summary: Change the signed-in user's notification settings
+      description: |
+        Sets the channels of the kinds listed; kinds left out keep theirs. Turning a `required`
+        kind off, listing a kind twice or turning email on for `team_invited` (its invitation
+        email is always sent, so the notification is in the app only) answers `422 validation_failed`.
+      x-required-role: self
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+            examples:
+              alerts_in_app:
+                summary: Traffic alerts in the app only
+                value:
+                  settings:
+                    - kind: alert_traffic
+                      email: false
+                      in_app: true
+      responses:
+        "200":
+          description: The settings now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+              examples:
+                settings:
+                  $ref: "#/components/examples/NotificationSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -2527,6 +2699,147 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/InvalidStatsQuery"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/alert-rules:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+    get:
+      operationId: listAlertRules
+      tags: [Alerts]
+      summary: List a site's alert rules
+      description: |
+        The site's traffic and goal alerts, oldest first. A site has at most 20. Each rule is
+        checked once a day, after 06:00 in the site's timezone, on the day before, in the
+        `production` environment; the organization's members are notified (kind `alert_traffic`
+        or `alert_goal`) at most once a day per rule.
+
+        - `traffic_spike` / `traffic_drop`: the day's `metric` is at least `threshold` percent
+          above / below the average of the 7 days before. Days whose average is below 10 are
+          not compared.
+        - `goal_below`: the goal had fewer than `threshold` conversions that day.
+      x-required-role: viewer
+      responses:
+        "200":
+          description: The site's alert rules.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleList"
+              examples:
+                rules:
+                  $ref: "#/components/examples/AlertRuleList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAlertRule
+      tags: [Alerts]
+      summary: Add an alert rule
+      description: |
+        Adds a traffic or goal alert to the site. Returns `409 conflict` if the site has 20
+        rules, and `422 validation_failed` for a goal of another site or a rule whose fields do
+        not fit its type (a traffic rule has a `metric` and no `goal_id`; a goal rule a
+        `goal_id` and no `metric`).
+      x-required-role: editor
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRuleInput"
+            examples:
+              drop:
+                summary: Visitors drop by half
+                value:
+                  type: traffic_drop
+                  metric: visitors
+                  threshold: 50
+      responses:
+        "201":
+          description: The rule.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRule"
+              examples:
+                drop:
+                  $ref: "#/components/examples/AlertRuleDrop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/sites/{site_id}/alert-rules/{alert_rule_id}:
+    parameters:
+      - $ref: "#/components/parameters/SiteId"
+      - name: alert_rule_id
+        in: path
+        required: true
+        description: The alert rule's ID.
+        schema:
+          $ref: "#/components/schemas/Id"
+        example: 0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+    delete:
+      operationId: deleteAlertRule
+      tags: [Alerts]
+      summary: Delete an alert rule
+      description: The rule is no longer checked. Notifications it sent are kept.
+      x-required-role: editor
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "204":
+          description: The rule was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInUse"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -10332,6 +10645,166 @@ components:
           format: int64
           minimum: 0
           description: How much is included, null for no limit (or for a feature that is not included).
+    NotificationKind:
+      type: string
+      description: |
+        `usage_*`: the organization's event allowance (owners). `billing_*`: its subscription
+        (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
+        user's role. `alert_*`: a site's alert rules (every member).
+      enum: [usage_soft, usage_grace, usage_hard, billing_trial_ending, billing_payment_failed, billing_ended, team_invited, team_role_changed, alert_traffic, alert_goal]
+    Notification:
+      type: object
+      required: [id, kind, organization_id, title, body, link, created_at, read_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/NotificationKind"
+        organization_id:
+          type: [string, "null"]
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 2000
+        link:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: "^/"
+          description: A path in the web app to the notification's cause.
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type: [string, "null"]
+          format: date-time
+    NotificationList:
+      type: object
+      required: [data, unread_count]
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Notification"
+        unread_count:
+          type: integer
+          minimum: 0
+    NotificationsRead:
+      type: object
+      additionalProperties: false
+      description: |
+        Either `ids` (at least one) or `"all": true`; both, neither or `"all": false` answer
+        `422 validation_failed`.
+      properties:
+        ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
+          description: "`true` marks every notification of the user read."
+    NotificationSetting:
+      type: object
+      required: [kind, email, in_app, required]
+      properties:
+        kind:
+          $ref: "#/components/schemas/NotificationKind"
+        email:
+          type: boolean
+        in_app:
+          type: boolean
+        required:
+          type: boolean
+          description: The kind is always sent by email and in the app.
+    NotificationSettings:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/NotificationSetting"
+    NotificationSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [settings]
+      properties:
+        settings:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, email, in_app]
+            properties:
+              kind:
+                $ref: "#/components/schemas/NotificationKind"
+              email:
+                type: boolean
+              in_app:
+                type: boolean
+    AlertRuleType:
+      type: string
+      enum: [traffic_spike, traffic_drop, goal_below]
+    AlertRuleMetric:
+      type: string
+      enum: [visitors, pageviews]
+    AlertRuleInput:
+      type: object
+      additionalProperties: false
+      required: [type, threshold]
+      properties:
+        type:
+          $ref: "#/components/schemas/AlertRuleType"
+        metric:
+          $ref: "#/components/schemas/AlertRuleMetric"
+        goal_id:
+          type: string
+          format: uuid
+        threshold:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Percent for traffic rules (1 to 1000), conversions for goal rules.
+    AlertRule:
+      type: object
+      required: [id, type, metric, goal_id, threshold, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/AlertRuleType"
+        metric:
+          oneOf:
+            - $ref: "#/components/schemas/AlertRuleMetric"
+            - type: "null"
+        goal_id:
+          type: [string, "null"]
+          format: uuid
+        threshold:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+    AlertRuleList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/AlertRule"
     InvoiceList:
       type: object
       required: [data]
@@ -12580,6 +13053,66 @@ components:
             currency: eur
             hosted_invoice_url: https://invoice.stripe.com/i/acct_1Qabc/test_YWNjdF8y
             pdf_url: https://pay.stripe.com/invoice/acct_1Qabc/test_YWNjdF8y/pdf
+    NotificationList:
+      summary: An unread usage warning and a read alert
+      value:
+        data:
+          - id: 0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e01
+            kind: usage_soft
+            organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+            title: "Acme: 80% of the production event allowance used"
+            body: 812,000 of 1,000,000 billable events this month.
+            link: /billing
+            created_at: "2026-12-20T05:10:00Z"
+            read_at: null
+          - id: 0193bb10-1a2b-7c3d-8e4f-5a6b7c8d9e02
+            kind: alert_traffic
+            organization_id: 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+            title: "shop.example.com: visitors dropped by 62%"
+            body: 1,204 visitors on Dec 18, 2026, against an average of 3,170 over the 7 days before.
+            link: /dashboard?site=0193b9f0-1c2d-7e3f-8a4b-5c6d7e8f9a0b
+            created_at: "2026-12-19T05:00:00Z"
+            read_at: "2026-12-19T08:31:00Z"
+        unread_count: 1
+    NotificationSettings:
+      summary: The defaults, with traffic alerts in the app only
+      value:
+        settings:
+          - {kind: usage_soft, email: true, in_app: true, required: false}
+          - {kind: usage_grace, email: true, in_app: true, required: false}
+          - {kind: usage_hard, email: true, in_app: true, required: true}
+          - {kind: billing_trial_ending, email: true, in_app: true, required: true}
+          - {kind: billing_payment_failed, email: true, in_app: true, required: true}
+          - {kind: billing_ended, email: true, in_app: true, required: true}
+          - {kind: team_invited, email: true, in_app: true, required: false}
+          - {kind: team_role_changed, email: true, in_app: true, required: false}
+          - {kind: alert_traffic, email: false, in_app: true, required: false}
+          - {kind: alert_goal, email: true, in_app: true, required: false}
+    AlertRuleDrop:
+      summary: Visitors drop by half
+      value:
+        id: 0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+        type: traffic_drop
+        metric: visitors
+        goal_id: null
+        threshold: 50
+        created_at: "2026-12-10T09:00:00Z"
+    AlertRuleList:
+      summary: A traffic and a goal alert
+      value:
+        data:
+          - id: 0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+            type: traffic_drop
+            metric: visitors
+            goal_id: null
+            threshold: 50
+            created_at: "2026-12-10T09:00:00Z"
+          - id: 0193bb20-5e6f-7a8b-9c0d-1e2f3a4b5c6e
+            type: goal_below
+            metric: null
+            goal_id: 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+            threshold: 5
+            created_at: "2026-12-11T09:00:00Z"
     SiteDeletionRunning:
       summary: A site deletion in progress
       value:

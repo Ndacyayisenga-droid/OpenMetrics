@@ -19,6 +19,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Jobs | `jobs` | app, worker | any | none |
 | API keys | `keys` | app, ingest | any | none |
 | Mail | `mail` | app, worker | any | none |
+| Notifications | `notifications` | app, worker | any | none |
 | Operations | `operations` | app, ingest, worker | any | none |
 | Organizations | `organizations` | app | any | none |
 | Plans | `plans` | app, worker | any | none |
@@ -46,6 +47,7 @@ flowchart LR
     jobs["Jobs"]
     keys["API keys"]
     mail["Mail"]
+    notifications["Notifications"]
     operations["Operations"]
     organizations["Organizations"]
     plans["Plans"]
@@ -62,6 +64,7 @@ flowchart LR
     billing --> api
     billing --> identity
     billing --> mail
+    billing --> notifications
     billing --> organizations
     billing --> plans
     diagnostics --> api
@@ -103,6 +106,9 @@ flowchart LR
     keys --> organizations
     keys --> plans
     mail --> jobs
+    notifications --> api
+    notifications --> identity
+    notifications --> mail
     organizations --> api
     organizations --> identity
     organizations --> plans
@@ -129,17 +135,20 @@ flowchart LR
     stats --> jobs
     stats --> keys
     stats --> mail
+    stats --> notifications
     stats --> plans
     stats --> sites
     teams --> api
     teams --> audit
     teams --> identity
     teams --> mail
+    teams --> notifications
     teams --> organizations
     teams --> plans
     usage --> api
     usage --> identity
     usage --> mail
+    usage --> notifications
     usage --> organizations
     usage --> plans
 ```

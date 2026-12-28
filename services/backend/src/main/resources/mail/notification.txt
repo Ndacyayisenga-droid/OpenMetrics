@@ -1,0 +1,10 @@
+Hello,
+
+{{title}}
+
+{{body}}
+
+{{link_url}}
+
+You get this email because of your notification settings. To change them:
+{{settings_url}}

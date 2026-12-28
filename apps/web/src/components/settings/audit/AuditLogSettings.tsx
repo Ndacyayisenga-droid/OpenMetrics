@@ -24,6 +24,7 @@ export const AUDIT_GROUPS: { value: string; label: MessageKey }[] = [
   { value: "deletion_request", label: "auditLog.groupDeletion" },
   { value: "event_schema", label: "auditLog.groupEventSchema" },
   { value: "goal", label: "auditLog.groupGoal" },
+  { value: "alert_rule", label: "auditLog.groupAlertRule" },
   { value: "funnel", label: "auditLog.groupFunnel" },
   { value: "segment", label: "auditLog.groupSegment" },
   { value: "report", label: "auditLog.groupReport" },

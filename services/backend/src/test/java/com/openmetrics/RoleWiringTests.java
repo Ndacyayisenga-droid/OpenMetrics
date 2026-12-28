@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RoleWiringTests {
 
     private static final List<String> ALL_MODULES =
-            List.of("audit", "billing", "diagnostics", "explorer", "exports", "identity", "imports", "ingest", "keys", "mail", "operations", "organizations", "plans", "privacy", "schemas", "sites",
+            List.of("audit", "billing", "diagnostics", "explorer", "exports", "identity", "imports", "ingest", "keys", "mail", "notifications", "operations", "organizations", "plans", "privacy", "schemas", "sites",
                     "stats", "storage", "teams", "usage");
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
@@ -283,10 +283,10 @@ class RoleWiringTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "all    | audit billing diagnostics explorer exports identity imports ingest keys mail operations organizations plans privacy schemas sites stats storage teams usage",
-        "app    | audit billing diagnostics explorer exports identity imports keys mail operations organizations plans privacy schemas sites stats storage teams usage",
+        "all    | audit billing diagnostics explorer exports identity imports ingest keys mail notifications operations organizations plans privacy schemas sites stats storage teams usage",
+        "app    | audit billing diagnostics explorer exports identity imports keys mail notifications operations organizations plans privacy schemas sites stats storage teams usage",
         "ingest | ingest keys operations privacy schemas sites usage",
-        "worker | audit billing exports imports mail operations plans privacy stats storage teams usage"
+        "worker | audit billing exports imports mail notifications operations plans privacy stats storage teams usage"
     })
     void shouldLoadOnlyTheModulesOfTheRole(final String role, final String modules) {
         // GIVEN
