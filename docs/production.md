@@ -16,7 +16,7 @@ Two Compose files, with their settings in an environment file on the server ([`d
 | `web-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-web:<commit SHA>` | Caddy | 768 MB |
 | `backend-<color>` | `ghcr.io/ndacyayisenga-droid/openmetrics-backend:<commit SHA>` | Caddy (`/t/*` and the public Stats API only) and the web app of its color | 1.5 GB |
 | `postgres` | `postgres:18.7-alpine` | The backends only | 1 GB |
-| `clickhouse` | `clickhouse/clickhouse-server:26.11.19.9` | The backends only | 3 GB |
+| `clickhouse` | `clickhouse/clickhouse-server:26.12.3.7` | The backends only | 3 GB |
 
 - **Routing:** Caddy sends the tracking endpoint (`/t/*`) and the public Stats API's requests (`GET /api/v1/sites/<id>/stats/...` with `Authorization: Bearer om_sk_...`) to the backend, and everything else to the web app. The tracker script (`/s/om.<hash>.js`, see "Tracker CDN") and the tracking endpoint share the public origin. The rest of the backend's API and `/actuator` are reachable only on the Docker network.
 - **Isolation:** the databases are on an internal Docker network, which only the backends share; it has no internet access and no published port.

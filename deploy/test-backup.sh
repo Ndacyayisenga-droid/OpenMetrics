@@ -66,7 +66,8 @@ trap cleanup EXIT INT TERM
 
 psql() { compose exec -T postgres psql -U openmetrics -d openmetrics -v ON_ERROR_STOP=1 -qtAX "$@"; }
 # shellcheck disable=SC2016 # expanded by the container's shell
-ch() { compose exec -T clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d openmetrics --multiquery' ; }
+# The image has no shell; clickhouse-client reads CLICKHOUSE_USER and CLICKHOUSE_PASSWORD from the environment.
+ch() { compose exec -T clickhouse clickhouse-client -d openmetrics --multiquery ; }
 chq() { echo "$1" | ch; }
 backup() { compose run --rm -T "$@" backup backup.sh | tee "$work/backup.log" >&2; sed -n 's/.*Run \([0-9TZ-]*\)$/\1/p' "$work/backup.log"; }
 s3() { compose run --rm -T --no-deps backup aws --endpoint-url http://s3:9090 s3 "$@"; }
