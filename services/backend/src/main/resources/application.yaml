@@ -211,6 +211,8 @@ openmetrics:
     max-attempts: 8
     # webhook-token (OPENMETRICS_MAIL_WEBHOOK_TOKEN): the email provider's webhook for bounces and complaints; unset
     # turns it off.
+  # The terms of service users must accept (TermsProperties): version (OPENMETRICS_TERMS_VERSION), as published with
+  # the terms. Unset asks for none; set it once counsel has approved the texts (docs/legal/README.md).
   # Scheduled email reports (ReportScheduleProperties): the web app's address for the links in the emails
   # (OPENMETRICS_REPORTS_APP_URL), how long a confirmation link works, and how often due schedules are looked for.
   reports:

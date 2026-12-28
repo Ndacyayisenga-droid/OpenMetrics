@@ -32,6 +32,11 @@ info:
     of the organization and its sites, except reading the organization and leaving it, until
     they set one up. API keys are not affected.
 
+    Where the service requires its terms of service to be accepted (`terms` in `getMe` is not
+    null), a user who has not accepted the current version gets `403 terms_not_accepted` from the
+    same operations, until they accept it with `acceptTerms`. A new version of the terms asks
+    everyone again. API keys are not affected.
+
     ## Authorization
 
     Roles are held by Open Metrics, not by the identity provider. Each operation names the
@@ -549,6 +554,76 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/me/terms:
+    post:
+      operationId: acceptTerms
+      tags: [Me]
+      summary: Accept the current terms of service
+      description: |
+        Records that the signed-in user accepted the current version of the terms of service
+        (with the privacy policy and, for organizations, the data processing agreement they
+        refer to), and when. The dashboard asks for it after sign-up and whenever the version
+        changes. Accepting a version again keeps the first time it was accepted.
+      x-required-role: self
+      x-idempotency: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TermsAcceptance"
+            examples:
+              accept:
+                summary: Accept the version the dashboard showed
+                value:
+                  version: "2027-01-15"
+      responses:
+        "200":
+          description: The user's profile with the acceptance.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              examples:
+                user:
+                  $ref: "#/components/examples/UserTermsAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: |
+            `conflict`: the version is not the current one (the terms changed while the page was
+            open; reload and read them again), or the service requires no terms.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                outdated:
+                  value:
+                    type: https://docs.open-metrics.com/problems/conflict
+                    title: Request conflicts with the current state
+                    status: 409
+                    code: conflict
+                    detail: These terms are no longer the current version. Reload the page and read the current terms.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4C
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/notifications:
     get:
       operationId: listNotifications
@@ -7613,7 +7688,7 @@ components:
     User:
       description: The application profile of a user. Passwords, MFA and sign-in methods are managed by the identity provider.
       type: object
-      required: [id, email, display_name, locale, account_management_url, created_at]
+      required: [id, email, display_name, locale, account_management_url, terms, created_at]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -7636,8 +7711,44 @@ components:
           description: The identity provider's account page, where the user changes their password, MFA and email. The dashboard's security section links here.
           type: string
           format: uri
+        terms:
+          description: |
+            The terms of service the user must accept, and whether they have; null where the
+            service requires none.
+          oneOf:
+            - $ref: "#/components/schemas/TermsStatus"
+            - type: "null"
         created_at:
           $ref: "#/components/schemas/Timestamp"
+
+    TermsStatus:
+      description: The current version of the terms of service, and when the user accepted it.
+      type: object
+      required: [version, accepted_at]
+      properties:
+        version:
+          description: The current version, as published with the terms (for example their date).
+          type: string
+          minLength: 1
+          maxLength: 40
+          examples: ["2027-01-15"]
+        accepted_at:
+          description: When the user accepted this version, or null if they have not yet.
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+
+    TermsAcceptance:
+      description: The version of the terms of service the user accepts.
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          description: The version the user was shown. It must be the current one.
+          type: string
+          minLength: 1
+          maxLength: 40
 
     Organization:
       description: A customer account that owns sites. Members and their roles are managed by Open Metrics.
@@ -12014,6 +12125,9 @@ components:
         display_name: Ada Lovelace
         locale: en
         account_management_url: https://auth.open-metrics.com/ui/console/users/me
+        terms:
+          version: "2027-01-15"
+          accepted_at: "2027-01-15T10:00:00Z"
         created_at: "2026-12-13T09:00:00Z"
     UserGerman:
       summary: The user after switching to German
@@ -12023,6 +12137,21 @@ components:
         display_name: Ada Lovelace
         locale: de
         account_management_url: https://auth.open-metrics.com/ui/console/users/me
+        terms:
+          version: "2027-01-15"
+          accepted_at: "2027-01-15T10:00:00Z"
+        created_at: "2026-12-13T09:00:00Z"
+    UserTermsAccepted:
+      summary: The user after accepting the current terms
+      value:
+        id: 0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a
+        email: ada@example.com
+        display_name: Ada Lovelace
+        locale: en
+        account_management_url: https://auth.open-metrics.com/ui/console/users/me
+        terms:
+          version: "2027-01-15"
+          accepted_at: "2027-01-20T08:30:00Z"
         created_at: "2026-12-13T09:00:00Z"
     OrganizationCreate:
       summary: An organization for a client

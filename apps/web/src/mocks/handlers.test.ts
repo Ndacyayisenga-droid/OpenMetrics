@@ -78,6 +78,7 @@ describe("mock API handlers", () => {
           display_name: "Ada Lovelace",
           locale: "en",
           account_management_url: "https://idp.example/account",
+          terms: null,
           created_at: "2026-12-13T09:00:00Z",
         }),
       }),

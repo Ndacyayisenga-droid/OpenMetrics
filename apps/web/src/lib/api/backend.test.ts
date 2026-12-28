@@ -109,6 +109,12 @@ describe("createBackendClient and callBackend", () => {
     expect(digestOf(forbidden)?.code).toBe("forbidden");
   });
 
+  it("sends a user who has not accepted the current terms to accept them", async () => {
+    const terms = await setup(() => problem(403, "terms_not_accepted")).getSite().catch((e: unknown) => e);
+
+    expect((terms as { digest?: string }).digest).toMatch(/^NEXT_REDIRECT;replace;\/terms;/);
+  });
+
   it("reports an unreachable backend as backend_unreachable", async () => {
     const { log, getSite } = setup(() => {
       throw new TypeError("fetch failed");

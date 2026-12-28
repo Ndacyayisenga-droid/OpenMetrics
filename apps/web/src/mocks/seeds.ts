@@ -32,6 +32,8 @@ const user: Schemas["User"] = {
   display_name: "Noah Tayebwa",
   locale: "en",
   account_management_url: "https://auth.open-metrics.com/ui/console/users/me",
+  // Not accepted yet, so /terms shows the form; nothing else asks in fixture mode (the backend's 403 does).
+  terms: { version: "2027-01-15", accepted_at: null },
   created_at: "2026-12-10T08:55:00Z",
 };
 

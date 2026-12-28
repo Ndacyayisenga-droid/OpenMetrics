@@ -253,6 +253,7 @@ services:
       OPENMETRICS_MAIL_FROM: Open Metrics <${SMTP_SENDER_ADDRESS:-noreply@open-metrics.com}>
       # The email provider's webhook for bounces and complaints (docs/production.md, "Email"); unset turns it off.
       OPENMETRICS_MAIL_WEBHOOK_TOKEN: ${MAIL_WEBHOOK_TOKEN:-}
+      OPENMETRICS_TERMS_VERSION: ${TERMS_VERSION:-}
       # The web app, for the links in scheduled report emails.
       OPENMETRICS_REPORTS_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
       OPENMETRICS_TEAMS_APP_URL: https://${WEB_DOMAIN:-open-metrics.com}
@@ -315,6 +316,7 @@ services:
     expose: ["3000"]
     environment:
       AUTH_URL: https://${WEB_DOMAIN:-open-metrics.com}
+      WEBSITE_URL: ${WEBSITE_URL:-https://open-metrics.com}
       BACKEND_URL: http://backend:8080
       # Where the tracking snippet shown in the app sends events, and where it loads the script from.
       TRACKING_API_URL: https://${API_DOMAIN:-api.open-metrics.com}

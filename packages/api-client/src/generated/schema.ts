@@ -54,6 +54,29 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the current terms of service
+         * @description Records that the signed-in user accepted the current version of the terms of service
+         *     (with the privacy policy and, for organizations, the data processing agreement they
+         *     refer to), and when. The dashboard asks for it after sign-up and whenever the version
+         *     changes. Accepting a version again keeps the first time it was accepted.
+         */
+        post: operations["acceptTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/notifications": {
         parameters: {
             query?: never;
@@ -3206,7 +3229,27 @@ export interface components {
              * @description The identity provider's account page, where the user changes their password, MFA and email. The dashboard's security section links here.
              */
             account_management_url: string;
+            /**
+             * @description The terms of service the user must accept, and whether they have; null where the
+             *     service requires none.
+             */
+            terms: components["schemas"]["TermsStatus"] | null;
             created_at: components["schemas"]["Timestamp"];
+        };
+        /** @description The current version of the terms of service, and when the user accepted it. */
+        TermsStatus: {
+            /**
+             * @description The current version, as published with the terms (for example their date).
+             * @example 2027-01-15
+             */
+            version: string;
+            /** @description When the user accepted this version, or null if they have not yet. */
+            accepted_at: components["schemas"]["Timestamp"] | null;
+        };
+        /** @description The version of the terms of service the user accepts. */
+        TermsAcceptance: {
+            /** @description The version the user was shown. It must be the current one. */
+            version: string;
         };
         /** @description A customer account that owns sites. Members and their roles are managed by Open Metrics. */
         Organization: {
@@ -5898,6 +5941,51 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["InvalidBody"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    acceptTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsAcceptance"];
+            };
+        };
+        responses: {
+            /** @description The user's profile with the acceptance. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /**
+             * @description `conflict`: the version is not the current one (the terms changed while the page was
+             *     open; reload and read them again), or the service requires no terms.
+             */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             422: components["responses"]["InvalidBody"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

@@ -1339,6 +1339,8 @@ Open Metrics is **designed to minimize personal data**. The documentation will d
 
 A **legal assessment** of the visitor-identification method, default settings and customer-facing statements is a **Phase 1 exit criterion**, before public availability. Terms, privacy policy and DPA are reviewed by counsel before the commercial launch (Phase 5). Any later change to identification (for example a longer salt window) requires a new assessment.
 
+
+**Accepting the terms (Phase 5, #401).** Users accept the current version of the terms of service (with the privacy policy and DPA they refer to) after sign-up and whenever it changes. The version is configuration (`openmetrics.terms.version`); `Terms` in the identity module stores who accepted which version when (`terms_acceptances`), `getMe` reports it, `acceptTerms` records it, and `Authorization` refuses the organization's operations with `403 terms_not_accepted` until then, in the same place and with the same exceptions as `mfa_required`. Unset, nothing is asked. Details: [legal/README.md](legal/README.md).
 ---
 
 ## 16. Testing and quality

@@ -136,6 +136,8 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
     static final Map<String, Case> CASES = Map.ofEntries(
             Map.entry("getMe", Case.account()),
             Map.entry("updateMe", Case.account(fixture -> "{\"locale\":\"en\"}")),
+            // Without a version configured there is nothing to accept (TermsIntegrationTests covers accepting).
+            Map.entry("acceptTerms", Case.account(fixture -> "{\"version\":\"2027-01-15\"}").withOwnerStatus(409)),
             Map.entry("deleteMe", Case.account()),
             Map.entry("listOrganizations", Case.account()),
             Map.entry("createOrganization", Case.account(fixture -> json(Map.of("name", "Client Ltd")))),

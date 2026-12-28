@@ -10,6 +10,7 @@ import type {
   DeviceShare,
   EventCount,
   EventPoint,
+  Legal,
   PageShare,
   PageStats,
   SiteOption,
@@ -45,6 +46,19 @@ export function toCurrentUser(user: Pick<Schemas["User"], "display_name" | "emai
 
 export function toAccountProfile(user: Schemas["User"]): AccountProfile {
   return { ...toCurrentUser(user), accountManagementUrl: user.account_management_url };
+}
+
+/** The user's terms status, and the legal pages of the website at `websiteUrl`. */
+export function toLegal(user: Schemas["User"], websiteUrl: string): Legal {
+  return {
+    terms: user.terms ? { version: user.terms.version, acceptedAt: user.terms.accepted_at } : null,
+    links: {
+      terms: `${websiteUrl}/terms`,
+      privacy: `${websiteUrl}/privacy`,
+      dpa: `${websiteUrl}/dpa`,
+      subprocessors: `${websiteUrl}/subprocessors`,
+    },
+  };
 }
 
 const statCards = [

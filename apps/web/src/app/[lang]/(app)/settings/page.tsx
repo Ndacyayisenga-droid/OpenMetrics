@@ -6,7 +6,7 @@ import { settingsTab } from "@/components/settings/tabs";
 import { firstAuditPage } from "@/lib/data/audit-actions";
 import { getDataManagement } from "@/lib/data/data-management";
 import { getSecurity } from "@/lib/data/security";
-import { getAccountProfile } from "@/lib/data/me";
+import { getAccountProfile, getLegal } from "@/lib/data/me";
 import { getNotificationPreferences } from "@/lib/data/notifications";
 import { getSharedLinks } from "@/lib/data/shared-dashboards";
 import { getCurrentOrganization, getCurrentSite, getSiteSettings } from "@/lib/data/sites";
@@ -26,8 +26,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[lang]/
   await initLocale();
   const { tab } = await searchParams;
   const site = await getCurrentSite((await loadSiteParam(searchParams)).site);
-  const [account, organization, settings, data] = await Promise.all([
+  const [account, legal, organization, settings, data] = await Promise.all([
     getAccountProfile(),
+    getLegal(),
     getCurrentOrganization(),
     site ? getSiteSettings(site.id) : undefined,
     site ? getDataManagement(site) : undefined,
@@ -57,7 +58,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[lang]/
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} support={support} tab={settingsTab(tab)} />
+      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} support={support} legal={legal} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

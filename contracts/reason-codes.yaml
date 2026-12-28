@@ -472,6 +472,15 @@ codes:
     title: Two-factor authentication required
     meaning: The organization requires two-factor authentication and the user has no second factor at the identity provider. Set one up on the account page, then try again. The Admin API answers it to staff who signed in without a second factor.
 
+  - code: terms_not_accepted
+    scopes: [api]
+    outcome: reject_request
+    status: 403
+    retry: false
+    phase: 5
+    title: Terms not accepted
+    meaning: The user has not accepted the current version of the terms of service. Accept them (POST /api/v1/me/terms, which the dashboard asks for), then try again. API keys are not affected.
+
   - code: not_found
     scopes: [api]
     outcome: reject_request
