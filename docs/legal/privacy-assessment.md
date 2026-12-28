@@ -91,12 +91,13 @@ Changes made while preparing this assessment, because texts contradicted the met
 
 | Purpose | Provider | Status |
 | --- | --- | --- |
-| Server | The server that runs Coolify and staging; later its own EU VM (docs/production-coolify.md) | In use for production since 24 December 2026; the hosting provider and its location are to be confirmed by the owner |
+| Server | The server that runs Coolify and staging; later its own EU VM, described for Hetzner Cloud in infra/tofu (docs/production-coolify.md, docs/infrastructure.md) | In use for production since 24 December 2026; the hosting provider and its location are to be confirmed by the owner |
 | Script delivery (CDN) | A pull CDN with logging off or IP anonymization | Not chosen yet |
 | Sign-in for dashboard users | Zitadel, self-hosted on the production server (a managed instance later) | In use |
 | Emails to dashboard users (verification codes, password resets) | Brevo (Sendinblue SAS, France): receives the user's email address and the email | In use; opens and clicks are counted without linking them to the address (Brevo has no switch to turn them off for SMTP); data processing agreement to be accepted by the owner |
 | Error tracking | Sentry (EU) or self-hosted GlitchTip | Not chosen yet |
-| Backups | S3-compatible object storage in another EU location | Not chosen yet |
+| Backups | S3-compatible object storage in another EU location; infra/tofu describes Hetzner Object Storage in another location than the server | Planned with production's own server (docs/infrastructure.md); not applied yet |
+| Payments (billing of paid plans) | Stripe: receives billing contacts and payment details of paying organizations, never visitor data | Built (#390); account and data processing agreement to be set up by the owner before paid plans start |
 
 ## 7. Questions for counsel
 
