@@ -1,0 +1,8 @@
+Hello,
+
+{{organization_name}} has reached its {{scope}} for this month: {{events}} of {{allowance}} billable events.
+
+Events are still accepted until {{grace_ends}}. If the usage is still above the allowance then, new events are refused until the month ends on {{period_ends}}. A plan with a larger allowance lifts the limit at once.
+
+See your usage and plan:
+{{usage_url}}

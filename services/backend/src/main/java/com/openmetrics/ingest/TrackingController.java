@@ -8,11 +8,13 @@ import com.openmetrics.keys.AuthenticatedApiKey;
 import com.openmetrics.keys.IdentifiedApiKey;
 import com.openmetrics.sites.trackingkeys.PersonalDataGuard;
 import com.openmetrics.sites.trackingkeys.ResolvedTrackingKey;
+import com.openmetrics.usage.quotas.QuotaLookup;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -159,12 +161,15 @@ class TrackingController {
 
     private final Clock clock;
 
+    private final QuotaLookup quotas;
+
     TrackingController(final EventWriter writer, final TrackingKeyCache keys, final RateLimiter limits,
             final ClientAddresses clients, final EventEnricher enricher, final RecentEvents recent,
             final ObservedProperties catalogue, final SchemaValidation schemas, final DiagnosticsWriter diagnostics,
             final IngestCounts counts, final JsonMapper json,
             final IngestProperties properties, final ApiKeyAuthenticator apiKeys, final ProxyKeyCache proxyKeys,
-            final Clock clock) {
+            final Clock clock, final QuotaLookup quotas) {
+        this.quotas = Objects.requireNonNull(quotas, "quotas must not be null");
         this.writer = Objects.requireNonNull(writer, "writer must not be null");
         this.keys = Objects.requireNonNull(keys, "keys must not be null");
         this.limits = Objects.requireNonNull(limits, "limits must not be null");
@@ -303,6 +308,17 @@ class TrackingController {
                         "The Origin or Referer header does not match an allowed hostname of the site. Add the "
                                 + "hostname in the site settings.");
             }
+        }
+        final Optional<Instant> refusedUntil;
+        try {
+            refusedUntil = quotas.refusedUntil(site.organizationId(), site.environment());
+        } catch (final DataAccessException exception) {
+            LOG.warn("Quotas cannot be checked", exception);
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Service temporarily unavailable",
+                    "The event quota could not be checked. Retry after the Retry-After header.");
+        }
+        if (refusedUntil.isPresent()) {
+            return quotaExceeded(refusedUntil.get(), receivedAt);
         }
         final int maxBytes = (int) (server ? properties.serverBodyMaxSize() : properties.browserBodyMaxSize()).toBytes();
         final byte @Nullable [] body = request.getContentLengthLong() > maxBytes ? null : read(request.getInputStream(), maxBytes);
@@ -587,6 +603,17 @@ class TrackingController {
                 .header(RATE_LIMIT_RESET, seconds)
                 .body(Problems.of(HttpStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests",
                         what + " Retry after the Retry-After header."));
+    }
+
+    /** {@code 429 quota_exceeded}: the organization is at the hard limit of its plan until the next period. */
+    private static ResponseEntity<ProblemDetail> quotaExceeded(final Instant until, final Instant now) {
+        final long seconds = Math.max(1, Duration.between(now, until).toSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+                .body(Problems.of(HttpStatus.TOO_MANY_REQUESTS, "quota_exceeded", "Event quota exceeded",
+                        "The organization reached the event limit of its plan. The limit resets at the start of the "
+                                + "next billing period; a plan with a larger allowance lifts it sooner."));
     }
 
     private ResponseEntity<ProblemDetail> problem(

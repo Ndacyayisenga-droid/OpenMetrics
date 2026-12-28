@@ -6,6 +6,8 @@ import com.openmetrics.Role;
 import com.openmetrics.ValidationFailedException;
 import com.openmetrics.api.UsageApi;
 import com.openmetrics.api.model.PlanSummary;
+import com.openmetrics.api.model.Quota;
+import com.openmetrics.api.model.QuotaScope;
 import com.openmetrics.api.model.Usage;
 import com.openmetrics.api.model.UsageCounts;
 import com.openmetrics.api.model.UsageDaysInner;
@@ -16,7 +18,9 @@ import com.openmetrics.organizations.Authorization;
 import com.openmetrics.organizations.Membership;
 import com.openmetrics.organizations.OrganizationRole;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -37,7 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>Only closed days are included, those {@link UsageMetering} meters ({@link UsageMetering#lastClosedDay}); a day a
  * deletion closed early is left out until it would be closed anyway. Every closed day of the range has an entry, zero
  * if it has no ledger rows. Adjustment rows are included in the sums. The current billing period comes from
- * {@link UsagePeriods}, whatever the range is.
+ * {@link UsagePeriods}, whatever the range is. {@code GET .../quota} ({@code getQuota}) answers the quota states of the
+ * current period ({@link Quotas}).
  */
 @RestController
 @OnlyInRoles(Role.APP)
@@ -54,16 +59,19 @@ class UsageController implements UsageApi {
 
     private final UsagePeriods periods;
 
+    private final Quotas quotas;
+
     private final Clock clock;
 
     @Autowired
     UsageController(final UserProfiles userProfiles, final Authorization authorization, final UsageLedger ledger,
-            final UsagePeriods periods) {
-        this(userProfiles, authorization, ledger, periods, Clock.systemUTC());
+            final UsagePeriods periods, final Quotas quotas) {
+        this(userProfiles, authorization, ledger, periods, quotas, Clock.systemUTC());
     }
 
     UsageController(final UserProfiles userProfiles, final Authorization authorization, final UsageLedger ledger,
-            final UsagePeriods periods, final Clock clock) {
+            final UsagePeriods periods, final Quotas quotas, final Clock clock) {
+        this.quotas = Objects.requireNonNull(quotas, "quotas must not be null");
         this.periods = Objects.requireNonNull(periods, "periods must not be null");
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.authorization = Objects.requireNonNull(authorization, "authorization must not be null");
@@ -97,6 +105,30 @@ class UsageController implements UsageApi {
         return ResponseEntity.ok(usage(membership.organizationId(), first, last, through,
                 ledger.days(membership.organizationId(), first, through),
                 ledger.sites(membership.organizationId(), first, through), period));
+    }
+
+    @Override
+    public ResponseEntity<Quota> getQuota(final UUID organizationId) {
+        final Membership membership =
+                authorization.authorize(userProfiles.current().id(), organizationId, OrganizationRole::canReadSite);
+        final LocalDate today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate();
+        final UsagePeriods.Period period = periods.period(membership.organizationId(), today,
+                UsageMetering.lastClosedDay(clock.instant()));
+        return ResponseEntity.ok(new Quota(membership.organizationId(), period.startsOn(), period.endsOn(),
+                scope(quotas.view(membership.organizationId(), Quotas.Scope.PRODUCTION, period.startsOn()),
+                        period.production(), period.productionAllowance()),
+                scope(quotas.view(membership.organizationId(), Quotas.Scope.NON_PRODUCTION, period.startsOn()),
+                        period.nonProduction(), period.nonProductionAllowance())));
+    }
+
+    /** The contract's state of one scope. */
+    static QuotaScope scope(final Quotas.View view, final long events, final @Nullable Long allowance) {
+        return new QuotaScope(QuotaScope.StateEnum.fromValue(view.state().value()), events, allowance,
+                offset(view.graceEndsAt()), offset(view.refusedUntil()));
+    }
+
+    private static @Nullable OffsetDateTime offset(final @Nullable Instant instant) {
+        return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
     }
 
     /**

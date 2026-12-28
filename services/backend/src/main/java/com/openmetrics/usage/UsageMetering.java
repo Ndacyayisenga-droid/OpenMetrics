@@ -108,15 +108,18 @@ public class UsageMetering {
 
     private final UsagePeriods periods;
 
+    private final Quotas quotas;
+
     @Autowired
     UsageMetering(@ClickHouse final DataSource clickHouse, final JdbcTemplate jdbc, final Jobs jobs,
-            final MeterRegistry meters, final UsagePeriods periods) {
-        this(clickHouse, jdbc, jobs, meters, Clock.systemUTC(), periods);
+            final MeterRegistry meters, final UsagePeriods periods, final Quotas quotas) {
+        this(clickHouse, jdbc, jobs, meters, Clock.systemUTC(), periods, quotas);
     }
 
     UsageMetering(final DataSource clickHouse, final JdbcTemplate jdbc, final Jobs jobs, final MeterRegistry meters,
-            final Clock clock, final UsagePeriods periods) {
+            final Clock clock, final UsagePeriods periods, final Quotas quotas) {
         this.periods = Objects.requireNonNull(periods, "periods must not be null");
+        this.quotas = Objects.requireNonNull(quotas, "quotas must not be null");
         this.clickHouse = new JdbcTemplate(Objects.requireNonNull(clickHouse, "clickHouse must not be null"));
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.jobs = Objects.requireNonNull(jobs, "jobs must not be null");
@@ -138,12 +141,14 @@ public class UsageMetering {
 
     /**
      * Meters the last closed days of every site, then writes the billing periods that include them
-     * ({@link UsagePeriods#refresh}); {@link #run} calls it under the job's lock.
+     * ({@link UsagePeriods#refresh}) and evaluates the quotas ({@link Quotas#evaluateAll}); {@link #run} calls it
+     * under the job's lock.
      */
     void meterClosedDays() {
         final LocalDate last = lastClosedDay(clock.instant());
         meter(last.minusDays(CATCH_UP_DAYS - 1), last, null);
         periods.refresh(last.minusDays(CATCH_UP_DAYS - 1), last);
+        quotas.evaluateAll(last);
     }
 
     /**

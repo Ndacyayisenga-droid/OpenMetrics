@@ -28,7 +28,19 @@ public enum EmailTemplate {
 
     /** Invites someone to an organization with a role (Teams module, feature C4). */
     INVITATION("{{inviter}} invited you to {{organization_name}} on Open Metrics", Set.of("inviter",
-            "organization_name", "role", "email", "accept_url", "link_expires", "account_note"));
+            "organization_name", "role", "email", "accept_url", "link_expires", "account_note")),
+
+    /** An organization used most of an allowance of its plan (Usage module, feature C7). */
+    QUOTA_SOFT("{{organization_name}} used {{percent}}% of its {{scope}} this month", Set.of("organization_name",
+            "scope", "events", "allowance", "percent", "period_ends", "usage_url")),
+
+    /** An organization reached an allowance: the grace period starts (Usage module, feature C7). */
+    QUOTA_GRACE("{{organization_name}} reached its {{scope}}: events are accepted until {{grace_ends}}",
+            Set.of("organization_name", "scope", "events", "allowance", "grace_ends", "period_ends", "usage_url")),
+
+    /** The grace period ended above the allowance: events are refused (Usage module, feature C7). */
+    QUOTA_HARD("{{organization_name}}: new events are refused until {{resumes}}", Set.of("organization_name",
+            "scope", "events", "allowance", "resumes", "usage_url"));
 
     private final String subject;
 

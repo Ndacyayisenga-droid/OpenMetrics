@@ -164,9 +164,11 @@ codes:
     phase: 1
     title: Event quota exceeded
     meaning: >-
-      The site reached the hard event limit of its plan for the current period (section 11).
-      Retry-After says when the period resets. The dashboard shows the same state.
-      Nothing was stored.
+      The site's organization stayed above the event allowance of its plan after the grace
+      period (section 11.3): production events count against one allowance, the events of
+      every other environment against another. Retry-After says when the next billing period
+      starts; a plan with a larger allowance lifts the limit sooner. The owners were emailed,
+      and the dashboard shows the same state. Nothing was stored.
 
   - code: storage_unavailable
     scopes: [request]

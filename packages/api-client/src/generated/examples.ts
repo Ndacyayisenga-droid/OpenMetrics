@@ -2960,6 +2960,33 @@ export const operationExamples = {
       } satisfies JsonBody<"getUsage", 200>,
     },
   },
+  getQuota: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/quota",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "grace": {
+        "organization_id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "period_starts_on": "2026-12-01",
+        "period_ends_on": "2026-12-31",
+        "production": {
+          "state": "grace",
+          "events": 1012000,
+          "allowance": 1000000,
+          "grace_ends_at": "2026-12-27T04:10:00Z",
+          "refused_until": null
+        },
+        "non_production": {
+          "state": "normal",
+          "events": 2110,
+          "allowance": 100000,
+          "grace_ends_at": null,
+          "refused_until": null
+        }
+      } satisfies JsonBody<"getQuota", 200>,
+    },
+  },
   listMembers: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/members",
@@ -3731,6 +3758,7 @@ export type OperationSuccessBody = {
   getDataQuality: JsonBody<"getDataQuality", 200>;
   listTrafficSpikes: JsonBody<"listTrafficSpikes", 200>;
   getUsage: JsonBody<"getUsage", 200>;
+  getQuota: JsonBody<"getQuota", 200>;
   listMembers: JsonBody<"listMembers", 200>;
   updateMember: JsonBody<"updateMember", 200>;
   removeMember: never;
