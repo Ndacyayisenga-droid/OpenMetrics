@@ -26,6 +26,7 @@ test.describe("without signing in", () => {
       ["docs.guarantees.title", "/docs/guarantees"],
       ["docs.proxy.title", "/docs/proxy"],
       ["docs.statsApi.title", "/docs/stats-api"],
+      ["docs.support.title", "/docs/support"],
     ] as const) {
       await nav.getByRole("link", { name: t(title) }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));

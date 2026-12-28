@@ -97,7 +97,9 @@ The sender's domain must prove that the provider may send for it, or mailbox pro
 - **DMARC:** a TXT record on `_dmarc.<domain>`. Start with `v=DMARC1; p=none; rua=mailto:<reports address>`, read the reports, then move to `p=quarantine`.
 - **Sender:** `MAIL_FROM`, for example `Open Metrics <no-reply@<domain>>`, on the authenticated domain.
 
-To check the settings, set `OPENMETRICS_MAIL_TEST_TO=<your address>` for one start of the backend: it sends a test email with a plain-text and an HTML part. Check the received message's headers for `spf=pass`, `dkim=pass` and `dmarc=pass`, then remove the setting. A delivery that fails is retried for about an hour; the last failure fails the job and is reported to error tracking.
+To check what is published, run `node tools/email-dns.mjs <domain>` (for another provider: `--selectors s1,s2 --spf-include <provider's SPF domain>`). It checks for one SPF record that includes the provider and ends in `~all` or `-all`, a DKIM CNAME or key for each selector, and one DMARC record with a policy; `p=none` passes with a warning. [`.github/workflows/email-dns.yml`](../.github/workflows/email-dns.yml) runs it every Monday for the domain in the repository variable `EMAIL_DOMAIN` (Settings → Secrets and variables → Actions → Variables; `EMAIL_DKIM_SELECTORS` and `EMAIL_SPF_INCLUDE` for another provider) and fails when a record is missing or wrong. Nothing runs while `EMAIL_DOMAIN` is unset.
+
+To check that messages pass, set `OPENMETRICS_MAIL_TEST_TO=<your address>` for one start of the backend: it sends a test email with a plain-text and an HTML part. Check the received message's headers for `spf=pass`, `dkim=pass` and `dmarc=pass`, then remove the setting. A delivery that fails is retried for about an hour; the last failure fails the job and is reported to error tracking.
 
 ### Bounces and complaints
 

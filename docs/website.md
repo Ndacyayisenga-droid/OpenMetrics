@@ -12,6 +12,7 @@ legal pages. It is [`apps/website`](../apps/website), a Next.js app in this repo
 | Home, features | The text in `apps/website/src/app` |
 | Pricing | `GET /api/v1/public/plans` (`listPublicPlans`): the plan new organizations get, then the plans checkout offers when Stripe billing is on, with their entitlements. Cached for an hour. Prices follow when paid plans start (#382) |
 | Status | Each component checked when the page is requested ([operations.md](operations.md), "Status page"), and the incident notes in `apps/website/src/content/incidents.ts` |
+| Support | The support process of [support.md](support.md): the address, response times and support access |
 | Imprint, terms, privacy, DPA, sub-processors | What each page will cover, until counsel has approved the texts (#401). The sub-processors come from [legal/privacy-assessment.md](legal/privacy-assessment.md) |
 
 Sign up and Docs redirect to the dashboard (`APP_URL`) and the documentation site (`DOCS_URL`).

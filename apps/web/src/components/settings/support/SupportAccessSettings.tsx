@@ -1,6 +1,7 @@
 "use client";
 
 import type { Schemas } from "@openmetrics/api-client";
+import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { Panel } from "@/components/common/Panel";
 import { Field, formatInstant, primaryButton } from "@/components/settings/data/shared";
@@ -111,7 +112,12 @@ function GrantsCard({ support, grants }: { support: SupportAccess; grants: Schem
   return (
     <Panel title={t("support.title")} className="xl:col-span-2">
       <div className="flex flex-col gap-4 text-[13px]">
-        <p className="text-muted-foreground">{t("support.text")}</p>
+        <p className="text-muted-foreground">
+          {t("support.text")}{" "}
+          <Link href="/docs/support#access" className="text-link underline underline-offset-2">
+            {t("support.howItWorks")}
+          </Link>
+        </p>
         {support.canGrant ? (
           <form onSubmit={onGrant} className="grid gap-3 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end">
             <Field id="support-site" label={t("support.site")}>

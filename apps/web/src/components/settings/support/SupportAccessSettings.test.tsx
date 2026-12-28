@@ -50,6 +50,12 @@ describe("SupportAccessSettings", () => {
     expect(within(list).getByText("Support looked 2 times, last at Dec 28, 10:12:00 UTC.")).toBeInTheDocument();
   });
 
+  it("links to how support works", () => {
+    render(<SupportAccessSettings support={support({ canGrant: false })} />);
+
+    expect(screen.getByRole("link", { name: "How support works" })).toHaveAttribute("href", "/docs/support#access");
+  });
+
   it("lets an owner grant access to a site for a chosen time", async () => {
     // GIVEN
     const user = userEvent.setup();

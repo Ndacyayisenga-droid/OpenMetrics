@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Links to the legal pages, the documentation and the status page. */
+/** Links to the legal pages, the documentation, support and the status page. */
 export function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -25,6 +25,9 @@ export function SiteFooter() {
             </li>
             <li>
               <a href="/docs">Documentation</a>
+            </li>
+            <li>
+              <Link href="/support">Support</Link>
             </li>
             <li>
               <Link href="/status">Status</Link>
