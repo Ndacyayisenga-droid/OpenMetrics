@@ -455,6 +455,54 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Nested
+    class PublicPlans {
+
+        @Test
+        void shouldListTheDefaultPlanThenThePlansCheckoutOffersToAnyone() throws Exception {
+            // GIVEN a caller without a token
+            final HttpRequest request = HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + "/api/v1/public/plans")).GET().build();
+
+            // WHEN
+            final HttpResponse<String> response;
+            try (HttpClient client = HttpClient.newHttpClient()) {
+                response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            }
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+            final List<String> ids = new ArrayList<>();
+            json(response).get("data").forEach(plan -> ids.add(plan.get("id").asString()));
+            assertThat(ids).as("plan ids").doesNotHaveDuplicates().endsWith("billing_team", "billing_business");
+            assertThat(ids.getFirst()).as("the plan new organizations get comes first")
+                    .isEqualTo(billing().get("plan").get("id").asString());
+            assertThat(STRIPE.paths()).as("requests to Stripe").isEmpty();
+        }
+
+        @Test
+        void shouldListADefaultPlanThatCheckoutAlsoOffersOnce() throws Exception {
+            // GIVEN the plan new organizations get is also offered by checkout
+            final String before = jdbc.queryForObject("SELECT id FROM plans WHERE is_default", String.class);
+            try {
+                jdbc.update("UPDATE plans SET is_default = false WHERE is_default");
+                jdbc.update("UPDATE plans SET is_default = true WHERE id = 'billing_business'");
+
+                // WHEN
+                final HttpResponse<String> response = send("GET", "/api/v1/public/plans", owner, null);
+
+                // THEN
+                assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+                final List<String> ids = new ArrayList<>();
+                json(response).get("data").forEach(plan -> ids.add(plan.get("id").asString()));
+                assertThat(ids).as("plan ids").containsExactly("billing_business", "billing_team");
+            } finally {
+                jdbc.update("UPDATE plans SET is_default = false WHERE is_default");
+                jdbc.update("UPDATE plans SET is_default = true WHERE id = ?", before);
+            }
+        }
+    }
+
+    @Nested
     class Sessions {
 
         @Test

@@ -11,6 +11,7 @@ import com.openmetrics.api.model.Entitlement;
 import com.openmetrics.api.model.Invoice;
 import com.openmetrics.api.model.InvoiceList;
 import com.openmetrics.api.model.PlanEntitlements;
+import com.openmetrics.api.model.PlanList;
 import com.openmetrics.api.model.StripeEventReceived;
 import com.openmetrics.identity.UserProfiles;
 import com.openmetrics.organizations.Authorization;
@@ -71,6 +72,11 @@ class BillingController implements BillingApi {
                 subscription != null && subscription.cancelAtPeriodEnd(), state.trialAvailable(),
                 state.enabled() && membership.role().canManageOrganization(),
                 state.plans().stream().map(BillingController::summary).toList()));
+    }
+
+    @Override
+    public ResponseEntity<PlanList> listPublicPlans() {
+        return ResponseEntity.ok(new PlanList(billing.publicPlans().stream().map(BillingController::summary).toList()));
     }
 
     @Override

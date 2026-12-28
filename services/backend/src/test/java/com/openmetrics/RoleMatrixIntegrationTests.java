@@ -169,6 +169,7 @@ class RoleMatrixIntegrationTests extends ContractOperationsIntegrationTest {
             Map.entry("createCheckoutSession", Access.member(OWNER)),
             Map.entry("createPortalSession", Access.member(OWNER)),
             Map.entry("listInvoices", Access.member(OWNER)),
+            Map.entry("listPublicPlans", Access.anyone()),
             Map.entry("listNotifications", Access.self()),
             Map.entry("markNotificationsRead", Access.self()),
             Map.entry("getNotificationSettings", Access.self()),

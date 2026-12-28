@@ -5385,6 +5385,38 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/public/plans:
+    get:
+      operationId: listPublicPlans
+      tags: [Billing]
+      summary: List the plans offered
+      description: |
+        The plans anyone can see on the website's pricing page: the plan new organizations get,
+        then the plans checkout offers when this server bills through Stripe, each with what it
+        includes. Prices are Stripe's and not part of the answer. Needs no sign-in.
+      security:
+        - {}
+      x-required-role: anyone
+      responses:
+        "200":
+          description: The plans.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanList"
+              examples:
+                plans:
+                  $ref: "#/components/examples/PublicPlans"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/v1/public/billing/stripe-events:
     post:
       operationId: receiveStripeEvent
@@ -10953,6 +10985,16 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/BillingPlan"
+    PlanList:
+      type: object
+      description: The plans offered, the default plan first.
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/BillingPlan"
     BillingPlan:
       type: object
       description: A plan with what it includes, for comparing plans.
@@ -13449,6 +13491,28 @@ components:
               events: {included: true, limit: 10000000}
               non_production_events: {included: true, limit: 1000000}
               team_members: {included: true, limit: 50}
+              api_keys: {included: true, limit: 50}
+              shared_links: {included: true, limit: 50}
+              require_mfa: {included: true, limit: null}
+    PublicPlans:
+      summary: The default plan and two plans to buy
+      value:
+        data:
+          - id: early_access
+            name: Early access
+            entitlements:
+              events: {included: true, limit: null}
+              non_production_events: {included: true, limit: null}
+              team_members: {included: true, limit: 500}
+              api_keys: {included: true, limit: 50}
+              shared_links: {included: true, limit: 50}
+              require_mfa: {included: true, limit: null}
+          - id: team
+            name: Team
+            entitlements:
+              events: {included: true, limit: 1000000}
+              non_production_events: {included: true, limit: 100000}
+              team_members: {included: true, limit: 10}
               api_keys: {included: true, limit: 50}
               shared_links: {included: true, limit: 50}
               require_mfa: {included: true, limit: null}

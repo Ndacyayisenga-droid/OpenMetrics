@@ -3,7 +3,7 @@
 # Coolify deploys this file from Git (build pack "Docker Compose") and routes the domains to the
 # services: web → https://staging.open-metrics.com, backend → https://api.staging.open-metrics.com,
 # zitadel-proxy → https://auth.staging.open-metrics.com, mailpit → https://mail.staging.open-metrics.com,
-# docs → https://docs.open-metrics.com, each on
+# docs → https://docs.open-metrics.com, website → https://www.staging.open-metrics.com, each on
 # the port its `expose` names (Coolify routes to the first one). No port is published. The secrets have no defaults: set them in Coolify's environment variables (ClickHouse's password Coolify generates).
 # The services and versions match the local stack (deploy/docker-compose.yml); docs/staging.md explains the setup.
 #
@@ -291,6 +291,24 @@ services:
       backend:
         condition: service_started
     mem_limit: 512m
+
+  # The marketing website (apps/website/, docs/website.md): the home, features, pricing, status and legal pages.
+  # Pricing reads the plans from the backend; the status page checks the dashboard's public origin.
+  website:
+    image: ghcr.io/ndacyayisenga-droid/openmetrics-website:${IMAGE_TAG:-staging}
+    pull_policy: always
+    restart: unless-stopped
+    expose: ["3200"]
+    environment:
+      APP_URL: https://${WEB_DOMAIN:-staging.open-metrics.com}
+      DOCS_URL: https://docs.open-metrics.com
+      BACKEND_URL: http://backend:8080
+      STATUS_ORIGIN: https://${WEB_DOMAIN:-staging.open-metrics.com}
+      STATUS_API_ORIGIN: https://${API_DOMAIN:-api.staging.open-metrics.com}
+    depends_on:
+      backend:
+        condition: service_started
+    mem_limit: 192m
 
   # The public documentation site (docs-site/, docs/docs-site.md): built here from the checked-out commit, a small
   # static build that takes under a minute. Coolify routes https://docs.open-metrics.com to its port.

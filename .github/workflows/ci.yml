@@ -32,6 +32,7 @@ jobs:
       backup: ${{ steps.filter.outputs.backup }}
       journeys: ${{ steps.filter.outputs.journeys }}
       docs-site: ${{ steps.filter.outputs.docs-site }}
+      website: ${{ steps.filter.outputs.website }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -105,6 +106,15 @@ jobs:
             # The documentation site (docs-site/), built and served as its own image.
             docs-site:
               - 'docs-site/**'
+              - '.github/workflows/ci.yml'
+            # The marketing website (apps/website/), built and served as its own image.
+            website:
+              - 'apps/website/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
+              - '.nvmrc'
               - '.github/workflows/ci.yml'
             # The user journeys run the web app, the backend and the local stack together.
             journeys:
@@ -475,6 +485,81 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
+  # The marketing website (apps/website/, docs/website.md): every page renders without serious axe violations at
+  # desktop and mobile widths against a mock backend, then the image serves its pages, redirects and headers with
+  # the backend unreachable, and is scanned.
+  website:
+    name: Website (Playwright, axe, image, scan)
+    needs: changes
+    if: needs.changes.outputs.website == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to GHCR, on main only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installs the pnpm version pinned in the root package.json ("packageManager").
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @openmetrics/website
+
+      - name: Build
+        run: pnpm --filter @openmetrics/website build
+
+      - name: Install Playwright's Chromium
+        run: pnpm --filter @openmetrics/website exec playwright install --with-deps chromium
+
+      - name: Pages, axe checks, redirects and headers
+        run: pnpm --filter @openmetrics/website test:e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-playwright-report
+          path: |
+            apps/website/playwright-report
+            apps/website/test-results
+          retention-days: 14
+
+      - name: Build image
+        run: >-
+          docker build -f apps/website/Dockerfile -t openmetrics-website
+          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }} .
+
+      - name: Smoke-test image
+        run: apps/website/scripts/smoke-test-image.sh openmetrics-website
+
+      # Fails on critical vulnerabilities that have a fixed version to update to.
+      - name: Scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: openmetrics-website
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Push to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-website:$GITHUB_SHA"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag openmetrics-website "$image"
+          docker push "$image"
+          echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+
   # Starts the local development stack (deploy/docker-compose.yml) and checks that every service
   # becomes healthy and the Zitadel and Mailpit endpoints answer.
   stack:
@@ -576,12 +661,12 @@ jobs:
       - name: Back up, lose and restore
         run: deploy/test-backup.sh
 
-  # Staging (docs/staging.md, "Deploying"): once both images of a main commit are pushed, moves their `staging` tag
+  # Staging (docs/staging.md, "Deploying"): once the images of a main commit are pushed, moves their `staging` tag
   # to that commit and asks Coolify to deploy, so the shared server only pulls images and never builds them. Skipped
   # when a newer commit is already on main (its own run deploys it), so staging never goes back to an older commit.
   staging:
     name: Staging (promote images, deploy)
-    needs: [backend-image, web-image]
+    needs: [backend-image, web-image, website]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -612,7 +697,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for image in backend web; do
+          for image in backend web website; do
             ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-$image"
             docker buildx imagetools create -t "$ref:staging" "$ref:$GITHUB_SHA"
             echo "\`$ref:staging\` → \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

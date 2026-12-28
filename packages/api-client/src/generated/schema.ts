@@ -2273,6 +2273,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the plans offered
+         * @description The plans anyone can see on the website's pricing page: the plan new organizations get,
+         *     then the plans checkout offers when this server bills through Stripe, each with what it
+         *     includes. Prices are Stripe's and not part of the answer. Needs no sign-in.
+         */
+        get: operations["listPublicPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/billing/stripe-events": {
         parameters: {
             query?: never;
@@ -5182,6 +5204,10 @@ export interface components {
             can_manage: boolean;
             /** @description The plans checkout offers. */
             plans: components["schemas"]["BillingPlan"][];
+        };
+        /** @description The plans offered, the default plan first. */
+        PlanList: {
+            data: components["schemas"]["BillingPlan"][];
         };
         /** @description A plan with what it includes, for comparing plans. */
         BillingPlan: {
@@ -9961,6 +9987,30 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listPublicPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanList"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
