@@ -21,6 +21,7 @@ const PAGES = [
   { path: "/dpa", heading: "Data processing agreement" },
   { path: "/subprocessors", heading: "Sub-processors" },
   { path: "/support", heading: "Support" },
+  { path: "/accessibility", heading: "Accessibility" },
 ];
 
 for (const { path, heading } of PAGES) {
@@ -32,7 +33,7 @@ for (const { path, heading } of PAGES) {
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign up" })).toBeVisible();
     const footer = page.getByRole("navigation", { name: "Legal and help" });
-    for (const name of ["Imprint", "Terms", "Privacy policy", "Data processing agreement", "Sub-processors", "Support"]) {
+    for (const name of ["Imprint", "Terms", "Privacy policy", "Data processing agreement", "Sub-processors", "Support", "Accessibility"]) {
       await expect(footer.getByRole("link", { name, exact: true })).toBeVisible();
     }
     expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
@@ -72,6 +73,31 @@ test("gives the support address and the honest response times", async ({ page })
   await expect(times.getByRole("row", { name: /^An outage/ })).toContainText("within 4 working hours");
   await expect(times.getByRole("row", { name: /^Anything else/ })).toContainText("within 2 working days");
   await expect(page.getByRole("main")).toContainText("Support cannot see your analytics unless you allow it.");
+});
+
+test("can be used with the keyboard: the skip link first, then a visible focus on every stop", async ({ page }) => {
+  await page.goto("/accessibility");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+
+  const missing: string[] = [];
+  for (let stop = 0; stop < 60; stop++) {
+    await page.keyboard.press("Tab");
+    const result = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      if (!element || element === document.body || element.dataset.seen) return null;
+      element.dataset.seen = "1";
+      const style = getComputedStyle(element);
+      const visible = (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || (style.boxShadow !== "" && style.boxShadow !== "none");
+      return { visible, label: (element.textContent ?? "").trim().slice(0, 40) };
+    });
+    if (result === null) break;
+    if (!result.visible) missing.push(result.label);
+  }
+  expect(missing, "stops without a visible focus").toEqual([]);
 });
 
 test("answers an unknown address with a 404 page", async ({ page }) => {

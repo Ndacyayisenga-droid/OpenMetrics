@@ -108,7 +108,7 @@ export function RejectedEvents({ siteId, environment, timezone, initial }: Rejec
                         }
                       }}
                       className={cn(
-                        "cursor-pointer outline-none focus-visible:bg-muted/60",
+                        "cursor-pointer outline-none focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
                         isSelected && "bg-violet-50/70 hover:bg-violet-50",
                       )}
                     >

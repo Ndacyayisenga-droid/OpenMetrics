@@ -30,6 +30,9 @@ export function SiteFooter() {
               <Link href="/support">Support</Link>
             </li>
             <li>
+              <Link href="/accessibility">Accessibility</Link>
+            </li>
+            <li>
               <Link href="/status">Status</Link>
             </li>
           </ul>
