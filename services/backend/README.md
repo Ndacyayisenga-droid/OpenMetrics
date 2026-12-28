@@ -269,6 +269,7 @@ The backend is a modular monolith (docs/ARCHITECTURE.md, section 5.3). Each modu
 | `ingest` | Tracking endpoint (`/t/v1`), protocol validation, abuse controls, enrichment, visitor hashing, event storage (`EventWriter`) |
 | `identity` | OIDC resource server, user profile mapping, identity-provider admin integration |
 | `organizations` | Organizations, memberships, roles, authorization decisions |
+| `teams` | Members of an organization, their roles, invitations by email |
 | `sites` | Sites, hostnames, timezones, tracking keys |
 | `stats` | Query builder, metric definitions, rollup jobs |
 | `usage` | Usage ledger: metering job and reconciliation |
@@ -304,6 +305,8 @@ The `mail` module sends transactional email: `Mailer.send(to, EmailTemplate.X, v
 ## Scheduled email reports
 
 Owners, admins and editors schedule a standard or custom report by email (`/api/v1/sites/{site_id}/report-schedules`, contract tag *Reports*). The worker (`ReportScheduling`) looks for due schedules every `openmetrics.reports.schedule-interval` (5 minutes) and sends the last day, week or month to every active recipient, once per period. Members get the emails while they are members; other addresses confirm first. The links in the emails point to the web app at `openmetrics.reports.app-url` (`OPENMETRICS_REPORTS_APP_URL`), whose pages call the public operations under `/api/v1/public/`, the API paths that need no access token (`IdentitySecurityConfiguration`). The audit log records `report_schedule.created`, `.updated` and `.deleted`.
+
+**Members and invitations** (`/api/v1/organizations/{organization_id}/members`, `/invitations`, `/leave`, and `/api/v1/invitations/describe` and `/accept`, contract tag *Team*, `Teams`): every member lists the members; owners and admins change roles, remove members, and invite, resend and revoke. Only owners touch owners, nobody gives a role above their own, and the last owner stays (`409 conflict`). The invitation email links to `openmetrics.teams.app-url` (`OPENMETRICS_TEAMS_APP_URL`) with the token in the fragment; only its SHA-256 is stored. An invitation is valid for `openmetrics.teams.invitation-validity` (7 days); an organization has at most `max-open-invitations` (50) open ones. Accepting needs the invited address as the caller's verified email. The worker deletes invitations `ended-retention` (30 days) after they expired, were revoked or accepted. With `openmetrics.identity.admin.token` and `.organization-id` (`OPENMETRICS_IDENTITY_ADMIN_*`), an invited address without a Zitadel account gets one (`ZitadelIdentityProviderAdmin`; [docs/identity.md](../../docs/identity.md), "Invitations"); if Zitadel cannot be reached the invitation is refused with `503`. Tests: `TeamsIntegrationTests`, `ZitadelIdentityProviderAdminTests`, and the Team cases of `TenantIsolationIntegrationTests` and `RoleMatrixIntegrationTests`.
 
 ## Shared dashboards
 

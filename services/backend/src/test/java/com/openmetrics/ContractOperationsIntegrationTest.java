@@ -111,6 +111,10 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             return new Case(Scope.TENANT, body, null, null, null);
         }
 
+        static Case account(final Function<Fixture, String> body) {
+            return new Case(Scope.ACCOUNT, body, null, null, null);
+        }
+
         static Case account() {
             return new Case(Scope.ACCOUNT, null, null, null, null);
         }
@@ -257,7 +261,21 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("listImports", Case.tenant()),
             Map.entry("getImport", Case.tenant()),
             Map.entry("startImport", Case.tenant().withOwnerStatus(409)),
-            Map.entry("deleteImport", Case.tenant()));
+            Map.entry("deleteImport", Case.tenant()),
+            Map.entry("listMembers", Case.tenant()),
+            Map.entry("updateMember", Case.tenant(fixture -> json(Map.of("role", "editor")))),
+            Map.entry("removeMember", Case.tenant()),
+            Map.entry("leaveOrganization", Case.tenant()),
+            Map.entry("listInvitations", Case.tenant()),
+            Map.entry("createInvitation", Case.tenant(fixture -> json(Map.of("email",
+                    "new-" + fixture.suffix + "@example.com", "role", "viewer")))),
+            Map.entry("revokeInvitation", Case.tenant()),
+            Map.entry("resendInvitation", Case.tenant()),
+            // The token is the only key to an invitation, so a token nobody has is 404 for everyone.
+            Map.entry("describeInvitation", Case.account(fixture -> json(Map.of("token", UNKNOWN_TOKEN)))
+                    .withOwnerStatus(404)),
+            Map.entry("acceptInvitation", Case.account(fixture -> json(Map.of("token", UNKNOWN_TOKEN)))
+                    .withOwnerStatus(404)));
 
     /**
      * An operation of the contract.
@@ -341,7 +359,9 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 "/api/v1/sites/" + fixture.site + "/reports",
                 "/api/v1/sites/" + fixture.site + "/report-schedules",
                 "/api/v1/sites/" + fixture.site + "/shared-links",
-                "/api/v1/sites/" + fixture.site + "/event-schemas")) {
+                "/api/v1/sites/" + fixture.site + "/event-schemas",
+                "/api/v1/organizations/" + fixture.organization + "/members",
+                "/api/v1/organizations/" + fixture.organization + "/invitations")) {
             final HttpResponse<String> response = send("GET", path, fixture.owner, null);
             state.append(path).append(' ').append(response.statusCode()).append(' ').append(response.body()).append('\n');
         }
@@ -350,12 +370,12 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
 
     /**
      * Organization A with its owner, a site with two hostnames, its tracking key, a saved segment, a goal, a funnel,
-     * a custom report with a schedule, a shared link and the event schema of {@code signup}, the deletion request of a second site, an API key, and an unrelated user.
+     * a custom report with a schedule, a shared link and the event schema of {@code signup}, the deletion request of a second site, an API key, a second owner, a viewer, an open invitation, and an unrelated user.
      */
     record Fixture(String owner, String ownerId, String ownerEmail, String organization, String site,
             String hostname, String trackingKey, String segment, String annotation, String goal, String funnel,
             String report, String reportSchedule, String sharedLink, String deletionRequest, String export, String exportSchedule, String importJob, String apiKey, String statsKey, String other, String otherStatsKey,
-            String suffix) {
+            String member, String invitation, String suffix) {
     }
 
     Fixture fixture() throws IOException, InterruptedException {
@@ -429,6 +449,14 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 json(Map.of("name", "Checkout", "scopes", List.of("events:write"))));
         assertThat(apiKey.statusCode()).as("status code of creating A's API key (%s)", apiKey.body()).isEqualTo(201);
         final String statsKey = secret(owner, organization);
+        // A second owner, so that every member may leave, and a viewer to change and remove.
+        joined(organization, "co-owner-" + UUID.randomUUID(), "owner");
+        final String member = joined(organization, "member-" + UUID.randomUUID(), "viewer");
+        final String invitation = jdbc.queryForObject("""
+                INSERT INTO invitations (organization_id, email, role, token_hash, invited_by, expires_at)
+                VALUES (?::uuid, ?, 'viewer', sha256(gen_random_uuid()::text::bytea), ?::uuid, now() + interval '7 days')
+                RETURNING id::text""", String.class, organization, "invited-" + suffix + "@example.com",
+                me.get("id").asString());
         final String other = signedUp("other-" + UUID.randomUUID(), "Grace Hopper");
         // Signs B up, so B has a profile and a personal organization of their own.
         assertThat(send("GET", "/api/v1/me", other, null).statusCode()).as("status code of B's profile").isEqualTo(200);
@@ -438,7 +466,18 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
                 hostname, trackingKey, json(segment).get("id").asString(),
                 json(annotation).get("id").asString(), json(goal).get("id").asString(),
                 json(funnel).get("id").asString(), json(report).get("id").asString(), reportSchedule, sharedLink, deletionRequest, export, exportSchedule, importJob, json(apiKey).get("api_key").get("id").asString(),
-                statsKey, other, otherStatsKey, suffix);
+                statsKey, other, otherStatsKey, member, invitation, suffix);
+    }
+
+    /** Signs up a user, makes them a member of the organization with the role, and returns their user ID. */
+    String joined(final String organization, final String subject, final String role)
+            throws IOException, InterruptedException {
+        final HttpResponse<String> me = send("GET", "/api/v1/me", signedUp(subject, "Member " + role), null);
+        assertThat(me.statusCode()).as("status code of the %s's profile", role).isEqualTo(200);
+        final String userId = json(me).get("id").asString();
+        jdbc.update("INSERT INTO memberships (organization_id, user_id, role) VALUES (?::uuid, ?::uuid, ?)",
+                organization, userId, role);
+        return userId;
     }
 
     /** Creates an API key with {@code stats:read} and {@code schemas:read} in the organization and returns its secret. */
@@ -471,6 +510,8 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             case "export_schedule_id" -> fixture.exportSchedule;
             case "import_id" -> fixture.importJob;
             case "api_key_id" -> fixture.apiKey;
+            case "user_id" -> fixture.member;
+            case "invitation_id" -> fixture.invitation;
             default -> UUID.randomUUID().toString();
         });
     }

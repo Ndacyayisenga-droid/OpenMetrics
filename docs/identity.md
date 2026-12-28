@@ -136,6 +136,17 @@ One-off steps in the Zitadel Cloud console:
 7. Upload the logo and icon in the console (Branding), and check the login pages.
 8. Check the acceptance criteria: a test user can sign up, verify the email and sign in on the hosted page of the cloud instance.
 
+## Invitations
+
+When an owner or admin invites an address, the backend can create the Zitadel account for it, so the person gets an email from Zitadel to set up their sign-in (an invite code) next to the invitation email from Open Metrics. This needs a service user that may create users:
+
+1. In the Zitadel console, open the organization new accounts belong to and note its **Resource ID**.
+2. Create a service user (for example `openmetrics-invitations`), grant it **Org User Manager** in that organization, and create a personal access token for it. Treat the token as a secret.
+3. Set the backend's `OPENMETRICS_IDENTITY_ADMIN_TOKEN` and `OPENMETRICS_IDENTITY_ADMIN_ORGANIZATION_ID` (in the Compose files from `ZITADEL_ADMIN_TOKEN` and `ZITADEL_ADMIN_ORGANIZATION_ID`). The API is the issuer's unless `OPENMETRICS_IDENTITY_ADMIN_URL` is set.
+4. Optionally set `OPENMETRICS_IDENTITY_ADMIN_INVITE_URL_TEMPLATE` (`ZITADEL_INVITE_URL_TEMPLATE`), the link of Zitadel's invite email with `{{.UserID}}`, `{{.Code}}` and `{{.OrgID}}`; without it Zitadel links its own login page.
+
+Without the token nothing is called: the invitation email tells the person to create an account with the invited address. Either way only a user whose **verified** email is the invited address can accept. If Zitadel cannot be reached, the invitation is refused with `503` and nothing is stored.
+
 ## Secrets
 
 - Client secrets, `AUTH_SECRET` and setup tokens are **never committed**. `apps/web/.env.local` and every other `.env*` file except `.env.example` are git-ignored.

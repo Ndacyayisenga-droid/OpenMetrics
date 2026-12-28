@@ -6,10 +6,14 @@ Each member of an organization has a role. The role decides what the member can 
 | --- | --- |
 | **Viewer** | See the websites, their numbers and settings. Save reports and segments, add annotations, and change or delete their own. |
 | **Editor** | Everything a viewer can, and create, change and delete goals, funnels and email reports. Change or delete any report, segment or annotation. |
-| **Admin** | Everything an editor can, and add websites and change their settings, hostnames, environments and tracking keys. Manage event schemas, API keys and shared links. Read the audit log. Export, import and delete data. |
-| **Owner** | Everything an admin can, and remove websites. |
+| **Admin** | Everything an editor can, and add websites and change their settings, hostnames, environments and tracking keys. Manage event schemas, API keys and shared links. Read the audit log. Export, import and delete data. Invite people and change or remove members, up to the admin role. |
+| **Owner** | Everything an admin can, and remove websites. Invite owners and change or remove other owners. |
 
 The app hides what your role can't change. If you need more access, ask an owner of your organization.
+
+Any member can leave an organization. An organization always keeps at least one owner: the last owner can't leave, be removed or get another role until someone else is an owner too.
+
+An invitation is a link sent by email that's valid for 7 days. Only someone signed in with the invited address can accept it.
 
 ## With the API
 

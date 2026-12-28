@@ -30,6 +30,26 @@ class OrganizationRoleTests {
         assertThat(role.canManageOrganization()).as("%s can manage the organization", role).isEqualTo(manageOrganization);
     }
 
+    @ParameterizedTest(name = "{0} manages members: {1}")
+    @CsvSource({"OWNER, true", "ADMIN, true", "EDITOR, false", "VIEWER, false"})
+    void shouldLetOwnersAndAdminsManageMembers(final OrganizationRole role, final boolean manageMembers) {
+        // WHEN / THEN
+        assertThat(role.canManageMembers()).as("%s can manage members", role).isEqualTo(manageMembers);
+    }
+
+    @ParameterizedTest(name = "{0} includes {1}: {2}")
+    @CsvSource({
+        "OWNER,  OWNER,  true", "OWNER,  ADMIN,  true", "OWNER,  EDITOR, true", "OWNER,  VIEWER, true",
+        "ADMIN,  OWNER,  false", "ADMIN,  ADMIN,  true", "ADMIN,  EDITOR, true", "ADMIN,  VIEWER, true",
+        "EDITOR, OWNER,  false", "EDITOR, ADMIN,  false", "EDITOR, EDITOR, true", "EDITOR, VIEWER, true",
+        "VIEWER, OWNER,  false", "VIEWER, ADMIN,  false", "VIEWER, EDITOR, false", "VIEWER, VIEWER, true"
+    })
+    void shouldIncludeTheRolesWithLessAccess(final OrganizationRole role, final OrganizationRole other,
+            final boolean includes) {
+        // WHEN / THEN
+        assertThat(role.includes(other)).as("%s includes %s", role, other).isEqualTo(includes);
+    }
+
     @Nested
     class StoredValues {
 

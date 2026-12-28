@@ -25,6 +25,7 @@ Each module is a direct subpackage of `com.openmetrics`. Its public types are it
 | Sites | `sites` | app, ingest | any | `tracking-keys` |
 | Stats | `stats` | app, worker | any | none |
 | Object storage | `storage` | app, worker | any | none |
+| Teams | `teams` | app, worker | any | none |
 | Usage | `usage` | app, worker | any | none |
 
 Solid arrows are dependencies in the code; dotted arrows are the only dependencies a module is allowed to have, labelled with the named interface.
@@ -49,6 +50,7 @@ flowchart LR
     sites["Sites"]
     stats["Stats"]
     storage["Object storage"]
+    teams["Teams"]
     usage["Usage"]
     audit --> api
     audit --> identity
@@ -115,6 +117,11 @@ flowchart LR
     stats --> keys
     stats --> mail
     stats --> sites
+    teams --> api
+    teams --> audit
+    teams --> identity
+    teams --> mail
+    teams --> organizations
     usage --> api
     usage --> identity
     usage --> organizations

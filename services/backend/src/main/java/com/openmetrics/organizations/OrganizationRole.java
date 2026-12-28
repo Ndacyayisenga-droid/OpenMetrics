@@ -103,6 +103,39 @@ public enum OrganizationRole {
     }
 
     /**
+     * Whether the role may manage the organization's members: invite people, change members' roles and remove
+     * members. Only owners may make or remove owners ({@link #includes}).
+     *
+     * @return {@code true} for owners and admins
+     */
+    public boolean canManageMembers() {
+        return switch (this) {
+            case OWNER, ADMIN -> true;
+            case EDITOR, VIEWER -> false;
+        };
+    }
+
+    /**
+     * Whether the role grants at least everything the other role does, such as an admin inviting an editor.
+     *
+     * @param other the other role
+     * @return {@code true} if this role is the other role or one with more access
+     */
+    public boolean includes(final OrganizationRole other) {
+        Objects.requireNonNull(other, "other must not be null");
+        return rank() >= other.rank();
+    }
+
+    private int rank() {
+        return switch (this) {
+            case OWNER -> 3;
+            case ADMIN -> 2;
+            case EDITOR -> 1;
+            case VIEWER -> 0;
+        };
+    }
+
+    /**
      * Whether the role may manage the organization itself: rename or delete it, manage its members and delete
      * its sites.
      *

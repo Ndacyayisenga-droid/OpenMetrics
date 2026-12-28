@@ -2878,6 +2878,158 @@ export const operationExamples = {
       } satisfies JsonBody<"getUsage", 200>,
     },
   },
+  listMembers: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/members",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "members": {
+        "data": [
+          {
+            "user_id": "0193b9e8-3c2a-7b10-8a21-9f0e1d2c3b4a",
+            "email": "ada@example.com",
+            "display_name": "Ada Lovelace",
+            "role": "owner",
+            "joined_at": "2026-12-13T09:00:00Z"
+          },
+          {
+            "user_id": "0193ba02-7c1d-7e2f-8a3b-4c5d6e7f8a9b",
+            "email": "grace@example.com",
+            "display_name": null,
+            "role": "editor",
+            "joined_at": "2026-12-20T14:12:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listMembers", 200>,
+    },
+  },
+  updateMember: {
+    method: "patch",
+    path: "/api/v1/organizations/{organization_id}/members/{user_id}",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "member": {
+        "user_id": "0193ba02-7c1d-7e2f-8a3b-4c5d6e7f8a9b",
+        "email": "grace@example.com",
+        "display_name": "Grace Hopper",
+        "role": "editor",
+        "joined_at": "2026-12-20T14:12:00Z"
+      } satisfies JsonBody<"updateMember", 200>,
+    },
+  },
+  removeMember: {
+    method: "delete",
+    path: "/api/v1/organizations/{organization_id}/members/{user_id}",
+    status: 204,
+    apiKey: false,
+  },
+  leaveOrganization: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/leave",
+    status: 204,
+    apiKey: false,
+  },
+  listInvitations: {
+    method: "get",
+    path: "/api/v1/organizations/{organization_id}/invitations",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "invitations": {
+        "data": [
+          {
+            "id": "0193bc01-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "email": "grace@example.com",
+            "role": "editor",
+            "invited_by": "Ada Lovelace",
+            "status": "pending",
+            "expires_at": "2027-01-04T10:00:00Z",
+            "created_at": "2026-12-28T10:00:00Z"
+          },
+          {
+            "id": "0193bb40-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+            "email": "alan@example.com",
+            "role": "viewer",
+            "invited_by": null,
+            "status": "expired",
+            "expires_at": "2026-12-26T08:00:00Z",
+            "created_at": "2026-12-19T08:00:00Z"
+          }
+        ]
+      } satisfies JsonBody<"listInvitations", 200>,
+    },
+  },
+  createInvitation: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/invitations",
+    status: 201,
+    apiKey: false,
+    examples: {
+      "invitation": {
+        "id": "0193bc01-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "email": "grace@example.com",
+        "role": "editor",
+        "invited_by": "Ada Lovelace",
+        "status": "pending",
+        "expires_at": "2027-01-04T10:00:00Z",
+        "created_at": "2026-12-28T10:00:00Z"
+      } satisfies JsonBody<"createInvitation", 201>,
+    },
+  },
+  revokeInvitation: {
+    method: "delete",
+    path: "/api/v1/organizations/{organization_id}/invitations/{invitation_id}",
+    status: 204,
+    apiKey: false,
+  },
+  resendInvitation: {
+    method: "post",
+    path: "/api/v1/organizations/{organization_id}/invitations/{invitation_id}/resend",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "invitation": {
+        "id": "0193bc01-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+        "email": "grace@example.com",
+        "role": "editor",
+        "invited_by": "Ada Lovelace",
+        "status": "pending",
+        "expires_at": "2027-01-04T10:00:00Z",
+        "created_at": "2026-12-28T10:00:00Z"
+      } satisfies JsonBody<"resendInvitation", 200>,
+    },
+  },
+  describeInvitation: {
+    method: "post",
+    path: "/api/v1/invitations/describe",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "invitation": {
+        "organization_name": "Example Ltd",
+        "role": "editor",
+        "email": "grace@example.com",
+        "invited_by": "Ada Lovelace",
+        "expires_at": "2027-01-04T10:00:00Z"
+      } satisfies JsonBody<"describeInvitation", 200>,
+    },
+  },
+  acceptInvitation: {
+    method: "post",
+    path: "/api/v1/invitations/accept",
+    status: 200,
+    apiKey: false,
+    examples: {
+      "organization": {
+        "id": "0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80",
+        "name": "Example Ltd",
+        "role": "editor",
+        "created_at": "2026-12-13T09:00:00Z"
+      } satisfies JsonBody<"acceptInvitation", 200>,
+    },
+  },
   listApiKeys: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/api-keys",
@@ -3491,6 +3643,16 @@ export type OperationSuccessBody = {
   getDataQuality: JsonBody<"getDataQuality", 200>;
   listTrafficSpikes: JsonBody<"listTrafficSpikes", 200>;
   getUsage: JsonBody<"getUsage", 200>;
+  listMembers: JsonBody<"listMembers", 200>;
+  updateMember: JsonBody<"updateMember", 200>;
+  removeMember: never;
+  leaveOrganization: never;
+  listInvitations: JsonBody<"listInvitations", 200>;
+  createInvitation: JsonBody<"createInvitation", 201>;
+  revokeInvitation: never;
+  resendInvitation: JsonBody<"resendInvitation", 200>;
+  describeInvitation: JsonBody<"describeInvitation", 200>;
+  acceptInvitation: JsonBody<"acceptInvitation", 200>;
   listApiKeys: JsonBody<"listApiKeys", 200>;
   createApiKey: JsonBody<"createApiKey", 201>;
   revokeApiKey: never;
