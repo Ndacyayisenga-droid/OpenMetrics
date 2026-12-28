@@ -67,7 +67,8 @@ start with a **14-day trial**.
 - **The trial** is 14 days of the chosen paid plan, once per organization (`trial_used`), with a card entered at
   Stripe. When it ends without a payment, the organization returns to the default plan.
 - The plans are rows in `plans` and `entitlements` (V53). Prices are not stored in the database: they are Stripe's,
-  and the website lists them from `apps/website/src/lib/launch-plans.ts`, which a test keeps equal to V53.
+  and the website listed them from `apps/website/src/lib/launch-plans.ts`, which a test kept equal to V53 (see the
+  amendment below).
 
 These prices are a **draft for the pricing interviews** of #404. The pass marks there apply: a price or limit that 3
 or more interviewees find unfair or too expensive gets a recorded decision, and the final list is recorded in
@@ -105,7 +106,7 @@ organization that keeps reaching its limit is offered the next plan, not an invo
 ## Consequences
 
 - Decision 8 and questions 2 and 3 of section 21 are closed. The quota and trial settings are no longer placeholders.
-- The pricing page shows the plans and draft prices now, so interviewees and early-access users can see what is
+- The pricing page showed the plans and draft prices, so interviewees and early-access users can see what is
   coming; Billing & Usage keeps showing only the plans that are offered (the default plan and the plans with a Stripe
   price).
 - The owner still has to create the Stripe products and prices for `starter`, `team` and `business`, the coupon, and
@@ -116,3 +117,9 @@ organization that keeps reaching its limit is offered the next plan, not an invo
 - Revisit when the interviews end, when conversion is below the pass mark of docs/validation/phase-5.md (fewer than
   1 in 5 active early-access organizations paying after 30 days), when storage cost per event changes noticeably,
   or when customers ask for yearly billing or overage instead of refusal.
+
+## Amendment (2026-12-29)
+
+The website was removed by the owner's decision ([issues.md](../../issues.md), entry 101), and with it the pricing page
+and `launch-plans.ts`. The plans, limits and prices above are unchanged; V53 holds the allowances, and the new website's
+pricing page lists them from this table.

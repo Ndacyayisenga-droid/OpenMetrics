@@ -1,7 +1,7 @@
 # Drafts for counsel
 
-Drafts of the documents counsel reviews before the commercial launch (#401). None of them is in force. The website's
-legal pages say what each document will cover until the approved text replaces them.
+Drafts of the documents counsel reviews before the commercial launch (#401). None of them is in force, and there is no
+website to publish them on yet ([issues.md](../../../issues.md), entry 101).
 
 | Draft | Published at, once approved | Role of Open Metrics |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ legal pages say what each document will cover until the approved text replaces t
 
 ## After approval
 
-Record the approval in [../README.md](../README.md) ("Approvals"), put the texts on the website pages
-(`apps/website/src/app/{terms,privacy,dpa,subprocessors}`) in place of the placeholders, update
-`apps/website/src/app/subprocessors/page.tsx` and the privacy assessment's section 6 together, and set
+Record the approval in [../README.md](../README.md) ("Approvals"), publish the texts on the website's
+`/terms`, `/privacy`, `/dpa` and `/subprocessors` pages, keep the sub-processor list and the privacy assessment's
+section 6 in step, and set
 `TERMS_VERSION`.

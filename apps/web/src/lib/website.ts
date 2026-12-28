@@ -3,7 +3,7 @@ import "server-only";
 const DEFAULT_WEBSITE_URL = "https://open-metrics.com";
 
 /**
- * The public website with the legal pages and support (apps/website), from `WEBSITE_URL`; read at request time so
+ * The public website with the legal pages (none yet: issues.md, entry 101), from `WEBSITE_URL`; read at request time so
  * that one image serves every environment. An invalid or non-HTTP value falls back to the default.
  */
 export function websiteUrl(value: string | undefined = process.env.WEBSITE_URL): string {
