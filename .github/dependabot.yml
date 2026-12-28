@@ -35,7 +35,8 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
-    directory: /
+    # The workflows, and the composite actions they use.
+    directories: [/, /.github/actions/*]
     schedule:
       interval: weekly
       day: monday
@@ -46,6 +47,16 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  - package-ecosystem: terraform # OpenTofu providers of infra/tofu
+    directory: /infra/tofu
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
 
   - package-ecosystem: docker # base images of the backend, web and backup images
     directories: [/services/backend, /apps/web, /deploy/backup]

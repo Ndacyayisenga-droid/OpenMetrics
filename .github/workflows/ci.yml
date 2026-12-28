@@ -360,6 +360,8 @@ jobs:
     permissions:
       contents: read
       packages: write # push to GHCR, on main only
+      id-token: write # sign the attestations (Sigstore), on main only
+      attestations: write # store them, on main only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -386,16 +388,14 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-      - name: Push to GHCR
+      # With its SBOM and signed provenance and SBOM attestations (docs/supply-chain.md).
+      - name: Publish to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-backend:$GITHUB_SHA"
-          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag openmetrics-backend "$image"
-          docker push "$image"
-          echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/publish-image
+        with:
+          local: openmetrics-backend
+          name: openmetrics-backend
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   # Web image: builds it from the repository root (it needs the workspace packages), starts it and checks
   # the sign-in page, the tracker script and the sign-in redirect, scans it, and on main pushes it to GHCR.
@@ -409,6 +409,8 @@ jobs:
     permissions:
       contents: read
       packages: write # push to GHCR, on main only
+      id-token: write # sign the attestations (Sigstore), on main only
+      attestations: write # store them, on main only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -452,16 +454,14 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-      - name: Push to GHCR
+      # With its SBOM and signed provenance and SBOM attestations (docs/supply-chain.md).
+      - name: Publish to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-web:$GITHUB_SHA"
-          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag openmetrics-web "$image"
-          docker push "$image"
-          echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/publish-image
+        with:
+          local: openmetrics-web
+          name: openmetrics-web
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   # The documentation site (docs-site/, docs/docs-site.md): builds it with Zensical in strict mode (broken links fail),
   # serves the image and checks its pages and headers, and scans it. Staging builds the same Dockerfile on the server.
@@ -504,6 +504,8 @@ jobs:
     permissions:
       contents: read
       packages: write # push to GHCR, on main only
+      id-token: write # sign the attestations (Sigstore), on main only
+      attestations: write # store them, on main only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -556,16 +558,14 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-      - name: Push to GHCR
+      # With its SBOM and signed provenance and SBOM attestations (docs/supply-chain.md).
+      - name: Publish to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-website:$GITHUB_SHA"
-          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag openmetrics-website "$image"
-          docker push "$image"
-          echo "Pushed \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/publish-image
+        with:
+          local: openmetrics-website
+          name: openmetrics-website
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   # Production's infrastructure (infra/tofu/, docs/infrastructure.md): formatted, valid with the locked providers, and
   # its plan checked against mocked providers (tests/production.tftest.hcl). Nothing is applied from CI.
@@ -719,6 +719,7 @@ jobs:
     permissions:
       contents: read
       packages: write # move the staging tag
+      attestations: read # verify the images' attestations
     env:
       COOLIFY_URL: https://admin.open-metrics.com
       COOLIFY_APPLICATION: kigb1kabkwe3bag80wilm5pk
@@ -733,6 +734,22 @@ jobs:
           else
             echo "newest=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Only images that this workflow built from main and attested for this commit go to staging
+      # (docs/supply-chain.md): signed build provenance from ci.yml on main, and a CycloneDX SBOM.
+      - name: Verify the images' attestations
+        if: steps.newest.outputs.newest == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in backend web website; do
+            ref="oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openmetrics-$image:$GITHUB_SHA"
+            gh attestation verify "$ref" --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" > /dev/null
+            gh attestation verify "$ref" --repo "$GITHUB_REPOSITORY" --predicate-type https://cyclonedx.org/bom > /dev/null
+            echo "Verified the provenance and the SBOM of \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Move the staging tag
         if: steps.newest.outputs.newest == 'true'

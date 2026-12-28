@@ -2,6 +2,8 @@
 
 How production tells us something is wrong: error tracking, uptime checks, structured logs, metrics, dashboards and alerts ([#78](https://github.com/Ndacyayisenga-droid/OpenMetrics/issues/78); [ARCHITECTURE.md](ARCHITECTURE.md) section 17). None of it records a visitor's IP address, request headers or anything else about the people on tracked sites.
 
+What to do when something breaks, and the on-call expectations, are in [runbooks.md](runbooks.md).
+
 ## Error tracking
 
 The backend and the web app send their server errors to one Sentry-compatible project: Sentry itself, or a self-hosted GlitchTip. Both speak Sentry's envelope protocol directly, without a Sentry SDK.
