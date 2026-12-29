@@ -383,7 +383,8 @@ codes:
     title: Property looks like personal data
     meaning: >-
       The personal-data guard found a value that looks like an email address, phone number
-      or similar. Default mode stores the event and marks it warned; the value is not echoed.
+      or similar, in a property or in a stored part of a URL (the path or a UTM value of url,
+      the path of referrer). Default mode stores the event and marks it warned; the value is not echoed.
       With the site's personal-data guard set to block, the event is rejected with
       personal_data_blocked instead.
 
@@ -396,8 +397,8 @@ codes:
     title: Property looks like personal data
     meaning: >-
       The personal-data guard found a value that looks like an email address, phone number
-      or similar, and the site's guard is set to block. The event was not stored; the value
-      is not echoed.
+      or similar, in a property or in a stored part of a URL, and the site's guard is set to
+      block. The event was not stored; the value is not echoed.
 
   # ---------------------------------------------------------------------------
   # Management, Stats and Admin APIs (section 10)

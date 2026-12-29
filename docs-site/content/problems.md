@@ -320,13 +320,13 @@ The environment's validation mode is enforce and no schema is registered for thi
 
 `personal_data_suspected` · HTTP 202 · Event stored with a warning · Do not retry unchanged
 
-The personal-data guard found a value that looks like an email address, phone number or similar. Default mode stores the event and marks it warned; the value is not echoed. With the site's personal-data guard set to block, the event is rejected with personal_data_blocked instead.
+The personal-data guard found a value that looks like an email address, phone number or similar, in a property or in a stored part of a URL (the path or a UTM value of url, the path of referrer). Default mode stores the event and marks it warned; the value is not echoed. With the site's personal-data guard set to block, the event is rejected with personal_data_blocked instead.
 
 ### Property looks like personal data {#personal_data_blocked}
 
 `personal_data_blocked` · HTTP 422 · Event rejected · Do not retry unchanged
 
-The personal-data guard found a value that looks like an email address, phone number or similar, and the site's guard is set to block. The event was not stored; the value is not echoed.
+The personal-data guard found a value that looks like an email address, phone number or similar, in a property or in a stored part of a URL, and the site's guard is set to block. The event was not stored; the value is not echoed.
 
 ## Field errors
 
