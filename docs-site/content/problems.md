@@ -96,7 +96,7 @@ For example, a site with this hostname already exists in the organization.
 
 `subscription_active` · HTTP 409 · Request refused · Do not retry unchanged
 
-An organization that would be deleted (with the account of its only member) has a paid subscription that renews. Cancel it under Billing & Usage, then try again; a subscription set to end at the end of its period does not stop the deletion.
+An organization that would be deleted (on its own, or with the account of its only member) has a paid subscription that renews. Cancel it under Billing & Usage, then try again; a subscription set to end at the end of its period does not stop the deletion.
 
 ### A request with this idempotency key is still running {#idempotency_key_in_use}
 

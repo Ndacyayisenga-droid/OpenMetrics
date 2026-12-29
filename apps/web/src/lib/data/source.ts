@@ -30,6 +30,7 @@ export interface DataSource {
   /** Creates another organization with the caller as its owner. */
   createOrganization(organization: Schemas["OrganizationCreate"], idempotencyKey: string): Promise<Schemas["Organization"]>;
   updateOrganization(organizationId: string, update: Schemas["OrganizationUpdate"], idempotencyKey: string): Promise<Schemas["Organization"]>;
+  deleteOrganization(organizationId: string, idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   /** The user's sessions at the identity provider, most recently used first. */
   listSessions(): Promise<Schemas["Session"][]>;
   endSession(sessionId: string, idempotencyKey: string): Promise<void>;

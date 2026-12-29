@@ -17,6 +17,12 @@ You're the owner of the new organization, and the app switches to it. Add a webs
 
 Owners open **Settings → General**, change the name under **Organization** and select **Save changes**. A name has 1 to 100 characters. Everyone in the organization sees the new name, and the audit log (**Settings → Audit log**) records who changed it. Admins, editors and viewers see the name but can't change it.
 
+## Delete an organization
+
+Owners open **Settings → General**, select **Delete organization** under **Organization**, type the organization's name and confirm. Every member loses access at once, and open invitations stop working. The websites, their events and settings are deleted within 7 days; this can't be undone. Open Metrics then shows another of your organizations.
+
+You can't delete your only organization: delete your account under **Settings → General** instead. If the organization has a paid subscription that renews, cancel it under **Billing & Usage** first.
+
 ## Join an organization
 
 When someone invites you, open the link in the email and sign in with the address it was sent to. After you join, the app shows the new organization. See [Team](team.md).

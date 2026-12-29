@@ -53,6 +53,13 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    deleteOrganization: (organizationId, idempotencyKey) =>
+      callBackend(
+        client.DELETE("/api/v1/organizations/{organization_id}", {
+          params: { path: { organization_id: organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      ),
+
     listSessions: async () => (await callBackend(client.GET("/api/v1/me/sessions"))).data,
 
     endSession: async (sessionId, idempotencyKey) => {

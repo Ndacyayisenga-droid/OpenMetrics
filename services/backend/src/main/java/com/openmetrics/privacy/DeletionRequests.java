@@ -54,6 +54,12 @@ public class DeletionRequests {
     static final List<String> ACCOUNT_STORES = List.of("postgresql");
 
     /**
+     * The stores that hold an organization's own data once its sites are deleted: its settings, members, plan and
+     * billing customer.
+     */
+    static final List<String> ORGANIZATION_STORES = List.of("postgresql");
+
+    /**
      * The stores that hold the events a data deletion deletes: the events, rollups and diagnostics in ClickHouse,
      * and the cached results. PostgreSQL holds no events.
      */
@@ -368,6 +374,42 @@ public class DeletionRequests {
             jdbc.update("INSERT INTO deletion_tasks (request_id, store) VALUES (?, ?)", request.id(), store);
         }
         auditLog.record(Actor.user(request.requestedBy()), "deletion_request.created", target(request), details);
+    }
+
+    /**
+     * Records a request to delete an organization, due within 7 days, with its task and audit record, in the caller's
+     * transaction. The caller removes the members and requests the deletion of the sites in the same transaction.
+     *
+     * @param requestedBy the owner who asked
+     * @param organizationId the organization
+     * @return the request
+     * @throws org.springframework.dao.DuplicateKeyException if the organization's deletion is already open
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DeletionRequest requestOrganizationDeletion(final UUID requestedBy, final UUID organizationId) {
+        Objects.requireNonNull(requestedBy, "requestedBy must not be null");
+        Objects.requireNonNull(organizationId, "organizationId must not be null");
+        final DeletionRequest request = Objects.requireNonNull(jdbc.queryForObject(
+                "INSERT INTO deletion_requests (scope, requested_by, organization_id) VALUES ('organization', ?, ?) "
+                        + "RETURNING " + COLUMNS,
+                DeletionRequests::deletionRequest, requestedBy, organizationId));
+        created(request, ORGANIZATION_STORES, Map.of("scope", request.scope(),
+                "delete_by", request.deleteBy().toString()));
+        return request;
+    }
+
+    /**
+     * Returns whether a deletion of one of the organization's sites is still open (neither completed nor cancelled).
+     *
+     * @param organizationId the organization
+     * @return whether one is open
+     */
+    public boolean hasOpenSiteDeletionsOf(final UUID organizationId) {
+        Objects.requireNonNull(organizationId, "organizationId must not be null");
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM deletion_requests
+                               WHERE scope = 'site' AND organization_id = ? AND status NOT IN ('completed', 'cancelled'))
+                """, Boolean.class, organizationId));
     }
 
     /**

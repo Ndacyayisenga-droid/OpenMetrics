@@ -376,6 +376,24 @@ export const operationExamples = {
       } satisfies JsonBody<"updateOrganization", 200>,
     },
   },
+  deleteOrganization: {
+    method: "delete",
+    path: "/api/v1/organizations/{organization_id}",
+    status: 202,
+    apiKey: false,
+    examples: {
+      "organization": {
+        "id": "0193ba11-8f90-7ab1-9c2d-3e4f5a6b7c81",
+        "scope": "organization",
+        "site_id": null,
+        "criteria": null,
+        "status": "requested",
+        "requested_at": "2026-12-13T12:00:00Z",
+        "delete_by": "2026-12-20T12:00:00Z",
+        "completed_at": null
+      } satisfies JsonBody<"deleteOrganization", 202>,
+    },
+  },
   listSites: {
     method: "get",
     path: "/api/v1/organizations/{organization_id}/sites",
@@ -4320,6 +4338,7 @@ export type OperationSuccessBody = {
   createOrganization: JsonBody<"createOrganization", 201>;
   getOrganization: JsonBody<"getOrganization", 200>;
   updateOrganization: JsonBody<"updateOrganization", 200>;
+  deleteOrganization: JsonBody<"deleteOrganization", 202>;
   listSites: JsonBody<"listSites", 200>;
   createSite: JsonBody<"createSite", 201>;
   getSite: JsonBody<"getSite", 200>;

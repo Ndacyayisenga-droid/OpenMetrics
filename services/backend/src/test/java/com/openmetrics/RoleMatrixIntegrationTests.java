@@ -90,6 +90,7 @@ class RoleMatrixIntegrationTests extends ContractOperationsIntegrationTest {
             Map.entry("endSession", Access.self()),
             Map.entry("getOrganization", Access.member(VIEWER)),
             Map.entry("updateOrganization", Access.member(OWNER)),
+            Map.entry("deleteOrganization", Access.member(OWNER)),
             Map.entry("listSites", Access.member(VIEWER)),
             Map.entry("createSite", Access.member(ADMIN)),
             Map.entry("getSite", Access.member(VIEWER)),

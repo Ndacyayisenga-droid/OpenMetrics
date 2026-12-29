@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * A request to delete data (PostgreSQL {@code deletion_requests}).
  *
  * @param id the request's ID
- * @param scope {@code account}, {@code site} or {@code data}
+ * @param scope {@code account}, {@code organization}, {@code site} or {@code data}
  * @param requestedBy the user who asked; for an account deletion also the account being deleted
  * @param organizationId the site's organization, or {@code null} for an account deletion
  * @param siteId the site whose data is deleted, or {@code null} for an account deletion
@@ -31,6 +31,9 @@ public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable
 
     /** The scope of a deletion of part of a site's data. */
     public static final String DATA = "data";
+
+    /** The scope of a deletion of an organization, after its sites. */
+    public static final String ORGANIZATION = "organization";
 
     /**
      * Checks that the required values are present.
@@ -86,10 +89,10 @@ public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable
     }
 
     /**
-     * Creates a request without criteria: an account or a site deletion.
+     * Creates a request without criteria: an account, organization or site deletion.
      *
      * @param id the request's ID
-     * @param scope {@code account} or {@code site}
+     * @param scope {@code account}, {@code organization} or {@code site}
      * @param requestedBy the user who asked
      * @param organizationId the site's organization, or {@code null}
      * @param siteId the site, or {@code null}
@@ -113,6 +116,15 @@ public record DeletionRequest(UUID id, String scope, UUID requestedBy, @Nullable
      */
     public boolean isData() {
         return criteria != null;
+    }
+
+    /**
+     * Returns whether this deletes an organization (after its sites).
+     *
+     * @return whether the scope is {@code organization}
+     */
+    public boolean isOrganization() {
+        return ORGANIZATION.equals(scope);
     }
 
     /**

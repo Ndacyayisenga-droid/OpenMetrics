@@ -77,6 +77,33 @@ export async function renameOrganization(
   }
 }
 
+/**
+ * Deletes an organization; the backend refuses it for anyone but an owner, for the user's only organization and while
+ * a subscription renews. The organization chosen in this browser falls back to the first remaining one.
+ */
+export async function deleteOrganization(organizationId: string, idempotencyKey: string): Promise<OrganizationResult> {
+  try {
+    await (await getDataSource()).deleteOrganization(organizationId, idempotencyKey);
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, error: deleteFailure(error), keepKey: keepsIdempotencyKey(error) };
+  }
+  const jar = await cookies();
+  if (jar.get(ORGANIZATION_COOKIE)?.value === organizationId) jar.delete(ORGANIZATION_COOKIE);
+  revalidatePath("/", "layout");
+  return { ok: true, value: undefined };
+}
+
+function deleteFailure(error: unknown): MessageKey {
+  if (error instanceof ApiError) {
+    if (error.code === "conflict") return "organizations.deleteOnly";
+    if (error.code === "subscription_active") return "organizations.deleteSubscription";
+    if (error.code === "forbidden") return "organizations.deleteForbidden";
+    if (error.code === "idempotency_key_in_use") return "websitesPage.stillProcessing";
+  }
+  return "organizations.deleteFailed";
+}
+
 async function choose(organizationId: string): Promise<void> {
   (await cookies()).set(ORGANIZATION_COOKIE, organizationId, organizationCookieOptions());
   revalidatePath("/", "layout");
