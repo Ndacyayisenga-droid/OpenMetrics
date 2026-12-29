@@ -13,6 +13,7 @@ import com.openmetrics.api.admin.SupportApi;
 import com.openmetrics.api.admin.model.AbuseCategory;
 import com.openmetrics.api.admin.model.AbuseFlag;
 import com.openmetrics.api.admin.model.AbuseFlagInput;
+import com.openmetrics.api.admin.model.AdminAccountDeletion;
 import com.openmetrics.api.admin.model.AdminAuditEntry;
 import com.openmetrics.api.admin.model.AdminAuditList;
 import com.openmetrics.api.admin.model.AdminEntitlement;
@@ -43,6 +44,7 @@ import com.openmetrics.plans.Plan;
 import com.openmetrics.plans.PlanOverride;
 import com.openmetrics.plans.PlanOverrides;
 import com.openmetrics.plans.Subscriptions;
+import com.openmetrics.privacy.AccountDeletionCancellations;
 import com.openmetrics.sites.SiteAccess;
 import com.openmetrics.sites.SiteAccess.ReadableSite;
 import com.openmetrics.stats.SupportStats;
@@ -82,7 +84,7 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
 
     /** The audit targets one can filter by. */
     static final Set<String> TARGET_TYPES = Set.of("organization", "plan_override", "abuse_flag", "suspension", "site",
-            "search");
+            "deletion_request", "search");
 
     private final AdminProperties properties;
 
@@ -104,13 +106,15 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
 
     private final SupportStats supportStats;
 
+    private final AccountDeletionCancellations accountDeletions;
+
     private final Clock clock;
 
     @Autowired
     AdminController(final AdminProperties properties, final AdminRepository repository, final AdminAudit audit,
             final Entitlements entitlements, final PlanOverrides overrides, final Subscriptions subscriptions,
             final SupportGrants grants, final Suspensions suspensions, final SiteAccess siteAccess,
-            final SupportStats supportStats, final Clock clock) {
+            final SupportStats supportStats, final AccountDeletionCancellations accountDeletions, final Clock clock) {
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
         this.repository = Objects.requireNonNull(repository, "repository must not be null");
         this.audit = Objects.requireNonNull(audit, "audit must not be null");
@@ -121,6 +125,7 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
         this.suspensions = Objects.requireNonNull(suspensions, "suspensions must not be null");
         this.siteAccess = Objects.requireNonNull(siteAccess, "siteAccess must not be null");
         this.supportStats = Objects.requireNonNull(supportStats, "supportStats must not be null");
+        this.accountDeletions = Objects.requireNonNull(accountDeletions, "accountDeletions must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -156,9 +161,12 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
         final Plan subscribed = entitlements.subscriptionPlan(organizationId);
         final LocalDate today = today();
         final List<PlanOverride> all = overrides.list(organizationId);
+        final List<AdminRepository.Member> members = repository.members(organizationId);
+        final Map<UUID, AccountDeletionCancellations.Pending> deletions =
+                accountDeletions.pending(members.stream().map(AdminRepository.Member::userId).toList());
         return ResponseEntity.ok(new OrganizationDetail(organization.id(), organization.name(),
                 offset(organization.createdAt()), organization.requireMfa(),
-                repository.members(organizationId).stream().map(AdminController::member).toList(),
+                members.stream().map(member -> member(member, deletions.get(member.userId()))).toList(),
                 repository.sites(organizationId).stream().map(site -> new AdminSite(site.id(), site.name(),
                         AdminSite.StatusEnum.fromValue(site.status()), offset(site.createdAt()), site.hostnames()))
                         .toList(),
@@ -194,6 +202,19 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
                         SupportBreakdown.DimensionEnum.fromValue(breakdown.dimension()),
                         breakdown.rows().stream().map(row -> new SupportBreakdownRowsInner(row.value(),
                                 row.visitors(), row.pageviews())).toList())).toList()));
+    }
+
+    @Override
+    public ResponseEntity<Void> cancelAccountDeletion(final UUID requestId, final ReasonInput input) {
+        final Staff staff = require(StaffRole.SUPPORT);
+        final String reason = reason(input.reason(), "/reason");
+        AdminAudit.describe("account_deletion.cancelled", "deletion_request", requestId.toString(), reason);
+        return switch (accountDeletions.cancel(requestId, staff.actorId())) {
+            case CANCELLED -> ResponseEntity.noContent().build();
+            case NOT_FOUND -> throw new AdminNotFoundException("No account deletion with this ID.");
+            case TOO_LATE -> throw new AdminConflictException("The account deletion can no longer be cancelled: its "
+                    + "grace period has passed and the account's sites are being deleted, or it was already cancelled.");
+        };
     }
 
     @Override
@@ -353,9 +374,13 @@ class AdminController implements StaffApi, OrganizationsApi, PlansApi, AbuseApi,
                 .toList();
     }
 
-    private static AdminMember member(final AdminRepository.Member member) {
+    private static AdminMember member(final AdminRepository.Member member,
+            final AccountDeletionCancellations.@Nullable Pending deletion) {
         return new AdminMember(member.userId(), member.email(), member.displayName(),
-                AdminMember.RoleEnum.fromValue(member.role()), offset(member.joinedAt()), member.disabled());
+                AdminMember.RoleEnum.fromValue(member.role()), offset(member.joinedAt()), member.disabled(),
+                deletion == null ? null : new AdminAccountDeletion(deletion.requestId(),
+                        Objects.requireNonNull(offset(deletion.requestedAt())),
+                        Objects.requireNonNull(offset(deletion.cancellableUntil()))));
     }
 
     private static com.openmetrics.api.admin.model.PlanOverride override(final PlanOverride override,

@@ -148,6 +148,18 @@ public class UserProfiles {
     }
 
     /**
+     * Unblocks a user whose account deletion was cancelled, in the caller's transaction.
+     *
+     * @param userId the user
+     * @return whether the user was unblocked; {@code false} if there is no such user or it is not blocked
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean enable(final UUID userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        return jdbc.update("UPDATE users SET disabled_at = NULL WHERE id = ? AND disabled_at IS NOT NULL", userId) == 1;
+    }
+
+    /**
      * Changes a user's language, which the dashboard falls back to and emails to the user are written in. The
      * identity provider's locale no longer replaces it: that one is only taken when the profile is created.
      *

@@ -15,7 +15,8 @@ docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15, and the [security revi
   roles.
 - **Second factor.** Every token needs a second factor in its `amr` claim (`mfa`, `otp`, `u2f`, `hwk` or `user` by
   default, `OPENMETRICS_ADMIN_IDENTITY_MFA_METHODS`); without one the API answers `403 mfa_required`.
-- **Roles.** `support` looks up organizations, flags abuse and views analytics the customer granted; `admin` also gives
+- **Roles.** `support` looks up organizations, flags abuse, cancels account deletions and views analytics the customer
+  granted; `admin` also gives
   and revokes overrides, resolves flags, suspends and lifts, and reads the audit. Roles come from the token's project roles (`OPENMETRICS_ADMIN_IDENTITY_ROLES_CLAIM`).
 - **Audit.** Every call, also a refused one, is a row in `admin_audit`, written before the call runs. Writes need a
   reason. Rows are kept 400 days (`OPENMETRICS_ADMIN_AUDIT_RETENTION`).
@@ -30,6 +31,13 @@ docs/ARCHITECTURE.md feature C9 and sections 10.1 and 15, and the [security revi
   and a notice the owners get by notification and email; ingest answers `403 ingest_suspended` within a minute (the
   tracking-key cache). Lifting notifies the owners again. Signing in, reading, exporting and deleting data keep
   working.
+- **Account deletions.** A member whose account deletion is still in its grace period (24 hours,
+  `OPENMETRICS_PRIVACY_ACCOUNT_DELETION_GRACE_PERIOD`) shows "Can be cancelled until …" in the organization's member
+  list. Support cancels it there with a reason when the user asks to keep the account
+  (`POST /account-deletions/{request_id}/cancel`): the request is cancelled, the account unblocked, and the customer's
+  audit log records `deletion_request.status_changed` with the staff member's ID. Once the grace period has passed and
+  the account's sites are being deleted, the API answers `409 conflict`. Until the console is deployed (entry 98 of
+  issues.md), `db/runbooks/cancel-account-deletion.sql` does the same with `psql`.
 
 ## Setting up the staff identity provider
 

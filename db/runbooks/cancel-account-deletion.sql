@@ -1,5 +1,6 @@
 -- Cancels an account deletion during its grace period (docs/ARCHITECTURE.md section 9.2), when the user asks support
--- to keep the account. Until the admin console exists (Phase 5), support runs it against the production database:
+-- to keep the account. The admin console does the same (docs/admin.md, "Account deletions"); until it is deployed,
+-- support runs this against the production database:
 --
 --   psql "$DATABASE_URL" -v request_id=<deletion request ID> -v staff_id=<your staff ID> \
 --        -f db/runbooks/cancel-account-deletion.sql

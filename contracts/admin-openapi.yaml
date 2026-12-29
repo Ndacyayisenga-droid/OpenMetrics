@@ -608,6 +608,59 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /internal/admin/v1/account-deletions/{request_id}/cancel:
+    parameters:
+      - name: request_id
+        in: path
+        required: true
+        description: The account deletion, `account_deletion.request_id` of a member.
+        schema:
+          type: string
+          format: uuid
+        example: 01937d40-5f6a-7b8c-9d0e-1f2a3b4c5d40
+    post:
+      operationId: cancelAccountDeletion
+      tags: [Organizations]
+      summary: Cancel an account deletion
+      description: |
+        Cancels an account deletion during its grace period, when the user asks support to keep the account. The
+        account is unblocked at once, and the customer audit log records the change with the staff member as the
+        actor. `409 conflict` when the grace period has passed (the account's sites are already being deleted) or
+        the deletion was already cancelled; `404 not_found` when there is no account deletion with this ID.
+      x-staff-role: support
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonInput"
+            examples:
+              asked:
+                value:
+                  reason: User asked to keep the account, ticket 4810
+      responses:
+        "204":
+          description: The deletion is cancelled and the account unblocked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/InvalidBody"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /internal/admin/v1/plans:
     get:
       operationId: listAdminPlans
@@ -659,7 +712,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [organization, plan_override, abuse_flag, search]
+            enum: [organization, plan_override, abuse_flag, suspension, site, deletion_request, search]
           example: organization
         - name: target_id
           in: query
@@ -816,7 +869,7 @@ components:
             $ref: "#/components/schemas/OrganizationSummary"
     AdminMember:
       type: object
-      required: [user_id, email, display_name, role, joined_at, disabled]
+      required: [user_id, email, display_name, role, joined_at, disabled, account_deletion]
       properties:
         user_id:
           type: string
@@ -834,6 +887,25 @@ components:
         disabled:
           type: boolean
           description: The account's deletion was requested.
+        account_deletion:
+          description: The account's deletion while it can still be cancelled (during its grace period); null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/AdminAccountDeletion"
+            - type: "null"
+    AdminAccountDeletion:
+      type: object
+      required: [request_id, requested_at, cancellable_until]
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        cancellable_until:
+          type: string
+          format: date-time
+          description: When the grace period ends; until the deletion job has run it may still be cancelled shortly after.
     AdminSite:
       type: object
       required: [id, name, status, created_at, hostnames]
@@ -1339,6 +1411,17 @@ components:
             role: owner
             joined_at: "2026-11-02T09:15:00Z"
             disabled: false
+            account_deletion: null
+          - user_id: 01936f3e-0a1b-7c2d-8e3f-4a5b6c7d8e02
+            email: sam@acme.example
+            display_name: Sam Roe
+            role: editor
+            joined_at: "2026-11-20T14:00:00Z"
+            disabled: true
+            account_deletion:
+              request_id: 01937d40-5f6a-7b8c-9d0e-1f2a3b4c5d40
+              requested_at: "2026-12-29T08:30:00Z"
+              cancellable_until: "2026-12-30T08:30:00Z"
         sites:
           - id: 01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01
             name: Acme Shop
