@@ -69,6 +69,8 @@ export interface OrganizationDetail {
     role: "owner" | "admin" | "editor" | "viewer";
     joined_at: string;
     disabled: boolean;
+    /** The account's deletion while it can still be cancelled; null otherwise. */
+    account_deletion: { request_id: string; requested_at: string; cancellable_until: string } | null;
   }[];
   sites: { id: string; name: string; status: "active" | "deleting"; created_at: string; hostnames: string[] }[];
   plan: PlanRef & { entitlements: Entitlement[]; subscription_plan: PlanRef; overridden: boolean };

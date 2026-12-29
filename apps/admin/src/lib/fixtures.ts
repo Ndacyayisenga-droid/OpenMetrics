@@ -17,6 +17,7 @@ const ORGANIZATION = "01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10";
 const SHOP = "01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a01";
 const BLOG = "01936f3e-2c3d-7e4f-9a0b-1c2d3e4f5a02";
 const GRANT = "01937d40-5f6a-7b7c-8d8e-9f0a1b2c3d40";
+const ACCOUNT_DELETION = "01937d40-5f6a-7b8c-9d0e-1f2a3b4c5d40";
 
 export const FIXTURE_STAFF: StaffMember = {
   subject: "301234567890123456",
@@ -53,6 +54,7 @@ function initialOrganization(): OrganizationDetail {
         role: "owner",
         joined_at: "2026-11-02T09:15:00Z",
         disabled: false,
+        account_deletion: null,
       },
       {
         user_id: "01936f3e-0a1b-7c2d-8e3f-4a5b6c7d8e02",
@@ -60,7 +62,12 @@ function initialOrganization(): OrganizationDetail {
         display_name: null,
         role: "viewer",
         joined_at: "2026-11-20T14:00:00Z",
-        disabled: false,
+        disabled: true,
+        account_deletion: {
+          request_id: ACCOUNT_DELETION,
+          requested_at: "2026-12-29T08:30:00Z",
+          cancellable_until: "2026-12-30T08:30:00Z",
+        },
       },
     ],
     sites: [
@@ -140,11 +147,13 @@ function overview(siteId: string, range: string): SupportOverview {
 
 let organization = initialOrganization();
 let audit: AuditEntry[] = [];
+let cancelledDeletions = new Set<string>();
 
 /** Puts the fixtures back as they were (tests). */
 export function resetFixtures(): void {
   organization = initialOrganization();
   audit = [];
+  cancelledDeletions = new Set<string>();
 }
 
 const json = (status: number, body: unknown) =>
@@ -197,6 +206,19 @@ export function fixtureResponse(method: string, path: string, body?: unknown): R
       open_abuse_flags: organization.abuse_flags.filter((flag) => !flag.resolved_at).length,
     }] : [];
     return json(200, { data: found });
+  }
+  const cancel = route.match(/^\/account-deletions\/([^/]+)\/cancel$/);
+  if (method === "POST" && cancel) {
+    const member = organization.members.find((found) => found.account_deletion?.request_id === cancel[1]);
+    if (cancelledDeletions.has(cancel[1])) {
+      return problem(409, "conflict", "The account deletion can no longer be cancelled: it was already cancelled.");
+    }
+    if (!member) return problem(404, "not_found", "No account deletion with this ID.");
+    cancelledDeletions.add(cancel[1]);
+    organization = { ...organization, members: organization.members.map((found) => (found === member
+      ? { ...found, disabled: false, account_deletion: null } : found)) };
+    record("POST", url.pathname, 204, "account_deletion.cancelled", cancel[1], String(input.reason));
+    return new Response(null, { status: 204 });
   }
   const lift = route.match(/^\/suspensions\/([^/]+)\/lift$/);
   if (method === "POST" && lift) {

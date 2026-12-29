@@ -64,6 +64,7 @@ flowchart LR
     usage["Usage"]
     admin --> api
     admin --> plans
+    admin --> privacy
     admin --> sites
     admin --> stats
     admin --> support
