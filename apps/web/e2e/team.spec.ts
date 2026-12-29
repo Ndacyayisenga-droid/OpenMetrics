@@ -33,7 +33,6 @@ test.describe("Settings → Team", () => {
     const invitations = page.getByRole("list", { name: t("team.invitationsLabel") }).getByRole("listitem");
     await expect(invitations).toHaveCount(2);
     await expect(invitations.nth(1)).toContainText(t("team.expired"));
-    await expect(page.getByText(t("sample.badge"))).toHaveCount(0);
     expect(await blockingViolations(page), "serious or critical axe violations").toEqual([]);
   });
 

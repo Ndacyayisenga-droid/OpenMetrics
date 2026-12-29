@@ -26,8 +26,6 @@ apps/web/src/
     messages.ts        All user-facing strings (English) and formatters
     messages.de.ts     The German strings, one for every English key
     i18n/              Locales, the language cookie and the request's locale (initLocale)
-    dashboard-data.ts  Prototype sample data, still used by pages without an API (labelled "Sample data")
-    app-data.ts        Prototype sample data for the other pages (same)
 ```
 
 **Security headers** ([`lib/security-headers.ts`](src/lib/security-headers.ts)): every page has a Content Security Policy that allows scripts, styles and requests from the site itself only, requests to the object storage at `OBJECT_STORAGE_URL` (Settings → Data uploads files to import there with presigned links), and forms to the identity provider ([ADR 020](../../docs/adr/020-content-security-policy.md) explains why inline scripts are allowed). Every response has HSTS, `nosniff`, `X-Frame-Options: DENY`, a referrer and a permissions policy; the session cookie is HTTP-only, `SameSite=Lax` and, over HTTPS, `Secure`. CI scans the web image with the OWASP ZAP baseline and fails on any high finding; staging is scanned every week (`.github/workflows/zap-staging.yml`).
@@ -100,4 +98,4 @@ Onboarding (`/onboarding`) and API & SDKs show the selected site's snippet with 
 - `TRACKER_CDN_URL`: the origin of a pull CDN in front of the web app that delivers the script ([docs/production.md](../../docs/production.md), "Tracker CDN"). Without it the script comes from `AUTH_URL` (`http://localhost:3000` without it).
 - `TRACKING_API_URL`: the public origin of the backend, which receives the events (`data-api`). Development falls back to `BACKEND_URL` or `http://localhost:8080`. In production without it, the script sends to its own origin; with a CDN, the snippet names `AUTH_URL` instead.
 
-Data the contract does not cover yet (retention choices, integrations, notifications) lives in `src/lib/data/mock-only.ts`, with a TODO naming the phase and issue that replace it.
+Every page reads its data from the API: the app has no sample data of its own. Without a backend, the mocks under `src/mocks` answer from the contract examples (`API_MOCKING=enabled`).
