@@ -17,6 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Hides a data deletion's events from every query as soon as the request is accepted (docs/ARCHITECTURE.md section
@@ -25,6 +27,10 @@ import org.springframework.stereotype.Component;
  * them on disk until the daily deletion run removes them ({@link ClickHouseSiteData}). Then it enqueues the job
  * {@value #REBUILD_JOB}, which computes the daily rollups and sessions of the affected local dates again without
  * them; days outside the rollups are read from the raw events, so they are hidden already.
+ *
+ * <p>The lightweight deletes of all hiding jobs run one at a time, on every instance: each holds the PostgreSQL
+ * advisory lock {@value #DELETE_LOCK} while it deletes. Concurrent lightweight deletes on the same table lost rows twice
+ * in CI (issues.md entry 91), and a deletion must never report data hidden that is still visible.
  *
  * <p>The affected dates are found before anything is hidden and stored with the request, so a retried job rebuilds
  * the same days even though the events are gone. Every step can run again.
@@ -42,6 +48,9 @@ class DataDeletionHiding implements JobHandler {
     /** Attempts of a rebuild: it waits while a rollup job runs, which can take a while. */
     static final int REBUILD_ATTEMPTS = 20;
 
+    /** The advisory lock that serializes the lightweight deletes. */
+    static final String DELETE_LOCK = "clickhouse-lightweight-delete";
+
     private static final Logger LOG = LoggerFactory.getLogger(DataDeletionHiding.class);
 
     private final DeletionRequests requests;
@@ -50,11 +59,19 @@ class DataDeletionHiding implements JobHandler {
 
     private final JdbcTemplate clickHouse;
 
+    private final JdbcTemplate jdbc;
+
+    private final TransactionTemplate transactions;
+
     DataDeletionHiding(final DeletionRequests requests, final JobQueue jobQueue,
-            @ClickHouse final DataSource clickHouse) {
+            @ClickHouse final DataSource clickHouse, final JdbcTemplate jdbc,
+            final PlatformTransactionManager transactionManager) {
         this.requests = Objects.requireNonNull(requests, "requests must not be null");
         this.jobQueue = Objects.requireNonNull(jobQueue, "jobQueue must not be null");
         this.clickHouse = new JdbcTemplate(Objects.requireNonNull(clickHouse, "clickHouse must not be null"));
+        this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
+        this.transactions = new TransactionTemplate(
+                Objects.requireNonNull(transactionManager, "transactionManager must not be null"));
     }
 
     @Override
@@ -92,9 +109,12 @@ class DataDeletionHiding implements JobHandler {
             return found;
         });
         // Literals, not parameters: built by DataCriteria from escaped values (ClickHouseLiterals).
-        clickHouse.execute("DELETE FROM events WHERE " + events);
-        clickHouse.execute("DELETE FROM ingest_diagnostics WHERE "
-                + criteria.diagnosticsCondition(siteId, request.dataCutoff()));
+        final String diagnostics = criteria.diagnosticsCondition(siteId, request.dataCutoff());
+        transactions.executeWithoutResult(status -> {
+            jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", row -> { }, DELETE_LOCK);
+            clickHouse.execute("DELETE FROM events WHERE " + events);
+            clickHouse.execute("DELETE FROM ingest_diagnostics WHERE " + diagnostics);
+        });
         if (!days.isEmpty()) {
             jobQueue.enqueue(JobRequest.of(REBUILD_JOB, Map.of("days", days.stream().map(LocalDate::toString).toList()))
                     .withKey(REBUILD_JOB + ":" + request.id())
