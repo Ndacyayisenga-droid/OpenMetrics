@@ -72,7 +72,12 @@ test("shows a schema violation with the same reason code in the API answer, the 
 
   // 2. The website runs the debug build, whose snippet API & SDKs shows with the website's key.
   await page.goto(`/developers?site=${site}`);
-  await page.getByRole("tab", { name: t("devPage.snippetDebug") }).click();
+  // A click before the page has hydrated does nothing, so click again until the tab is selected.
+  const debugTab = page.getByRole("tab", { name: t("devPage.snippetDebug") });
+  await expect(async () => {
+    await debugTab.click();
+    await expect(debugTab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass();
   const debug = (await page.getByLabel(`${t("devPage.snippetLabel")}: ${t("devPage.snippetDebug")}`).innerText()).trim();
   expect(debug).toContain("om.debug.");
   expect(debug).toContain(key!);
