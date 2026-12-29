@@ -1,13 +1,10 @@
 "use client";
 
-import { Blocks, ExternalLink, CodeXml, MessageSquare, Search, Webhook, type LucideIcon } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
-import { SampleDataBadge } from "@/components/common/SampleData";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { LanguageSettings } from "@/components/settings/language/LanguageSettings";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
@@ -27,11 +24,7 @@ import type { Security } from "@/lib/data/security";
 import type { SupportAccess } from "@/lib/data/support-access";
 import type { Team } from "@/lib/data/team";
 import type { AccountProfile, Legal } from "@/lib/data/types";
-import { settingsMocks } from "@/lib/data/mock-only";
 import { t, type MessageKey } from "@/lib/messages";
-
-// Every tab but Integrations is backed by the API; see the TODO in src/lib/data/mock-only.ts.
-const { integrations } = settingsMocks;
 
 const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "general", labelKey: "settingsPage.tabGeneral" },
@@ -40,16 +33,8 @@ const tabs: { value: SettingsTab; labelKey: MessageKey }[] = [
   { value: "audit", labelKey: "settingsPage.tabAudit" },
   { value: "sharing", labelKey: "settingsPage.tabSharing" },
   { value: "team", labelKey: "settingsPage.tabTeam" },
-  { value: "integrations", labelKey: "settingsPage.tabIntegrations" },
   { value: "notifications", labelKey: "settingsPage.tabNotifications" },
 ];
-
-const integrationIcons: Record<string, LucideIcon> = {
-  slack: MessageSquare,
-  github: CodeXml,
-  "search-console": Search,
-  webhooks: Webhook,
-};
 
 function AccountCard({ account }: { account: AccountProfile }) {
   return (
@@ -78,34 +63,6 @@ function AccountCard({ account }: { account: AccountProfile }) {
         </a>
         <p className="text-[13px] text-muted-foreground">{t("settingsPage.securityText")}</p>
       </div>
-    </Panel>
-  );
-}
-
-function IntegrationsCard() {
-  return (
-    <Panel title={t("settingsPage.integrations")} action={<SampleDataBadge />}>
-      <ul className="grid gap-4 md:grid-cols-2">
-        {integrations.map((i) => {
-          const Icon = integrationIcons[i.id] ?? Blocks;
-          return (
-            <li key={i.id} className="flex items-center gap-4 rounded-lg border border-border p-4">
-              <span className="grid size-9 place-items-center rounded-lg bg-muted text-foreground/70">
-                <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
-              </span>
-              <div className="flex-1">
-                <p className="text-sm">{i.name}</p>
-                <p className="text-[13px] text-muted-foreground">{i.description}</p>
-              </div>
-              {i.connected ? (
-                <Badge className="rounded-full bg-emerald-50 font-normal text-emerald-700">{t("settingsPage.connected")}</Badge>
-              ) : (
-                <Button variant="outline" className="h-8 font-normal">{t("settingsPage.connect")}</Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
     </Panel>
   );
 }
@@ -190,9 +147,6 @@ export function SettingsView({
       </TabsContent>
       <TabsContent value="team">
         <TeamSettings team={team} />
-      </TabsContent>
-      <TabsContent value="integrations">
-        <IntegrationsCard />
       </TabsContent>
       <TabsContent value="notifications">
         <NotificationSettings preferences={notifications ?? { settings: null }} />

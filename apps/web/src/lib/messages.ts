@@ -144,9 +144,6 @@ export const messages = {
   "common.viewAll": "View all",
   "plan.earlyAccess": "Early access",
   "plan.text": "Free while Open Metrics is in early access.",
-  "sample.badge": "Sample data",
-  "sample.noticeTitle": "Preview with sample data.",
-  "sample.noticeText": "The figures on this page are examples, not data from your websites. They are replaced as each feature becomes available.",
   "common.comingSoon": "Coming soon",
   "common.comingSoonText": "We’re still building this section. Check back shortly.",
   "goalsPage.subtitle": "Track important actions and measure conversions.",
@@ -580,7 +577,6 @@ export const messages = {
   "settingsPage.tabGeneral": "General",
   "settingsPage.tabPrivacy": "Privacy",
   "settingsPage.tabTeam": "Team",
-  "settingsPage.tabIntegrations": "Integrations",
   "settingsPage.tabNotifications": "Notifications",
   "settingsPage.tabData": "Data",
   "settingsPage.tabAudit": "Audit log",
@@ -1039,9 +1035,6 @@ export const messages = {
   "settingsPage.deleteAccountSubscription":
     "An organization that would be deleted with your account still has a paid subscription. Cancel it under Billing & Usage first, then delete your account.",
   "settingsPage.deleteAccountFailed": "Your account could not be deleted. Try again in a moment.",
-  "settingsPage.integrations": "Integrations",
-  "settingsPage.connect": "Connect",
-  "settingsPage.connected": "Connected",
 
   "devPage.title": "Developer Tools",
   "devPage.subtitle": "Integrate, test and build with Open Metrics.",

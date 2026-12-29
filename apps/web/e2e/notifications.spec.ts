@@ -45,7 +45,6 @@ test("changes a channel and adds and deletes an alert on Settings → Notificati
   await expect(
     page.getByRole("switch", { name: t("notifications.emailFor", { kind: t("notifications.kind.usage_hard") }) }),
   ).toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByText(t("sample.badge"))).toHaveCount(0);
   const rules = page.getByRole("list", { name: /^Alerts of / });
   await expect(rules.getByRole("listitem")).toHaveCount(2);
   await expect(rules.getByText("Signup: fewer than 5 conversions in a day")).toBeVisible();
