@@ -2,7 +2,7 @@
 
 The internal admin console for Open Metrics staff (docs/ARCHITECTURE.md feature C9): find an organization by ID,
 member email, hostname or name; read its account metadata; give and revoke plan and limit overrides; flag and resolve
-abuse; suspend and lift event collection; read a site's analytics while the customer has granted support access; read
+abuse; suspend and lift event collection; cancel a member's account deletion during its grace period; read a site's analytics while the customer has granted support access; read
 the admin audit. It calls the Admin API (`contracts/admin-openapi.yaml`) with the staff member's own
 access token, which decides what each staff role may do and records every call.
 

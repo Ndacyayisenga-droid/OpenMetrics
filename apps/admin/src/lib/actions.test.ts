@@ -7,8 +7,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { createAbuseFlag, createOverride, createSuspension, liftSuspension, resolveAbuseFlag, revokeOverride } =
-  await import("@/lib/actions");
+const { cancelAccountDeletion, createAbuseFlag, createOverride, createSuspension, liftSuspension, resolveAbuseFlag,
+  revokeOverride } = await import("@/lib/actions");
 
 const ORGANIZATION = "01936f3e-1b2c-7d4e-8f5a-6b7c8d9e0f10";
 
@@ -96,5 +96,31 @@ describe("actions", () => {
 
     expect(state).toEqual({ ok: true, message: "Lifted. The owners were notified." });
     expect(adminApi).toHaveBeenCalledWith("POST", `/internal/admin/v1/suspensions/${ID}/lift`, { reason: "Fixed" });
+  });
+  it("cancels an account deletion with the reason, after checking the ID and the reason", async () => {
+    const ID = "01937d40-5f6a-7b8c-9d0e-1f2a3b4c5d40";
+    const badId = await cancelAccountDeletion(null, form({ organization_id: ORGANIZATION, request_id: "x",
+      reason: "Ticket 4810" }));
+    const noReason = await cancelAccountDeletion(null, form({ organization_id: ORGANIZATION, request_id: ID,
+      reason: " " }));
+    expect([badId?.ok, noReason?.ok]).toEqual([false, false]);
+    expect(adminApi).not.toHaveBeenCalled();
+
+    const state = await cancelAccountDeletion(null, form({ organization_id: ORGANIZATION, request_id: ID,
+      reason: " Ticket 4810 " }));
+
+    expect(state).toEqual({ ok: true, message: "Deletion cancelled. The account can sign in again." });
+    expect(adminApi).toHaveBeenCalledWith("POST", `/internal/admin/v1/account-deletions/${ID}/cancel`,
+      { reason: "Ticket 4810" });
+  });
+
+  it("explains a cancellation that came too late", async () => {
+    adminApi.mockResolvedValue({ ok: false, problem: { status: 409, code: "conflict",
+      detail: "The account deletion can no longer be cancelled." } });
+
+    const state = await cancelAccountDeletion(null, form({ organization_id: ORGANIZATION,
+      request_id: "01937d40-5f6a-7b8c-9d0e-1f2a3b4c5d40", reason: "Ticket 4810" }));
+
+    expect(state).toEqual({ ok: false, message: "The account deletion can no longer be cancelled." });
   });
 });

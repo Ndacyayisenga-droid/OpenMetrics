@@ -504,6 +504,127 @@ class AdminApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Nested
+    class AccountDeletions {
+
+        private UUID user;
+
+        @BeforeEach
+        void findTheMember() {
+            user = jdbc.queryForObject("SELECT id FROM users WHERE idp_subject = ?", UUID.class, marker);
+        }
+
+        @AfterEach
+        void deleteTheRequests() {
+            jdbc.update("DELETE FROM audit_log WHERE target_type = 'deletion_request' AND target_id IN "
+                    + "(SELECT id FROM deletion_requests WHERE requested_by = ?)", user);
+            jdbc.update("DELETE FROM deletion_requests WHERE requested_by = ?", user);
+        }
+
+        /** Blocks the member's account and records its deletion request, as {@code DELETE /api/v1/me} does. */
+        private UUID requestAccountDeletion() {
+            jdbc.update("UPDATE users SET disabled_at = now() WHERE id = ?", user);
+            return jdbc.queryForObject("INSERT INTO deletion_requests (scope, requested_by) VALUES ('account', ?) "
+                    + "RETURNING id", UUID.class, user);
+        }
+
+        private String cancel(final UUID request) {
+            return "/internal/admin/v1/account-deletions/" + request + "/cancel";
+        }
+
+        @Test
+        void shouldShowAPendingDeletionAndCancelIt() throws Exception {
+            // GIVEN a member who asked to delete their account
+            final UUID request = requestAccountDeletion();
+            final JsonNode before = json(admin("GET", "/internal/admin/v1/organizations/" + organization, support(),
+                    null)).get("members").get(0);
+            assertThat(before.get("disabled").asBoolean()).as("disabled before").isTrue();
+            assertThat(before.get("account_deletion").get("request_id").asString()).as("request")
+                    .isEqualTo(request.toString());
+            final Instant requestedAt = Instant.parse(before.get("account_deletion").get("requested_at").asString());
+            assertThat(Instant.parse(before.get("account_deletion").get("cancellable_until").asString()))
+                    .as("cancellable until the grace period ends").isEqualTo(requestedAt.plus(24, ChronoUnit.HOURS));
+
+            // WHEN support cancels it
+            final String token = support();
+            final HttpResponse<String> response = admin("POST", cancel(request), token,
+                    "{\"reason\":\"User asked to keep the account, ticket 4810\"}");
+
+            // THEN the request is cancelled, the account unblocked, and both audits name the staff member
+            assertThat(response.statusCode()).as("status (%s)", response.body()).isEqualTo(204);
+            assertThat(jdbc.queryForObject("SELECT status FROM deletion_requests WHERE id = ?", String.class, request))
+                    .as("request status").isEqualTo("cancelled");
+            assertThat(jdbc.queryForObject("SELECT disabled_at IS NULL FROM users WHERE id = ?", Boolean.class, user))
+                    .as("account unblocked").isTrue();
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM audit_log
+                    WHERE actor_type = 'staff' AND action = 'deletion_request.status_changed' AND target_id = ?
+                      AND details ->> 'to' = 'cancelled'
+                    """, Integer.class, request)).as("customer audit record").isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM admin_audit
+                    WHERE staff_subject = ? AND action = 'account_deletion.cancelled' AND target_type = 'deletion_request'
+                      AND target_id = ? AND reason = 'User asked to keep the account, ticket 4810' AND status = 204
+                    """, Integer.class, subjects.getLast(), request.toString())).as("admin audit record").isEqualTo(1);
+            final JsonNode after = json(admin("GET", "/internal/admin/v1/organizations/" + organization, support(),
+                    null)).get("members").get(0);
+            assertThat(after.get("disabled").asBoolean()).as("disabled after").isFalse();
+            assertThat(after.get("account_deletion").isNull()).as("no deletion after").isTrue();
+        }
+
+        @Test
+        void shouldRefuseToCancelTwiceOrAfterTheGracePeriod() throws Exception {
+            // GIVEN one cancelled deletion and one the deletion job has already scheduled
+            final UUID cancelled = requestAccountDeletion();
+            assertThat(admin("POST", cancel(cancelled), support(), "{\"reason\":\"ticket 1\"}").statusCode())
+                    .as("first cancel").isEqualTo(204);
+            final UUID scheduled = requestAccountDeletion();
+            jdbc.update("UPDATE deletion_requests SET status = 'scheduled' WHERE id = ?", scheduled);
+
+            // WHEN / THEN both answer conflict, and the scheduled account stays blocked
+            assertThat(admin("POST", cancel(cancelled), support(), "{\"reason\":\"ticket 2\"}").statusCode())
+                    .as("second cancel").isEqualTo(409);
+            final HttpResponse<String> late = admin("POST", cancel(scheduled), support(), "{\"reason\":\"ticket 3\"}");
+            assertThat(late.statusCode()).as("late cancel").isEqualTo(409);
+            assertThat(json(late).get("code").asString()).as("code").isEqualTo("conflict");
+            assertThat(jdbc.queryForObject("SELECT status FROM deletion_requests WHERE id = ?", String.class,
+                    scheduled)).as("scheduled request").isEqualTo("scheduled");
+            assertThat(jdbc.queryForObject("SELECT disabled_at IS NULL FROM users WHERE id = ?", Boolean.class, user))
+                    .as("account still blocked").isFalse();
+        }
+
+        @Test
+        void shouldAnswerNotFoundForAnUnknownIdOrAnotherKindOfDeletion() throws Exception {
+            // GIVEN the deletion of a site of the organization, which is not an account deletion
+            final UUID data = jdbc.queryForObject("""
+                    INSERT INTO deletion_requests (scope, requested_by, organization_id, site_id)
+                    SELECT 'site', ?, organization_id, id FROM sites WHERE organization_id = ? RETURNING id
+                    """, UUID.class, user, organization);
+
+            // WHEN / THEN
+            assertThat(admin("POST", cancel(UUID.randomUUID()), support(), "{\"reason\":\"ticket\"}").statusCode())
+                    .as("unknown").isEqualTo(404);
+            assertThat(admin("POST", cancel(data), support(), "{\"reason\":\"ticket\"}").statusCode())
+                    .as("site deletion").isEqualTo(404);
+            assertThat(jdbc.queryForObject("SELECT status FROM deletion_requests WHERE id = ?", String.class, data))
+                    .as("site deletion untouched").isEqualTo("requested");
+        }
+
+        @Test
+        void shouldAskForAReason() throws Exception {
+            // GIVEN
+            final UUID request = requestAccountDeletion();
+
+            // WHEN
+            final HttpResponse<String> response = admin("POST", cancel(request), support(), "{\"reason\":\" \"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status").isEqualTo(422);
+            assertThat(jdbc.queryForObject("SELECT status FROM deletion_requests WHERE id = ?", String.class, request))
+                    .as("request status").isEqualTo("requested");
+        }
+    }
+
+    @Nested
     class RateLimits {
 
         @Test

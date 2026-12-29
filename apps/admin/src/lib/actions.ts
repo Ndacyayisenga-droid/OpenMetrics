@@ -106,6 +106,20 @@ export async function liftSuspension(_state: ActionState, form: FormData): Promi
   return { ok: true, message: "Lifted. The owners were notified." };
 }
 
+/** Cancels a member's account deletion during its grace period and unblocks the account. */
+export async function cancelAccountDeletion(_state: ActionState, form: FormData): Promise<ActionState> {
+  const organizationId = text(form, "organization_id");
+  const requestId = text(form, "request_id");
+  const reason = text(form, "reason");
+  organizationPath(organizationId);
+  if (!UUID.test(requestId)) return { ok: false, message: "Not an account deletion." };
+  if (reason.length < 3) return { ok: false, message: "Give a reason, for example the ticket." };
+  const result = await adminApi("POST", `/internal/admin/v1/account-deletions/${requestId}/cancel`, { reason });
+  if (!result.ok) return { ok: false, message: describeProblem(result.problem) };
+  revalidatePath(`/organizations/${organizationId}`);
+  return { ok: true, message: "Deletion cancelled. The account can sign in again." };
+}
+
 /** Resolves an abuse flag. */
 export async function resolveAbuseFlag(_state: ActionState, form: FormData): Promise<ActionState> {
   const organizationId = text(form, "organization_id");

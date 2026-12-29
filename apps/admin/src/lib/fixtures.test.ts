@@ -62,6 +62,22 @@ describe("fixtures", () => {
     expect((await fixtureResponse("GET", base).json()).suspensions).toHaveLength(1);
   });
 
+  it("cancels an account deletion once and unblocks the member", async () => {
+    const before = (await fixtureResponse("GET", base).json()).members[1];
+    const path = `/internal/admin/v1/account-deletions/${before.account_deletion.request_id}/cancel`;
+
+    const cancelled = await fixtureResponse("POST", path, { reason: "Ticket 4810" });
+    const again = await fixtureResponse("POST", path, { reason: "Again" });
+
+    expect(before.disabled).toBe(true);
+    expect(cancelled.status).toBe(204);
+    expect(again.status).toBe(409);
+    const after = (await fixtureResponse("GET", base).json()).members[1];
+    expect(after).toMatchObject({ disabled: false, account_deletion: null });
+    expect(fixtureResponse("POST", "/internal/admin/v1/account-deletions/01937d40-0000-7000-8000-000000000000/cancel",
+      { reason: "Ticket" }).status).toBe(404);
+  });
+
   it("answers 404 for another organization", () => {
     expect(fixtureResponse("GET", "/internal/admin/v1/organizations/01936f3e-0000-7000-8000-000000000000").status)
       .toBe(404);

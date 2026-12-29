@@ -10,6 +10,7 @@ vi.mock("@/lib/actions", () => ({
   resolveAbuseFlag: vi.fn(),
   createSuspension: vi.fn(),
   liftSuspension: vi.fn(),
+  cancelAccountDeletion: vi.fn(),
 }));
 
 const override: PlanOverride = {
@@ -33,7 +34,8 @@ const organization: OrganizationDetail = {
   created_at: "2026-11-02T09:15:00Z",
   require_mfa: true,
   members: [{ user_id: "u-1", email: "jane@acme.example", display_name: "Jane", role: "owner",
-    joined_at: "2026-11-02T09:15:00Z", disabled: true }],
+    joined_at: "2026-11-02T09:15:00Z", disabled: true, account_deletion: { request_id: "d-1",
+      requested_at: "2026-12-29T08:30:00Z", cancellable_until: "2026-12-30T08:30:00Z" } }],
   sites: [
     { id: "s-1", name: "Shop", status: "active", created_at: "2026-11-02T09:20:00Z", hostnames: ["shop.acme.example"] },
     { id: "s-2", name: "Blog", status: "active", created_at: "2026-11-02T09:20:00Z", hostnames: ["blog.acme.example"] },
@@ -112,6 +114,20 @@ describe("OrganizationView", () => {
     expect(screen.getByRole("button", { name: "Suspend" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lift" })).toBeInTheDocument();
     expect(screen.getByLabelText("Notice to the owners")).toBeRequired();
+  });
+
+  it("lets support cancel an account deletion during its grace period, with a reason", () => {
+    const { unmount } = render(<OrganizationView organization={organization} plans={[]} admin={false} />);
+    expect(screen.getByText(/Can be cancelled until/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel deletion" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Why keep jane@acme.example")).toBeRequired();
+    unmount();
+
+    const kept = { ...organization, members: organization.members.map((member) => ({ ...member, disabled: false,
+      account_deletion: null })) };
+    render(<OrganizationView organization={kept} plans={[]} admin={false} />);
+    expect(screen.queryByRole("button", { name: "Cancel deletion" })).not.toBeInTheDocument();
+    expect(screen.queryByText("(deletion requested)")).not.toBeInTheDocument();
   });
 
   it("describes overrides", () => {

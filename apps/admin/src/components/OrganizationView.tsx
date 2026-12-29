@@ -3,7 +3,7 @@ import { FlagForm } from "@/components/FlagForm";
 import { OverrideForm } from "@/components/OverrideForm";
 import { ReasonForm } from "@/components/ReasonForm";
 import { SuspendForm } from "@/components/SuspendForm";
-import { liftSuspension, resolveAbuseFlag, revokeOverride } from "@/lib/actions";
+import { cancelAccountDeletion, liftSuspension, resolveAbuseFlag, revokeOverride } from "@/lib/actions";
 import { daysAhead, formatDate, formatDateTime, formatQuantity, humanize } from "@/lib/format";
 import type { AdminPlan, OrganizationDetail, PlanOverride } from "@/lib/types";
 
@@ -207,6 +207,16 @@ export function OrganizationView({ organization, plans, admin }: {
                 <td>
                   {member.email}
                   {member.disabled ? <span className="muted"> (deletion requested)</span> : null}
+                  {member.account_deletion ? (
+                    <div>
+                      <span className="muted">
+                        Can be cancelled until {formatDateTime(member.account_deletion.cancellable_until)}.
+                      </span>{" "}
+                      <ReasonForm action={cancelAccountDeletion}
+                        hidden={{ ...hidden, request_id: member.account_deletion.request_id }}
+                        submit="Cancel deletion" label={`Why keep ${member.email}`} />
+                    </div>
+                  ) : null}
                 </td>
                 <td>{member.display_name ?? "–"}</td>
                 <td>{member.role}</td>
