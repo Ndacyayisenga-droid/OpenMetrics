@@ -84,6 +84,13 @@ export async function addEnvironment(siteId: string, name: string, idempotencyKe
   });
 }
 
+/** Deletes an environment and its key; its events are hidden within minutes and deleted within 7 days. */
+export async function deleteEnvironment(siteId: string, environment: string, idempotencyKey: string): Promise<SettingsResult> {
+  return run("siteSettings.environmentDeleteFailed", async (source) => {
+    await source.deleteEnvironment(siteId, environment, idempotencyKey);
+  });
+}
+
 async function run(
   failed: MessageKey,
   write: (source: Awaited<ReturnType<typeof getDataSource>>) => Promise<void>,

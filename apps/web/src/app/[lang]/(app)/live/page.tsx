@@ -9,7 +9,7 @@ import { getLiveData } from "@/lib/data/live";
 import { getCurrentSite } from "@/lib/data/sites";
 import { initLocale } from "@/lib/i18n/request-locale";
 import { t } from "@/lib/messages";
-import { loadSiteParam } from "@/lib/search-params";
+import { forSite, loadEnvironmentParam, loadSiteParam, toEnvironmentQuery } from "@/lib/search-params";
 
 export async function generateMetadata(): Promise<Metadata> {
   await initLocale();
@@ -18,23 +18,26 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function LivePage({ searchParams }: PageProps<"/[lang]/live">) {
   await initLocale();
-  const { site } = await loadSiteParam(searchParams);
+  const [{ site }, { environment }] = await Promise.all([loadSiteParam(searchParams), loadEnvironmentParam(searchParams)]);
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Live selected={site} />
+      <Live selected={site} environment={environment} />
     </Suspense>
   );
 }
 
-async function Live({ selected }: { selected: string | null }) {
+async function Live({ selected, environment }: { selected: string | null; environment: string | null }) {
   const site = await getCurrentSite(selected);
-  const initial = site ? await getLiveData(site.id) : null;
+  // An environment the site does not have shows production, as on the other pages.
+  const query = forSite(toEnvironmentQuery(environment), site);
+  const initial = site ? await getLiveData(site.id, query.environment) : null;
   return (
     <PageShell>
       <PageHeader title={t("livePage.title")} subtitle={t("livePage.subtitle")} />
       {site ? (
-        // A new site restarts the refreshes with its own first reading.
-        <LiveView key={site.id} siteId={site.id} timezone={site.timezone} initial={initial} />
+        // A new site or environment restarts the refreshes with its own first reading.
+        <LiveView key={`${site.id}:${query.environment ?? ""}`} siteId={site.id} environment={query.environment}
+          timezone={site.timezone} initial={initial} />
       ) : (
         <EmptyState icon={Activity} title={t("livePage.title")} description={t("livePage.noSite")} className="min-h-64" />
       )}

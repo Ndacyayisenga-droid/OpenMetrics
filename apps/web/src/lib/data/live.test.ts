@@ -34,4 +34,22 @@ describe("getLiveData", () => {
     // THEN
     expect(await getLiveData("site-live-2")).toBeNull();
   });
+
+  it("asks for the environment, and for none for production", async () => {
+    // GIVEN
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/live", ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("environment"));
+        return HttpResponse.json({ visitors_now: 1, as_of: "2026-12-13T11:02:50Z", minutes: [], pages: [], sources: [] });
+      }),
+    );
+
+    // WHEN
+    await getLiveData("site-live-3", "staging");
+    await getLiveData("site-live-3");
+
+    // THEN
+    expect(asked).toEqual(["staging", null]);
+  });
 });

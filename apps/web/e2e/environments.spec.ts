@@ -65,3 +65,33 @@ test("lists a key per environment and adds an environment", async ({ page }) => 
   await dialog.getByRole("button", { name: t("siteSettings.environmentAddConfirm") }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("asks before deleting an environment other than production", async ({ page }) => {
+  await page.goto("/websites");
+  await page.getByRole("main").getByRole("link", { name: t("websitesPage.settings") }).first().click();
+  await expect(page.getByRole("button", { name: `${t("siteSettings.environmentDelete")}: production` })).toHaveCount(0);
+
+  await page.getByRole("button", { name: `${t("siteSettings.environmentDelete")}: staging` }).click();
+  const dialog = page.getByRole("dialog", { name: t("siteSettings.environmentDeleteTitle", { name: "staging" }) });
+  await expect(dialog).toBeVisible();
+  const axe = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG_TAGS).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+
+  await dialog.getByRole("button", { name: t("siteSettings.environmentDeleteConfirm") }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("shows the live activity of the chosen environment", async ({ page }) => {
+  await page.goto("/live?environment=staging");
+  await expect(page.getByRole("heading", { level: 1, name: t("livePage.title") })).toBeVisible();
+  await expect(environmentButton(page)).toHaveAccessibleName(`${t("topbar.environment")}: staging`);
+
+  // Clicked until the page has hydrated and the menu opens.
+  await expect(async () => {
+    await environmentButton(page).click();
+    await expect(page.getByRole("menuitemradio", { name: "production" })).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await page.getByRole("menuitemradio", { name: "production" }).click();
+  await expect(page).not.toHaveURL(/environment=/);
+  await expect(environmentButton(page)).toHaveAccessibleName(`${t("topbar.environment")}: production`);
+});

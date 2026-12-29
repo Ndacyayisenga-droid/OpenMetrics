@@ -4,6 +4,7 @@ import { server } from "@/mocks/node";
 import {
   addAllowedHostname,
   addEnvironment,
+  deleteEnvironment,
   removeAllowedHostname,
   rotateTrackingKey,
   updateRetention,
@@ -252,6 +253,38 @@ describe("addEnvironment", () => {
     server.use(http.post("*/api/v1/sites/:site_id/environments", () => problem(403, "forbidden")));
 
     expect(await addEnvironment("site-1", "staging", "key-10")).toMatchObject({ ok: false, error: "siteSettings.forbidden" });
+  });
+});
+
+describe("deleteEnvironment", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("deletes the environment with the Idempotency-Key and refreshes the pages", async () => {
+    // GIVEN
+    let sent: Recorded | undefined;
+    server.use(
+      http.delete("*/api/v1/sites/:site_id/environments/:environment", async ({ request, params }) => {
+        sent = await record(request, params);
+        return HttpResponse.json({}, { status: 202 });
+      }),
+    );
+
+    // WHEN
+    const result = await deleteEnvironment("site-1", "staging", "key-11");
+
+    // THEN
+    expect(result).toEqual({ ok: true });
+    expect(sent).toEqual({ body: undefined, key: "key-11", params: { site_id: "site-1", environment: "staging" } });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("explains a role that may not delete environments", async () => {
+    server.use(http.delete("*/api/v1/sites/:site_id/environments/:environment", () => problem(403, "forbidden")));
+
+    expect(await deleteEnvironment("site-1", "staging", "key-12")).toMatchObject({
+      ok: false,
+      error: "siteSettings.forbidden",
+    });
   });
 });
 

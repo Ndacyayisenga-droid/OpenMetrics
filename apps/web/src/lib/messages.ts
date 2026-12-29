@@ -504,6 +504,13 @@ export const messages = {
   "siteSettings.environmentInvalid": "Use lowercase letters, digits, - and _, starting with a letter; up to 32 characters.",
   "siteSettings.environmentConflict": "This website already has this environment, or the most it can have (10).",
   "siteSettings.environmentAddFailed": "The environment could not be added. Try again in a moment.",
+  "siteSettings.environmentDelete": "Delete environment",
+  "siteSettings.environmentDeleteTitle": "Delete the {name} environment?",
+  "siteSettings.environmentDeleteText":
+    "Its tracking key stops working within a minute. Its events are hidden within minutes and deleted within 7 days. This can't be undone.",
+  "siteSettings.environmentDeleteConfirm": "Delete environment",
+  "siteSettings.environmentDeleting": "Deleting…",
+  "siteSettings.environmentDeleteFailed": "The environment could not be deleted. Try again in a moment.",
   "exclusions.title": "Exclusions",
   "exclusions.text": "Events on these pages or from these networks are not stored, shown in reports or billed. Changes apply within a minute.",
   "exclusions.paths": "Excluded pages",

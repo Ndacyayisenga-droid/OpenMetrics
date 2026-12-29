@@ -11,6 +11,7 @@ const actions = vi.hoisted(() => ({
   removeAllowedHostname: vi.fn(),
   rotateTrackingKey: vi.fn(),
   addEnvironment: vi.fn(),
+  deleteEnvironment: vi.fn(),
 }));
 vi.mock("@/lib/data/site-settings-actions", () => actions);
 
@@ -267,5 +268,40 @@ describe("TrackingKeyCard", () => {
       expect(within(dialog).getByLabelText("Name")).toHaveAccessibleDescription(/Your role does not allow this change/),
     );
     expect(screen.getByRole("dialog", { name: "Add an environment" })).toBeInTheDocument();
+  });
+
+  it("deletes an environment other than production after asking, and offers no deletion for production", async () => {
+    // GIVEN
+    const staging = { ...trackingKey, environment: "staging", previous_key: null };
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey, staging]} canManage />);
+    expect(screen.queryByRole("button", { name: "Delete environment: production" })).not.toBeInTheDocument();
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Delete environment: staging" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete the staging environment?" });
+    expect(dialog).toHaveAccessibleDescription(/deleted within 7 days/);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete environment" }));
+
+    // THEN
+    expect(actions.deleteEnvironment).toHaveBeenCalledWith("site-1", "staging", expect.stringMatching(/^[0-9a-f-]{36}$/));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps the deletion dialog open with the API's refusal, and offers no deletion without the right role", async () => {
+    // GIVEN
+    actions.deleteEnvironment.mockResolvedValueOnce({ ok: false, fieldErrors: {}, error: undefined, keepKey: false });
+    const staging = { ...trackingKey, environment: "staging", previous_key: null };
+    const { unmount } = render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey, staging]} canManage />);
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Delete environment: staging" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete the staging environment?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete environment" }));
+
+    // THEN
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("The environment could not be deleted.");
+    unmount();
+    render(<TrackingKeyCard siteId="site-1" trackingKeys={[trackingKey, staging]} canManage={false} />);
+    expect(screen.queryByRole("button", { name: "Delete environment: staging" })).not.toBeInTheDocument();
   });
 });
