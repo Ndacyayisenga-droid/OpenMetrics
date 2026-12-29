@@ -23,8 +23,8 @@ function Section({ id, title, children }: { id: string; title: MessageKey; child
 
 /**
  * The metric glossary (docs/metrics.md): definitions, ground rules, visitor identification and known
- * limitations. Shown in the dashboard (/glossary, where the metrics' info buttons link) and in the public
- * documentation (/docs/glossary).
+ * limitations. Shown in the dashboard (/glossary, where the metrics' info buttons link); the documentation site has
+ * the same definitions (use/metrics).
  */
 export function GlossaryContent() {
   return (

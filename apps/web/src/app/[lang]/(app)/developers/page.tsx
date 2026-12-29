@@ -5,7 +5,9 @@ import { Panel } from "@/components/common/Panel";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { ApiKeysPanel } from "@/components/developers/ApiKeysPanel";
 import { CodeSnippets } from "@/components/developers/CodeSnippets";
+import { DocsLink } from "@/components/common/DocsLink";
 import { STATS_OPERATIONS } from "@/components/docs/stats-api";
+import { DOCS } from "@/lib/docs";
 import { buttonVariants } from "@/components/ui/button";
 import { getApiKeys } from "@/lib/data/api-keys";
 import { getCurrentSite, getTrackingSnippets } from "@/lib/data/sites";
@@ -23,12 +25,12 @@ const steps: MessageKey[] = ["devPage.qs1", "devPage.qs2", "devPage.qs3", "devPa
 
 /** Sending events, and the first Stats API endpoints; the reference lists them all. */
 const endpoints = [
-  { method: "POST", path: "/t/v1/events", description: "Send events from a browser or a server", href: "/docs/installation" },
+  { method: "POST", path: "/t/v1/events", description: "Send events from a browser or a server", href: DOCS.website },
   ...STATS_OPERATIONS.slice(0, 4).map((operation) => ({
     method: "GET",
     path: operation.path,
     description: operation.description,
-    href: "/docs/stats-api#endpoints",
+    href: DOCS.statsApiEndpoints,
   })),
 ];
 
@@ -40,13 +42,13 @@ const methodStyle: Record<string, string> = {
 function DocsSwitch() {
   return (
     <nav className="flex items-center gap-6 border-b border-border text-sm" aria-label={t("devPage.docs")}>
-      <Link href="/docs" className="-mb-px border-b-2 border-violet-500 pb-2 text-violet-600">
+      <DocsLink path={DOCS.home} className="-mb-px border-b-2 border-violet-500 pb-2 text-violet-600">
         {t("devPage.docs")}
-      </Link>
-      <Link href="/docs/stats-api" className="-mb-px flex items-center gap-1 border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground">
+      </DocsLink>
+      <DocsLink path={DOCS.statsApi} className="-mb-px flex items-center gap-1 border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground">
         {t("devPage.apiReference")}
         <ArrowUpRight className="size-3.5" aria-hidden />
-      </Link>
+      </DocsLink>
     </nav>
   );
 }
@@ -71,13 +73,13 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/[lang
               </li>
             ))}
           </ol>
-          <Link
-            href="/docs"
+          <DocsLink
+            path={DOCS.home}
             className={cn(buttonVariants(), "mt-auto h-9 w-fit bg-violet-600 px-3 font-normal text-white hover:bg-violet-700 max-xl:mt-6")}
           >
             {t("devPage.fullDocs")}
             <ArrowRight className="size-4" aria-hidden />
-          </Link>
+          </DocsLink>
         </Panel>
 
         <CodeSnippets snippets={snippets} />
@@ -86,7 +88,7 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/[lang
           <ul className="flex flex-col gap-4">
             {endpoints.map((e) => (
               <li key={`${e.method} ${e.path}`}>
-                <Link href={e.href} className="group flex items-start gap-3">
+                <DocsLink path={e.href} className="group flex items-start gap-3">
                   <span className={cn("mt-0.5 w-11 rounded px-1.5 py-0.5 text-center font-mono text-[11px]", methodStyle[e.method])}>
                     {e.method}
                   </span>
@@ -95,7 +97,7 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/[lang
                     <span className="block text-[13px] text-muted-foreground">{e.description}</span>
                   </span>
                   <ArrowRight className="mt-1 size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
-                </Link>
+                </DocsLink>
               </li>
             ))}
           </ul>
@@ -104,10 +106,10 @@ export default async function DevelopersPage({ searchParams }: PageProps<"/[lang
               {t("devPage.tryPlayground")}
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>
-            <Link href="/docs/stats-api" className="flex w-fit items-center gap-1 text-[13px] text-link hover:underline">
+            <DocsLink path={DOCS.statsApi} className="flex w-fit items-center gap-1 text-[13px] text-link hover:underline">
               {t("devPage.viewApiDocs")}
               <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
+            </DocsLink>
           </div>
         </Panel>
       </section>

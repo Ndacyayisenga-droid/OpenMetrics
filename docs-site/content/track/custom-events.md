@@ -54,7 +54,7 @@ Your events appear on the **Events** page, with how often each was sent and by h
 | **Property values** | Text, numbers, `true`/`false`, `null`, lists of one type, or objects up to 3 levels deep (`cart.items.count`). |
 | **Property names** | Start with a letter or `_`, then letters, digits and `_`. Up to 64 characters. |
 | **Per event** | At most 50 properties. Text longer than 1,024 characters is cut. |
-| **Per website** | At most 500 different event names and 2,000 different property names. |
+| **Per website** | At most 500 different event names and 2,000 different property names. Events that would add a new name beyond that are refused. |
 
 !!! danger "No personal data"
     Don't put email addresses, names, phone numbers or user IDs into event names or properties. Open Metrics stores

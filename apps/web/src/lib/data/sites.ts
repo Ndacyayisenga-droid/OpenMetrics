@@ -8,7 +8,8 @@ import { ORGANIZATION_COOKIE } from "@/lib/organization-cookie";
 import type { Website } from "@/lib/data/types";
 import { frameworkGuide, type FrameworkGuide } from "@/lib/onboarding-guide";
 import type { Framework } from "@/lib/search-params";
-import { packageApiUrl, productionKey, snippetConfig, trackingSnippets, type TrackingSnippet } from "@/lib/tracking-snippet";
+import { t } from "@/lib/messages";
+import { debugSnippet, packageApiUrl, productionKey, proxySetup, snippetConfig, trackingSnippets, type TrackingSnippet } from "@/lib/tracking-snippet";
 
 /** The user's organizations, sorted by name, with their role in each. Cached per request. */
 export const getOrganizations = cache(async (): Promise<Schemas["Organization"][]> =>
@@ -101,7 +102,14 @@ export const getSiteSettings = cache(
 export async function getTrackingSnippets(siteId: string): Promise<TrackingSnippet[] | null> {
   const settings = await getSiteSettings(siteId);
   const key = productionKey(settings?.trackingKeys ?? []);
-  return key ? trackingSnippets(key, snippetConfig(), { dnt: settings?.privacy.respect_dnt }) : null;
+  if (!key) return null;
+  // The debug build and the first-party proxy's snippet carry this release's file and integrity, which the
+  // documentation site cannot show, so they are tabs here (docs-site/content/developers/debugging.md, integrate/proxy.md).
+  return [
+    ...trackingSnippets(key, snippetConfig(), { dnt: settings?.privacy.respect_dnt }),
+    { id: "debug", label: t("devPage.snippetDebug"), code: debugSnippet(key) },
+    { id: "proxy", label: t("devPage.snippetProxy"), code: proxySetup(key).snippet },
+  ];
 }
 
 /** What onboarding needs to install the script: the guide for `framework` and the key it carries. */

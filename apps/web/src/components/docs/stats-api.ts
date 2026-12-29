@@ -8,7 +8,7 @@ type OperationId = keyof typeof operationExamples;
  */
 export const STATS_OPERATIONS = [
   { id: "getStatsAggregate", path: "/api/v1/sites/{site_id}/stats/aggregate", description: "Totals for a range: visitors, pageviews, visits, bounce rate and more" },
-  { id: "getStatsTimeseries", path: "/api/v1/sites/{site_id}/stats/timeseries", description: "Metrics per hour, day, week or month" },
+  { id: "getStatsTimeseries", path: "/api/v1/sites/{site_id}/stats/timeseries", description: "Metrics per hour or day" },
   { id: "getStatsBreakdown", path: "/api/v1/sites/{site_id}/stats/breakdown", description: "Top pages, sources, countries, devices and more" },
   { id: "getStatsEvents", path: "/api/v1/sites/{site_id}/stats/events", description: "Custom events with their counts and properties" },
   { id: "getStatsPages", path: "/api/v1/sites/{site_id}/stats/pages", description: "Pages with entries, exits and time on page" },

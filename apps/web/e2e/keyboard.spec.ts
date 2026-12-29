@@ -25,9 +25,8 @@ const PAGES = [
   "/explorer",
   "/terms",
   "/mfa-required",
-  "/docs",
-  "/docs/installation",
-  "/docs/support",
+  "/developers",
+  "/glossary",
 ];
 
 /** Tabs through the page until the focus comes back round; returns the stops without a visible focus indicator. */

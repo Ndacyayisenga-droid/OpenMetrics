@@ -133,7 +133,7 @@ export function debugSnippet(
 /** The path prefix on the website's own domain that the first-party proxy guide uses. */
 export const PROXY_PREFIX = "/m";
 
-/** What a first-party proxy (T8, /docs/proxy) forwards to, and the snippet that loads the script through it. */
+/** What a first-party proxy (T8, documentation site: integrate/proxy) forwards to, and the snippet that loads the script through it. */
 export interface ProxySetup {
   /** The origin that serves `/s/<file>`. */
   scriptOrigin: string;

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { Schemas } from "@openmetrics/api-client";
 import { useState, useTransition, type FormEvent } from "react";
 import { Panel } from "@/components/common/Panel";
@@ -21,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { requestDeletion } from "@/lib/data/data-actions";
 import { t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 
 interface Draft {
   environment: string;
@@ -77,9 +78,9 @@ export function DeletionsCard({
       <div className="flex flex-col gap-5 text-[13px]">
         <p className="text-muted-foreground">
           {t("dataDeletions.text")}{" "}
-          <Link href="/docs/guarantees#deletion" className="text-link underline underline-offset-2">
+          <DocsLink path={DOCS.deletion} className="text-link underline underline-offset-2">
             {t("dataDeletions.docs")}
-          </Link>
+          </DocsLink>
         </p>
         {canManage && <DeletionForm siteId={siteId} today={today} environments={environments} />}
         <DeletionList deletions={deletions} />

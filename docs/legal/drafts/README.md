@@ -16,7 +16,7 @@ website to publish them on yet ([issues.md](../../../issues.md), entry 101).
 
 1. Review each draft against the governing law the owner chooses, and fill in or replace the bracketed choices.
 2. Check that the drafts match what the software does, as described in [../privacy-assessment.md](../privacy-assessment.md)
-   and the public documentation (`/docs/privacy`, `/docs/guarantees`), and that nothing claims the data is anonymous,
+   and the public documentation (https://docs.open-metrics.com/privacy/ and /data/guarantees/), and that nothing claims the data is anonymous,
    that the service is "GDPR compliant" or that consent is never needed (docs/ARCHITECTURE.md, section 15.4).
 3. Answer the open questions of the privacy assessment (section 7), which the drafts depend on.
 

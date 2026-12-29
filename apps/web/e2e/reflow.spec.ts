@@ -19,8 +19,8 @@ const PAGES = [
   "/funnels",
   "/explorer",
   "/terms",
-  "/docs/installation",
-  "/docs/support",
+  "/developers",
+  "/glossary",
 ];
 
 test.use({ viewport: { width: 320, height: 640 } });

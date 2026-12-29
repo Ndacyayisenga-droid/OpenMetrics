@@ -50,7 +50,7 @@ Releases are published to a CDN by pulling: a pull zone whose origin is `https:/
    - pass `Access-Control-Allow-Origin` through;
    - cache only `/s/*`. Other paths, the dashboard included, must not be served through it.
 3. Turn its request logging off, or, where the provider cannot turn it off, set it to anonymize client IP addresses (section 15.2). Record what the provider logs and for how long.
-4. Add the provider to the list of sub-processors (section 15.2, P10), and mention it on the privacy page (`/docs/privacy`, "Where an IP address appears").
+4. Add the provider to the list of sub-processors (section 15.2, P10), and mention it on the documentation site's privacy page (`docs-site/content/privacy.md`, "Where an IP address appears").
 5. Set `TRACKER_CDN_URL=https://cdn.open-metrics.com` in `/etc/openmetrics/prod.env` and deploy. New snippets then load the script from the CDN and send events to `https://<DOMAIN>` (`data-api`). Snippets that are already installed keep working, because the web app still serves every release.
 
 To check it:

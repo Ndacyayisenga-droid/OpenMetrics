@@ -110,13 +110,13 @@ describe("proxy with the identity provider", () => {
     expect((await proxy(request("/"))).headers.get("location")).toBe("http://localhost:3000/login");
   });
 
-  it("lets anyone read the documentation, but not pages that only start like it", async () => {
-    for (const path of ["/docs", "/docs/privacy"]) {
+  it("lets anyone open shared dashboards, but not pages that only start like them", async () => {
+    for (const path of ["/share", "/share/token-1"]) {
       const response = await proxy(request(path));
       expect(response.headers.get("location"), path).toBeNull();
       expect(response.headers.get("x-middleware-rewrite"), path).toBe(`http://localhost:3000/en${path}`);
     }
-    expect((await proxy(request("/docsearch"))).headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fdocsearch");
+    expect((await proxy(request("/sharepoint"))).headers.get("location")).toBe("http://localhost:3000/login?callbackUrl=%2Fsharepoint");
   });
 
   it("ignores a session sent as bearer token instead of a cookie", async () => {
@@ -149,8 +149,8 @@ describe("proxy with the identity provider", () => {
     });
 
     it("renders a public page in the browser's language without a cookie", async () => {
-      expect(rewrite(await proxy(withLanguage("/docs", undefined, "de-CH, en;q=0.5")))).toBe("http://localhost:3000/de/docs");
-      expect(rewrite(await proxy(withLanguage("/docs/privacy", undefined, "fr")))).toBe("http://localhost:3000/en/docs/privacy");
+      expect(rewrite(await proxy(withLanguage("/share/token-1", undefined, "de-CH, en;q=0.5")))).toBe("http://localhost:3000/de/share/token-1");
+      expect(rewrite(await proxy(withLanguage("/share/token-1", undefined, "fr")))).toBe("http://localhost:3000/en/share/token-1");
     });
 
     it("copies the signed-in user's language into the cookie once", async () => {

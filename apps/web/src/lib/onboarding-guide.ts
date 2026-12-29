@@ -1,4 +1,5 @@
 import type { MessageKey } from "@/lib/messages";
+import { DOCS } from "@/lib/docs";
 import type { Framework } from "@/lib/search-params";
 import { packageSnippets, serverSnippet, trackingSnippets, type SnippetConfig, type SnippetOptions } from "@/lib/tracking-snippet";
 
@@ -19,7 +20,7 @@ export interface GuideStep {
 export interface FrameworkGuide {
   framework: Framework;
   steps: GuideStep[];
-  /** The section of the installation guide with more about this framework. */
+  /** The page of the documentation site (docs.ts, DOCS) with more about this framework. */
   docs: string;
 }
 
@@ -53,7 +54,7 @@ export function frameworkGuide(framework: Framework, key: string, { snippet, opt
           { text: "onboarding.guide.html.paste", code: tags.html, codeLabel: "HTML" },
           { text: "onboarding.guide.html.deploy" },
         ],
-        docs: "/docs/installation#snippet",
+        docs: DOCS.snippet,
       };
     case "react":
       return {
@@ -63,7 +64,7 @@ export function frameworkGuide(framework: Framework, key: string, { snippet, opt
           { text: "onboarding.guide.react.render" },
           { text: "onboarding.guide.npm", code: packages["npm-react"], codeLabel: "React, npm" },
         ],
-        docs: "/docs/installation#single-page-apps",
+        docs: DOCS.singlePageApps,
       };
     case "next":
       return {
@@ -72,7 +73,7 @@ export function frameworkGuide(framework: Framework, key: string, { snippet, opt
           { text: "onboarding.guide.next.layout", code: tags.next, codeLabel: "Next.js" },
           { text: "onboarding.guide.npm", code: packages["npm-next"], codeLabel: "Next.js, npm" },
         ],
-        docs: "/docs/installation#npm",
+        docs: DOCS.frameworks,
       };
     case "vue":
       return {
@@ -81,7 +82,7 @@ export function frameworkGuide(framework: Framework, key: string, { snippet, opt
           { text: "onboarding.guide.vue.main", code: tags.vue, codeLabel: "Vue" },
           { text: "onboarding.guide.npm", code: packages["npm-vue"], codeLabel: "Vue, npm" },
         ],
-        docs: "/docs/installation#single-page-apps",
+        docs: DOCS.singlePageApps,
       };
     case "cms":
       return {
@@ -90,7 +91,7 @@ export function frameworkGuide(framework: Framework, key: string, { snippet, opt
           { text: "onboarding.guide.cms.wordpress", code: tags.wordpress, codeLabel: "WordPress" },
           { text: "onboarding.guide.cms.other", code: tags.html, codeLabel: "HTML" },
         ],
-        docs: "/docs/installation#snippet",
+        docs: DOCS.snippet,
       };
     case "server":
       return {
@@ -100,7 +101,7 @@ export function frameworkGuide(framework: Framework, key: string, { snippet, opt
           { text: "onboarding.guide.server.send", code: serverSnippet(key, api), codeLabel: "Node.js" },
           { text: "onboarding.guide.server.browser" },
         ],
-        docs: "/docs/installation#server",
+        docs: DOCS.server,
       };
   }
 }

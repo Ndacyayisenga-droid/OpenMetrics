@@ -27,6 +27,20 @@ describe("getTrackingSnippets", () => {
     expect(snippets?.[0]?.code).toContain("data-key=");
     expect(snippets?.[0]?.code.includes('data-dnt=""')).toBe(expected);
   });
+
+  it("adds the debug build and the first-party proxy's snippet with the site's key", async () => {
+    // WHEN
+    const snippets = await getTrackingSnippets(SITE);
+
+    // THEN
+    const key = snippets?.[0]?.code.match(/data-key="[^"]+"/)?.[0];
+    const debug = snippets?.find((snippet) => snippet.id === "debug")?.code;
+    const proxy = snippets?.find((snippet) => snippet.id === "proxy")?.code;
+    expect(debug, "the debug build's file").toMatch(/src="[^"]*\/s\/om\.debug\.[^"]+\.js"/);
+    expect(proxy, "loaded and sent through /m").toMatch(/src="\/m\/s\/om\.[^"]+\.js"[\s\S]*data-api="\/m"/);
+    expect(debug).toContain(key);
+    expect(proxy).toContain(key);
+  });
 });
 
 describe("getCurrentOrganization", () => {

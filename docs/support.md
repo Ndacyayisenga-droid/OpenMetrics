@@ -1,8 +1,7 @@
 # Support
 
-How customers get help, what they can expect, and how support uses access to their analytics. The dashboard's documentation page
-[/docs/support](../apps/web/src/app/[lang]/(docs)/docs/support/page.tsx) say the same to customers; change all three
-together. The expectations match [runbooks.md](runbooks.md), "On-call, honestly".
+How customers get help, what they can expect, and how support uses access to their analytics. The documentation site's support page
+([docs-site/content/support.md](../docs-site/content/support.md)) says the same to customers; change both together. The expectations match [runbooks.md](runbooks.md), "On-call, honestly".
 
 ## Contact
 

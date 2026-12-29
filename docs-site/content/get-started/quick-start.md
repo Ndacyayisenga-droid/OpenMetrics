@@ -17,7 +17,8 @@ After you sign in, the setup guides you. Enter your website's domain, for exampl
 
 !!! tip
     Open Metrics only accepts events from the domains you add. If your website also answers on `www.example.com`,
-    add that too. To try it on your own computer, add `localhost`.
+    add that too. To try it on your own computer, add `localhost`. A website has 1 to 20 domains; add more later in
+    its settings.
 
 ## 3. Paste the snippet into your pages
 

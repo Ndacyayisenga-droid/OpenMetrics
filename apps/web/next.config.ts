@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { DOCS_REDIRECTS } from "./src/lib/docs";
 import { STATIC_SECURITY_HEADERS } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
@@ -26,6 +27,10 @@ const nextConfig: NextConfig = {
       { source: "/s/:file", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }, cors] },
       { source: "/om.js", headers: [{ key: "Cache-Control", value: "public, max-age=300" }, cors] },
     ];
+  },
+  // The documentation moved to the documentation site; its former pages here redirect there.
+  async redirects() {
+    return DOCS_REDIRECTS.map((redirect) => ({ ...redirect, permanent: true }));
   },
   turbopack: {
     rules: {

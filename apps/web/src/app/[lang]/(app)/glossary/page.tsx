@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("glossary.title") };
 }
 
-/** The metric glossary in the dashboard; the public documentation shows the same at /docs/glossary. */
+/** The metric glossary in the dashboard; the documentation site shows the same definitions (use/metrics). */
 export default async function GlossaryPage() {
   await initLocale();
   return (

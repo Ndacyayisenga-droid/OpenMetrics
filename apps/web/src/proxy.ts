@@ -2,7 +2,8 @@
  * Runs before every page request (Next.js proxy, formerly middleware).
  *
  * - Pages need a signed-in user; anyone else is sent to `/login`, which sends them back afterwards. The sign-in
- *   page and the documentation under `/docs` are public.
+ *   page, report-email links and shared dashboards are public; the documentation is the documentation site, and
+ *   the former `/docs` pages redirect there before this runs (next.config.ts).
  * - Once a minute the identity provider is asked whether the session is still active, so a session the user ended
  *   elsewhere (Settings → General) signs this browser out within a minute.
  * - The access token is refreshed here, shortly before it expires. This is the only place that can both
@@ -163,9 +164,9 @@ function withLocaleCookie(response: NextResponse, locale: string | undefined): N
   return response;
 }
 
-/** Pages anyone may open: the sign-in page, the public documentation (installation, glossary, privacy) the links in report emails and shared dashboards. */
+/** Pages anyone may open: the sign-in page, the links in report emails and shared dashboards. */
 function isPublicPage(pathname: string) {
-  return ["/login", "/docs", "/emails", "/share"].some((page) => pathname === page || pathname.startsWith(`${page}/`));
+  return ["/login", "/emails", "/share"].some((page) => pathname === page || pathname.startsWith(`${page}/`));
 }
 
 function toLogin(request: NextRequest, error?: "SessionExpired", staleCookie?: string) {

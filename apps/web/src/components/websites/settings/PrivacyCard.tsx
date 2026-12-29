@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Panel } from "@/components/common/Panel";
 import { t, type MessageKey } from "@/lib/messages";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 
 // The site's retention period comes from the API (`retention_months`, docs/ARCHITECTURE.md section 9.1); the other
 // rows are the same for every site. Settings → Privacy changes the retention and the other privacy settings.
@@ -46,9 +48,9 @@ export function PrivacyCard({
             {t("privacySettings.manage")}
           </Link>
         )}
-        <Link href="/docs/privacy" className="text-link underline underline-offset-2">
+        <DocsLink path={DOCS.privacy} className="text-link underline underline-offset-2">
           {t("siteSettings.privacyDocs")}
-        </Link>
+        </DocsLink>
       </div>
     </Panel>
   );

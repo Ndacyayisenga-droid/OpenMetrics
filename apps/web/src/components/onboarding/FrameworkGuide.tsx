@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/common/CopyButton";
+import { DocsLink } from "@/components/common/DocsLink";
 import { FRAMEWORK_LABELS, type FrameworkGuide as Guide } from "@/lib/onboarding-guide";
 import { t } from "@/lib/messages";
 import { FRAMEWORKS, withSite, type Framework } from "@/lib/search-params";
@@ -64,9 +65,9 @@ export function FrameworkGuide({ siteId, guide }: { siteId: string; guide: Guide
         ))}
       </ol>
       <p className="text-[13px]">
-        <Link href={guide.docs} className="text-link underline underline-offset-2">
+        <DocsLink path={guide.docs} className="text-link underline underline-offset-2">
           {t("onboarding.guideDocs", { framework: label })}
-        </Link>
+        </DocsLink>
       </p>
     </div>
   );

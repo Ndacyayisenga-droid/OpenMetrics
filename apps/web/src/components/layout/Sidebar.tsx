@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
 import {
   Activity,
+  ArrowUpRight,
   BookOpen,
   BookText,
   ChartColumnBig,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { ComingSoonBadge } from "@/components/billing/ComingSoonBadge";
 import { Logo } from "@/components/layout/Logo";
+import { DOCS, docsUrl } from "@/lib/docs";
 import { t, type MessageKey } from "@/lib/messages";
 import { environmentParser, siteParser, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,8 @@ interface NavItem {
   href: string;
   labelKey: MessageKey;
   icon: LucideIcon;
+  /** A page of the documentation site (`href` is its path there), opened in a new tab. */
+  external?: boolean;
 }
 
 const primaryNav: NavItem[] = [
@@ -54,7 +58,7 @@ const primaryNav: NavItem[] = [
 ];
 
 const secondaryNav: NavItem[] = [
-  { href: "/docs", labelKey: "nav.documentation", icon: BookOpen },
+  { href: DOCS.home, labelKey: "nav.documentation", icon: BookOpen, external: true },
   { href: "/glossary", labelKey: "nav.glossary", icon: BookText },
   { href: "/community", labelKey: "nav.community", icon: Users },
 ];
@@ -79,6 +83,22 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
+  if (item.external) {
+    return (
+      <a
+        href={docsUrl(item.href)}
+        target="_blank"
+        rel="noopener"
+        onClick={onNavigate}
+        className="flex items-center gap-3 rounded-lg px-3.5 py-2 text-sm text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+      >
+        <Icon className="size-4.5 shrink-0" strokeWidth={1.75} aria-hidden />
+        {t(item.labelKey)}
+        <ArrowUpRight className="ml-auto size-3.5 shrink-0 opacity-70" aria-hidden />
+        <span className="sr-only">{t("common.opensInNewTab")}</span>
+      </a>
+    );
+  }
   return (
     <Link
       href={withSite(item.href, site, environment)}

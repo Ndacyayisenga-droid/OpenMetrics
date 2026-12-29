@@ -14,6 +14,8 @@ import { initLocale } from "@/lib/i18n/request-locale";
 import { t } from "@/lib/messages";
 import { loadOnboardingParams, withSite } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 
 export async function generateMetadata(): Promise<Metadata> {
   await initLocale();
@@ -103,9 +105,9 @@ function InstallStep({ siteId, hostnames, install }: { siteId: string; hostnames
         </Link>
       </p>
       <p className="text-[13px]">
-        <Link href="/docs/installation" className="text-link underline underline-offset-2">
+        <DocsLink path={DOCS.website} className="text-link underline underline-offset-2">
           {t("onboarding.installGuide")}
-        </Link>
+        </DocsLink>
       </p>
     </div>
   );

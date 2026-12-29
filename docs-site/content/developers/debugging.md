@@ -1,9 +1,11 @@
 # Debugging
 
-## The debug build
+## The debug build {#debug}
 
 Every version of the script has a **debug build** that prints what it does to the browser console: every event it
-sends and what Open Metrics answered, including the reason when an event is refused.
+sends, what Open Metrics answered, and each retry. A refused event is printed with the same reason code, field and
+detail as the API's answer, which the [Event Explorer](../use/event-quality.md#event-explorer) also lists under
+**Rejected**.
 
 ```text
 Open Metrics: debug build, key om_pk_YOUR_KEY, events go to https://…/t/v1/events
@@ -13,8 +15,21 @@ Open Metrics: sending "signup" [{…}]
 Open Metrics: "signup" rejected (422): schema_violation at /events/0/properties/plan: …
 ```
 
-To use it, copy the **debug build snippet** from the installation guide in the app (**Documentation → Installation →
-Debug mode**) and use it in place of your normal snippet. Put the normal snippet back when you're done.
+To use it, copy the snippet in the app's **API & SDKs** page, tab **Debug build** (it carries your key), and use it in
+place of your normal snippet. It differs from the normal snippet only in `src` and
+`integrity`:
+
+```html
+<script defer
+  src="https://staging.open-metrics.com/s/om.debug.<version>.js"
+  integrity="sha384-…"
+  crossorigin="anonymous"
+  data-key="om_pk_YOUR_KEY"
+  data-api="https://api.staging.open-metrics.com"></script>
+```
+
+The debug build is larger and prints a lot, so put the normal snippet back before you publish. Events sent with
+`sendBeacon` when a page closes are printed too, but their answer can't be read.
 
 With a package, set the option `debug` to `true` instead.
 
