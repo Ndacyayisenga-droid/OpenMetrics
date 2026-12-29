@@ -1,7 +1,8 @@
 # Delete data
 
 Delete part of a website's data, for example spoofed traffic on some days, a test environment, or events that carried
-an email address by mistake. To delete all of it, remove the website; to delete everything, delete your account.
+an email address by mistake. To delete all of it, remove the website; to delete an organization with all its websites,
+see [Organizations](../use/organizations.md#delete-an-organization); to delete everything, delete your account.
 
 ## Delete events
 

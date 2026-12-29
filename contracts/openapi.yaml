@@ -1182,6 +1182,88 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteOrganization
+      tags: [Organizations]
+      summary: Delete an organization and its data
+      description: |
+        Starts the deletion of the organization through a deletion request (section 9.2).
+
+        - Immediately: every member loses access (the organization is gone from
+          `listOrganizations`, `404` from now on), open invitations are withdrawn, and each of
+          its sites gets its own site deletion request, so its tracking keys stop working.
+        - Once the sites are deleted, the request deletes the organization with its settings,
+          plan and billing customer. Data is deleted from live systems within 7 days and gone
+          from backups when the backup retention period ends. Aggregated usage records without
+          personal data are kept for billing, and so is the audit log.
+
+        Refused while the organization has a subscription that renews (`409
+        subscription_active`): cancel it under Billing & Usage first. A subscription set to end at
+        the end of its period does not stop the deletion. Also refused for the caller's only
+        organization (`409 conflict`): delete the account instead.
+
+        This cannot be undone.
+      x-required-role: owner
+      parameters:
+        - $ref: "#/components/parameters/Idempotency-Key"
+      responses:
+        "202":
+          description: The deletion request was created. The members have lost access.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionRequest"
+              examples:
+                organization:
+                  $ref: "#/components/examples/OrganizationDeletionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            `conflict`: it is the caller's only organization. `subscription_active`: the
+            organization has a subscription that renews. Or `idempotency_key_in_use`: a request
+            with the same `Idempotency-Key` is still being processed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./problem-details.schema.json#/$defs/ProblemDetails"
+              examples:
+                only_organization:
+                  value:
+                    type: https://docs.open-metrics.com/problems/conflict
+                    title: Request conflicts with the current state
+                    status: 409
+                    code: conflict
+                    detail: This is your only organization. Delete your account instead.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X6A
+                subscription_active:
+                  value:
+                    type: https://docs.open-metrics.com/problems/subscription_active
+                    title: Subscription still active
+                    status: 409
+                    code: subscription_active
+                    detail: This organization still has a paid subscription. Cancel it under Billing & Usage first, then delete the organization.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X6B
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /api/v1/organizations/{organization_id}/sites:
     parameters:
@@ -10089,12 +10171,12 @@ components:
           $ref: "#/components/schemas/Id"
         scope:
           description: |
-            What is deleted: an `account`, a `site` with all its data, or part of a site's
-            `data` (the events that match `criteria`).
+            What is deleted: an `account`, an `organization` (after its sites), a `site` with all
+            its data, or part of a site's `data` (the events that match `criteria`).
           type: string
-          enum: [account, site, data]
+          enum: [account, organization, site, data]
         site_id:
-          description: The site whose data is deleted; null for an account deletion.
+          description: The site whose data is deleted; null for an account or organization deletion.
           type: [string, "null"]
           format: uuid
         criteria:
@@ -13437,6 +13519,17 @@ components:
       value:
         id: 0193ba10-7e8f-7a90-8b1c-2d3e4f5a6b70
         scope: account
+        site_id: null
+        criteria: null
+        status: requested
+        requested_at: "2026-12-13T12:00:00Z"
+        delete_by: "2026-12-20T12:00:00Z"
+        completed_at: null
+    OrganizationDeletionRequest:
+      summary: Organization deletion requested
+      value:
+        id: 0193ba11-8f90-7ab1-9c2d-3e4f5a6b7c81
+        scope: organization
         site_id: null
         criteria: null
         status: requested

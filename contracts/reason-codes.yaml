@@ -520,7 +520,7 @@ codes:
     retry: false
     phase: 5
     title: Subscription still active
-    meaning: An organization that would be deleted (with the account of its only member) has a paid subscription that renews. Cancel it under Billing & Usage, then try again; a subscription set to end at the end of its period does not stop the deletion.
+    meaning: An organization that would be deleted (on its own, or with the account of its only member) has a paid subscription that renews. Cancel it under Billing & Usage, then try again; a subscription set to end at the end of its period does not stop the deletion.
 
   - code: idempotency_key_in_use
     scopes: [api]

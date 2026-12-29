@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { cookieJar } from "@/mocks/cookie-jar";
-import { createOrganization, renameOrganization, selectOrganization } from "@/lib/data/organization-actions";
+import { createOrganization, deleteOrganization, renameOrganization, selectOrganization } from "@/lib/data/organization-actions";
 import { ORGANIZATION_COOKIE } from "@/lib/organization-cookie";
 
 const revalidatePath = vi.hoisted(() => vi.fn());
@@ -118,5 +118,50 @@ describe("renameOrganization", () => {
       error: "organizations.renameForbidden",
       keepKey: false,
     });
+  });
+});
+
+describe("deleteOrganization", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("deletes the organization with the Idempotency-Key and forgets it as the chosen one", async () => {
+    // GIVEN
+    cookieJar.set(ORGANIZATION_COOKIE, SECOND);
+    let key: string | null = null;
+    server.use(
+      http.delete(`*/api/v1/organizations/${SECOND}`, ({ request }) => {
+        key = request.headers.get("Idempotency-Key");
+        return HttpResponse.json(
+          {
+            id: "0193ba11-8f90-7ab1-9c2d-3e4f5a6b7c81",
+            scope: "organization",
+            site_id: null,
+            criteria: null,
+            status: "requested",
+            requested_at: "2026-12-30T12:00:00Z",
+            delete_by: "2027-01-06T12:00:00Z",
+            completed_at: null,
+          },
+          { status: 202 },
+        );
+      }),
+    );
+
+    // WHEN
+    const result = await deleteOrganization(SECOND, "key-3");
+
+    // THEN
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(key).toBe("key-3");
+    expect(cookieJar.has(ORGANIZATION_COOKIE)).toBe(false);
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it.each([
+    ["conflict", "organizations.deleteOnly"],
+    ["subscription_active", "organizations.deleteSubscription"],
+  ] as const)("explains a %s refusal", async (code, error) => {
+    server.use(http.delete(`*/api/v1/organizations/${SECOND}`, () => problem(409, code)));
+    expect(await deleteOrganization(SECOND, "key")).toEqual({ ok: false, error, keepKey: false });
   });
 });

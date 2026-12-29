@@ -2,6 +2,7 @@ package com.openmetrics.organizations;
 
 import com.openmetrics.PageCursor;
 import com.openmetrics.api.OrganizationsApi;
+import com.openmetrics.api.model.DeletionRequest;
 import com.openmetrics.api.model.Organization;
 import com.openmetrics.api.model.OrganizationCreate;
 import com.openmetrics.api.model.OrganizationPage;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,12 +36,16 @@ class OrganizationsController implements OrganizationsApi {
 
     private final OrganizationSettings settings;
 
+    private final OrganizationDeletion deletion;
+
     OrganizationsController(final UserProfiles userProfiles, final OrganizationRepository organizations,
-            final OrganizationCreation creation, final OrganizationSettings settings) {
+            final OrganizationCreation creation, final OrganizationSettings settings,
+            final OrganizationDeletion deletion) {
         this.userProfiles = Objects.requireNonNull(userProfiles, "userProfiles must not be null");
         this.organizations = Objects.requireNonNull(organizations, "organizations must not be null");
         this.creation = Objects.requireNonNull(creation, "creation must not be null");
         this.settings = Objects.requireNonNull(settings, "settings must not be null");
+        this.deletion = Objects.requireNonNull(deletion, "deletion must not be null");
     }
 
     @Override
@@ -73,6 +79,13 @@ class OrganizationsController implements OrganizationsApi {
             final OrganizationUpdate organizationUpdate, final @Nullable String idempotencyKey) {
         return ResponseEntity.ok(organization(settings.update(userProfiles.current().id(), organizationId,
                 organizationUpdate.name(), organizationUpdate.requireMfa())));
+    }
+
+    @Override
+    public ResponseEntity<DeletionRequest> deleteOrganization(final UUID organizationId,
+            final @Nullable String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(deletion.request(userProfiles.current().id(), organizationId));
     }
 
     private static Organization organization(final MemberOrganization organization) {

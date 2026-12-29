@@ -245,7 +245,26 @@ export interface paths {
         get: operations["getOrganization"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an organization and its data
+         * @description Starts the deletion of the organization through a deletion request (section 9.2).
+         *
+         *     - Immediately: every member loses access (the organization is gone from
+         *       `listOrganizations`, `404` from now on), open invitations are withdrawn, and each of
+         *       its sites gets its own site deletion request, so its tracking keys stop working.
+         *     - Once the sites are deleted, the request deletes the organization with its settings,
+         *       plan and billing customer. Data is deleted from live systems within 7 days and gone
+         *       from backups when the backup retention period ends. Aggregated usage records without
+         *       personal data are kept for billing, and so is the audit log.
+         *
+         *     Refused while the organization has a subscription that renews (`409
+         *     subscription_active`): cancel it under Billing & Usage first. A subscription set to end at
+         *     the end of its period does not stop the deletion. Also refused for the caller's only
+         *     organization (`409 conflict`): delete the account instead.
+         *
+         *     This cannot be undone.
+         */
+        delete: operations["deleteOrganization"];
         options?: never;
         head?: never;
         /**
@@ -4543,14 +4562,14 @@ export interface components {
         DeletionRequest: {
             id: components["schemas"]["Id"];
             /**
-             * @description What is deleted: an `account`, a `site` with all its data, or part of a site's
-             *     `data` (the events that match `criteria`).
+             * @description What is deleted: an `account`, an `organization` (after its sites), a `site` with all
+             *     its data, or part of a site's `data` (the events that match `criteria`).
              * @enum {string}
              */
-            scope: "account" | "site" | "data";
+            scope: "account" | "organization" | "site" | "data";
             /**
              * Format: uuid
-             * @description The site whose data is deleted; null for an account deletion.
+             * @description The site whose data is deleted; null for an account or organization deletion.
              */
             site_id: string | null;
             /** @description What a `data` deletion deletes; null for the other scopes. */
@@ -6361,6 +6380,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteOrganization: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description A unique value for this request, for example a UUID. Send the same value when retrying
+                 *     after a timeout or network error, so the change happens only once. Kept for 24 hours.
+                 * @example 6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b
+                 */
+                "Idempotency-Key"?: components["parameters"]["Idempotency-Key"];
+            };
+            path: {
+                /**
+                 * @description The organization's ID.
+                 * @example 0193b9e8-4f10-7a21-9b32-0c4d5e6f7a80
+                 */
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion request was created. The members have lost access. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotency-Replayed": components["headers"]["Idempotency-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description `conflict`: it is the caller's only organization. `subscription_active`: the
+             *     organization has a subscription that renews. Or `idempotency_key_in_use`: a request
+             *     with the same `Idempotency-Key` is still being processed.
+             */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

@@ -147,6 +147,9 @@ abstract class ContractOperationsIntegrationTest extends AbstractIntegrationTest
             Map.entry("endSession", Case.account().withOwnerStatus(503)),
             Map.entry("getOrganization", Case.tenant()),
             Map.entry("updateOrganization", Case.tenant(fixture -> json(Map.of("require_mfa", false)))),
+            // A's owner has no other organization, so the deletion is refused; OrganizationDeletionIntegrationTests
+            // deletes one.
+            Map.entry("deleteOrganization", Case.tenant().withOwnerStatus(409)),
             Map.entry("listSites", Case.tenant()),
             Map.entry("createSite", Case.tenant(fixture -> json(Map.of("name", "Another site",
                     "timezone", "Europe/Berlin", "hostnames", List.of("another-" + fixture.suffix + ".example.com"))))),

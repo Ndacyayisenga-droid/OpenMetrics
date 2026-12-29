@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <ul>
  *   <li><b>{@value #EXECUTION_JOB}</b>, once a day ({@code openmetrics.privacy.deletion-execution-cron}): starts the
  *   {@code scheduled} requests and retries the {@code failed} ones (an account deletion once its user's site
- *   deletions are done), deletes their data in every {@linkplain SiteDataStore store} in one batch per store, and
+ *   deletions are done, an organization deletion once its sites' are), deletes their data in every {@linkplain SiteDataStore store} in one batch per store, and
  *   moves them to {@code verifying}. A store that fails
  *   fails its tasks and their requests.</li>
  *   <li><b>{@value #VERIFICATION_JOB}</b>, every {@code openmetrics.privacy.deletion-verification-interval}: once no
@@ -227,12 +227,15 @@ class DeletionExecution {
     }
 
     /**
-     * Requests in a state that may run: an account deletion only once the site deletions of its user are done, so
-     * the organizations it deletes have no sites left.
+     * Requests in a state that may run: an account deletion only once the site deletions of its user are done, and an
+     * organization deletion once those of its sites are, so the organizations they delete have no sites left.
      */
     private List<DeletionRequest> runnable(final DeletionStatus status) {
         return requests.inStatus(status, BATCH).stream()
-                .filter(request -> request.siteId() != null || !requests.hasOpenSiteDeletions(request.requestedBy()))
+                .filter(request -> request.siteId() != null
+                        || (request.isOrganization()
+                                ? !requests.hasOpenSiteDeletionsOf(Objects.requireNonNull(request.organizationId()))
+                                : !requests.hasOpenSiteDeletions(request.requestedBy())))
                 .toList();
     }
 

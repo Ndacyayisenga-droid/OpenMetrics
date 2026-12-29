@@ -25,6 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <ul>
  *   <li>A site deletion after closing the site's open usage days ({@link UsageMetering#closeOpenDays}), so its events
  *   are in the usage ledger before the deletion job removes them (ADR 016).</li>
+ *   <li>An organization deletion at once: its sites got their own requests when it was made, and it is deleted
+ *   after them ({@link DeletionExecution}).</li>
  *   <li>An account deletion once its grace period ({@code openmetrics.privacy.account-deletion-grace-period}) has
  *   passed, during which support can cancel it. In the same transaction it requests the deletion of every site of
  *   the organizations the user is the only member of; the account itself is deleted after them
@@ -111,7 +113,8 @@ class DeletionScheduling {
             try {
                 if (request.siteId() != null) {
                     usage.closeOpenDays(request.siteId());
-                } else if (request.requestedAt().plus(gracePeriod).isAfter(clock.instant())) {
+                } else if (!request.isOrganization()
+                        && request.requestedAt().plus(gracePeriod).isAfter(clock.instant())) {
                     continue;
                 }
                 if (Boolean.TRUE.equals(transactions.execute(status -> schedule(request)))) {
@@ -128,7 +131,7 @@ class DeletionScheduling {
         if (!requests.move(request.id(), DeletionStatus.REQUESTED, DeletionStatus.SCHEDULED, Actor.system())) {
             return false;
         }
-        if (request.siteId() == null) {
+        if (request.siteId() == null && !request.isOrganization()) {
             final UUID user = request.requestedBy();
             final List<OwnSite> sites = jdbc.query("""
                     SELECT s.organization_id, s.id FROM sites s

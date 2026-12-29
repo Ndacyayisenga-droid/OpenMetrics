@@ -28,7 +28,8 @@ class PrivacyExceptionHandler {
                         exception.getMessage()));
     }
 
-    @ExceptionHandler({AccountDeletionConflictException.class, DataDeletionConflictException.class})
+    @ExceptionHandler({AccountDeletionConflictException.class, DataDeletionConflictException.class,
+            OrganizationDeletionConflictException.class})
     ResponseEntity<ProblemDetail> conflict(final RuntimeException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(Problems.of(HttpStatus.CONFLICT, "conflict", "Request conflicts with the current state",
