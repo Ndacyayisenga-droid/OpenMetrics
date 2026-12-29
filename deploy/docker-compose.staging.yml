@@ -234,6 +234,9 @@ services:
       OPENMETRICS_BILLING_STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       OPENMETRICS_BILLING_PRICES: ${STRIPE_PRICES:-}
+      # Optional: announces the end of early access and applies its Stripe coupon at checkout (docs/production.md, "Billing").
+      OPENMETRICS_BILLING_EARLY_ACCESS_ENDS_ON: ${EARLY_ACCESS_ENDS_ON:-}
+      OPENMETRICS_BILLING_EARLY_ACCESS_COUPON: ${EARLY_ACCESS_COUPON:-}
       # Optional: lets invitations create Zitadel accounts (docs/identity.md, "Invitations").
       OPENMETRICS_IDENTITY_ADMIN_TOKEN: ${ZITADEL_ADMIN_TOKEN:-}
       OPENMETRICS_IDENTITY_ADMIN_ORGANIZATION_ID: ${ZITADEL_ADMIN_ORGANIZATION_ID:-}

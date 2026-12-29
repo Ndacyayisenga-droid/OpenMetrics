@@ -6,6 +6,8 @@ See how many events your websites sent this month and what your plan includes. O
 
 The **Plan** card shows the plan your organization is on. During early access every organization is on **Early access**: nobody is charged, and there's no limit on events.
 
+When early access is to end, the owners of each early-access organization get an email and a [notification](notifications.md) about 60 days ahead. It gives the day, how many events the organization sent last month and the plan that fits them. After that day the organization is on the free plan unless an owner chooses another one; nothing is deleted. Early-access organizations that subscribe before then get a discount on their first months, applied at checkout.
+
 Once paid plans are offered, owners choose one on the **Plan** card. Open Metrics sends you to Stripe, our payment provider, to enter your payment method, billing address and VAT number; Open Metrics never sees your card or bank details. Your organization's first subscription starts with a free trial. The plan changes as soon as Stripe confirms the subscription, usually within a minute.
 
 **Compare plans** lists what each plan includes: events per month in production and in other environments, members, API keys, shared links and requiring two-factor authentication. Owners choose a plan there.

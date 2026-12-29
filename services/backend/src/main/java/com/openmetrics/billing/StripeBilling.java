@@ -158,7 +158,9 @@ class StripeBilling {
         }
         final BillingRepository.Customer customer = customer(organizationId);
         final int trialDays = trialAvailable(customer) ? properties.trialDays() : 0;
-        return stripe.createCheckoutSession(customer.customerId(), priceId, trialDays, organizationId);
+        final @Nullable String coupon = entitlements.onEarlyAccess(organizationId) ? properties.earlyAccessCoupon()
+                : null;
+        return stripe.createCheckoutSession(customer.customerId(), priceId, trialDays, coupon, organizationId);
     }
 
     /**

@@ -5309,12 +5309,12 @@ export interface components {
         };
         /**
          * @description `usage_*`: the organization's event allowance (owners). `billing_*`: its subscription
-         *     (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
+         *     and the end of early access (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
          *     user's role. `alert_*`: a site's alert rules (every member). `suspension`: staff
          *     suspended or resumed event collection for abuse (owners).
          * @enum {string}
          */
-        NotificationKind: "usage_soft" | "usage_grace" | "usage_hard" | "billing_trial_ending" | "billing_payment_failed" | "billing_ended" | "team_invited" | "team_role_changed" | "alert_traffic" | "alert_goal" | "suspension";
+        NotificationKind: "usage_soft" | "usage_grace" | "usage_hard" | "billing_trial_ending" | "billing_early_access_ending" | "billing_payment_failed" | "billing_ended" | "team_invited" | "team_role_changed" | "alert_traffic" | "alert_goal" | "suspension";
         Notification: {
             /** Format: uuid */
             id: string;

@@ -74,6 +74,13 @@ class PlanRepository {
                 id));
     }
 
+    /** The organizations whose current subscription (without an end) is on a plan. */
+    List<UUID> organizationsOn(final String planId) {
+        return jdbc.queryForList("""
+                SELECT organization_id FROM subscriptions WHERE plan_id = ? AND ends_on IS NULL ORDER BY organization_id
+                """, UUID.class, planId);
+    }
+
     /** The organization's current subscription (without an end), locked until the transaction ends. */
     Optional<Subscription> lockCurrent(final UUID organizationId) {
         jdbc.queryForList("SELECT id FROM organizations WHERE id = ? FOR UPDATE", UUID.class, organizationId);

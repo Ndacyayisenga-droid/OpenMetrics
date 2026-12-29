@@ -26,6 +26,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class Entitlements {
 
+    /** The id of the early-access plan (db/postgres/V44__create_plans.sql). */
+    static final String EARLY_ACCESS = "early_access";
+
     private final PlanRepository plans;
 
     private final Clock clock;
@@ -88,6 +91,17 @@ public class Entitlements {
         final List<PlanInForce> subscribed = subscribed(organizationId, from, through, loaded);
         final List<PlanOverride> overrides = plans.overridesInForce(organizationId, from, through);
         return overrides.isEmpty() ? subscribed : overridden(subscribed, overrides, loaded);
+    }
+
+    /**
+     * Whether the organization's subscription today is early access (ADR 022), the plan of organizations that signed
+     * up before paid plans started; overrides do not count.
+     *
+     * @param organizationId the organization
+     * @return true if it is on early access
+     */
+    public boolean onEarlyAccess(final UUID organizationId) {
+        return EARLY_ACCESS.equals(subscriptionPlan(organizationId).id());
     }
 
     /**

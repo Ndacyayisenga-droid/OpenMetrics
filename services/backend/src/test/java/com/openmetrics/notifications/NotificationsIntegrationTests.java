@@ -378,6 +378,7 @@ class NotificationsIntegrationTests extends AbstractIntegrationTest {
                     "usage_grace true true false",
                     "usage_hard true true true",
                     "billing_trial_ending true true true",
+                    "billing_early_access_ending true true true",
                     "billing_payment_failed true true true",
                     "billing_ended true true true",
                     "team_invited false true false",

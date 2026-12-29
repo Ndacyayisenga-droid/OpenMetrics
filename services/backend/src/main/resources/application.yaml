@@ -147,11 +147,16 @@ openmetrics:
   # Billing through Stripe (BillingProperties, StripeBilling; docs/production.md "Billing"). Off until
   # OPENMETRICS_BILLING_STRIPE_SECRET_KEY, OPENMETRICS_BILLING_STRIPE_WEBHOOK_SECRET and OPENMETRICS_BILLING_PRICES
   # (plan_id:price_id, comma-separated, in the order checkout offers them) are set. The trial's days are ADR 022's.
+  # OPENMETRICS_BILLING_EARLY_ACCESS_ENDS_ON (a day, 2027-03-01) announces the end of early access: the worker tells
+  # the owners of every early-access organization once, checking every notice-interval.
+  # OPENMETRICS_BILLING_EARLY_ACCESS_COUPON is the Stripe coupon checkout applies while an organization is on early
+  # access (the half price of ADR 022).
   billing:
     app-url: http://localhost:3000
     trial-days: 14
     event-retention: 30d
     cleanup-interval: 6h
+    notice-interval: 1h
   # Notifications by email and in the app (NotificationProperties, Notifications): the web app's address for the links
   # in emails (OPENMETRICS_NOTIFICATIONS_APP_URL), and how long the notification centre keeps a notification.
   notifications:

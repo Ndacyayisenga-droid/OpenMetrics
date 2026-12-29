@@ -77,6 +77,7 @@ flowchart LR
     billing --> notifications
     billing --> organizations
     billing --> plans
+    billing --> usage
     diagnostics --> api
     diagnostics --> identity
     diagnostics --> sites

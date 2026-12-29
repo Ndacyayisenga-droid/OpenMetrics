@@ -156,11 +156,19 @@ Use the test mode's keys on staging. The trial's length is `OPENMETRICS_BILLING_
 
 The plans to sell and their prices are in [ADR 022](adr/022-plans-limits-and-prices.md): products **Starter** (€12), **Team** (€49) and **Business** (€149) a month, VAT excluded, so `STRIPE_PRICES=starter:price_…,team:price_…,business:price_…`. Free has no Stripe price. On the day the live prices work, start paid plans and give early-access organizations their 60 days' notice:
 
-```sh
-psql "$DATABASE_URL" -1 -f db/runbooks/start-paid-plans.sql   # Free becomes the default plan
-# 60 days later:
-psql "$DATABASE_URL" -1 -f db/runbooks/end-early-access.sql   # organizations still on early access move to Free
-```
+1. In Stripe, create the early-access coupon: 50 % off, for 3 months (ADR 022). Set `EARLY_ACCESS_COUPON` to its id; checkout applies it while an organization is on early access.
+2. Start paid plans: Free becomes the default plan.
+
+   ```sh
+   psql "$DATABASE_URL" -1 -f db/runbooks/start-paid-plans.sql
+   ```
+
+3. Set `EARLY_ACCESS_ENDS_ON` to the day 60 days from now, for example `2027-03-01`, and redeploy. Within an hour (`OPENMETRICS_BILLING_NOTICE_INTERVAL`) the owners of every early-access organization get the notice (`billing-early-access-ending`) by email and in the app: the day, last month's events in production, the plan that fits them and, with the coupon, the discount. Each owner gets it once per day set; an organization that joins early access later is told at the next run. Changing the day sends a new notice.
+4. On that day, move the organizations still on early access to Free, then remove `EARLY_ACCESS_ENDS_ON` and `EARLY_ACCESS_COUPON`:
+
+   ```sh
+   psql "$DATABASE_URL" -1 -f db/runbooks/end-early-access.sql
+   ```
 
 ## Secrets
 
