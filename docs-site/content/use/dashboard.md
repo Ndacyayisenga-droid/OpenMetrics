@@ -9,7 +9,8 @@ The bar at the top applies to every page:
 - **Website:** the website you look at.
 - **Environment:** production, or another environment such as staging.
 - **Comparison:** compare with the previous period, the same dates last year, or dates you choose. Each number then
-  shows its change in percent, and the traffic chart a dashed line for the earlier period.
+  shows its change in percent (bounce rate in percentage points), and the traffic chart a dashed line for the earlier
+  period.
 - **Date range:** today, yesterday, the last 7, 30 or 90 days, this or last month, or your own dates.
 
 Under the page title, **Add filter** narrows every number to, for example, one country, one page or one campaign.

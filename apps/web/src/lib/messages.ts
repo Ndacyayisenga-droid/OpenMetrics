@@ -205,6 +205,7 @@ export const messages = {
   "stats.customEvents": "Custom events",
   "stats.conversions": "Conversions",
   "stats.changeLabel": "{change} compared to {period}",
+  "stats.changePoints": "{value} pp",
   "compare.label": "Comparison",
   "compare.previous_period": "Previous period",
   "compare.previous_year": "Previous year",
@@ -343,7 +344,7 @@ export const messages = {
   "glossary.filters.shownOn": "Filter bar on the Dashboard, Events, Reports, Goals and Funnels",
   "glossary.comparison.term": "Comparison",
   "glossary.comparison.definition":
-    "The change next to a number compares it with the same number for another period: by default the period of the same length just before the range, or the same dates a year earlier (29 February compared with 28 February), or a custom period. The change is the difference as a percentage of the earlier number; it is left out when the earlier number is 0 and the current one is not. The comparison is filtered like the range, and one that starts before the retention limit is cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour of the range against the first of the comparison.",
+    "The change next to a number compares it with the same number for another period: by default the period of the same length just before the range, or the same dates a year earlier (29 February compared with 28 February), or a custom period. The change is the difference as a percentage of the earlier number; it is left out when the earlier number is 0 and the current one is not. For bounce rate, itself a percentage, the change is the difference in percentage points: 40 % to 42 % is +2.0 pp. The comparison is filtered like the range, and one that starts before the retention limit is cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour of the range against the first of the comparison.",
   "glossary.comparison.shownOn": "Comparison picker; changes on the Dashboard, Events, Reports → Overview and Reports → Engagement; dashed line on the traffic chart",
   "glossary.conversions.term": "Conversions",
   "glossary.conversions.definition":

@@ -82,7 +82,7 @@ function Stat({ icon, tone, labelKey, glossary, period, format, lowerIsBetter }:
       label={t(labelKey)}
       info={<MetricInfo ids={[glossary]} label={t(labelKey)} />}
       value={period.value === null ? dash : format(period.value)}
-      footer={period.change !== null && <ChangeBadge value={period.change} lowerIsBetter={lowerIsBetter} />}
+      footer={period.change !== null && <ChangeBadge value={period.change} unit={period.changeUnit} lowerIsBetter={lowerIsBetter} />}
     />
   );
 }

@@ -34,6 +34,15 @@ export function percentChange(current: number, previous: number | undefined): nu
   return round1(((current - previous) / previous) * 100);
 }
 
+/**
+ * Change of a rate from `previous` to `current`, both in percent, in percentage points rounded to one decimal: 40 % to
+ * 42 % is +2.0, not +5.0 %. Null without a previous value.
+ */
+export function pointsChange(current: number, previous: number | undefined): number | null {
+  if (previous === undefined) return null;
+  return round1(current - previous);
+}
+
 export function toCurrentUser(user: Pick<Schemas["User"], "display_name" | "email">): CurrentUser {
   const fullName = user.display_name?.trim() || user.email.split("@")[0];
   return {
@@ -98,7 +107,12 @@ export function toStatMetrics(
       value,
       format: percent ? "percent" : "number",
       lowerIsBetter: percent,
-      change: !comparison ? null : value == null ? 0 : percentChange(value, read(comparison) ?? undefined),
+      change: !comparison
+        ? null
+        : value == null
+          ? 0
+          : (percent ? pointsChange : percentChange)(value, read(comparison) ?? undefined),
+      changeUnit: percent ? "points" : "percent",
       comparedWith: comparison ? comparedWith : null,
       tone,
       trend: series.points.map((p) => (percent ? (asPercent(p.bounce_rate) ?? 0) : (p[seriesMetric] ?? 0))),
@@ -121,6 +135,7 @@ export function toConversionsMetric(conversions: Schemas["StatsConversions"] | n
     format: "number",
     lowerIsBetter: false,
     change: null,
+    changeUnit: "percent",
     comparedWith: null,
     tone: "orange",
     trend: [],

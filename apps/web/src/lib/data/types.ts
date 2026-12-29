@@ -20,8 +20,10 @@ export interface StatMetric {
   format: "number" | "percent";
   /** Whether a fall is good news, as for bounce rate: the change is then coloured the other way round. */
   lowerIsBetter: boolean;
-  /** Change against the comparison, in percent; null without a comparison. */
+  /** Change against the comparison, in `changeUnit`; null without a comparison. */
   change: number | null;
+  /** A relative change in percent, or for a rate (bounce rate) the difference in percentage points. */
+  changeUnit: ChangeUnit;
   /** What the change compares with, for example "the previous period"; null without a comparison. */
   comparedWith: string | null;
   tone: StatTone;
@@ -123,12 +125,17 @@ export interface PageStats {
   timeOnPage: number | null;
 }
 
-/** A value over the range and its change against the period of the same length before it, in percent. */
+/** How a change is given: relative, in percent, or for a rate as the difference in percentage points. */
+export type ChangeUnit = "percent" | "points";
+
+/** A value over the range and its change against the period of the same length before it. */
 export interface PeriodValue {
   /** Null without a basis, such as visits. */
   value: number | null;
   /** Null when either period has no value. */
   change: number | null;
+  /** The unit of `change`: percentage points for a rate (bounce rate), percent otherwise. */
+  changeUnit: ChangeUnit;
 }
 
 /** Reports → Engagement: how visits went, and their pages. */

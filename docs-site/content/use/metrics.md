@@ -247,7 +247,8 @@ whole team; applying it replaces the page's filters.
 The change next to a number compares it with the same number for another period: by default the period of the same
 length just before the range, or the same dates a year earlier (29 February compared with 28 February), or a custom
 period. The change is the difference as a percentage of the earlier number; it is left out when the earlier number is 0
-and the current one is not. The comparison is filtered like the range, and one that starts before the retention limit is
+and the current one is not. For bounce rate, itself a percentage, the change is the difference in percentage points:
+40 % to 42 % is +2.0 pp. The comparison is filtered like the range, and one that starts before the retention limit is
 cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour
 of the range against the first of the comparison.
 
