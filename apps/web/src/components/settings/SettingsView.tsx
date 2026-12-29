@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
 import { LegalCard } from "@/components/settings/legal/LegalCard";
+import { OrganizationCard } from "@/components/settings/OrganizationCard";
 import { PrivacySettings, type SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SharingSettings } from "@/components/settings/sharing/SharingSettings";
 import { SecuritySettings } from "@/components/settings/security/SecuritySettings";
@@ -112,6 +113,7 @@ function IntegrationsCard() {
 
 export function SettingsView({
   account,
+  organization,
   privacy,
   data,
   audit,
@@ -124,6 +126,8 @@ export function SettingsView({
   tab = "general",
 }: {
   account: AccountProfile;
+  /** The current organization's name and whether the user may rename it; undefined without an organization. */
+  organization?: { id: string; name: string; canRename: boolean };
   /** The current website's privacy settings, or undefined without a website. */
   privacy?: SitePrivacySettings;
   /** The current website's exports, imports and deletions, or undefined without a website. */
@@ -159,6 +163,7 @@ export function SettingsView({
       </TabsList>
       <TabsContent value="general" className="grid gap-5 xl:grid-cols-2">
         <AccountCard account={account} />
+        {organization && <OrganizationCard key={organization.id} organization={organization} />}
         <LanguageSettings />
         {security && <SecuritySettings security={security} />}
         {support && <SupportAccessSettings support={support} />}

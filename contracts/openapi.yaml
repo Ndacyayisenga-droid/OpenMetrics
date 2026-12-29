@@ -1091,7 +1091,8 @@ paths:
       tags: [Organizations]
       summary: Update an organization's settings
       description: |
-        Changes only the members sent. Requiring two-factor authentication applies at once:
+        Changes only the members sent. A new name shows at once for every member; leading and
+        trailing spaces are removed. Requiring two-factor authentication applies at once:
         members without a second factor get `403 mfa_required` until they set one up at the
         identity provider. The owner who turns it on must have a second factor already, so
         they do not lock themselves out. Each change is recorded in the audit log.
@@ -1107,6 +1108,10 @@ paths:
             examples:
               require_mfa:
                 $ref: "#/components/examples/OrganizationUpdate"
+              rename:
+                summary: Rename the organization
+                value:
+                  name: Acme Analytics
       responses:
         "200":
           description: The updated organization.
@@ -7791,6 +7796,11 @@ components:
       additionalProperties: false
       minProperties: 1
       properties:
+        name:
+          description: The organization's new name; leading and trailing spaces are removed.
+          type: string
+          minLength: 1
+          maxLength: 100
         require_mfa:
           description: Whether members must have two-factor authentication set up.
           type: boolean

@@ -72,7 +72,7 @@ class OrganizationsController implements OrganizationsApi {
     public ResponseEntity<Organization> updateOrganization(final UUID organizationId,
             final OrganizationUpdate organizationUpdate, final @Nullable String idempotencyKey) {
         return ResponseEntity.ok(organization(settings.update(userProfiles.current().id(), organizationId,
-                organizationUpdate.requireMfa())));
+                organizationUpdate.name(), organizationUpdate.requireMfa())));
     }
 
     private static Organization organization(final MemberOrganization organization) {

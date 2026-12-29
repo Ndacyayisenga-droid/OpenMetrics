@@ -13,6 +13,10 @@ The organization you're working in is shown at the top of the page. On small scr
 
 You're the owner of the new organization, and the app switches to it. Add a website and [invite your team](team.md). You can own up to 20 organizations.
 
+## Rename an organization
+
+Owners open **Settings → General**, change the name under **Organization** and select **Save changes**. A name has 1 to 100 characters. Everyone in the organization sees the new name, and the audit log (**Settings → Audit log**) records who changed it. Admins, editors and viewers see the name but can't change it.
+
 ## Join an organization
 
 When someone invites you, open the link in the email and sign in with the address it was sent to. After you join, the app shows the new organization. See [Team](team.md).

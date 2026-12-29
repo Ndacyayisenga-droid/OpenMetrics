@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Changes an organization's settings; for its owners. Requiring two-factor authentication needs a plan that includes
  * it ({@link Feature#REQUIRE_MFA}). It is refused while the owner has no second factor themselves, so they do not lock
- * themselves out, and while Open Metrics cannot ask the identity provider, so it could not be enforced. A change publishes {@link OrganizationMfaRequirementChanged}.
+ * themselves out, and while Open Metrics cannot ask the identity provider, so it could not be enforced. A change publishes {@link OrganizationMfaRequirementChanged}; a new
+ * name, stripped of leading and trailing spaces, publishes {@link OrganizationRenamed}.
  */
 @Service
 class OrganizationSettings {
@@ -55,16 +56,33 @@ class OrganizationSettings {
      *
      * @param userId the caller
      * @param organizationId the organization
-     * @param requireMfa whether members must have two-factor authentication; {@code null} (an empty change) is refused
+     * @param name the new name, or {@code null} to keep it
+     * @param requireMfa whether members must have two-factor authentication, or {@code null} to keep it
      * @return the organization afterwards
-     * @throws ValidationFailedException if nothing is sent
+     * @throws ValidationFailedException if nothing is sent, or the name is blank or longer than 100 characters
      */
     @Transactional
-    MemberOrganization update(final UUID userId, final UUID organizationId, final @Nullable Boolean requireMfa) {
+    MemberOrganization update(final UUID userId, final UUID organizationId, final @Nullable String name,
+            final @Nullable Boolean requireMfa) {
         authorization.authorize(userId, organizationId, OrganizationRole::canManageOrganization);
-        if (requireMfa == null) {
-            throw new ValidationFailedException(new FieldError("", "required", "Send require_mfa."));
+        if (name == null && requireMfa == null) {
+            throw new ValidationFailedException(new FieldError("", "required", "Send name or require_mfa."));
         }
+        final @Nullable String stripped = name == null ? null : name.strip();
+        if (stripped != null && (stripped.isEmpty() || stripped.length() > OrganizationCreation.MAX_NAME_LENGTH)) {
+            throw new ValidationFailedException(new FieldError("/name", stripped.isEmpty() ? "required" : "too_long",
+                    "Enter a name of 1 to 100 characters."));
+        }
+        if (requireMfa != null) {
+            updateRequireMfa(userId, organizationId, requireMfa);
+        }
+        if (stripped != null && organizations.updateName(organizationId, stripped)) {
+            events.publishEvent(new OrganizationRenamed(organizationId, userId));
+        }
+        return organizations.find(userId, organizationId).orElseThrow(OrganizationNotFoundException::new);
+    }
+
+    private void updateRequireMfa(final UUID userId, final UUID organizationId, final boolean requireMfa) {
         if (requireMfa) {
             if (!entitlements.allows(organizationId, Feature.REQUIRE_MFA)) {
                 throw new MfaRequirementConflictException(PLAN_WITHOUT_MFA);
@@ -80,6 +98,5 @@ class OrganizationSettings {
         if (organizations.updateRequireMfa(organizationId, requireMfa)) {
             events.publishEvent(new OrganizationMfaRequirementChanged(organizationId, userId, requireMfa));
         }
-        return organizations.find(userId, organizationId).orElseThrow(OrganizationNotFoundException::new);
     }
 }
