@@ -331,7 +331,9 @@ final class StatsQueries {
      * One page of the pages of the visits that started in the range, from the raw events
      * ({@link SessionsSql#pageviews}): {@code page}, {@code entries}, {@code bounces} (entries of visits whose only
      * event was that pageview), {@code exits}, {@code pageviews}, {@code timed_pageviews} (those followed by another
-     * pageview of the visit) and {@code time_ms} (the sum of their times to it), by the sort column descending, then
+     * pageview of the visit), {@code time_ms} (the sum of their times to it), {@code page_visits} (the visits that
+     * viewed the page), {@code scrolled_visits} (those with a {@code scroll_depth} event on it) and {@code depth_sum}
+     * (the sum of the deepest depth of each visit on it), by the sort column descending, then
      * pageviews descending, then page. Reads one row more than {@code limit}, which tells whether there is a next page.
      * With filters, only the visits with an event that matches them.
      */
@@ -346,7 +348,9 @@ final class StatsQueries {
         parameters.add(offset);
         return new Query("SELECT page, sum(entry) AS entries, sum(bounce) AS bounces, sum(exit) AS exits,"
                 + " count() AS pageviews, count(time_to_next) AS timed_pageviews,"
-                + " sumIf(assumeNotNull(time_to_next), time_to_next IS NOT NULL) AS time_ms FROM (" + source.sql()
+                + " sumIf(assumeNotNull(time_to_next), time_to_next IS NOT NULL) AS time_ms,"
+                + " sum(page_visit) AS page_visits, countIf(page_visit = 1 AND scroll_depth > 0) AS scrolled_visits,"
+                + " sumIf(scroll_depth, page_visit = 1) AS depth_sum FROM (" + source.sql()
                 + ") GROUP BY page ORDER BY " + sort.column() + " DESC"
                 + (sort == PageSort.PAGEVIEWS ? "" : ", pageviews DESC") + ", page ASC LIMIT ? OFFSET ? " + settings,
                 parameters);

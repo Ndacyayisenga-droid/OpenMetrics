@@ -249,26 +249,30 @@ const breakdownRows: Record<Schemas["Dimension"], Schemas["BreakdownRow"][]> = {
   os: [row("Windows", 3790, 6880), row("macOS", 2440, 4430), row("Android", 1980, 3600), row("iOS", 1560, 2830), row("Linux", 230, 410)],
 };
 
-/** The pages of the last 30 days' visits: page, entries, bounces, exits, pageviews, seconds to the next pageview. */
-const pageRows: [page: string, entries: number, bounces: number, exits: number, pageviews: number, timeOnPage: number | null][] = [
-  ["/", 5120, 2150, 3010, 7400, 42],
-  ["/docs", 2210, 640, 2480, 4890, 96],
-  ["/pricing", 1340, 520, 1720, 3110, 71],
-  ["/blog", 980, 610, 1050, 1620, 133],
-  ["/about", 350, 190, 740, 1010, null],
+/**
+ * The pages of the last 30 days' visits: page, entries, bounces, exits, pageviews, seconds to the next pageview and
+ * average scroll depth in percent.
+ */
+const pageRows: [page: string, entries: number, bounces: number, exits: number, pageviews: number, timeOnPage: number | null, scrollDepth: number | null][] = [
+  ["/", 5120, 2150, 3010, 7400, 42, 46],
+  ["/docs", 2210, 640, 2480, 4890, 96, 71],
+  ["/pricing", 1340, 520, 1720, 3110, 71, 63],
+  ["/blog", 980, 610, 1050, 1620, 133, 82],
+  ["/about", 350, 190, 740, 1010, null, null],
 ];
 
 /** The pages of the visits in the range, sorted as asked; other ranges get the 30-day rows scaled by their visitors. */
 function pages(range: Schemas["ResolvedRange"], sort: Schemas["PageSort"]): Schemas["StatsPages"] {
   const scale = aggregate(range).results.visitors!.value / thirtyDayVisitors;
   const rows = pageRows
-    .map(([page, entries, bounces, exits, pageviews, timeOnPage]) => ({
+    .map(([page, entries, bounces, exits, pageviews, timeOnPage, scrollDepth]) => ({
       page,
       entries: Math.round(entries * scale),
       bounce_rate: entries ? Math.round((bounces / entries) * 1000) / 1000 : null,
       exits: Math.round(exits * scale),
       pageviews: Math.round(pageviews * scale),
       time_on_page: timeOnPage,
+      scroll_depth: scrollDepth,
     }))
     .sort((a, b) => b[sort] - a[sort] || b.pageviews - a.pageviews || a.page.localeCompare(b.page));
   return { site_id: siteId, environment: "production", range, sort, rows, next_cursor: null };

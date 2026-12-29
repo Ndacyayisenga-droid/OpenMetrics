@@ -276,15 +276,15 @@ describe("toPageStats", () => {
       range,
       sort: "entries",
       rows: [
-        { page: "/", entries: 8, bounce_rate: 0.375, exits: 5, pageviews: 12, time_on_page: 47 },
-        { page: "/docs", entries: 0, bounce_rate: null, exits: 3, pageviews: 3, time_on_page: null },
+        { page: "/", entries: 8, bounce_rate: 0.375, exits: 5, pageviews: 12, time_on_page: 47, scroll_depth: 58 },
+        { page: "/docs", entries: 0, bounce_rate: null, exits: 3, pageviews: 3, time_on_page: null, scroll_depth: null },
       ],
       next_cursor: null,
     };
 
     expect(toPageStats(pages)).toEqual([
-      { page: "/", entries: 8, bounceRate: 37.5, exits: 5, pageviews: 12, timeOnPage: 47 },
-      { page: "/docs", entries: 0, bounceRate: null, exits: 3, pageviews: 3, timeOnPage: null },
+      { page: "/", entries: 8, bounceRate: 37.5, exits: 5, pageviews: 12, timeOnPage: 47, scrollDepth: 58 },
+      { page: "/docs", entries: 0, bounceRate: null, exits: 3, pageviews: 3, timeOnPage: null, scrollDepth: null },
     ]);
   });
 });

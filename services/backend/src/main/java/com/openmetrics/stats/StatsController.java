@@ -635,7 +635,8 @@ class StatsController implements StatsApi {
         return ResponseEntity.ok(new StatsPages(site.siteId(), name, resolved(resolved), sort,
                 page.rows().stream().map(row -> new PageRow(row.page(), count(row.entries()),
                         row.bounceRate().orElse(null), count(row.exits()), count(row.pageviews()),
-                        row.timeOnPage().map(time -> integer(time.toSeconds())).orElse(null))).toList(),
+                        row.timeOnPage().map(time -> integer(time.toSeconds())).orElse(null),
+                        row.scrollDepth().orElse(null))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more())));
     }
 

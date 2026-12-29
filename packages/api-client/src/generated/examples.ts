@@ -999,7 +999,8 @@ export const operationExamples = {
             "bounce_rate": 0.412,
             "exits": 1980,
             "pageviews": 5230,
-            "time_on_page": 48
+            "time_on_page": 48,
+            "scroll_depth": 46
           },
           {
             "page": "/pricing",
@@ -1007,7 +1008,8 @@ export const operationExamples = {
             "bounce_rate": 0.305,
             "exits": 1120,
             "pageviews": 2731,
-            "time_on_page": 71
+            "time_on_page": 71,
+            "scroll_depth": 68
           }
         ],
         "next_cursor": "eyJyIjoyLCJ2IjoiL3ByaWNpbmcifQ"

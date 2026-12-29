@@ -21,7 +21,8 @@ xlsx, docx, pptx, txt, epub, mp3, mp4 and mov.
 With a package, use the options `outbound`, `downloads`, `notFound` and `scroll` instead.
 
 These are ordinary custom events: they appear on the **Events** page and count as **Custom events**. A visit with one
-of them is not a bounce, and a `scroll_depth` sent when the visitor leaves makes the visit longer.
+of them is not a bounce, and a `scroll_depth` sent when the visitor leaves makes the visit longer. Reports → Engagement
+also shows the average [scroll depth](../use/metrics.md#scroll-depth) of each page.
 
 !!! tip "404 pages in single-page apps"
     Apps that show their own "not found" page can send the event themselves:

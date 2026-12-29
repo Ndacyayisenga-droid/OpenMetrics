@@ -34,6 +34,7 @@ const pageTabs: { sort: PageSort; labelKey: MessageKey; columns: { labelKey: Mes
     columns: [
       { labelKey: "stats.pageviews", cell: (page) => formatNumber(page.pageviews) },
       { labelKey: "engagement.timeOnPage", cell: (page) => (page.timeOnPage === null ? dash : formatDuration(page.timeOnPage)) },
+      { labelKey: "engagement.scrollDepth", cell: (page) => (page.scrollDepth === null ? dash : formatPercent(page.scrollDepth)) },
     ],
   },
 ];
@@ -98,7 +99,7 @@ export function EngagementTab({ data }: { data: EngagementData }) {
         <Stat icon={ArrowDownRight} tone="bg-orange-100 text-orange-500" labelKey="reportsPage.bounceRate" glossary="bounce-rate" period={data.bounceRate} format={formatPercent} lowerIsBetter />
         <Stat icon={FileText} tone="bg-blue-100 text-blue-600" labelKey="reportsPage.pagesPerVisit" glossary="views-per-visit" period={data.viewsPerVisit} format={(value) => value.toFixed(2)} />
       </section>
-      <Panel title={t("engagement.pages")} info={<MetricInfo ids={["entry-pages", "exit-pages", "time-on-page"]} label={t("engagement.pages")} />}>
+      <Panel title={t("engagement.pages")} info={<MetricInfo ids={["entry-pages", "exit-pages", "time-on-page", "scroll-depth"]} label={t("engagement.pages")} />}>
         <Tabs defaultValue="entries" className="gap-4">
           <TabsList variant="line" className="h-8 w-full justify-start gap-4 overflow-x-auto border-b border-border px-0">
             {pageTabs.map((tab) => (

@@ -26,6 +26,7 @@ export const GLOSSARY_IDS = [
   "entry-pages",
   "exit-pages",
   "time-on-page",
+  "scroll-depth",
   "locations",
   "filters",
   "comparison",

@@ -514,7 +514,7 @@ Errors:
 - **500**: `internal_error`: an unexpected error. The body has a `request_id` and no internal details.
 - **503**: `service_unavailable`: a database or the identity provider is temporarily unavailable. Retry after `Retry-After` seconds.
 
-### Get entry pages, exit pages and time on page {#getStatsPages}
+### Get entry pages, exit pages, time on page and scroll depth {#getStatsPages}
 
 `GET /api/v1/sites/{site_id}/stats/pages`
 
@@ -526,7 +526,10 @@ glossary). For each page:
 - `exits`: visits whose last pageview was this page;
 - `pageviews`: pageviews of this page in those visits;
 - `time_on_page`: the average time in whole seconds from a pageview of this page to the
-  next pageview of the same visit, over the pageviews that have one; null if none has.
+  next pageview of the same visit, over the pageviews that have one; null if none has;
+- `scroll_depth`: the average of the deepest `scroll_depth` each visit that viewed this
+  page reached on it, in percent (a visit without one counts as 0); null if no visit has
+  one, as on a site that does not track scroll depth.
 
 A visit without a pageview has no entry or exit page. Rows are sorted by `sort`
 descending, then by pageviews descending, then by page.
@@ -563,6 +566,7 @@ descending, then by pageviews descending, then by page.
 | `rows[].exits` | integer (int64) | yes | Visits whose last pageview was this page. |
 | `rows[].pageviews` | integer (int64) | yes | Pageviews of this page in the visits. |
 | `rows[].time_on_page` | integer or null | yes | Average seconds to the next pageview of the same visit; null if no pageview has one. |
+| `rows[].scroll_depth` | integer or null | yes | Average of the deepest `scroll_depth` the visits that viewed this page reached on it, in whole percent; a visit without one on the page counts as 0. Null if no visit has a `scroll_depth` event on the page, as when the site does not track scroll depth (`data-scroll`). |
 | `next_cursor` | string or null | yes | Pass as `cursor` to get the next page; null on the last page. |
 
 Example (long lists shortened):
@@ -586,7 +590,8 @@ Example (long lists shortened):
       "bounce_rate": 0.412,
       "exits": 1980,
       "pageviews": 5230,
-      "time_on_page": 48
+      "time_on_page": 48,
+      "scroll_depth": 46
     },
     {
       "page": "/pricing",
@@ -594,7 +599,8 @@ Example (long lists shortened):
       "bounce_rate": 0.305,
       "exits": 1120,
       "pageviews": 2731,
-      "time_on_page": 71
+      "time_on_page": 71,
+      "scroll_depth": 68
     }
   ],
   "next_cursor": "eyJyIjoyLCJ2IjoiL3ByaWNpbmcifQ"

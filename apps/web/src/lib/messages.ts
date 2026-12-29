@@ -333,6 +333,10 @@ export const messages = {
   "glossary.time-on-page.definition":
     "Average time from a pageview to the next pageview of the same visit, over the pageviews of this page that have one, rounded to the second. The last pageview of a visit has no time on page and is left out, so a page that visits usually end on can show no time.",
   "glossary.time-on-page.shownOn": "Reports → Engagement",
+  "glossary.scroll-depth.term": "Scroll depth",
+  "glossary.scroll-depth.definition":
+    "Average of the deepest scroll depth that the visits which viewed this page reached on it, in percent: 25, 50, 75 or 100 for the deepest quarter of the page seen, from the tracker’s scroll_depth events (data-scroll). A visit with several pageviews of the page counts once, at its deepest. A visit without a scroll_depth event on the page counts as 0, as it scrolled less than a quarter. Without any scroll_depth event on the page, for example when the site does not track scroll depth, there is no value.",
+  "glossary.scroll-depth.shownOn": "Reports → Engagement",
   "glossary.locations.term": "Countries, regions and cities",
   "glossary.locations.definition":
     "Pageviews and Visitors, as defined above, grouped by where the visitor’s IP address is, as looked up in a GeoIP database when the event is received, and sorted by count. A region is named with its country, and a city with its region and country, so that places of the same name stay apart. The location is approximate: the country is usually right, but the region and city are often where the visitor’s network provider is, not the visitor. Regions and cities are known only when the server has a city-level database. Without a country, region and city are unknown too.",
@@ -1552,6 +1556,7 @@ export const messages = {
   "engagement.entryPages": "Entry pages",
   "engagement.exitPages": "Exit pages",
   "engagement.timeOnPage": "Time on page",
+  "engagement.scrollDepth": "Scroll depth",
   "engagement.entries": "Entries",
   "engagement.exits": "Exits",
   "engagement.bounceRate": "Bounce rate",

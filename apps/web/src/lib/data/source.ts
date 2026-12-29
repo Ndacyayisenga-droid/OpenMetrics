@@ -87,7 +87,7 @@ export interface DataSource {
   getBreakdown(siteId: string, query: BreakdownQuery): Promise<Schemas["StatsBreakdown"]>;
   /** One page of custom events by name. */
   getEvents(siteId: string, query: EventsQuery): Promise<Schemas["StatsEvents"]>;
-  /** One page of the entry pages, exit pages and time on page of the visits in the range. */
+  /** One page of the entry pages, exit pages, time on page and scroll depth of the visits in the range. */
   getPages(siteId: string, query: PagesQuery): Promise<Schemas["StatsPages"]>;
   /** Visitors now in the environment, production if omitted. */
   getRealtime(siteId: string, environment?: string): Promise<Schemas["StatsRealtime"]>;

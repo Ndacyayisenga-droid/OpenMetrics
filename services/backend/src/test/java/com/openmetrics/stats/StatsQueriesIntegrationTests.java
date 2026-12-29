@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -172,6 +174,48 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
                     'unvalidated', 'test')
                 """, located.siteId().toString(), second.toString(), at, at, UUID.randomUUID().toString(),
                 visitor, country, region, city);
+    }
+
+    @Test
+    void shouldAverageTheDeepestScrollDepthOfEachVisitOfAPage() {
+        // GIVEN: visitor 1 views /a (scrolls to 50), /b (25) and /a again (100); visitor 2 views /a without
+        // scrolling; visitor 3 views /c without scrolling; visitor 4 views /b and sends a depth over 100 itself
+        final ReadableSite scrolled = new ReadableSite(UUID.randomUUID(), UUID.randomUUID(), BERLIN.getId(), "EUR");
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        scrolling(jdbc, scrolled, 1, "12:00", "pageview", "/a", null);
+        scrolling(jdbc, scrolled, 1, "12:01", "scroll_depth", "/a", 50);
+        scrolling(jdbc, scrolled, 1, "12:02", "pageview", "/b", null);
+        scrolling(jdbc, scrolled, 1, "12:03", "scroll_depth", "/b", 25);
+        scrolling(jdbc, scrolled, 1, "12:04", "pageview", "/a", null);
+        scrolling(jdbc, scrolled, 1, "12:05", "scroll_depth", "/a", 100);
+        scrolling(jdbc, scrolled, 2, "12:00", "pageview", "/a", null);
+        scrolling(jdbc, scrolled, 3, "12:00", "pageview", "/c", null);
+        scrolling(jdbc, scrolled, 4, "12:00", "pageview", "/b", null);
+        scrolling(jdbc, scrolled, 4, "12:01", "scroll_depth", "/b", 500);
+
+        // WHEN
+        final List<StatsRepository.PageRow> pages = stats.pages(scrolled, "production", range, PageSort.PAGEVIEWS, 10,
+                0).rows();
+
+        // THEN: /a counts visitor 1 once at 100 and visitor 2 at 0; /b is (25 + 100) / 2; /c has no scroll data
+        assertThat(pages).extracting(StatsRepository.PageRow::page, StatsRepository.PageRow::pageviews,
+                StatsRepository.PageRow::pageVisits, StatsRepository.PageRow::scrollDepth).containsExactly(
+                tuple("/a", 3L, 2L, Optional.of(50)), tuple("/b", 2L, 2L, Optional.of(63)),
+                tuple("/c", 1L, 1L, Optional.empty()));
+    }
+
+    /** An event of a visitor at a local time on the second date, with a {@code depth} property if given. */
+    private void scrolling(final JdbcTemplate jdbc, final ReadableSite scrolled, final long visitor, final String time,
+            final String name, final String path, final @Nullable Integer depth) {
+        final String at = second.atTime(LocalTime.parse(time)).atZone(BERLIN).withZoneSameInstant(ZoneOffset.UTC)
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        jdbc.update("""
+                INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name,
+                    visitor_id, hostname, pathname, props_number, validation_status, ingest_version)
+                VALUES (?, 'production', ?, ?, ?, ?, ?, ?, 'shop.example.com', ?,
+                    if(? = 1, map('depth', toFloat64(?)), map()), 'unvalidated', 'test')
+                """, scrolled.siteId().toString(), second.toString(), at, at, UUID.randomUUID().toString(), name,
+                visitor, path, depth == null ? 0 : 1, depth == null ? 0 : depth);
     }
 
     @Test
