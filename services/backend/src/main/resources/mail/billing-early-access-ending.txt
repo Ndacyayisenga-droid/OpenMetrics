@@ -1,0 +1,7 @@
+Hello,
+
+thank you for using Open Metrics during early access. Early access for {{organization_name}} ends on {{ends_on}}. After that day the organization is on the free plan unless you choose a plan on Billing & Usage. Its websites, data and members stay as they are; if it sends more events than the free plan includes, you are told before any event is refused.
+
+Last month it recorded {{events}} events. {{plan_advice}} {{offer}}
+
+{{billing_url}}

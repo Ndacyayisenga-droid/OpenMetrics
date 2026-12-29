@@ -2,6 +2,7 @@ package com.openmetrics.billing;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +29,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param signatureTolerance how old a webhook signature may be
  * @param eventRetention how long the ids of handled webhook events are kept
  * @param cleanupInterval how often older event ids are deleted
+ * @param earlyAccessEndsOn the day early access ends (ADR 022), or null while no end is announced; once set, the
+ *     owners of every organization still on early access are told by email, once
+ * @param earlyAccessCoupon the Stripe coupon checkout applies for an organization on early access, or null for none
+ * @param noticeInterval how often the worker looks for early-access organizations whose owners were not told yet
  */
 @ConfigurationProperties("openmetrics.billing")
 record BillingProperties(
@@ -40,7 +45,10 @@ record BillingProperties(
         @DefaultValue("10s") Duration timeout,
         @DefaultValue("5m") Duration signatureTolerance,
         @DefaultValue("30d") Duration eventRetention,
-        @DefaultValue("6h") Duration cleanupInterval) {
+        @DefaultValue("6h") Duration cleanupInterval,
+        @Nullable LocalDate earlyAccessEndsOn,
+        @Nullable String earlyAccessCoupon,
+        @DefaultValue("1h") Duration noticeInterval) {
 
     private static final Pattern PRICE = Pattern.compile("^([a-z][a-z0-9_]{0,39}):([A-Za-z0-9_]{1,255})$");
 
@@ -54,6 +62,7 @@ record BillingProperties(
         Objects.requireNonNull(signatureTolerance, "signatureTolerance must not be null");
         Objects.requireNonNull(eventRetention, "eventRetention must not be null");
         Objects.requireNonNull(cleanupInterval, "cleanupInterval must not be null");
+        Objects.requireNonNull(noticeInterval, "noticeInterval must not be null");
         final String scheme = appUrl.getScheme() == null ? "" : appUrl.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("http") && !scheme.equals("https") || appUrl.getHost() == null) {
             throw new IllegalArgumentException("openmetrics.billing.app-url must be an absolute HTTP or HTTPS address");
@@ -69,6 +78,7 @@ record BillingProperties(
         }
         stripeSecretKey = blankToNull(stripeSecretKey);
         stripeWebhookSecret = blankToNull(stripeWebhookSecret);
+        earlyAccessCoupon = blankToNull(earlyAccessCoupon);
     }
 
     private static @Nullable String blankToNull(final @Nullable String value) {

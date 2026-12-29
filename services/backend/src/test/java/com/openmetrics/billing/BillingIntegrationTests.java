@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.openmetrics.AbstractIntegrationTest;
 import com.openmetrics.identity.TestIdentityProvider;
+import com.openmetrics.plans.Allowance;
 import com.openmetrics.plans.Feature;
+import com.openmetrics.plans.Plan;
+import com.openmetrics.plans.Subscriptions;
 import com.openmetrics.plans.TestPlans;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -18,6 +21,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -54,10 +60,13 @@ import tools.jackson.databind.json.JsonMapper;
         "openmetrics.billing.stripe-secret-key=sk_test_billing",
         "openmetrics.billing.stripe-webhook-secret=" + BillingIntegrationTests.SECRET,
         "openmetrics.billing.prices=billing_team:price_team,billing_business:price_business",
-        "openmetrics.billing.trial-days=14"})
+        "openmetrics.billing.trial-days=14",
+        "openmetrics.billing.early-access-coupon=" + BillingIntegrationTests.COUPON})
 class BillingIntegrationTests extends AbstractIntegrationTest {
 
     static final String SECRET = "whsec_billing_tests";
+
+    static final String COUPON = "coupon_early_access";
 
     private static final TestIdentityProvider IDP = new TestIdentityProvider();
 
@@ -84,6 +93,12 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private Subscriptions subscriptions;
+
+    @Autowired
+    private EarlyAccessEnding earlyAccessEnding;
 
     private String owner;
 
@@ -203,6 +218,7 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
                 .containsEntry("client_reference_id", organization.toString())
                 .containsEntry("line_items[0][price]", "price_team")
                 .containsEntry("subscription_data[trial_period_days]", "14")
+                .containsEntry("discounts[0][coupon]", COUPON)
                 .containsEntry("automatic_tax[enabled]", "true")
                 .containsEntry("tax_id_collection[enabled]", "true")
                 .containsEntry("billing_address_collection", "required")
@@ -310,6 +326,85 @@ class BillingIntegrationTests extends AbstractIntegrationTest {
         assertThat(STRIPE.form("/v1/checkout/sessions")).as("second checkout session")
                 .containsEntry("customer", customer())
                 .doesNotContainKey("subscription_data[trial_period_days]");
+    }
+
+    @Nested
+    class EarlyAccess {
+
+        private final YearMonth lastMonth = YearMonth.now(ZoneOffset.UTC).minusMonths(1);
+
+        private void recordEvents(final String environment, final long events) {
+            jdbc.update("""
+                    INSERT INTO usage_daily (organization_id, site_id, environment, day, kind,
+                        billable_events, duplicate_events, rejected_events, reason)
+                    VALUES (?, ?, ?, ?, 'adjustment', ?, 0, 0, 'Test usage')
+                    """, organization, UUID.randomUUID(), environment, lastMonth.atDay(10), events);
+        }
+
+        private String variable(final String name) {
+            return jdbc.queryForObject("""
+                    SELECT payload->'variables'->>? FROM jobs WHERE type = 'email' AND payload->>'to' = ?
+                        AND payload->>'template' = 'billing-early-access-ending'
+                    """, String.class, name, ownerEmail);
+        }
+
+        @Test
+        void shouldTellTheOwnersOnceWhenEarlyAccessEndsWithLastMonthsEventsAndAPlanThatFits() {
+            // GIVEN an organization on early access that recorded 250,000 events in production last month
+            assertThat(subscriptions.onEarlyAccess()).as("organizations on early access")
+                    .contains(organization);
+            recordEvents("production", 250_000);
+            recordEvents("staging", 9_000_000);
+            final LocalDate endsOn = LocalDate.of(2099, 3, 1);
+
+            // WHEN the end is announced, and the job runs again
+            earlyAccessEnding.notifyOwners(organization, endsOn, subscriptions.plans(), lastMonth);
+            earlyAccessEnding.notifyOwners(organization, endsOn, subscriptions.plans(), lastMonth);
+
+            // THEN the owner gets one email with the day, the production events, a plan and the discount
+            assertThat(emails()).as("emails").containsExactly("billing-early-access-ending");
+            assertThat(variable("ends_on")).as("day").isEqualTo("1 March 2099");
+            assertThat(variable("events")).as("events").isEqualTo("250,000");
+            assertThat(variable("plan_advice")).as("plan").startsWith("The plan that fits it is ");
+            assertThat(variable("offer")).as("offer").contains("discounted");
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM notifications WHERE organization_id = ? AND kind = 'billing_early_access_ending'
+                    """, Integer.class, organization)).as("notifications in the app").isEqualTo(1);
+        }
+
+        @Test
+        void shouldNameTheSmallestPlanThatCoversTheEventsOrTheLargest() {
+            // GIVEN
+            final List<Plan> plans = List.of(
+                    new Plan("small", "Small", Map.of(Feature.EVENTS,
+                            Allowance.of(10_000))),
+                    new Plan("unlimited", "Unlimited", Map.of(Feature.EVENTS,
+                            Allowance.UNLIMITED)),
+                    new Plan("large", "Large", Map.of(Feature.EVENTS,
+                            Allowance.of(1_000_000))));
+
+            // WHEN / THEN
+            assertThat(EarlyAccessEnding.fitting(plans, 0)).as("no events").get()
+                    .extracting(Plan::id).isEqualTo("small");
+            assertThat(EarlyAccessEnding.fitting(plans, 10_001)).as("above the small allowance").get()
+                    .extracting(Plan::id).isEqualTo("large");
+            assertThat(EarlyAccessEnding.fitting(plans, 5_000_000)).as("above every allowance").get()
+                    .extracting(Plan::id).isEqualTo("large");
+            assertThat(EarlyAccessEnding.fitting(List.of(plans.get(1)), 5)).as("no limited plan").isEmpty();
+        }
+
+        @Test
+        void shouldApplyTheEarlyAccessCouponOnlyWhileTheOrganizationIsOnEarlyAccess() throws Exception {
+            // GIVEN an organization that is no longer on early access
+            subscriptions.change(organization, "billing_business");
+
+            // WHEN the owner opens checkout
+            assertThat(checkout("billing_team").statusCode()).as("status code of checkout").isEqualTo(201);
+
+            // THEN no coupon is applied
+            assertThat(STRIPE.form("/v1/checkout/sessions")).as("checkout session")
+                    .doesNotContainKey("discounts[0][coupon]");
+        }
     }
 
     private static Map<String, Object> invoice(final String subscription, final int attempt) {

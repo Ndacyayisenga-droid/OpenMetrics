@@ -13,6 +13,7 @@ const KINDS: [Schemas["NotificationKind"], boolean][] = [
   ["usage_grace", false],
   ["usage_hard", true],
   ["billing_trial_ending", true],
+  ["billing_early_access_ending", true],
   ["billing_payment_failed", true],
   ["billing_ended", true],
   ["team_invited", false],
@@ -69,7 +70,7 @@ describe("NotificationSettings", () => {
     expect(locked("In the app: A payment failed")).toBe("true");
     expect(locked("Email: Invited to an organization")).toBe("true");
     expect(screen.getByRole("switch", { name: "Email: Invited to an organization" })).not.toBeChecked();
-    expect(screen.getAllByText("Required")).toHaveLength(4);
+    expect(screen.getAllByText("Required")).toHaveLength(5);
   });
 
   it("saves a channel at once", async () => {

@@ -73,11 +73,12 @@ class StripeClient {
      * @param customerId the customer
      * @param priceId the price
      * @param trialDays the trial's days, or 0 for none
+     * @param coupon the Stripe coupon to apply, or null for none
      * @param organizationId the organization, as the session's reference and the subscription's metadata
      * @return the session's address
      */
     String createCheckoutSession(final String customerId, final String priceId, final int trialDays,
-            final UUID organizationId) {
+            final @Nullable String coupon, final UUID organizationId) {
         final MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("mode", "subscription");
         form.add("customer", customerId);
@@ -94,6 +95,9 @@ class StripeClient {
         form.add("subscription_data[metadata][organization_id]", organizationId.toString());
         if (trialDays > 0) {
             form.add("subscription_data[trial_period_days]", Integer.toString(trialDays));
+        }
+        if (coupon != null) {
+            form.add("discounts[0][coupon]", coupon);
         }
         return text(post("/v1/checkout/sessions", form, null), "url");
     }

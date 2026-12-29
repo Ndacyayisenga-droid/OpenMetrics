@@ -74,6 +74,15 @@ public class Subscriptions {
     }
 
     /**
+     * The organizations whose subscription today is early access (ADR 022), without the plan overrides staff gave.
+     *
+     * @return the organizations' ids, empty if none
+     */
+    public List<UUID> onEarlyAccess() {
+        return List.copyOf(plans.organizationsOn(Entitlements.EARLY_ACCESS));
+    }
+
+    /**
      * Puts the organization on a plan from today on. Changes nothing if it is already on it; a second change on the
      * same day replaces the first one's plan.
      *

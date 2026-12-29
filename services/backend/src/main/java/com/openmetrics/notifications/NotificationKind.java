@@ -18,6 +18,9 @@ public enum NotificationKind {
     /** A trial ends in a few days (owners); required. */
     BILLING_TRIAL_ENDING("billing_trial_ending", true, true),
 
+    /** Early access ends on an announced day (owners); required. */
+    BILLING_EARLY_ACCESS_ENDING("billing_early_access_ending", true, true),
+
     /** A payment failed (owners); required. */
     BILLING_PAYMENT_FAILED("billing_payment_failed", true, true),
 

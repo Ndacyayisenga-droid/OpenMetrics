@@ -11239,10 +11239,10 @@ components:
       type: string
       description: |
         `usage_*`: the organization's event allowance (owners). `billing_*`: its subscription
-        (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
+        and the end of early access (owners). `team_invited`: an invitation to the user's address. `team_role_changed`: the
         user's role. `alert_*`: a site's alert rules (every member). `suspension`: staff
         suspended or resumed event collection for abuse (owners).
-      enum: [usage_soft, usage_grace, usage_hard, billing_trial_ending, billing_payment_failed, billing_ended, team_invited, team_role_changed, alert_traffic, alert_goal, suspension]
+      enum: [usage_soft, usage_grace, usage_hard, billing_trial_ending, billing_early_access_ending, billing_payment_failed, billing_ended, team_invited, team_role_changed, alert_traffic, alert_goal, suspension]
     Notification:
       type: object
       required: [id, kind, organization_id, title, body, link, created_at, read_at]
@@ -13805,6 +13805,7 @@ components:
           - {kind: usage_grace, email: true, in_app: true, required: false}
           - {kind: usage_hard, email: true, in_app: true, required: true}
           - {kind: billing_trial_ending, email: true, in_app: true, required: true}
+          - {kind: billing_early_access_ending, email: true, in_app: true, required: true}
           - {kind: billing_payment_failed, email: true, in_app: true, required: true}
           - {kind: billing_ended, email: true, in_app: true, required: true}
           - {kind: team_invited, email: false, in_app: true, required: false}
