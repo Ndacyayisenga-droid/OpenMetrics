@@ -1,12 +1,18 @@
 package com.openmetrics.ingest;
 
 import java.math.BigInteger;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Finds string values that look like personal data (docs/ARCHITECTURE.md feature D11): an email address, a phone
@@ -125,6 +131,62 @@ final class PersonalData {
             }
         });
         return found;
+    }
+
+    /**
+     * A part of an event's page or referrer URL that is stored and seems to contain personal data.
+     *
+     * @param member the event member it comes from: {@code url} or {@code referrer}
+     * @param part how a detail names the part, for example {@code path} or {@code utm_term}
+     * @param kind the kind found
+     */
+    record UrlFinding(String member, String part, Kind kind) {
+
+        /** Checks that no value is null. */
+        UrlFinding {
+            Objects.requireNonNull(member, "member must not be null");
+            Objects.requireNonNull(part, "part must not be null");
+            Objects.requireNonNull(kind, "kind must not be null");
+        }
+    }
+
+    /**
+     * Returns the stored parts of an event's URLs ({@link PageUrls}) that seem to contain personal data: the page's
+     * path and UTM values, and the referrer's path. The rest of the query strings is never stored. Paths are also
+     * checked percent-decoded, so {@code /u/ada%40example.com} is found.
+     *
+     * @param url the event's {@code url}, or {@code null}
+     * @param referrer the event's {@code referrer}, or {@code null}
+     * @return the findings, page parts first
+     */
+    static List<UrlFinding> find(final @Nullable String url, final @Nullable String referrer) {
+        final List<UrlFinding> found = new ArrayList<>();
+        final PageUrls.Page page = PageUrls.page(url);
+        findInPath(page.pathname()).ifPresent(kind -> found.add(new UrlFinding("url", "path", kind)));
+        final PageUrls.Utm utm = page.utm();
+        final Map<String, String> utmValues = new LinkedHashMap<>();
+        utmValues.put("utm_source", utm.source());
+        utmValues.put("utm_medium", utm.medium());
+        utmValues.put("utm_campaign", utm.campaign());
+        utmValues.put("utm_term", utm.term());
+        utmValues.put("utm_content", utm.content());
+        utmValues.forEach((name, value) -> find(value).ifPresent(kind -> found.add(new UrlFinding("url", name, kind))));
+        findInPath(PageUrls.referrer(referrer).path())
+                .ifPresent(kind -> found.add(new UrlFinding("referrer", "path", kind)));
+        return found;
+    }
+
+    /** The kind of personal data a path seems to contain, as sent or percent-decoded. */
+    private static Optional<Kind> findInPath(final String path) {
+        final Optional<Kind> sent = find(path);
+        if (sent.isPresent() || path.indexOf('%') < 0) {
+            return sent;
+        }
+        try {
+            return find(URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8));
+        } catch (final IllegalArgumentException malformed) {
+            return Optional.empty();
+        }
     }
 
     private interface Check {

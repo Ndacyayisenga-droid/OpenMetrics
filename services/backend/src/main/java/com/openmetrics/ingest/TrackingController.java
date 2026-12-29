@@ -469,18 +469,22 @@ class TrackingController {
         }
         final List<EventIssueDTO> warnings = new ArrayList<>(valid.warnings());
         ValidatedEvent event = valid.event();
-        final Map<String, PersonalData.Kind> personal = PersonalData.find(event.properties());
+        final List<PersonalIssue> personal = new ArrayList<>();
+        PersonalData.find(event.properties()).forEach((path, kind) -> personal.add(new PersonalIssue(
+                propertyPointer(at, path), "The value of " + path + " looks like " + kind.description() + ".")));
+        PersonalData.find(event.url(), event.referrer()).forEach(found -> personal.add(new PersonalIssue(
+                at + found.member(), "The " + found.part() + " of " + found.member() + " looks like "
+                        + found.kind().description() + ".")));
         if (!personal.isEmpty()) {
             if (site.personalDataGuard() == PersonalDataGuard.BLOCK) {
-                final Map.Entry<String, PersonalData.Kind> first = personal.entrySet().iterator().next();
-                return new Checked.Refused(new EventIssueDTO(index, eventId, "personal_data_blocked",
-                        propertyPointer(at, first.getKey()), personalDetail(first.getKey(), first.getValue())
-                                + " The site blocks such events."));
+                final PersonalIssue first = personal.getFirst();
+                return new Checked.Refused(new EventIssueDTO(index, eventId, "personal_data_blocked", first.pointer(),
+                        first.detail() + " The site blocks such events."));
             }
             event = event.withWarning();
-            for (final Map.Entry<String, PersonalData.Kind> found : personal.entrySet()) {
-                warnings.add(new EventIssueDTO(index, eventId, "personal_data_suspected",
-                        propertyPointer(at, found.getKey()), personalDetail(found.getKey(), found.getValue())));
+            for (final PersonalIssue found : personal) {
+                warnings.add(new EventIssueDTO(index, eventId, "personal_data_suspected", found.pointer(),
+                        found.detail()));
             }
         }
         switch (schemas.check(site.siteId(), site.validationMode(), event, index, eventId)) {
@@ -504,9 +508,10 @@ class TrackingController {
         return at + "properties/" + path.replace('.', '/');
     }
 
-    private static String personalDetail(final String path, final PersonalData.Kind kind) {
-        return "The value of " + path + " looks like " + kind.description() + ".";
+    /** Where an event seems to hold personal data, as a JSON Pointer, and the detail that says what was found. */
+    private record PersonalIssue(String pointer, String detail) {
     }
+
 
     /** The diagnostics of a request's rejected and warned events, in that order. */
     private static List<Diagnostic> diagnostics(final JsonNode events, final List<EventIssueDTO> rejected,

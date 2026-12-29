@@ -71,7 +71,10 @@ Automated tests send events with known addresses and check that none of them end
 
 ## What you are responsible for
 
-Properties are stored as you send them, so **don't send personal data** such as email addresses or names.
+Properties, page paths and UTM values are stored as you send them, so **don't send personal data** such as email
+addresses or names, in properties or in URLs (for example `/reset/ada@example.com` or `utm_term=ada@example.com`). The
+personal-data guard warns about values that look like an email address, a phone number, a payment card number, an IBAN
+or an IP address, or rejects such events if you set it to block.
 
 We don't claim that the data is anonymous, that using Open Metrics alone makes you "GDPR compliant", or that you never
 need consent. Whether the visitor hash counts as personal data, and whether you need consent or must mention Open

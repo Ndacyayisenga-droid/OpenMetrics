@@ -95,4 +95,29 @@ class PersonalDataTests {
         // THEN
         assertThat(PersonalData.find("+49 30 1234567").map(Kind::description)).isEqualTo(Optional.of("a phone number"));
     }
+
+    @Test
+    void shouldFindPersonalDataInTheStoredPartsOfTheUrls() {
+        // GIVEN / WHEN
+        final List<PersonalData.UrlFinding> found = PersonalData.find(
+                "https://shop.example.com/account/ada%40example.com?utm_term=%2B49%2030%201234567&utm_source=news"
+                        + "&email=bob@example.com",
+                "https://mail.example.org/inbox/bob@example.org?x=1");
+
+        // THEN the path (decoded), utm_term and the referrer's path, but not the query parameter that is not stored
+        assertThat(found).as("findings").containsExactly(
+                new PersonalData.UrlFinding("url", "path", Kind.EMAIL),
+                new PersonalData.UrlFinding("url", "utm_term", Kind.PHONE),
+                new PersonalData.UrlFinding("referrer", "path", Kind.EMAIL));
+    }
+
+    @Test
+    void shouldNotFlagOrdinaryUrls() {
+        // GIVEN / WHEN / THEN
+        assertThat(PersonalData.find("https://shop.example.com/products/2026-12-30/shoe-42?utm_source=newsletter"
+                + "&utm_campaign=winter%20sale&utm_content=0193b9e2-6c1d-7a2b-a3c4-d5e6f7a8b9c0",
+                "https://www.google.com/search")).as("findings").isEmpty();
+        assertThat(PersonalData.find(null, null)).as("no URLs").isEmpty();
+        assertThat(PersonalData.find("https://shop.example.com/bad%zzpath", null)).as("malformed escape").isEmpty();
+    }
 }

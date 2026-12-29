@@ -143,4 +143,52 @@ class PersonalDataGuardIntegrationTests extends AbstractIntegrationTest {
                 site.site().toString())).containsExactly(kept.toString());
         assertThat(payloads(1)).singleElement().asString().doesNotContain("3704").contains("[redacted]");
     }
+
+    @Test
+    void shouldWarnAboutPersonalDataInThePathUtmValuesAndReferrer() throws Exception {
+        // GIVEN
+        final UUID id = eventId();
+
+        // WHEN
+        final HttpResponse<String> response = send("{\"event_id\":\"" + id + "\",\"name\":\"pageview\","
+                + "\"url\":\"https://shop.example.com/u/ada@example.com?utm_term=ada%40example.com\","
+                + "\"referrer\":\"https://mail.example.org/read/4111-1111-1111-1111\"}");
+
+        // THEN the event is stored with a warning per part, each pointing at its member
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(202);
+        final JsonNode warnings = JSON.readTree(response.body()).get("warnings");
+        assertThat(warnings).as("warnings").hasSize(3);
+        assertThat(warnings.get(0).get("code").asString()).isEqualTo("personal_data_suspected");
+        assertThat(warnings.get(0).get("pointer").asString()).isEqualTo("/events/0/url");
+        assertThat(warnings.get(0).get("detail").asString()).isEqualTo("The path of url looks like an email address.");
+        assertThat(warnings.get(1).get("detail").asString())
+                .isEqualTo("The utm_term of url looks like an email address.");
+        assertThat(warnings.get(2).get("pointer").asString()).isEqualTo("/events/0/referrer");
+        assertThat(warnings.get(2).get("detail").asString())
+                .isEqualTo("The path of referrer looks like a payment card number.");
+        assertThat(payloads(3)).as("one diagnostic per warning, redacted").hasSize(3)
+                .allSatisfy(payload -> assertThat(payload).doesNotContain("ada@").doesNotContain("4111")
+                        .contains("[redacted]"));
+    }
+
+    @Test
+    void shouldRejectPersonalDataInThePathInBlockMode() throws Exception {
+        // GIVEN
+        jdbc.update("UPDATE sites SET personal_data_guard = 'block' WHERE id = ?", site.site());
+
+        // WHEN
+        final HttpResponse<String> response = send("{\"event_id\":\"" + eventId() + "\",\"name\":\"pageview\","
+                + "\"url\":\"https://shop.example.com/reset/ada@example.com\"}");
+
+        // THEN the request's only event is rejected
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(422);
+        final JsonNode rejected = JSON.readTree(response.body()).get("rejected");
+        assertThat(rejected).hasSize(1);
+        assertThat(rejected.get(0).get("code").asString()).isEqualTo("personal_data_blocked");
+        assertThat(rejected.get(0).get("pointer").asString()).isEqualTo("/events/0/url");
+        assertThat(rejected.get(0).get("detail").asString())
+                .isEqualTo("The path of url looks like an email address. The site blocks such events.");
+        assertThat(new JdbcTemplate(clickHouse).queryForObject("SELECT count() FROM events WHERE site_id = toUUID(?)",
+                Long.class, site.site().toString())).as("stored events").isZero();
+    }
 }
