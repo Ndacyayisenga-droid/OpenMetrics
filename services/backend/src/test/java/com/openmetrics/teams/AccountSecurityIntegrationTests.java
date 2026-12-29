@@ -307,6 +307,64 @@ class AccountSecurityIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Nested
+    class Renaming {
+
+        @Test
+        void shouldLetAnOwnerRenameItWithoutSpacesAndRecordItWithoutTheName() throws IOException, InterruptedException {
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", base, owner.token(), "{\"name\":\"  Acme Analytics \"}");
+            final HttpResponse<String> again = send("PATCH", base, owner.token(), "{\"name\":\"Acme Analytics\"}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+            assertThat(json(response).get("name").asString()).as("name").isEqualTo("Acme Analytics");
+            assertThat(again.statusCode()).as("status code of the same name").isEqualTo(200);
+            assertThat(jdbc.queryForObject("SELECT name FROM organizations WHERE id = ?", String.class, organization))
+                    .as("stored name").isEqualTo("Acme Analytics");
+            assertThat(jdbc.queryForList("""
+                    SELECT details::text FROM audit_log WHERE organization_id = ? AND action = 'organization.renamed'
+                    """, String.class, organization)).as("one record per change, without the name").containsExactly("{}");
+        }
+
+        @Test
+        void shouldRenameAndRequireMfaInOneRequest() throws IOException, InterruptedException {
+            // GIVEN
+            admin.withSecondFactor.add(owner.subject());
+
+            // WHEN
+            final HttpResponse<String> response = send("PATCH", base, owner.token(),
+                    "{\"name\":\"Acme Secure\",\"require_mfa\":true}");
+
+            // THEN
+            assertThat(response.statusCode()).as("status code (%s)", response.body()).isEqualTo(200);
+            assertThat(json(response).get("name").asString()).as("name").isEqualTo("Acme Secure");
+            assertThat(json(response).get("require_mfa").asBoolean()).as("require_mfa").isTrue();
+        }
+
+        @Test
+        void shouldRefuseABlankOrLongNameAndAnyoneButAnOwner() throws IOException, InterruptedException {
+            // GIVEN
+            final String before = jdbc.queryForObject("SELECT name FROM organizations WHERE id = ?", String.class,
+                    organization);
+            final Person admin = member("admin");
+
+            // WHEN
+            final HttpResponse<String> blank = send("PATCH", base, owner.token(), "{\"name\":\"   \"}");
+            final HttpResponse<String> tooLong = send("PATCH", base, owner.token(),
+                    "{\"name\":\"" + "a".repeat(101) + "\"}");
+            final HttpResponse<String> byAdmin = send("PATCH", base, admin.token(), "{\"name\":\"Taken over\"}");
+
+            // THEN
+            assertThat(blank.statusCode()).as("blank (%s)", blank.body()).isEqualTo(422);
+            assertThat(json(blank).get("errors").get(0).get("pointer").asString()).as("pointer").isEqualTo("/name");
+            assertThat(tooLong.statusCode()).as("too long (%s)", tooLong.body()).isEqualTo(422);
+            assertThat(byAdmin.statusCode()).as("admin (%s)", byAdmin.body()).isEqualTo(403);
+            assertThat(jdbc.queryForObject("SELECT name FROM organizations WHERE id = ?", String.class, organization))
+                    .as("name unchanged").isEqualTo(before);
+        }
+    }
+
+    @Nested
     class Sessions {
 
         private static final IdentitySession CURRENT = new IdentitySession("s-current", "Safari",

@@ -19,7 +19,7 @@ class OrganizationCreation {
     /** The most organizations a user may own. */
     static final int MAX_OWNED = 20;
 
-    private static final int MAX_NAME_LENGTH = 100;
+    static final int MAX_NAME_LENGTH = 100;
 
     private final OrganizationRepository organizations;
 

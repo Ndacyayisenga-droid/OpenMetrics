@@ -54,6 +54,29 @@ export async function createOrganization(
   }
 }
 
+/** Renames an organization; the backend refuses it for anyone but an owner. */
+export async function renameOrganization(
+  organizationId: string,
+  name: string,
+  idempotencyKey: string,
+): Promise<OrganizationResult<Schemas["Organization"]>> {
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > 100) return { ok: false, error: "organizations.nameInvalid", nameField: true, keepKey: true };
+  try {
+    const organization = await (await getDataSource()).updateOrganization(organizationId, { name: trimmed }, idempotencyKey);
+    revalidatePath("/", "layout");
+    return { ok: true, value: organization };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ApiError) {
+      if (error.code === "validation_failed") return { ok: false, error: "organizations.nameInvalid", nameField: true, keepKey: false };
+      if (error.code === "forbidden") return { ok: false, error: "organizations.renameForbidden", keepKey: false };
+      if (error.code === "idempotency_key_in_use") return { ok: false, error: "websitesPage.stillProcessing", keepKey: true };
+    }
+    return { ok: false, error: "organizations.renameFailed", keepKey: keepsIdempotencyKey(error) };
+  }
+}
+
 async function choose(organizationId: string): Promise<void> {
   (await cookies()).set(ORGANIZATION_COOKIE, organizationId, organizationCookieOptions());
   revalidatePath("/", "layout");

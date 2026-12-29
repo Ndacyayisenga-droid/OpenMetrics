@@ -34,7 +34,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[lang]/
     site ? getDataManagement(site) : undefined,
   ]);
   // Owners and admins change a site's settings (the API's `canManageSite`).
-  const { canManageSite: canManage, canManageMembers, canEditAnalysis } = roleAccess(organization?.role);
+  const { canManageSite: canManage, canManageMembers, canEditAnalysis, canManageOrganization } = roleAccess(organization?.role);
+  const current = organization && { id: organization.id, name: organization.name, canRename: canManageOrganization };
   const audit = organization && {
     organizationId: organization.id,
     canRead: canManage,
@@ -58,7 +59,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[lang]/
   return (
     <PageShell>
       <PageHeader title={t("settingsPage.title")} subtitle={t("settingsPage.subtitle")} />
-      <SettingsView account={account} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} support={support} legal={legal} tab={settingsTab(tab)} />
+      <SettingsView account={account} organization={current} privacy={privacy} data={data} audit={audit} sharing={sharing} team={team} security={security} notifications={notifications} support={support} legal={legal} tab={settingsTab(tab)} />
     </PageShell>
   );
 }

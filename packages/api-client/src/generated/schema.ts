@@ -250,7 +250,8 @@ export interface paths {
         head?: never;
         /**
          * Update an organization's settings
-         * @description Changes only the members sent. Requiring two-factor authentication applies at once:
+         * @description Changes only the members sent. A new name shows at once for every member; leading and
+         *     trailing spaces are removed. Requiring two-factor authentication applies at once:
          *     members without a second factor get `403 mfa_required` until they set one up at the
          *     identity provider. The owner who turns it on must have a second factor already, so
          *     they do not lock themselves out. Each change is recorded in the audit log.
@@ -3270,6 +3271,8 @@ export interface components {
             created_at: components["schemas"]["Timestamp"];
         };
         OrganizationUpdate: {
+            /** @description The organization's new name; leading and trailing spaces are removed. */
+            name?: string;
             /** @description Whether members must have two-factor authentication set up. */
             require_mfa?: boolean;
         };

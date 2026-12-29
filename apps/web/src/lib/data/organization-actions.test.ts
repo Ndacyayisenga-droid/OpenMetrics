@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { cookieJar } from "@/mocks/cookie-jar";
-import { createOrganization, selectOrganization } from "@/lib/data/organization-actions";
+import { createOrganization, renameOrganization, selectOrganization } from "@/lib/data/organization-actions";
 import { ORGANIZATION_COOKIE } from "@/lib/organization-cookie";
 
 const revalidatePath = vi.hoisted(() => vi.fn());
@@ -77,5 +77,46 @@ describe("createOrganization", () => {
     // WHEN / THEN
     expect(await createOrganization("Client Ltd", "key")).toEqual({ ok: false, ...expected });
     expect(cookieJar.has(ORGANIZATION_COOKIE)).toBe(false);
+  });
+});
+
+describe("renameOrganization", () => {
+  beforeEach(() => revalidatePath.mockReset());
+
+  it("sends the trimmed name with the Idempotency-Key and refreshes the pages", async () => {
+    // GIVEN
+    let sent: { body: unknown; key: string | null } | undefined;
+    server.use(
+      http.patch(`*/api/v1/organizations/${SECOND}`, async ({ request }) => {
+        sent = { body: await request.json(), key: request.headers.get("Idempotency-Key") };
+        return HttpResponse.json({ id: SECOND, name: "Client Ltd", role: "owner", require_mfa: false, created_at: "2026-12-28T12:00:00Z" });
+      }),
+    );
+
+    // WHEN
+    const result = await renameOrganization(SECOND, "  Client Ltd ", "key-2");
+
+    // THEN
+    expect(result).toMatchObject({ ok: true, value: { id: SECOND, name: "Client Ltd" } });
+    expect(sent).toEqual({ body: { name: "Client Ltd" }, key: "key-2" });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("checks the name before calling the backend", async () => {
+    expect(await renameOrganization(SECOND, "x".repeat(101), "key")).toEqual({
+      ok: false,
+      error: "organizations.nameInvalid",
+      nameField: true,
+      keepKey: true,
+    });
+  });
+
+  it("explains that only an owner may rename the organization", async () => {
+    server.use(http.patch(`*/api/v1/organizations/${SECOND}`, () => problem(403, "forbidden")));
+    expect(await renameOrganization(SECOND, "Client Ltd", "key")).toEqual({
+      ok: false,
+      error: "organizations.renameForbidden",
+      keepKey: false,
+    });
   });
 });

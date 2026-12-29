@@ -62,6 +62,10 @@ class OrganizationRepository {
      * @param requireMfa the new setting
      * @return whether the setting changed
      */
+    boolean updateName(final UUID organizationId, final String name) {
+        return jdbc.update("UPDATE organizations SET name = ? WHERE id = ? AND name <> ?", name, organizationId, name) == 1;
+    }
+
     boolean updateRequireMfa(final UUID organizationId, final boolean requireMfa) {
         return jdbc.update("UPDATE organizations SET require_mfa = ? WHERE id = ? AND require_mfa <> ?",
                 requireMfa, organizationId, requireMfa) == 1;
