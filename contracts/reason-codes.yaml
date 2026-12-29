@@ -513,6 +513,15 @@ codes:
     title: Request conflicts with the current state
     meaning: For example, a site with this hostname already exists in the organization.
 
+  - code: subscription_active
+    scopes: [api]
+    outcome: reject_request
+    status: 409
+    retry: false
+    phase: 5
+    title: Subscription still active
+    meaning: An organization that would be deleted (with the account of its only member) has a paid subscription that renews. Cancel it under Billing & Usage, then try again; a subscription set to end at the end of its period does not stop the deletion.
+
   - code: idempotency_key_in_use
     scopes: [api]
     outcome: reject_request

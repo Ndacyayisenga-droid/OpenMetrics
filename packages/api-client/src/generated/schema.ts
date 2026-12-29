@@ -41,6 +41,10 @@ export interface paths {
          *     The account cannot be deleted while the user is the only owner of an organization that
          *     has other members (`409 conflict`): another member must be made owner first, or the
          *     organization must be deleted. This only becomes possible with teams in Phase 5.
+         *
+         *     Nor while an organization deleted with the account (one the user is the only member of)
+         *     has a subscription that renews (`409 subscription_active`): cancel it under Billing &
+         *     Usage first. A subscription set to end at the end of its period does not stop the deletion.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -5897,8 +5901,9 @@ export interface operations {
             };
             /**
              * @description `conflict`: the caller is the only owner of an organization that has other members, or
-             *     the account is already being deleted. Or `idempotency_key_in_use`: a request with the
-             *     same `Idempotency-Key` is still being processed.
+             *     the account is already being deleted. `subscription_active`: an organization deleted
+             *     with the account has a subscription that renews. Or `idempotency_key_in_use`: a request
+             *     with the same `Idempotency-Key` is still being processed.
              */
             409: {
                 headers: {

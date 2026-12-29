@@ -486,6 +486,10 @@ paths:
         The account cannot be deleted while the user is the only owner of an organization that
         has other members (`409 conflict`): another member must be made owner first, or the
         organization must be deleted. This only becomes possible with teams in Phase 5.
+
+        Nor while an organization deleted with the account (one the user is the only member of)
+        has a subscription that renews (`409 subscription_active`): cancel it under Billing &
+        Usage first. A subscription set to end at the end of its period does not stop the deletion.
       x-required-role: self
       parameters:
         - $ref: "#/components/parameters/Idempotency-Key"
@@ -527,8 +531,9 @@ paths:
         "409":
           description: |
             `conflict`: the caller is the only owner of an organization that has other members, or
-            the account is already being deleted. Or `idempotency_key_in_use`: a request with the
-            same `Idempotency-Key` is still being processed.
+            the account is already being deleted. `subscription_active`: an organization deleted
+            with the account has a subscription that renews. Or `idempotency_key_in_use`: a request
+            with the same `Idempotency-Key` is still being processed.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -545,6 +550,14 @@ paths:
                     code: conflict
                     detail: You are the only owner of an organization with other members. Make another member an owner or delete the organization first.
                     request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4C
+                subscription_active:
+                  value:
+                    type: https://docs.open-metrics.com/problems/subscription_active
+                    title: Subscription still active
+                    status: 409
+                    code: subscription_active
+                    detail: An organization that would be deleted with your account still has a paid subscription. Cancel it under Billing & Usage first, then delete your account.
+                    request_id: 01JF3Q8Z5K2M7N9P4R6T8V0X4E
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
         "429":

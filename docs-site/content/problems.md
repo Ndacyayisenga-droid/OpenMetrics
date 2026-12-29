@@ -92,6 +92,12 @@ No endpoint serves this path. Check the path and the API version. Unlike not_fou
 
 For example, a site with this hostname already exists in the organization.
 
+### Subscription still active {#subscription_active}
+
+`subscription_active` · HTTP 409 · Request refused · Do not retry unchanged
+
+An organization that would be deleted (with the account of its only member) has a paid subscription that renews. Cancel it under Billing & Usage, then try again; a subscription set to end at the end of its period does not stop the deletion.
+
 ### A request with this idempotency key is still running {#idempotency_key_in_use}
 
 `idempotency_key_in_use` · HTTP 409 · Request refused · Retry can help

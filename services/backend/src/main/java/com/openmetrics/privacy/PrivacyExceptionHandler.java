@@ -21,6 +21,13 @@ class PrivacyExceptionHandler {
                 .body(Problems.of(HttpStatus.NOT_FOUND, "not_found", "Resource not found", exception.getMessage()));
     }
 
+    @ExceptionHandler(SubscriptionRenewsException.class)
+    ResponseEntity<ProblemDetail> subscriptionActive(final SubscriptionRenewsException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(Problems.of(HttpStatus.CONFLICT, "subscription_active", "Subscription still active",
+                        exception.getMessage()));
+    }
+
     @ExceptionHandler({AccountDeletionConflictException.class, DataDeletionConflictException.class})
     ResponseEntity<ProblemDetail> conflict(final RuntimeException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON)

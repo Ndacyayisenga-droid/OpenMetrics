@@ -43,6 +43,7 @@ describe("deleteAccount", () => {
 
   it.each([
     [409, "conflict", "settingsPage.deleteAccountConflict", false],
+    [409, "subscription_active", "settingsPage.deleteAccountSubscription", false],
     [409, "idempotency_key_in_use", "websitesPage.stillProcessing", true],
     [503, "service_unavailable", "settingsPage.deleteAccountFailed", true],
   ])("keeps the user signed in when the API answers %i %s", async (status, code, error, keepKey) => {
