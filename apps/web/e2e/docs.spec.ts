@@ -1,11 +1,20 @@
 import latest from "@openmetrics/tracker/releases/latest.json";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { t } from "../src/lib/messages";
 
 // The documentation is the documentation site (docs-site/, https://docs.open-metrics.com). The app links to it, sends
 // its former /docs pages there, and keeps what depends on this deployment: the snippets with this release's files.
 
 const SITE = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
+
+/** Opens a snippet tab; a click before the page has hydrated does nothing, so click again until the tab is selected. */
+async function openSnippetTab(page: Page, name: string) {
+  const tab = page.getByRole("tab", { name });
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass();
+}
 
 test.describe("without signing in", () => {
   // Fixture sign-in counts everyone as signed in until this cookie is set (src/lib/auth/mode.ts).
@@ -41,13 +50,13 @@ test.describe("without signing in", () => {
 test("shows the debug build's and the proxy's snippets with this release's files", async ({ page }) => {
   await page.goto(`/developers?site=${SITE}`);
 
-  await page.getByRole("tab", { name: t("devPage.snippetDebug") }).click();
+  await openSnippetTab(page, t("devPage.snippetDebug"));
   const debug = page.getByLabel(`${t("devPage.snippetLabel")}: ${t("devPage.snippetDebug")}`);
   await expect(debug).toContainText(`/s/${latest.debug.file}`);
   await expect(debug).toContainText(latest.debug.integrity);
   expect((await page.request.get(`/s/${latest.debug.file}`)).status()).toBe(200);
 
-  await page.getByRole("tab", { name: t("devPage.snippetProxy") }).click();
+  await openSnippetTab(page, t("devPage.snippetProxy"));
   const proxy = page.getByLabel(`${t("devPage.snippetLabel")}: ${t("devPage.snippetProxy")}`);
   await expect(proxy).toContainText(`src="/m/s/${latest.file}"`);
   await expect(proxy).toContainText('data-api="/m"');
