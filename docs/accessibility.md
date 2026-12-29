@@ -9,7 +9,7 @@ website ([issues.md](../issues.md), entry 101).
 | Check | How | Where |
 | --- | --- | --- |
 | Automated rules | axe (WCAG 2.0/2.1/2.2 A and AA tags), no serious or critical violations, on every page at desktop and phone size | `apps/web/e2e/pages.spec.ts`, the full-stack journeys (`apps/web/journeys`) |
-| Keyboard | A skip link first on pages with navigation; every Tab stop has a visible focus indicator, through the whole page | `apps/web/e2e/keyboard.spec.ts` (20 pages of the journeys) |
+| Keyboard | A skip link first on pages with navigation; every Tab stop has a visible focus indicator, through the whole page | `apps/web/e2e/keyboard.spec.ts` (19 pages of the journeys) |
 | Reflow (1.4.10) | No sideways scrolling at 320 CSS pixels; wide tables and charts scroll in their own container | `apps/web/e2e/reflow.spec.ts` (16 pages) |
 | Charts | Every chart has a name and its values in a table | `apps/web/e2e/keyboard.spec.ts` |
 | Contrast | axe's colour-contrast rule on every page; submit buttons use `primaryButton` because the theme's `bg-primary` fails at 14 px | as above |
@@ -20,13 +20,13 @@ website ([issues.md](../issues.md), entry 101).
 | Journey | Pages checked automatically |
 | --- | --- |
 | Sign-up | Zitadel's hosted pages (not ours), then `/terms` and `/onboarding` |
-| Onboarding | `/onboarding`, `/docs/installation` |
+| Onboarding | `/onboarding`, `/developers` |
 | Dashboard | `/`, `/goals`, `/funnels`, `/events`, `/explorer` |
 | Reports | `/reports` |
 | Billing | `/billing` |
 | Settings | `/settings` with the General, Team, Notifications, Data and Privacy tabs, a website's settings |
 | Before the dashboard | `/terms`, `/mfa-required` |
-| Help | `/docs`, `/docs/support` |
+| Help | `/glossary`; the documentation is the documentation site (`docs-site/`, https://docs.open-metrics.com) |
 
 ## Findings
 

@@ -14,7 +14,7 @@ describe("frameworkGuide", () => {
     const guide = frameworkGuide(framework, KEY, CONFIG);
 
     expect(guide.framework).toBe(framework);
-    expect(guide.docs).toMatch(/^\/docs\/installation#/);
+    expect(guide.docs).toMatch(/^\/integrate\//);
     const codes = guide.steps.flatMap((step) => (step.code ? [step.code] : []));
     expect(codes.length).toBeGreaterThan(0);
     for (const code of codes) expect(code).toContain(KEY);

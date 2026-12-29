@@ -43,7 +43,7 @@ test("shows the website's exports, schedules, imports and deletions without seri
 });
 
 test("links to the guarantees for deleted data and exported files", async ({ page }) => {
-  await expect(page.getByRole("link", { name: t("dataDeletions.docs") })).toHaveAttribute("href", "/docs/guarantees#deletion");
+  await expect(page.getByRole("link", { name: t("dataDeletions.docs"), exact: false })).toHaveAttribute("href", "https://docs.open-metrics.com/data/guarantees/#deletion");
   await page.getByRole("link", { name: t("dataExports.docs") }).click();
   await expect(page).toHaveURL(/\/docs\/guarantees#kept$/);
   await expect(page.locator("#kept")).toHaveText(/What deletion does not reach/);

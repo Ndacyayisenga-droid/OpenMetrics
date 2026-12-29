@@ -3,7 +3,7 @@
 The tracking script works on any website: plain HTML, WordPress themes, Shopify themes, static site generators, or
 anything else that lets you edit the page's `<head>`.
 
-## 1. Copy your snippet
+## 1. Copy your snippet {#snippet}
 
 In the app, open **API & SDKs** (or the setup after you add a website). Copy the snippet. It already contains your
 website's key and the right addresses:
@@ -32,18 +32,19 @@ That's it. Each page you open now sends a pageview.
 | `src` | One fixed version of the script. Versions never change, so browsers cache it for a year. |
 | `integrity` + `crossorigin` | The browser only runs the script if it is exactly that version. Keep both as they are. |
 | `data-key` | Your website's public tracking key (`om_pk_…`). **Required.** |
-| `data-api` | Where events are sent. |
+| `data-api` | Where events are sent. Without it, the script sends them to the address it was loaded from. |
 
 When a new version of the script comes out, the app shows a new snippet. The one you installed keeps working, so you
 can update whenever you like.
 
-## Single-page apps
+## Single-page apps {#single-page-apps}
 
 Nothing extra to do. The script counts a pageview each time your app changes the page (with `history.pushState`) and
-when the visitor goes back or forward. Changes of only the `#hash` are not counted, and the same page is never counted
-twice in a row.
+when the visitor goes back or forward. A `history.replaceState` counts only when the path changes, because apps also
+use it to keep filters or the scroll position in the address. Changes of only the `#hash` are not counted, and the
+same page is never counted twice in a row.
 
-## If your website has a Content Security Policy
+## If your website has a Content Security Policy {#content-security-policy}
 
 Allow the script's address in `script-src` and the events address in `connect-src`:
 

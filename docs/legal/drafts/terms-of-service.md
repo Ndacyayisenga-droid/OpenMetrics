@@ -21,8 +21,8 @@ whether consumer protection rules still need to be addressed.]
 ## 2. The service
 
 2.1 Open Metrics collects pageviews and events from websites through a script or server-side requests, stores them
-and shows reports about them. What it records and how is described in the public documentation (`/docs/privacy`,
-`/docs/guarantees`), which forms part of the description of the service.
+and shows reports about them. What it records and how is described in the public documentation (https://docs.open-metrics.com,
+pages Privacy and Data guarantees), which forms part of the description of the service.
 
 2.2 We may change the service, for example to add features. We will not remove a feature that a paid plan includes
 during a paid period without telling you [30] days in advance; if the change is material to you, you may cancel.

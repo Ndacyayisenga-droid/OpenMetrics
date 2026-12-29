@@ -135,7 +135,7 @@ Open Metrics: sending "signup" [{…}]
 Open Metrics: "signup" rejected (422): schema_violation at /events/0/properties/plan: …
 ```
 
-To debug a website, swap the snippet's `src` and `integrity` for the debug build's (the web app's installation guide, "Debug mode", shows the snippet), and put the regular snippet back afterwards. The debug code is compiled in only when `DEBUG` is true (`src/env.d.ts`): esbuild replaces it with a constant, so `dist/om.js` contains none of it, which the build checks. The debug build has its own budget of 4096 bytes gzipped.
+To debug a website, swap the snippet's `src` and `integrity` for the debug build's (the web app's API & SDKs page shows the snippet, tab "Debug build"), and put the regular snippet back afterwards. The debug code is compiled in only when `DEBUG` is true (`src/env.d.ts`): esbuild replaces it with a constant, so `dist/om.js` contains none of it, which the build checks. The debug build has its own budget of 4096 bytes gzipped.
 
 ## Size budget
 

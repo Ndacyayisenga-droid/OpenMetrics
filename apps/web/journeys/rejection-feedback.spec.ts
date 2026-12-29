@@ -16,7 +16,6 @@ import { addWebsite, expectAccessible, signUp } from "./support";
 const REJECTION_FEEDBACK_MS = 10_000;
 
 const SHOP = "shop.localhost";
-const KEY_PLACEHOLDER = "om_pk_YOUR_KEY";
 
 let shop: Server;
 let snippet = "";
@@ -71,12 +70,13 @@ test("shows a schema violation with the same reason code in the API answer, the 
   await page.reload();
   await expect(production).toContainText(t("schemas.mode.enforce"));
 
-  // 2. The website runs the debug build, as the installation guide says: its snippet with the website's key.
-  await page.goto("/docs/installation#debug");
-  const debug = (await page.getByLabel("Debug build snippet").innerText()).trim();
+  // 2. The website runs the debug build, whose snippet API & SDKs shows with the website's key.
+  await page.goto(`/developers?site=${site}`);
+  await page.getByRole("tab", { name: t("devPage.snippetDebug") }).click();
+  const debug = (await page.getByLabel(`${t("devPage.snippetLabel")}: ${t("devPage.snippetDebug")}`).innerText()).trim();
   expect(debug).toContain("om.debug.");
-  expect(debug).toContain(KEY_PLACEHOLDER);
-  snippet = debug.replace(KEY_PLACEHOLDER, key!);
+  expect(debug).toContain(key!);
+  snippet = debug;
 
   const visitor = await context.newPage();
   const consoleLines: string[] = [];

@@ -33,8 +33,8 @@ The daily totals of the affected days are computed again without the deleted eve
 ## Delete an environment
 
 Deleting an environment other than production with the API
-(`DELETE /api/v1/sites/{site_id}/environments/{environment}`) removes it and its tracking key at once, and deletes its
-events the same way. Events sent with the old key in the minute before every server stops accepting
+(`DELETE /api/v1/sites/{site_id}/environments/{environment}`) removes it and its tracking key at once. Its events
+are hidden everywhere within a few minutes and deleted the same way, within 7 days. Events sent with the old key in the minute before every server stops accepting
 it are deleted too.
 
 ## With the API

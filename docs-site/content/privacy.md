@@ -1,6 +1,8 @@
 # Privacy
 
-Open Metrics is built to learn as little about your visitors as possible while still counting them.
+Open Metrics is built to learn as little about your visitors as possible while still counting them. This page
+describes what the script sends, what Open Metrics does with it, how long it keeps it and why. It describes the
+method; it is not legal advice.
 
 ## In short
 
@@ -16,6 +18,17 @@ Open Metrics is built to learn as little about your visitors as possible while s
   website (1, 3, 6 or 12 months). Older data disappears from reports at once and is deleted within a day.
 - **Servers in the European Union.**
 
+## What the script sends
+
+For every pageview or custom event, the script sends:
+
+- the address of the page, and the address of the page the visitor came from (the referrer), if the browser gives one;
+- the event's name, and for custom events the properties and revenue your website adds;
+- a random event ID, so that an event sent twice is counted once.
+
+As with every request on the internet, the visitor's IP address and the browser's user agent reach the server with
+it. The script reads nothing else from the browser and sets nothing in it.
+
 ## How visitors are counted without cookies
 
 For each event, Open Metrics computes a hash:
@@ -24,31 +37,46 @@ For each event, Open Metrics computes a hash:
 visitor = hash(secret of the day, IP address + browser)
 ```
 
-The secret is different for every website and every day, and is deleted about an hour after the day ends. After
-that, nobody, including us, can compute the same hash again. So a visitor's events of one day belong together, which
-is what daily visitor counts need, but the same person can't be followed from one day to the next.
+Precisely: the first 64 bits of `HMAC-SHA256(secret, IP address ‖ user agent)`.
+
+The secret is different for every website and every day in the website's timezone, and is deleted about an hour
+after the day ends. After that, nobody, including us, can compute the same hash again. So a visitor's events of one
+day belong together, which is what daily visitor counts need, but the same person can't be followed from one day to
+the next. So that a visit doesn't split at midnight, a visitor who was active in the last 30 minutes of a day and
+comes back within 30 minutes keeps that day's hash until the visit ends. [Metrics explained](use/metrics.md#known-limitations)
+says what this means for the numbers.
 
 ## What is stored
 
-| Data | Kept |
-| --- | --- |
-| Page address and previous website | Domain, path and `utm_` parameters: 24 months |
-| Country (and region and city, if available) | 24 months |
-| Browser, operating system, device type | 24 months, without the full browser text |
-| Daily visitor hash | 24 months |
-| Event name, properties, revenue | As you send them: 24 months |
-| IP address, full browser text | **Never stored** |
+| Data | Used for | Kept |
+| --- | --- | --- |
+| Page address | Top pages and campaigns | Domain, path and the five `utm_` parameters (`utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`): 24 months. The rest of the query string and the `#fragment` are removed before storage, because they often contain email addresses, tokens or search terms. |
+| Previous website (referrer) | Where visitors come from | Domain and path: 24 months. Query string and fragment are removed. |
+| Country (and region and city, if available) | The countries card and **Reports → Locations** | 24 months. Never coordinates, postal codes or street addresses. |
+| Browser, operating system, device type | Browsers, systems and devices (desktop, mobile, tablet); recognising bots, whose events are not counted | Browser and operating system with their major version, the device type and the bot mark: 24 months. The full browser text is never stored. |
+| Daily visitor hash | Counting visitors per day | 24 months, with each event |
+| Event name, properties, revenue | Custom events and revenue reports | As you send them: 24 months |
+| IP address | Looking up the location (with a database on the server; the address is not sent anywhere), the visitor hash, and rate limits against abuse | **Never stored or logged**, only in memory while the request is handled |
 
 24 months is the default retention period. If a website keeps less, everything in this table is kept for that
-shorter period instead.
+shorter period instead. Daily totals built from the events are kept as long as the events. The usage counts for
+invoices (events per day and website) contain no data about visitors.
+
+## Where an IP address appears
+
+The reverse proxy in front of the service sees visitors' IP addresses as part of the network connection. Its logs
+record the method, address, status and duration of requests, without the client's IP address, port or headers. The
+service doesn't log requests to the tracking endpoint, and its application logs contain no client addresses.
+Automated tests send events with known addresses and check that none of them ends up in the databases or in any log.
 
 ## What you are responsible for
 
 Properties are stored as you send them, so **don't send personal data** such as email addresses or names.
 
 We don't claim that the data is anonymous, that using Open Metrics alone makes you "GDPR compliant", or that you never
-need consent. That depends on the laws that apply to you and how you use the service. The **Privacy and data
-processing** page in the app has the full details.
+need consent. Whether the visitor hash counts as personal data, and whether you need consent or must mention Open
+Metrics in your privacy policy, depends on the laws that apply to you and how you use the service, for example on
+the properties you send. Make your own assessment, with legal advice where you need it.
 
 ## Your privacy settings
 
@@ -103,8 +131,19 @@ In Settings → Privacy, **Location precision** says how precisely the location 
 
 The location is looked up from the visitor's IP address, which is never stored, and only what you choose is kept. A
 change applies to new visits within a minute; visits stored before keep what they have. Reports then leave out what the
-website no longer collects and say why, and the Stats API marks such a breakdown with `not_collected`. Region and city
-also need a city-level GeoIP database on the server.
+website no longer collects and say why, and the Stats API marks such a breakdown with `not_collected`.
+
+### How precise the location is
+
+The location comes from looking up the IP address in a GeoIP database (DB-IP) on the server, when the event arrives.
+Only the result is kept: the two-letter country code and, with a city-level database, the English names of the region
+(state or province) and the city. The country is usually right. The region and city are often where the visitor's
+internet provider routes its traffic, which can be tens or hundreds of kilometres away; visitors on mobile networks,
+VPNs or company networks can appear in another region or country altogether. A location is never more precise than a
+city, and is not suited to locating a person.
+
+Region and city need a city-level database. The standard installation has a country-level one, so region and city
+stay empty there, whatever the setting says. Without a country, region and city stay empty too.
 
 ## Do-Not-Track and Global Privacy Control
 
@@ -138,3 +177,13 @@ download link handed out, imports, and deletions with each step of their process
 member, or Open Metrics itself for background work), on what, when, and what changed. It holds no other personal
 data. Records cannot be changed. Owners and admins read them in **Settings → Audit log**, or with the Management API
 (`GET /api/v1/organizations/{organization_id}/audit-log`).
+
+## Your account
+
+For your own account, Open Metrics keeps your name and email address, which come from the sign-in provider, and your
+organization's websites and settings. [Deleting your account](data/guarantees.md#deleting-your-account) blocks it at
+once, then deletes it with the organizations you are the only member of and their websites' data.
+
+The emails of the sign-in provider, such as verification codes and password resets, are sent through Brevo
+(Sendinblue SAS, France), which receives your email address for that purpose. Brevo counts opens and clicks of these
+emails without linking them to your address.

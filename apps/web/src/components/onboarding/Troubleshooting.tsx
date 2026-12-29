@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 import { t, type MessageKey } from "@/lib/messages";
 import { withSite } from "@/lib/search-params";
 
@@ -31,13 +33,13 @@ export function Troubleshooting({ siteId, trackingKey, hostnames, scriptOrigin }
         <Item title="onboarding.trouble.hostnameTitle" href={settings} link="onboarding.trouble.hostnameLink">
           {t("onboarding.trouble.hostname", { hostnames: hostnames.join(", ") })}
         </Item>
-        <Item title="onboarding.trouble.blockedTitle" href="/docs/installation#content-security-policy" link="onboarding.trouble.blockedLink">
+        <Item title="onboarding.trouble.blockedTitle" docs={DOCS.contentSecurityPolicy} link="onboarding.trouble.blockedLink">
           {t("onboarding.trouble.blocked", { origin: scriptOrigin ?? "" })}
         </Item>
-        <Item title="onboarding.trouble.proxyTitle" href="/docs/proxy#check" link="onboarding.trouble.proxyLink">
+        <Item title="onboarding.trouble.proxyTitle" docs={DOCS.proxyCheck} link="onboarding.trouble.proxyLink">
           {t("onboarding.trouble.proxy")}
         </Item>
-        <Item title="onboarding.trouble.debugTitle" href="/docs/installation#debug" link="onboarding.trouble.debugLink">
+        <Item title="onboarding.trouble.debugTitle" docs={DOCS.debug} link="onboarding.trouble.debugLink">
           {t("onboarding.trouble.debug")}
         </Item>
       </ul>
@@ -45,14 +47,34 @@ export function Troubleshooting({ siteId, trackingKey, hostnames, scriptOrigin }
   );
 }
 
-function Item({ title, href, link, children }: { title: MessageKey; href: string; link: MessageKey; children: ReactNode }) {
+/** One problem with its fix, linking to a page of the app (`href`) or of the documentation site (`docs`). */
+function Item({
+  title,
+  href,
+  docs,
+  link,
+  children,
+}: {
+  title: MessageKey;
+  href?: string;
+  docs?: string;
+  link: MessageKey;
+  children: ReactNode;
+}) {
+  const className = "w-fit text-link underline underline-offset-2";
   return (
     <li className="flex flex-col gap-0.5">
       <span className="font-medium">{t(title)}</span>
       <span className="text-muted-foreground">{children}</span>
-      <Link href={href} className="w-fit text-link underline underline-offset-2">
-        {t(link)}
-      </Link>
+      {docs ? (
+        <DocsLink path={docs} className={className}>
+          {t(link)}
+        </DocsLink>
+      ) : (
+        <Link href={href ?? "/"} className={className}>
+          {t(link)}
+        </Link>
+      )}
     </li>
   );
 }

@@ -53,7 +53,7 @@ describe("SupportAccessSettings", () => {
   it("links to how support works", () => {
     render(<SupportAccessSettings support={support({ canGrant: false })} />);
 
-    expect(screen.getByRole("link", { name: "How support works" })).toHaveAttribute("href", "/docs/support#access");
+    expect(screen.getByRole("link", { name: /^How support works/ })).toHaveAttribute("href", "https://docs.open-metrics.com/support/#access");
   });
 
   it("lets an owner grant access to a site for a chosen time", async () => {

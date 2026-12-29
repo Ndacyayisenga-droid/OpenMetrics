@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { Panel } from "@/components/common/Panel";
 import { Button } from "@/components/ui/button";
@@ -18,6 +17,8 @@ import { selectClass } from "@/components/websites/fields";
 import { updateRetention, type RetentionMonths } from "@/lib/data/site-settings-actions";
 import { t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 
 const PERIODS: readonly RetentionMonths[] = [1, 3, 6, 12, 24];
 const DEFAULT: RetentionMonths = 24;
@@ -73,9 +74,9 @@ export function RetentionCard({
       <form onSubmit={onSubmit} className="flex flex-col gap-3 text-[13px]">
         <p className="text-muted-foreground">
           {t("retention.text")}{" "}
-          <Link href="/docs/guarantees#retention" className="text-link underline underline-offset-2">
+          <DocsLink path={DOCS.retention} className="text-link underline underline-offset-2">
             {t("retention.docs")}
-          </Link>
+          </DocsLink>
         </p>
         <Label htmlFor="retention-months" className="font-normal">
           {t("retention.label")}

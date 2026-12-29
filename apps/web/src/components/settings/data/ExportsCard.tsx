@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { Schemas } from "@openmetrics/api-client";
 import { Download } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
@@ -22,6 +21,8 @@ import {
   StatusBadge,
   StatusLine,
 } from "@/components/settings/data/shared";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 
 const OPEN: readonly string[] = ["queued", "running"];
 
@@ -50,9 +51,9 @@ export function ExportsCard({
       <div className="flex flex-col gap-5 text-[13px]">
         <p className="text-muted-foreground">
           {t("dataExports.text")}{" "}
-          <Link href="/docs/guarantees#kept" className="text-link underline underline-offset-2">
+          <DocsLink path={DOCS.kept} className="text-link underline underline-offset-2">
             {t("dataExports.docs")}
-          </Link>
+          </DocsLink>
         </p>
         {canManage && <ExportForm siteId={siteId} today={today} environments={environments} />}
         <ExportList exports={exports} canManage={canManage} />

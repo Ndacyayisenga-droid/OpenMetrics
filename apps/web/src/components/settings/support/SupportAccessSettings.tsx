@@ -1,7 +1,6 @@
 "use client";
 
 import type { Schemas } from "@openmetrics/api-client";
-import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { Panel } from "@/components/common/Panel";
 import { Field, formatInstant, primaryButton } from "@/components/settings/data/shared";
@@ -13,6 +12,8 @@ import { grantSupportAccess, revokeSupportAccess } from "@/lib/data/support-acce
 import type { SupportAccess } from "@/lib/data/support-access";
 import { t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { DocsLink } from "@/components/common/DocsLink";
+import { DOCS } from "@/lib/docs";
 
 /** The durations owners choose from, in hours. */
 export const GRANT_HOURS = [1, 24, 72, 168] as const;
@@ -114,9 +115,9 @@ function GrantsCard({ support, grants }: { support: SupportAccess; grants: Schem
       <div className="flex flex-col gap-4 text-[13px]">
         <p className="text-muted-foreground">
           {t("support.text")}{" "}
-          <Link href="/docs/support#access" className="text-link underline underline-offset-2">
+          <DocsLink path={DOCS.supportAccess} className="text-link underline underline-offset-2">
             {t("support.howItWorks")}
-          </Link>
+          </DocsLink>
         </p>
         {support.canGrant ? (
           <form onSubmit={onGrant} className="grid gap-3 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end">

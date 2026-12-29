@@ -76,10 +76,10 @@ Counsel is asked to review these texts as they are worded in the product:
 
 | Where | File |
 | --- | --- |
-| Public privacy page `/docs/privacy`, including the consent paragraph (customers make their own assessment) | `apps/web/src/app/(docs)/docs/privacy/page.tsx` |
-| Public guarantees page `/docs/guarantees` | `apps/web/src/app/(docs)/docs/guarantees/page.tsx` |
-| Installation guide `/docs/installation` (no personal data in event names and properties) | `apps/web/src/app/(docs)/docs/installation/page.tsx` |
-| Metric glossary `/docs/glossary` (what "visitors" means and why it cannot be unique over a month) | `apps/web/src/lib/messages.ts`, `glossary.*` keys; [metrics.md](../metrics.md) |
+| Public privacy page, including the consent paragraph (customers make their own assessment) | `docs-site/content/privacy.md` (https://docs.open-metrics.com/privacy/) |
+| Public guarantees page | `docs-site/content/data/guarantees.md` |
+| Installation guide (no personal data in event names and properties) | `docs-site/content/integrate/website.md`, `docs-site/content/track/custom-events.md` |
+| Metric glossary `/glossary` and `docs-site/content/use/metrics.md` (what "visitors" means and why it cannot be unique over a month) | `apps/web/src/lib/messages.ts`, `glossary.*` keys; [metrics.md](../metrics.md) |
 | A site's settings: retention 24 months, country only, IP addresses never stored, no cookies | `apps/web/src/components/websites/settings/PrivacyCard.tsx`, `siteSettings.*` keys |
 | README and documentation in the repository | `README.md`, `docs/` |
 

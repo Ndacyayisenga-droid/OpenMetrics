@@ -72,7 +72,7 @@ describe("Onboarding page", () => {
     expect(within(check).getByText("No event yet? What usually goes wrong")).toBeInTheDocument();
     expect(within(check).getByText(/^The script must carry om_pk_7Hq2Lx9RtV4mNc8Ws3Jd\./)).toBeInTheDocument();
     expect(within(check).getByText(/^Events are accepted only from open-metrics\.com\./)).toBeInTheDocument();
-    expect(within(check).getByRole("link", { name: "Check your proxy" })).toHaveAttribute("href", "/docs/proxy#check");
+    expect(within(check).getByRole("link", { name: /^Check your proxy/ })).toHaveAttribute("href", "https://docs.open-metrics.com/integrate/proxy/#check");
     expect(within(check).queryByRole("heading", { name: "Next steps" })).not.toBeInTheDocument();
   });
 

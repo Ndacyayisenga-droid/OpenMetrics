@@ -58,7 +58,10 @@ A script that simply ends needs nothing: the client sends what is left on its ow
 ## How delivery works
 
 - Events are sent in **batches**, every 5 seconds or when 100 are waiting.
-- If Open Metrics can't be reached or asks to slow down, the batch is **retried** with growing pauses. Each event keeps
-  its ID, so a retried event is still counted once.
-- Up to 1,000 events wait in memory. If the process crashes, events still in memory are lost.
-- Use `onDrop` to log events that could not be delivered, and `metrics()` for counters.
+- If Open Metrics can't be reached, answers with a `5xx` error or asks to slow down (`429`), the batch is **retried**
+  with growing pauses, never sooner than its `Retry-After` header says. Each event keeps its ID, so a retried event is
+  still counted once.
+- Events that Open Metrics refuses as wrong (any other `4xx`) are **not sent again**.
+- Up to 1,000 events wait in memory. When that is full, the oldest one is dropped to make room. If the process
+  crashes, events still in memory are lost.
+- Use `onDrop` to log events that could not be delivered and why, and `metrics()` for counters.
