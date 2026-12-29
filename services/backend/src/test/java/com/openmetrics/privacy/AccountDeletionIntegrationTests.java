@@ -368,6 +368,63 @@ class AccountDeletionIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldRefuseWhileAnOrganizationItWouldDeleteHasARenewingSubscription()
+            throws IOException, InterruptedException {
+        // GIVEN the account's own organization pays for a plan
+        final Account account = signedUpWithSite();
+        final String marker = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO billing_customers (organization_id, stripe_customer_id) VALUES (?, ?)",
+                account.organization(), "cus_" + marker);
+        jdbc.update("""
+                INSERT INTO billing_subscriptions (organization_id, stripe_subscription_id, status, cancel_at_period_end)
+                VALUES (?, ?, 'active', false)
+                """, account.organization(), "sub_" + marker);
+
+        // WHEN
+        final HttpResponse<String> refused = send("DELETE", "/api/v1/me", account.token(), null);
+
+        // THEN nothing is deleted or blocked
+        assertThat(refused.statusCode()).as("status code").isEqualTo(409);
+        assertThat(json(refused).get("code").asString()).as("reason code").isEqualTo("subscription_active");
+        assertThat(send("GET", "/api/v1/me", account.token(), null).statusCode()).as("status code of GET /api/v1/me")
+                .isEqualTo(200);
+        assertThat(count("SELECT count(*) FROM deletion_requests WHERE requested_by = ?", account.id()))
+                .as("deletion requests").isZero();
+
+        // WHEN the subscription is set to end at the end of its period, the account can be deleted
+        jdbc.update("UPDATE billing_subscriptions SET cancel_at_period_end = true WHERE organization_id = ?",
+                account.organization());
+        final HttpResponse<String> deleted = send("DELETE", "/api/v1/me", account.token(), null);
+
+        // THEN
+        assertThat(deleted.statusCode()).as("status code once it ends (%s)", deleted.body()).isEqualTo(202);
+    }
+
+    @Test
+    void shouldNotRefuseForASubscriptionThatEndedOrBelongsToASharedOrganization()
+            throws IOException, InterruptedException {
+        // GIVEN an ended subscription of the account's organization, and a renewing one of an organization it is
+        // only a viewer of, which is not deleted with the account
+        final Account account = signedUpWithSite();
+        final Account other = signedUpWithSite();
+        jdbc.update("INSERT INTO memberships (organization_id, user_id, role) VALUES (?, ?, 'viewer')",
+                other.organization(), account.id());
+        final String marker = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO billing_customers (organization_id, stripe_customer_id) VALUES (?, ?), (?, ?)",
+                account.organization(), "cus_a" + marker, other.organization(), "cus_b" + marker);
+        jdbc.update("""
+                INSERT INTO billing_subscriptions (organization_id, stripe_subscription_id, status)
+                VALUES (?, ?, 'canceled'), (?, ?, 'active')
+                """, account.organization(), "sub_a" + marker, other.organization(), "sub_b" + marker);
+
+        // WHEN
+        final HttpResponse<String> deleted = send("DELETE", "/api/v1/me", account.token(), null);
+
+        // THEN
+        assertThat(deleted.statusCode()).as("status code (%s)", deleted.body()).isEqualTo(202);
+    }
+
+    @Test
     void shouldRefuseTheOnlyOwnerOfAnOrganizationWithOtherMembers() throws IOException, InterruptedException {
         // GIVEN: another user is a viewer of the account's organization
         final Account account = signedUpWithSite();

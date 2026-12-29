@@ -32,6 +32,7 @@ export async function deleteAccount(idempotencyKey: string): Promise<DeleteAccou
 
 function deleteFailure(error: unknown): MessageKey {
   if (error instanceof ApiError && error.code === "conflict") return "settingsPage.deleteAccountConflict";
+  if (error instanceof ApiError && error.code === "subscription_active") return "settingsPage.deleteAccountSubscription";
   if (error instanceof ApiError && error.code === "idempotency_key_in_use") return "websitesPage.stillProcessing";
   return "settingsPage.deleteAccountFailed";
 }

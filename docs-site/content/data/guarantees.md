@@ -56,6 +56,10 @@ After that, the organizations you are the only member of are deleted, with their
 the sign-in provider is not deleted with the account yet: signing in again later starts a new, empty account. Ask
 support to remove the sign-in too.
 
+While an organization you are the only member of still has a paid subscription that renews, the account can't be
+deleted: cancel the subscription under **Billing & Usage** first. A subscription set to end at the end of its period
+doesn't stop the deletion, and nothing more is charged.
+
 ## Retention {#retention}
 
 Events and daily totals are kept for the website's [retention period](retention.md): 24 months, or 1, 3, 6 or 12

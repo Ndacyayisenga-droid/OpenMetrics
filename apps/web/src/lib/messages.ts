@@ -1029,6 +1029,8 @@ export const messages = {
   "settingsPage.deletingAccount": "Deleting…",
   "settingsPage.deleteAccountConflict":
     "You are the only owner of an organization with other members. Make another member an owner first.",
+  "settingsPage.deleteAccountSubscription":
+    "An organization that would be deleted with your account still has a paid subscription. Cancel it under Billing & Usage first, then delete your account.",
   "settingsPage.deleteAccountFailed": "Your account could not be deleted. Try again in a moment.",
   "settingsPage.integrations": "Integrations",
   "settingsPage.connect": "Connect",

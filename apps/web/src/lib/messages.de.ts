@@ -985,6 +985,7 @@ export const de: Record<MessageKey, string> = {
   "settingsPage.deleteAccountConfirm": "Mein Konto löschen",
   "settingsPage.deletingAccount": "Wird gelöscht…",
   "settingsPage.deleteAccountConflict": "Sie sind der einzige Inhaber einer Organisation mit weiteren Mitgliedern. Machen Sie zuerst ein anderes Mitglied zum Inhaber.",
+  "settingsPage.deleteAccountSubscription": "Eine Organisation, die mit Ihrem Konto gelöscht würde, hat noch ein bezahltes Abonnement. Kündigen Sie es zuerst unter Abrechnung & Nutzung und löschen Sie dann Ihr Konto.",
   "settingsPage.deleteAccountFailed": "Ihr Konto konnte nicht gelöscht werden. Bitte versuchen Sie es gleich noch einmal.",
   "settingsPage.integrations": "Integrationen",
   "settingsPage.connect": "Verbinden",
