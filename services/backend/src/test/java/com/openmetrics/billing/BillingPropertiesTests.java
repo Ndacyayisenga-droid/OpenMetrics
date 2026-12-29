@@ -19,7 +19,7 @@ class BillingPropertiesTests {
             final List<String> prices) {
         return new BillingProperties(URI.create("https://app.example.com/"), URI.create("https://api.stripe.com"),
                 secretKey, webhookSecret, prices, 14, Duration.ofSeconds(10), Duration.ofMinutes(5),
-                Duration.ofDays(30), Duration.ofHours(6));
+                Duration.ofDays(30), Duration.ofHours(6), null, null, Duration.ofHours(1));
     }
 
     @Test

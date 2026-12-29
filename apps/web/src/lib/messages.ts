@@ -86,6 +86,7 @@ export const messages = {
   "notifications.kind.usage_grace": "Allowance reached: grace period started",
   "notifications.kind.usage_hard": "Events refused after the grace period",
   "notifications.kind.billing_trial_ending": "Trial ends soon",
+  "notifications.kind.billing_early_access_ending": "Early access ends",
   "notifications.kind.billing_payment_failed": "A payment failed",
   "notifications.kind.billing_ended": "Subscription ended",
   "notifications.kind.team_invited": "Invited to an organization",

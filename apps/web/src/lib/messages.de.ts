@@ -82,6 +82,7 @@ export const de: Record<MessageKey, string> = {
   "notifications.kind.usage_grace": "Kontingent erreicht: Kulanzfrist begonnen",
   "notifications.kind.usage_hard": "Ereignisse nach der Kulanzfrist abgelehnt",
   "notifications.kind.billing_trial_ending": "Testphase endet bald",
+  "notifications.kind.billing_early_access_ending": "Früher Zugang endet",
   "notifications.kind.billing_payment_failed": "Eine Zahlung ist fehlgeschlagen",
   "notifications.kind.billing_ended": "Abonnement beendet",
   "notifications.kind.team_invited": "In eine Organisation eingeladen",

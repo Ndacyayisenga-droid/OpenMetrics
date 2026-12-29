@@ -164,6 +164,12 @@ export const operationExamples = {
             "required": true
           },
           {
+            "kind": "billing_early_access_ending",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
             "kind": "billing_payment_failed",
             "email": true,
             "in_app": true,
@@ -231,6 +237,12 @@ export const operationExamples = {
           },
           {
             "kind": "billing_trial_ending",
+            "email": true,
+            "in_app": true,
+            "required": true
+          },
+          {
+            "kind": "billing_early_access_ending",
             "email": true,
             "in_app": true,
             "required": true

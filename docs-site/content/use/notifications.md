@@ -19,7 +19,7 @@ Open **Settings**, then the **Notifications** tab. For each kind, choose **Email
 | --- | --- |
 | Most of an event allowance used, grace period started | The organization's owners |
 | Events refused after the grace period | The organization's owners. **Required** |
-| Trial ends soon, payment failed, subscription ended | The organization's owners. **Required** |
+| Trial ends soon, early access ends, payment failed, subscription ended | The organization's owners. **Required** |
 | Invited to an organization | You, if you already have an account. In the app only: the invitation itself always comes by email |
 | Your role changed | The member whose role changed |
 | Traffic and goal alerts | Every member of the organization |

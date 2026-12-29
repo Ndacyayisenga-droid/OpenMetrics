@@ -1,0 +1,7 @@
+Guten Tag,
+
+danke, dass Sie Open Metrics während des frühen Zugangs nutzen. Der frühe Zugang von {{organization_name}} endet am {{ends_on}}. Danach ist die Organisation im kostenlosen Tarif, wenn Sie unter Abrechnung & Nutzung keinen Tarif wählen. Ihre Websites, Daten und Mitglieder bleiben, wie sie sind; sendet sie mehr Ereignisse, als der kostenlose Tarif umfasst, werden Sie informiert, bevor ein Ereignis abgelehnt wird.
+
+Im letzten Monat hat sie {{events}} Ereignisse erfasst. {{plan_advice}} {{offer}}
+
+{{billing_url}}

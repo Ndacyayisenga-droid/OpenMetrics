@@ -62,6 +62,11 @@ public enum EmailTemplate {
             "{{organization_name}}: Ihr Testzeitraum endet am {{trial_ends}}", Set.of("organization_name",
             "trial_ends", "billing_url")),
 
+    /** Early access ends on an announced day, and the organization moves to the free plan (Billing module, ADR 022). */
+    BILLING_EARLY_ACCESS_ENDING("Early access for {{organization_name}} ends on {{ends_on}}",
+            "Der frühe Zugang von {{organization_name}} endet am {{ends_on}}", Set.of("organization_name", "ends_on",
+            "events", "plan_advice", "offer", "billing_url")),
+
     /**
      * A notification without an email of its own, such as an alert or a role change (Notifications module, feature
      * C8): its title, text and a link to its cause.

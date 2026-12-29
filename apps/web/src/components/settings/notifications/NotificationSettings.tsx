@@ -25,7 +25,7 @@ type Metric = Schemas["AlertRuleMetric"];
 /** The kinds in the order and groups the settings show them. */
 export const GROUPS: { title: MessageKey; kinds: Kind[] }[] = [
   { title: "notifications.group.usage", kinds: ["usage_soft", "usage_grace", "usage_hard"] },
-  { title: "notifications.group.billing", kinds: ["billing_trial_ending", "billing_payment_failed", "billing_ended"] },
+  { title: "notifications.group.billing", kinds: ["billing_trial_ending", "billing_early_access_ending", "billing_payment_failed", "billing_ended"] },
   { title: "notifications.group.team", kinds: ["team_invited", "team_role_changed"] },
   { title: "notifications.group.alerts", kinds: ["alert_traffic", "alert_goal"] },
   { title: "notifications.group.account", kinds: ["suspension"] },
