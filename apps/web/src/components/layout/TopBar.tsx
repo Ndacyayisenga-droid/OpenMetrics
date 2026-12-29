@@ -37,6 +37,8 @@ const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 const RANGE_PAGES = ["/", "/events", "/reports", "/goals", "/funnels"];
 /** Of those, the pages that compare with an earlier period; Goals and Funnels have none yet (issues.md). */
 const COMPARE_PAGES = ["/", "/events", "/reports"];
+/** The pages that read the environment: those with a range, and Live. */
+const ENVIRONMENT_PAGES = [...RANGE_PAGES, "/live"];
 
 const pillClass =
   "h-9 gap-2 rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground hover:bg-muted";
@@ -115,13 +117,13 @@ export function TopBar({
 
       {/* Below sm the pickers of the range take a row of their own, so the site picker keeps its room. */}
       <div className="contents sm:flex sm:shrink-0 sm:items-center sm:gap-4">
-        {RANGE_PAGES.includes(pathname) && (
+        {ENVIRONMENT_PAGES.includes(pathname) && (
           <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto">
             {selected && selected.environments.length > 1 && (
               <EnvironmentPicker key={selected.id} environments={selected.environments} className={pillClass} />
             )}
             {COMPARE_PAGES.includes(pathname) && <ComparePicker className={pillClass} />}
-            <RangePicker className={pillClass} />
+            {RANGE_PAGES.includes(pathname) && <RangePicker className={pillClass} />}
           </div>
         )}
 

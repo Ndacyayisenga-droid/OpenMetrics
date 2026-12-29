@@ -2,13 +2,13 @@ import { getDataSource } from "@/lib/data/source";
 import type { LiveData } from "@/lib/data/types";
 
 /**
- * The site's live activity (`stats/live`), or null when it cannot be read: the live page then says so and tries
+ * The site's live activity (`stats/live`) in the environment, production if omitted, or null when it cannot be read: the live page then says so and tries
  * again at its next refresh, instead of failing.
  */
-export async function getLiveData(siteId: string): Promise<LiveData | null> {
+export async function getLiveData(siteId: string, environment?: string): Promise<LiveData | null> {
   let live;
   try {
-    live = await (await getDataSource()).getLive(siteId);
+    live = await (await getDataSource()).getLive(siteId, environment);
   } catch {
     return null;
   }

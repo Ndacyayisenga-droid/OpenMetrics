@@ -57,6 +57,8 @@ export interface DataSource {
   listTrackingKeys(siteId: string): Promise<Schemas["TrackingKey"][]>;
   /** Adds an environment with its own tracking key. Owners and admins only. */
   createEnvironment(siteId: string, name: string, idempotencyKey: string): Promise<Schemas["TrackingKey"]>;
+  /** Deletes an environment with its key and requests the deletion of its data. Not production. Owners and admins only. */
+  deleteEnvironment(siteId: string, environment: string, idempotencyKey: string): Promise<Schemas["DeletionRequest"]>;
   /** Issues a new key; the previous one keeps working for `previousKeyGraceHours`. */
   rotateTrackingKey(
     siteId: string,
@@ -89,7 +91,7 @@ export interface DataSource {
   /** Visitors now in the environment, production if omitted. */
   getRealtime(siteId: string, environment?: string): Promise<Schemas["StatsRealtime"]>;
   /** Visitors now, and the pageviews per minute, top pages and top sources of the last 30 minutes. */
-  getLive(siteId: string): Promise<Schemas["StatsLive"]>;
+  getLive(siteId: string, environment?: string): Promise<Schemas["StatsLive"]>;
   /** The site's saved segments, sorted by name. */
   listSegments(siteId: string): Promise<Schemas["Segment"][]>;
   /** Saves a filter combination; the same `idempotencyKey` with the same input saves it once. */

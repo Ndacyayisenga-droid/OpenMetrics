@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { Schemas } from "@openmetrics/api-client";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Panel } from "@/components/common/Panel";
@@ -19,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/websites/fields";
-import { addEnvironment, rotateTrackingKey } from "@/lib/data/site-settings-actions";
+import { addEnvironment, deleteEnvironment, rotateTrackingKey } from "@/lib/data/site-settings-actions";
 import { formatDateTime, formatLongDate, t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { cn } from "@/lib/utils";
@@ -118,6 +118,77 @@ function RotateDialog({ siteId, environment }: { siteId: string; environment: st
           </DialogClose>
           <Button onClick={confirm} disabled={pending} className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700">
             {pending ? t("siteSettings.rotating") : t("siteSettings.rotateConfirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Asks before deleting an environment other than production, with its key and data. */
+function DeleteEnvironmentDialog({ siteId, environment }: { siteId: string; environment: string }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [pending, startTransition] = useTransition();
+  const idempotency = useIdempotencyKey();
+
+  function confirm() {
+    const key = idempotency.keyFor({ siteId, environment });
+    setError(null);
+    startTransition(async () => {
+      const result = await deleteEnvironment(siteId, environment, key);
+      if (!result.ok) {
+        if (!result.keepKey) idempotency.reset();
+        setError(result.error ?? "siteSettings.environmentDeleteFailed");
+        return;
+      }
+      idempotency.reset();
+      setOpen(false);
+    });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (pending && !next) return;
+        setOpen(next);
+        if (!next) {
+          setError(null);
+          idempotency.reset();
+        }
+      }}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            className="h-9 border-red-300 font-normal text-red-700 hover:bg-red-50 hover:text-red-800"
+            aria-label={`${t("siteSettings.environmentDelete")}: ${environment}`}
+          />
+        }
+      >
+        <Trash2 className="size-4" aria-hidden />
+        {t("siteSettings.environmentDelete")}
+      </DialogTrigger>
+      <DialogContent className="gap-5 p-6 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-base font-medium">
+            {t("siteSettings.environmentDeleteTitle", { name: environment })}
+          </DialogTitle>
+          <DialogDescription>{t("siteSettings.environmentDeleteText")}</DialogDescription>
+        </DialogHeader>
+        {error && (
+          <p role="alert" className="text-[13px] text-destructive">
+            {t(error)}
+          </p>
+        )}
+        <DialogFooter className="-mx-6 -mb-6 px-6">
+          <DialogClose disabled={pending} render={<Button variant="outline" className="h-9 font-normal" />}>
+            {t("common.cancel")}
+          </DialogClose>
+          <Button onClick={confirm} disabled={pending} className="h-9 bg-red-700 font-normal text-white hover:bg-red-800">
+            {pending ? t("siteSettings.environmentDeleting") : t("siteSettings.environmentDeleteConfirm")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -253,8 +324,11 @@ export function TrackingKeyCard({
               </p>
             )}
             {canManage && (
-              <div>
+              <div className="flex flex-wrap gap-2">
                 <RotateDialog siteId={siteId} environment={trackingKey.environment} />
+                {trackingKey.environment !== "production" && (
+                  <DeleteEnvironmentDialog siteId={siteId} environment={trackingKey.environment} />
+                )}
               </div>
             )}
           </li>

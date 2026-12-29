@@ -146,6 +146,13 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
+    deleteEnvironment: (siteId, environment, idempotencyKey) =>
+      callBackend(
+        client.DELETE("/api/v1/sites/{site_id}/environments/{environment}", {
+          params: { path: { site_id: siteId, environment }, header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      ),
+
     rotateTrackingKey: (siteId, environment, previousKeyGraceHours, idempotencyKey) =>
       callBackend(
         client.POST("/api/v1/sites/{site_id}/tracking-keys/{environment}/rotate", {
@@ -186,8 +193,12 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
-    getLive: (siteId) =>
-      callBackend(client.GET("/api/v1/sites/{site_id}/stats/live", { params: { path: { site_id: siteId } } })),
+    getLive: (siteId, environment) =>
+      callBackend(
+        client.GET("/api/v1/sites/{site_id}/stats/live", {
+          params: { path: { site_id: siteId }, query: environment ? { environment } : {} },
+        }),
+      ),
 
     listSegments: async (siteId) =>
       (await callBackend(client.GET("/api/v1/sites/{site_id}/segments", { params: { path: { site_id: siteId } } }))).data,

@@ -19,6 +19,8 @@ const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
 
 interface LiveViewProps {
   siteId: string;
+  /** The environment whose activity shows; production if omitted. */
+  environment?: string;
   /** The site's IANA timezone: minutes show on its clock, like every other report. */
   timezone: string;
   /** The server's first reading; null when it could not be read. */
@@ -29,7 +31,7 @@ interface LiveViewProps {
  * The live page: visitors now, pageviews per minute, and the top pages and sources of the last 30 minutes, refreshed
  * every few seconds while the tab is visible.
  */
-export function LiveView({ siteId, timezone, initial }: LiveViewProps) {
+export function LiveView({ siteId, environment, timezone, initial }: LiveViewProps) {
   const [data, setData] = useState(initial);
   const [hidden, setHidden] = useState(false);
 
@@ -38,7 +40,7 @@ export function LiveView({ siteId, timezone, initial }: LiveViewProps) {
     const refresh = async () => {
       setHidden(document.hidden);
       if (document.hidden) return;
-      const next = await refreshLive(siteId).catch(() => null);
+      const next = await refreshLive(siteId, environment).catch(() => null);
       if (!stopped) setData(next);
     };
     const timer = setInterval(refresh, LIVE_REFRESH_MS);
@@ -48,7 +50,7 @@ export function LiveView({ siteId, timezone, initial }: LiveViewProps) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [siteId]);
+  }, [siteId, environment]);
 
   const clock = (iso: string) => formatClock(iso, timezone);
   const minutes = data?.minutes.map((minute) => ({ ...minute, label: clock(minute.minute) })) ?? [];
