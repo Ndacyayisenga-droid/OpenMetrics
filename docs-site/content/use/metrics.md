@@ -303,4 +303,4 @@ with rates, up to 7 days back, and rounded to the currency's minor unit. Amounts
 counted in the totals per original currency, which are exact. With filters, an event with revenue counts only if it
 matches them. Revenue figures are analytics, not accounting records.
 
-*Shown on:* Reports → Conversions
+*Shown on:* Goals page (revenue goals), Reports → Conversions

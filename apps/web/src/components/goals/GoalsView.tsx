@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { deleteGoal, saveGoal, type GoalField, type GoalInput } from "@/lib/data/goal-actions";
 import type { GoalCountBy, GoalRow, GoalType } from "@/lib/data/types";
-import { formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";
+import { formatMoney, formatNumber, formatPercent, t, type MessageKey } from "@/lib/messages";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 
 /** The limits of the Goals API (contracts/openapi.yaml, GoalList and GoalName). */
@@ -283,10 +283,37 @@ export function RateCell({ goal }: { goal: GoalRow }) {
   );
 }
 
+/** A revenue goal's revenue with its change, for its row; nothing for other goals. */
+export function RevenueCell({
+  goal,
+  currency,
+  comparedWith,
+}: {
+  goal: GoalRow;
+  currency: string;
+  comparedWith: string | null;
+}) {
+  if (goal.revenue === null) return null;
+  return (
+    <>
+      {formatMoney(goal.revenue, currency)}
+      {goal.revenueChange !== null && (
+        <span className="ml-2 text-xs">
+          <ChangeBadge value={goal.revenueChange} title={comparedWith ?? undefined} />
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The reporting currency when one of the goals is a revenue goal, for a revenue column; else null. */
+export const revenueCurrency = (goals: GoalRow[], currency: string | null): string | null =>
+  currency && goals.some((goal) => goal.revenue !== null) ? currency : null;
+
 /**
  * The Goals page: the site's goals with their conversions and conversion rate in the URL's range, and creating,
  * editing and deleting them. Owners, admins and editors may change goals; viewers see them without the controls to
- * change them (the API refuses them anyway).
+ * change them (the API refuses them anyway). With a revenue goal, a column gives revenue goals' revenue.
  */
 export function GoalsView({
   siteId,
@@ -295,12 +322,15 @@ export function GoalsView({
   filters,
   canEdit,
   comparedWith = null,
+  currency = null,
 }: {
   siteId: string | null;
   goals: GoalRow[];
   subtitle: string;
   /** What the conversions' changes compare with, as their tooltip; null without a comparison. */
   comparedWith?: string | null;
+  /** The reporting currency, of revenue goals' revenue; null without data. */
+  currency?: string | null;
   /** Whether the caller's role may change goals (`roleAccess().canEditAnalysis`). */
   canEdit: boolean;
   /** The filter bar: conversions follow the URL's filters. */
@@ -310,6 +340,7 @@ export function GoalsView({
   const [deleting, setDeleting] = useState<GoalRow | null>(null);
   const [status, setStatus] = useState<MessageKey | null>(null);
   const full = goals.length >= MAX_GOALS;
+  const revenueIn = revenueCurrency(goals, currency);
 
   const create = () => {
     setStatus(null);
@@ -331,7 +362,12 @@ export function GoalsView({
 
       <Panel
         title={t("goalsPage.yourGoals")}
-        info={<MetricInfo ids={["conversions", "conversion-rate"]} label={t("goalsPage.yourGoals")} />}
+        info={
+          <MetricInfo
+            ids={revenueIn ? ["conversions", "conversion-rate", "revenue"] : ["conversions", "conversion-rate"]}
+            label={t("goalsPage.yourGoals")}
+          />
+        }
       >
         {goals.length === 0 ? (
           <EmptyState icon={Target} title={t("empty.noGoals.title")} description={t("empty.noGoals.text")} action={newGoal} />
@@ -344,6 +380,9 @@ export function GoalsView({
                   <th scope="col" className="px-2 pb-3 font-normal">{t("goals.col.countBy")}</th>
                   <th scope="col" className="px-2 pb-3 text-right font-normal">{t("goals.col.conversions")}</th>
                   <th scope="col" className="px-2 pb-3 font-normal">{t("goals.col.rate")}</th>
+                  {revenueIn && (
+                    <th scope="col" className="px-2 pb-3 text-right font-normal">{t("goals.col.revenue")}</th>
+                  )}
                   {canEdit && (
                     <th scope="col" className="px-2 pb-3 text-right font-normal">
                       <span className="sr-only">{t("goals.col.actions")}</span>
@@ -372,6 +411,11 @@ export function GoalsView({
                     <td className="px-2 py-3">
                       <RateCell goal={goal} />
                     </td>
+                    {revenueIn && (
+                      <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
+                        <RevenueCell goal={goal} currency={revenueIn} comparedWith={comparedWith} />
+                      </td>
+                    )}
                     {canEdit && (
                       <td className="px-2 py-3">
                         <div className="flex justify-end gap-1">

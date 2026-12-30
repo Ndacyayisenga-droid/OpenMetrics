@@ -1242,6 +1242,7 @@ export const operationExamples = {
           "timezone": "Europe/Berlin",
           "days": 30
         },
+        "reporting_currency": "EUR",
         "goals": [
           {
             "goal_id": "0193ba21-6f7a-7b8c-9d0e-2f3a4b5c6d7e",
@@ -1250,7 +1251,8 @@ export const operationExamples = {
             "count_by": "visitors",
             "conversions": 6420,
             "total": 48750,
-            "conversion_rate": 0.132
+            "conversion_rate": 0.132,
+            "revenue": null
           },
           {
             "goal_id": "0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
@@ -1259,7 +1261,8 @@ export const operationExamples = {
             "count_by": "visits",
             "conversions": 1290,
             "total": 61200,
-            "conversion_rate": 0.021
+            "conversion_rate": 0.021,
+            "revenue": null
           }
         ]
       } satisfies JsonBody<"getStatsConversions", 200>,
@@ -2552,6 +2555,7 @@ export const operationExamples = {
             "timezone": "Europe/Berlin",
             "days": 7
           },
+          "reporting_currency": "EUR",
           "goals": [
             {
               "goal_id": "0193bb10-2a3b-7c4d-8e5f-6a7b8c9d0e1f",
@@ -2560,7 +2564,8 @@ export const operationExamples = {
               "count_by": "visits",
               "conversions": 412,
               "total": 14620,
-              "conversion_rate": 0.028
+              "conversion_rate": 0.028,
+              "revenue": null
             }
           ]
         }

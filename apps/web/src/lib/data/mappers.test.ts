@@ -202,8 +202,8 @@ describe("comparedWith", () => {
 
 describe("toConversionsMetric", () => {
   const range = { preset: "30d", from: "2026-12-02", to: "2026-12-31", timezone: "UTC", days: 30 } as Schemas["StatsConversions"]["range"];
-  const site = { site_id: "site-1", environment: "production" };
-  const goal = (goal_id: string, conversions: number) => ({ goal_id, conversions, total: 10, conversion_rate: conversions / 10 });
+  const site = { site_id: "site-1", environment: "production", reporting_currency: "EUR" as const };
+  const goal = (goal_id: string, conversions: number) => ({ goal_id, conversions, total: 10, conversion_rate: conversions / 10, revenue: null });
 
   it("sums the goals' conversions and compares the sum with the comparison range", () => {
     const conversions = {

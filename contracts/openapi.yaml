@@ -8760,7 +8760,7 @@ components:
 
     StatsConversions:
       type: object
-      required: [site_id, environment, range, goals]
+      required: [site_id, environment, range, reporting_currency, goals]
       properties:
         site_id:
           $ref: "#/components/schemas/Id"
@@ -8768,6 +8768,9 @@ components:
           $ref: "#/components/schemas/EnvironmentName"
         range:
           $ref: "#/components/schemas/ResolvedRange"
+        reporting_currency:
+          description: The site's reporting currency, in which the revenue goals' `revenue` is given.
+          $ref: "#/components/schemas/ReportingCurrency"
         goals:
           type: array
           maxItems: 20
@@ -8789,7 +8792,7 @@ components:
     GoalConversionsCompared:
       description: The conversions of one goal in the comparison range.
       type: object
-      required: [goal_id, conversions, total, conversion_rate]
+      required: [goal_id, conversions, total, conversion_rate, revenue]
       properties:
         goal_id:
           $ref: "#/components/schemas/Id"
@@ -8808,6 +8811,13 @@ components:
           type: [number, "null"]
           minimum: 0
           maximum: 1
+        revenue:
+          description: |
+            For a revenue goal, the revenue of the events that completed it (not refunds), in the
+            reporting currency, converted as `getStatsRevenue` converts it; null for other goals.
+          oneOf:
+            - $ref: "#/components/schemas/Amount"
+            - type: "null"
 
     Amount:
       description: |
@@ -8964,7 +8974,7 @@ components:
     GoalConversions:
       description: The conversions of one goal in the range.
       type: object
-      required: [goal_id, name, type, count_by, conversions, total, conversion_rate]
+      required: [goal_id, name, type, count_by, conversions, total, conversion_rate, revenue]
       properties:
         goal_id:
           $ref: "#/components/schemas/Id"
@@ -8989,6 +8999,13 @@ components:
           type: [number, "null"]
           minimum: 0
           maximum: 1
+        revenue:
+          description: |
+            For a revenue goal, the revenue of the events that completed it (not refunds), in the
+            reporting currency, converted as `getStatsRevenue` converts it; null for other goals.
+          oneOf:
+            - $ref: "#/components/schemas/Amount"
+            - type: "null"
 
     FunnelName:
       description: 1 to 60 characters, not only spaces; leading and trailing spaces are removed.
@@ -12990,6 +13007,7 @@ components:
             to: "2026-12-27"
             timezone: Europe/Berlin
             days: 7
+          reporting_currency: EUR
           goals:
             - goal_id: 0193bb10-2a3b-7c4d-8e5f-6a7b8c9d0e1f
               name: Signup
@@ -12998,6 +13016,7 @@ components:
               conversions: 412
               total: 14620
               conversion_rate: 0.028
+              revenue: null
     Report:
       summary: A custom report
       value:
@@ -13163,6 +13182,7 @@ components:
           to: "2026-12-13"
           timezone: Europe/Berlin
           days: 30
+        reporting_currency: EUR
         goals:
           - goal_id: 0193ba21-6f7a-7b8c-9d0e-2f3a4b5c6d7e
             name: Saw pricing
@@ -13171,6 +13191,7 @@ components:
             conversions: 6420
             total: 48750
             conversion_rate: 0.132
+            revenue: null
           - goal_id: 0193ba20-5e6f-7a8b-9c0d-1e2f3a4b5c6d
             name: Signup
             type: event
@@ -13178,6 +13199,7 @@ components:
             conversions: 1290
             total: 61200
             conversion_rate: 0.021
+            revenue: null
     StatsRevenue:
       summary: Revenue in euros and US dollars over the last 7 days
       value:

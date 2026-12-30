@@ -396,6 +396,26 @@ class GoalsIntegrationTests extends AbstractIntegrationTest {
             assertThat(rows(empty)).as("a range without events").containsExactly("Signup event visits 0/0 null");
         }
 
+        @Test
+        void shouldGiveTheRevenueOfRevenueGoalsInTheReportingCurrency() throws IOException, InterruptedException {
+            // GIVEN a revenue goal of purchases, and an event goal of the same purchases
+            create(owner, goal("Revenue", "revenue", null, "purchase", "visitors"));
+            create(owner, goal("Purchase", "event", null, "purchase", "visitors"));
+
+            // WHEN
+            final JsonNode conversions = conversions("&compare=previous_period");
+
+            // THEN the revenue goal has the one purchase with revenue; the event goal has none
+            assertThat(conversions.get("reporting_currency").asString()).isEqualTo("EUR");
+            final JsonNode goals = conversions.get("goals");
+            assertThat(goals.get(0).get("name").asString()).isEqualTo("Purchase");
+            assertThat(goals.get(0).get("revenue").isNull()).as("an event goal has no revenue").isTrue();
+            assertThat(goals.get(1).get("name").asString()).isEqualTo("Revenue");
+            assertThat(goals.get(1).get("revenue").asString()).as("the revenue goal's revenue").isEqualTo("19.90");
+            assertThat(conversions.get("comparison").get("goals").get(1).get("revenue").asString())
+                    .as("the revenue goal in the comparison range, without purchases").isEqualTo("0.00");
+        }
+
         private JsonNode conversions(final String query) throws IOException, InterruptedException {
             final HttpResponse<String> response = send("GET", "/api/v1/sites/" + site
                     + "/stats/conversions?range=custom&from=" + first + "&to=" + second + query, owner, null);

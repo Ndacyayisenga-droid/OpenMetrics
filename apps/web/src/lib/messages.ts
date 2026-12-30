@@ -365,7 +365,7 @@ export const messages = {
   "glossary.revenue.term": "Revenue",
   "glossary.revenue.definition":
     "The amounts sent with events, in their original currency, duplicates removed and bots left out. Refunds adds up the events named refund and the negative amounts of other events, as positive amounts and on the refund’s date; Gross revenue adds up the other amounts; Net revenue is gross revenue minus refunds. Amounts are converted into the website’s reporting currency at the European Central Bank’s euro reference rate of each event’s date, or of the last earlier date with rates, up to 7 days back, and rounded to the currency’s minor unit. Amounts without such a rate are left out and counted in the totals per original currency, which are exact. With filters, an event with revenue counts only if it matches them. Revenue figures are analytics, not accounting records.",
-  "glossary.revenue.shownOn": "Reports → Conversions",
+  "glossary.revenue.shownOn": "Goals page (revenue goals), Reports → Conversions",
   "glossary.why.title": "Why “Visitors” and not “Unique visitors”",
   "glossary.why.text":
     "A visitor can only be recognised within a single day, because the salt changes every day. Counting “unique visitors” over a whole month would need a stable identifier, which is exactly what Open Metrics avoids. So Visitors adds up each day’s unique visitors. This is an honest number, and it is higher than a cookie-based “monthly unique visitors” figure for the same traffic.",
@@ -1462,6 +1462,7 @@ export const messages = {
   "goals.col.countBy": "Counted per",
   "goals.col.conversions": "Conversions",
   "goals.col.rate": "Conversion rate",
+  "goals.col.revenue": "Revenue",
   "goals.col.actions": "Actions",
   "goals.target.pageview": "Page {path}",
   "goals.target.event": "Event {name}",
