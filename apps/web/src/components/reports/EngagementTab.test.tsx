@@ -11,9 +11,9 @@ const docs: PageStats = { page: "/docs", entries: 0, bounceRate: null, exits: 90
 
 const data: EngagementData = {
   range: { from: "2026-12-01", to: "2026-12-07", timezone: "UTC" },
-  visitDuration: { value: 154, change: 8.4 },
-  bounceRate: { value: 41.2, change: 3.5 },
-  viewsPerVisit: { value: 2.9, change: null },
+  visitDuration: { value: 154, change: 8.4, changeUnit: "percent" },
+  bounceRate: { value: 41.2, change: 3.5, changeUnit: "points" },
+  viewsPerVisit: { value: 2.9, change: null, changeUnit: "percent" },
   pages: { entries: [home, docs], exits: [docs, home], pageviews: [home, docs] },
 };
 
@@ -30,7 +30,7 @@ describe("EngagementTab", () => {
     expect(screen.getByText("41.2%")).toBeInTheDocument();
     expect(screen.getByText("2.90")).toBeInTheDocument();
     expect(screen.getByText("↑ 8.4%")).toHaveClass("text-success");
-    expect(screen.getByText("↑ 3.5%")).toHaveClass("text-destructive");
+    expect(screen.getByText("↑ 3.5 pp")).toHaveClass("text-destructive");
     expect(screen.getAllByText(/^[↑↓]/)).toHaveLength(2);
   });
 

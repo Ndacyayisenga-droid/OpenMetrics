@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import { tones } from "@/components/dashboard/tones";
 import type { StatMetric } from "@/lib/data/types";
+import { formatChange } from "@/lib/format-change";
 import { formatNumber, formatPercent, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +24,8 @@ export function StatCard({ metric }: { metric: StatMetric }) {
   const Icon = icons[metric.id] ?? Eye;
   // Without a comparison there is no change to show.
   const delta = metric.change ?? 0;
-  // Signed, with a typographic minus: "+12.5%", "−3.0%", "0.0%".
-  const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
-  const change = `${sign}${Math.abs(delta).toFixed(1)}%`;
+  // Signed, with a typographic minus: "+12.5%", "−3.0%", "0.0%"; a rate's change in percentage points: "+2.0 pp".
+  const change = formatChange(delta, metric.changeUnit);
   const Trend = delta > 0 ? ArrowUp : delta < 0 ? ArrowDown : null;
   // For a metric where lower is better (bounce rate), a rise is the bad news.
   const good = metric.lowerIsBetter ? delta < 0 : delta > 0;

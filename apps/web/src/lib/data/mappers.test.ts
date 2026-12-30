@@ -4,6 +4,7 @@ import {
   comparedWith,
   toBreakdownShares,
   percentChange,
+  pointsChange,
   placeName,
   toCountryShares,
   toAccountProfile,
@@ -162,8 +163,16 @@ describe("toStatMetrics", () => {
     });
     expect(cards[1]).toMatchObject({ value: 420, change: 5, trend: [12, 0] });
     expect(cards[2]).toMatchObject({ value: 400, change: -20, trend: [30, 50] });
-    // Bounce rate as a percentage; a rise is bad news; a day without visits is 0 in the sparkline.
-    expect(cards[3]).toMatchObject({ value: 42, change: 5, format: "percent", lowerIsBetter: true, trend: [41.7, 0] });
+    // Bounce rate as a percentage, its change in percentage points (40 % to 42 %); a rise is bad news; a day without
+    // visits is 0 in the sparkline.
+    expect(cards[3]).toMatchObject({
+      value: 42,
+      change: 2,
+      changeUnit: "points",
+      format: "percent",
+      lowerIsBetter: true,
+      trend: [41.7, 0],
+    });
     expect(cards[4]).toMatchObject({ value: 30, trend: [10, 20] });
     expect(cards[5]).toMatchObject({ value: 0, change: 0, trend: [2, 0] });
   });
@@ -465,5 +474,14 @@ describe("toWebsite", () => {
 
   it("labels a site without hostnames with its name", () => {
     expect(toSiteOption({ ...site, hostnames: [] })).toEqual({ id: siteId, label: "Shop", environments: ["production"] });
+  });
+});
+
+describe("pointsChange", () => {
+  it("gives a rate's change as the difference in percentage points", () => {
+    expect(pointsChange(42, 40)).toBe(2);
+    expect(pointsChange(37.55, 40)).toBe(-2.5);
+    expect(pointsChange(40, undefined)).toBeNull();
+    expect(pointsChange(12, 0)).toBe(12);
   });
 });
