@@ -45,6 +45,9 @@ class RollupRebuildIntegrationTests extends AbstractIntegrationTest {
     private SessionRollup sessions;
 
     @Autowired
+    private PageRollup pages;
+
+    @Autowired
     private BreakdownRollup breakdowns;
 
     @Autowired
@@ -66,6 +69,7 @@ class RollupRebuildIntegrationTests extends AbstractIntegrationTest {
         site = StatsDataset.insert(clickHouseSource, first, second);
         daily.build();
         sessions.build();
+        pages.build();
         breakdowns.build();
     }
 
@@ -100,6 +104,7 @@ class RollupRebuildIntegrationTests extends AbstractIntegrationTest {
                 SELECT count() FROM breakdowns_daily
                 WHERE site_id = toUUID(?) AND local_date = toDate(?) AND dimension = 'page' AND value = '/pricing'
                 """, Long.class, site.siteId().toString(), second.toString())).as("visitor 2's page").isZero();
+        assertThat(pageviews(second, "/pricing")).as("visitor 2's page in the pages of the visits").isZero();
     }
 
     @Test
@@ -110,7 +115,9 @@ class RollupRebuildIntegrationTests extends AbstractIntegrationTest {
         StatsDataset.insert(clickHouse, site.siteId(), "production", 7, second, "00:05", "pageview", "/next", "", "",
                 "", "", "", "", false, UUID.randomUUID());
         sessions.build();
+        pages.build();
         assertThat(sessionEvents(first, 7)).as("events of the visit before").isEqualTo(2);
+        assertThat(pageviews(first, "/next")).as("the visit's second page before").isOne();
 
         // WHEN the second day's event is hidden and that day rebuilt
         clickHouse.execute("DELETE FROM events WHERE site_id = toUUID('" + site.siteId() + "') AND local_date = toDate('"
@@ -119,6 +126,7 @@ class RollupRebuildIntegrationTests extends AbstractIntegrationTest {
 
         // THEN the visit, which starts on the first day, no longer counts it
         assertThat(sessionEvents(first, 7)).as("events of the visit").isOne();
+        assertThat(pageviews(first, "/next")).as("the visit's second page").isZero();
     }
 
     @Test
@@ -152,6 +160,15 @@ class RollupRebuildIntegrationTests extends AbstractIntegrationTest {
     private Job job(final LocalDate day) {
         return new Job(UUID.randomUUID(), RollupRebuild.TYPE,
                 JSON.valueToTree(Map.of("days", List.of(day.toString()))), 1, 20);
+    }
+
+    /** The pageviews of a page in the visits that started on the day, from {@code pages_daily}. */
+    private long pageviews(final LocalDate day, final String page) {
+        final Long pageviews = clickHouse.queryForObject("""
+                SELECT sum(pageviews) FROM pages_daily
+                WHERE site_id = toUUID(?) AND environment = 'production' AND local_date = toDate(?) AND page = ?
+                """, Long.class, site.siteId().toString(), day.toString(), page);
+        return pageviews == null ? 0 : pageviews;
     }
 
     private long events(final LocalDate day, final String name) {

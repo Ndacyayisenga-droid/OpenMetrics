@@ -12,7 +12,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * The local dates a rollup holds ({@code events_daily}, the start dates of {@code sessions}, or a dimension of
+ * The local dates a rollup holds ({@code events_daily}, the start dates of {@code sessions} and of
+ * {@code pages_daily}, or a dimension of
  * {@code breakdowns_daily}), from the PostgreSQL table {@code rollup_progress}: stats queries read these days from
  * the rollup and every other day from the raw events. The methods without a rollup name are those of
  * {@code events_daily}.
@@ -23,6 +24,9 @@ class RollupWindow {
     static final String EVENTS_DAILY = "events_daily";
 
     static final String SESSIONS = "sessions";
+
+    /** The start dates built into {@code pages_daily}. */
+    static final String PAGES = "pages";
 
     /** The prefix of the rollups of {@code breakdowns_daily}, one per dimension ({@link Dimension#rollup()}). */
     static final String BREAKDOWNS_DAILY = "breakdowns_daily";

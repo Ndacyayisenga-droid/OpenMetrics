@@ -135,8 +135,9 @@ class StatsQueriesTests {
         assertThat(totals.sql()).doesNotContain("FROM sessions").contains("AS matches", "AS matched", "AND matched > 0");
         assertThat(totals.parameters()).startsWith("DE' OR 1=1 --", "/docs", SITE.siteId().toString());
         final StatsQueries.Query pages = QUERIES.pages(SITE, "production", range("7d"), PageSort.ENTRIES, 10, 0,
-                filters);
-        assertThat(pages.sql()).contains("OVER whole AS matched", "WHERE name = 'pageview' AND matched > 0");
+                filters, built);
+        assertThat(pages.sql()).doesNotContain("pages_daily")
+                .contains("OVER whole AS matched", "WHERE name = 'pageview' AND matched > 0");
         assertThat(pages.parameters()).startsWith("DE' OR 1=1 --", "/docs", SITE.siteId().toString());
         final StatsQueries.Query revenue = QUERIES.revenue(SITE, "production", range("7d"), filters);
         assertThat(revenue.sql()).as("revenue").doesNotContain("DE'").contains("NOT is_bot" + conditions
@@ -144,6 +145,25 @@ class StatsQueriesTests {
         assertThat(revenue.parameters()).as("revenue: the reporting currency, then the range and filters")
                 .containsExactlyElementsOf(Stream.concat(Stream.of("EUR"),
                         raw.stream()).toList());
+    }
+
+    @Test
+    void shouldReadThePagesOfTheBuiltDaysFromTheRollup() {
+        // GIVEN the start dates up to 3 days ago built; the 7 days end today
+        final StatsRange range = range("7d");
+        final RollupWindow.Days built = new RollupWindow.Days(range.from().minusDays(30), range.to().minusDays(3));
+
+        // WHEN
+        final StatsQueries.Query pages = QUERIES.pages(SITE, "production", range, PageSort.EXITS, 10, 20,
+                Filters.NONE, built);
+
+        // THEN the built days from pages_daily, the last 3 from the raw events, summed per page
+        assertThat(pages.sql()).contains("FROM pages_daily WHERE site_id = ? AND environment = ?"
+                + " AND local_date BETWEEN ? AND ?", " UNION ALL ", "sum(part_exits) AS exits",
+                "GROUP BY page ORDER BY exits DESC, pageviews DESC, page ASC LIMIT ? OFFSET ?");
+        assertThat(pages.sql().split(" UNION ALL ")).hasSize(2);
+        assertThat(pages.parameters()).startsWith(SITE.siteId().toString(), "production", range.from().toString(),
+                range.to().minusDays(3).toString()).endsWith(11, 20L);
     }
 
     @Test

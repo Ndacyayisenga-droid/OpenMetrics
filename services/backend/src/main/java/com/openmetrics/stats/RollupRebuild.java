@@ -22,10 +22,10 @@ import tools.jackson.databind.JsonNode;
  * Builds rollup days again after some of their events were hidden by a data deletion (docs/ARCHITECTURE.md section
  * 9.2): the job {@value #TYPE}, enqueued by the Privacy module with the affected local dates
  * ({@code {"days": ["yyyy-mm-dd", ...]}}). Each rollup ({@code events_daily}, {@code sessions},
- * {@code breakdowns_daily}) builds the days it holds under its own job's lock, so it never runs at the same time as
+ * {@code pages_daily}, {@code breakdowns_daily}) builds the days it holds under its own job's lock, so it never runs at the same time as
  * the hourly build. A rollup whose lock is taken, or whose build fails, fails the job, and the job runner retries it;
- * building a day again is harmless. Sessions are also built for the day before each date, because a session that
- * starts before midnight counts the events after it.
+ * building a day again is harmless. Sessions and the pages of the visits are also built for the day before each
+ * date, because a session that starts before midnight counts the events after it.
  */
 @Component
 @OnlyInRoles(Role.WORKER)
@@ -42,14 +42,17 @@ class RollupRebuild implements JobHandler {
 
     private final SessionRollup sessions;
 
+    private final PageRollup pages;
+
     private final BreakdownRollup breakdowns;
 
     private final Jobs jobs;
 
-    RollupRebuild(final DailyRollup daily, final SessionRollup sessions, final BreakdownRollup breakdowns,
-            final Jobs jobs) {
+    RollupRebuild(final DailyRollup daily, final SessionRollup sessions, final PageRollup pages,
+            final BreakdownRollup breakdowns, final Jobs jobs) {
         this.daily = Objects.requireNonNull(daily, "daily must not be null");
         this.sessions = Objects.requireNonNull(sessions, "sessions must not be null");
+        this.pages = Objects.requireNonNull(pages, "pages must not be null");
         this.breakdowns = Objects.requireNonNull(breakdowns, "breakdowns must not be null");
         this.jobs = Objects.requireNonNull(jobs, "jobs must not be null");
     }
@@ -69,6 +72,7 @@ class RollupRebuild implements JobHandler {
         days.forEach(day -> sessionDays.add(day.minusDays(1)));
         final int built = rebuild(DailyRollup.JOB, daily::rebuild, days)
                 + rebuild(SessionRollup.JOB, sessions::rebuild, sessionDays)
+                + rebuild(PageRollup.JOB, pages::rebuild, sessionDays)
                 + rebuild(BreakdownRollup.JOB, breakdowns::rebuild, days);
         LOG.info("Rebuilt {} rollup days for {} local dates", built, days.size());
     }

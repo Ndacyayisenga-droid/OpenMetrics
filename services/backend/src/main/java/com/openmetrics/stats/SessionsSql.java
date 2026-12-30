@@ -32,6 +32,13 @@ final class SessionsSql {
             + " pageviews, hostname, entry_page, exit_page, referrer_host, referrer_path, channel, utm_source,"
             + " utm_medium, utm_campaign, utm_term, utm_content, country_code, browser, os, device_type";
 
+    /**
+     * The counts of a page that Reports → Engagement shows, in the order of the table {@code pages_daily}: each is a
+     * count or a sum, so the counts of several dates add up.
+     */
+    static final List<String> PAGE_COUNTS = List.of("entries", "bounces", "exits", "pageviews", "timed_pageviews",
+            "time_ms", "page_visits", "scrolled_visits", "depth_sum");
+
     private static final String FIRST = "(timestamp, event_id)";
 
     private SessionsSql() {
@@ -130,29 +137,28 @@ final class SessionsSql {
 
     /**
      * The pageviews of the sessions that started on the given local dates, one row each: {@code start_date} of its
-     * session, {@code page} (the pathname), {@code entry} and {@code exit} (1 for the first and the last pageview of
+     * session, {@code site_id}, {@code environment}, {@code page} (the pathname), {@code entry} and {@code exit} (1 for the first and the last pageview of
      * the session, else 0), {@code bounce} (1 for the entry of a session whose only event is this pageview) and
      * {@code time_to_next}, the milliseconds to the next pageview of the session, {@code NULL} for its last pageview.
      * {@code page_visit} is 1 for the first pageview of its page in the session, and {@code scroll_depth} the deepest
      * {@code depth} of the session's {@code scroll_depth} events on that page, 0 without one.
      *
-     * @param site the site and environment
+     * @param site the site and environment, or {@code null} for every site and environment
      * @param from the first start date
      * @param through the last start date
      * @param filters the filters; with any, only the pageviews of sessions with an event that matches them
      * @return the query, with its parameters
      */
-    static StatsQueries.Query pageviews(final SiteEnvironment site, final LocalDate from, final LocalDate through,
-            final Filters filters) {
-        Objects.requireNonNull(site, "site must not be null");
+    static StatsQueries.Query pageviews(final @Nullable SiteEnvironment site, final LocalDate from,
+            final LocalDate through, final Filters filters) {
         Objects.requireNonNull(filters, "filters must not be null");
         final List<Object> parameters = new ArrayList<>(filters.parameters());
         final String filter = filter(site, from, through, parameters);
-        final String sql = "SELECT start_date, pathname AS page, toUInt8(position = 1) AS entry,"
+        final String sql = "SELECT start_date, site_id, environment, pathname AS page, toUInt8(position = 1) AS entry,"
                 + " toUInt8(position = visit_pageviews) AS exit, toUInt8(position = 1 AND visit_events = 1) AS bounce,"
                 + " dateDiff('millisecond', timestamp, next_at) AS time_to_next,"
                 + " toUInt8(page_position = 1) AS page_visit, page_depth AS scroll_depth"
-                + " FROM (SELECT start_date, visit_events, pathname, timestamp, page_depth,"
+                + " FROM (SELECT start_date, site_id, environment, visit_events, pathname, timestamp, page_depth,"
                 + " row_number() OVER visit AS position, count() OVER visit AS visit_pageviews,"
                 + " leadInFrame(toNullable(timestamp)) OVER visit AS next_at, row_number() OVER page AS page_position"
                 + " FROM (SELECT site_id, environment, visitor_id, session, event_id, name, pathname, timestamp,"
@@ -169,6 +175,23 @@ final class SessionsSql {
                 + " ORDER BY timestamp, event_id))"
                 + " WHERE start_date BETWEEN ? AND ?";
         return new StatsQueries.Query(sql, parameters);
+    }
+
+    /**
+     * The aggregates of {@link #PAGE_COUNTS} over rows of {@link #pageviews}, in that order, each named with the
+     * prefix and its name.
+     *
+     * @param prefix the prefix of the names, for example {@code ""}
+     * @return the select expressions, comma separated
+     */
+    static String pageCounts(final String prefix) {
+        Objects.requireNonNull(prefix, "prefix must not be null");
+        return "sum(entry) AS " + prefix + "entries, sum(bounce) AS " + prefix + "bounces, sum(exit) AS " + prefix
+                + "exits, count() AS " + prefix + "pageviews, count(time_to_next) AS " + prefix + "timed_pageviews,"
+                + " sumIf(assumeNotNull(time_to_next), time_to_next IS NOT NULL) AS " + prefix + "time_ms,"
+                + " sum(page_visit) AS " + prefix + "page_visits,"
+                + " countIf(page_visit = 1 AND scroll_depth > 0) AS " + prefix + "scrolled_visits,"
+                + " sumIf(scroll_depth, page_visit = 1) AS " + prefix + "depth_sum";
     }
 
     /**

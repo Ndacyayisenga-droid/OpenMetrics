@@ -84,6 +84,9 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
     private SessionRollup sessionRollup;
 
     @Autowired
+    private PageRollup pageRollup;
+
+    @Autowired
     private BreakdownRollup breakdownRollup;
 
     @Test
@@ -115,7 +118,10 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
         // THEN
         final String heading = "Query budgets, %s (scale %s, %d runs)".formatted(today, scale, runs);
         Files.createDirectories(REPORT);
-        Files.writeString(REPORT.resolve("query-budgets.md"), QueryBudgets.markdown(results, heading, enforced));
+        final String report = QueryBudgets.markdown(results, heading, enforced);
+        Files.writeString(REPORT.resolve("query-budgets.md"), report);
+        // Also in the log, which keeps the durations where the job summary is not at hand.
+        LOG.info("{}", report);
         json.writeValue(REPORT.resolve("query-budgets.json").toFile(),
                 Map.of("date", today.toString(), "scale", scale, "runs", runs, "enforced", enforced, "results", results));
         if (enforced) {
@@ -177,11 +183,13 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
         final LocalDate before = today.minusDays(30);
         window.built(RollupWindow.EVENTS_DAILY, before);
         window.built(RollupWindow.SESSIONS, before);
+        window.built(RollupWindow.PAGES, before);
         for (final Dimension dimension : Dimension.values()) {
             window.built(dimension.rollup(), before);
         }
         dailyRollup.build();
         sessionRollup.build();
+        pageRollup.build();
         breakdownRollup.build();
         LOG.info("Built the rollups in {} s", seconds(start));
     }
