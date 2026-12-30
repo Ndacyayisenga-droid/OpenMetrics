@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Target } from "lucide-react";
 import type { Schemas } from "@openmetrics/api-client";
 import { DonutChart } from "@/components/common/DonutChart";
+import { ExportMenu } from "@/components/common/ExportMenu";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ChangeBadge } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
@@ -16,6 +18,7 @@ import { channelSlices } from "@/components/reports/channels";
 import { CustomReports } from "@/components/reports/CustomReports";
 import { EmailReports } from "@/components/reports/EmailReports";
 import { EngagementTab } from "@/components/reports/EngagementTab";
+import { reportExport } from "@/components/reports/exports";
 import { LocationsTab } from "@/components/reports/LocationsTab";
 import { RevenuePanel } from "@/components/reports/RevenuePanel";
 import { REPORTS_TABS } from "@/components/reports/tabs";
@@ -137,17 +140,29 @@ export function ReportsView({
   schedules?: readonly Schemas["ReportSchedule"][] | null;
 }) {
   const emails = siteId !== undefined && schedules !== undefined;
+  const [selected, setSelected] = useState(tab);
+  // A link to another tab (?tab=) opens it, as it did when the tab was only the initial one.
+  const [linked, setLinked] = useState(tab);
+  if (tab !== linked) {
+    setLinked(tab);
+    setSelected(tab);
+  }
+  const exported = reportExport(selected, { overview, acquisition, engagement, locations, conversions });
   return (
-    <Tabs defaultValue={tab} className="gap-6">
-      <TabsList variant="line" className="h-10 w-full justify-start gap-8 overflow-x-auto border-b border-border px-0">
-        {REPORTS_TABS
-          .filter((entry) => entry.value !== "email" || emails)
-          .map((entry) => (
-            <TabsTrigger key={entry.value} value={entry.value} className={tabClass}>
-              {t(entry.labelKey)}
-            </TabsTrigger>
-          ))}
-      </TabsList>
+    <Tabs value={selected} onValueChange={(value: string) => setSelected(value)} className="gap-6">
+      <div className="flex items-center gap-4 border-b border-border">
+        <TabsList variant="line" className="h-10 min-w-0 flex-1 justify-start gap-8 overflow-x-auto px-0">
+          {REPORTS_TABS
+            .filter((entry) => entry.value !== "email" || emails)
+            .map((entry) => (
+              <TabsTrigger key={entry.value} value={entry.value} className={tabClass}>
+                {t(entry.labelKey)}
+              </TabsTrigger>
+            ))}
+        </TabsList>
+        {/* The open tab's rows; Custom and Email reports have none. */}
+        {exported && exported.rows.length > 0 && <ExportMenu rows={exported.rows} filename={exported.filename} />}
+      </div>
 
       <TabsContent value="overview" className="flex flex-col gap-5">
         {overview.stats.length > 0 && (
@@ -183,7 +198,7 @@ export function ReportsView({
 
       <TabsContent value="conversions" className="flex flex-col gap-5">
         <ConversionsTab data={conversions} />
-        <RevenuePanel data={revenue} />
+        <RevenuePanel data={revenue} annotations={annotations} />
       </TabsContent>
 
       <TabsContent value="custom">

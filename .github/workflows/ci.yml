@@ -66,12 +66,13 @@ jobs:
               - '.nvmrc'
               - '.github/workflows/ci.yml'
             # The backend is built from services/, the contract (API interfaces) and db/ (migrations);
-            # its golden-dataset tests read tools/golden/.
+            # its golden-dataset tests read tools/golden/. The benchmarks' tests rewrite db/ migrations.
             backend:
               - 'services/**'
               - 'db/**'
               - 'contracts/**'
               - 'tools/golden/**'
+              - 'tools/benchmark/**'
               - '.github/workflows/ci.yml'
             # The image is also smoke-tested against the local stack.
             backend-image:
@@ -318,6 +319,11 @@ jobs:
 
       - name: Build, unit and boundary tests
         run: ./mvnw -B verify -DskipITs
+
+      # The benchmarks rewrite db/clickhouse/V2__create_events.sql; their tests need no ClickHouse or dependencies.
+      - name: Benchmark unit tests
+        working-directory: tools/benchmark
+        run: node --test generate-events.test.mjs ordering-key.test.mjs property-storage.test.mjs
 
   # Backend integration tests: start the application against PostgreSQL and ClickHouse in
   # Testcontainers (the "integration" tag, run by Failsafe), including the Flyway migrations.

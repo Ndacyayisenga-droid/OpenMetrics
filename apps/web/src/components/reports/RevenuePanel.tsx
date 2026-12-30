@@ -6,7 +6,7 @@ import { ChangeBadge } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { niceTicks, TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
-import type { RevenueData } from "@/lib/data/types";
+import type { ChartAnnotation, RevenueData } from "@/lib/data/types";
 import { formatLongDate, formatMoney, formatNumber, t } from "@/lib/messages";
 
 const series: TrendSeries[] = [
@@ -18,7 +18,14 @@ const series: TrendSeries[] = [
  * Reports → Conversions, Revenue: gross, refunds and net in the site's reporting currency, gross and refunds per day,
  * the totals in each original currency, and which reference rates converted them (docs/metrics.md, Revenue).
  */
-export function RevenuePanel({ data }: { data: RevenueData }) {
+export function RevenuePanel({
+  data,
+  annotations = [],
+}: {
+  data: RevenueData;
+  /** The site's annotations, which mark their days on the chart. */
+  annotations?: readonly ChartAnnotation[];
+}) {
   const currency = data.currency;
   const info = <MetricInfo ids={["revenue"]} label={t("revenue.title")} />;
   if (!currency || data.revenueEvents + data.refundEvents === 0) {
@@ -62,6 +69,7 @@ export function RevenuePanel({ data }: { data: RevenueData }) {
           series={series}
           yTicks={ticks}
           yFormat={(value) => formatMoney(String(value), currency)}
+          annotations={annotations}
         />
       </div>
 
