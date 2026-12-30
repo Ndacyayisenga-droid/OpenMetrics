@@ -503,7 +503,9 @@ export const seeds: SeedResolvers = {
     const own = query.getAll("filter").map(readFilter).filter((filter) => filter?.dimension === dimension);
     const rows = (breakdownRows[dimension] ?? [])
       .filter((r) => own.every((filter) => matches(filter!, r.value)))
-      .map((r) => row(r.value, Math.round(r.visitors * scale), Math.round(r.pageviews * scale)));
+      .map((r) => row(r.value, Math.round(r.visitors * scale), Math.round(r.pageviews * scale)))
+      // Visits by their first event's value (count=visits): about 1.1 visits per visitor in the mock.
+      .map((r) => (query.get("count") === "visits" ? { ...r, visits: Math.round(r.visitors * 1.1) } : r));
     return { site_id: siteId, environment: "production", range, dimension, rows, next_cursor: null };
   }),
   getStatsEvents: inEnvironment(({ params, query }) => {

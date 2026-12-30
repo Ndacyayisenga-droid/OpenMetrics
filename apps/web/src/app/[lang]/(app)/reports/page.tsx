@@ -20,6 +20,7 @@ import { FilterBar } from "@/components/filters/FilterBar";
 import { toFilterQuery } from "@/lib/filters";
 import {
   forSite,
+  loadAcquisitionCountParam,
   loadCompareParams,
   loadEnvironmentParam,
   loadFilterParams,
@@ -28,6 +29,7 @@ import {
   toCompareQuery,
   toEnvironmentQuery,
   toRangeQuery,
+  type AcquisitionCount,
   type CompareQuery,
   type RangeQuery,
 } from "@/lib/search-params";
@@ -40,12 +42,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ReportsPage({ searchParams }: PageProps<"/[lang]/reports">) {
   await initLocale();
   const { tab, report } = await searchParams;
-  const [{ site }, { environment }, range, { filter }, compare] = await Promise.all([
+  const [{ site }, { environment }, range, { filter }, compare, { count }] = await Promise.all([
     loadSiteParam(searchParams),
     loadEnvironmentParam(searchParams),
     loadRangeParams(searchParams),
     loadFilterParams(searchParams),
     loadCompareParams(searchParams),
+    loadAcquisitionCountParam(searchParams),
   ]);
   const query: RangeQuery = { ...toRangeQuery(range), ...toFilterQuery(filter), ...toEnvironmentQuery(environment) };
   return (
@@ -54,6 +57,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/[lang]/r
         selected={site}
         query={query}
         compare={toCompareQuery(compare)}
+        count={count}
         tab={tab}
         reportId={typeof report === "string" ? report : undefined}
       />
@@ -65,12 +69,15 @@ async function Reports({
   selected,
   query: requested,
   compare,
+  count,
   tab,
   reportId,
 }: {
   selected: string | null;
   query: RangeQuery;
   compare: CompareQuery;
+  /** What Reports → Acquisition counts (`?count=`). */
+  count: AcquisitionCount;
   tab: string | string[] | undefined;
   reportId: string | undefined;
 }) {
@@ -80,7 +87,7 @@ async function Reports({
   const query = forSite(requested, site);
   const [overview, acquisition, engagement, locations, conversions, revenue, segments, annotations, reports, schedules] = await Promise.all([
     getOverviewForRange(site, query, compare),
-    getAcquisitionForRange(site, query),
+    getAcquisitionForRange(site, query, count),
     getEngagementForRange(site, query, compare),
     getLocationsForRange(site, query),
     getGoalsForRange(site, query, compare),

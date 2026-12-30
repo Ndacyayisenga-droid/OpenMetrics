@@ -290,6 +290,27 @@ describe("data functions on the mock source", () => {
     expect(data.breakdowns.campaign.map((row) => row.value)).toEqual([null, "december-launch", "weekly-digest", "brand-search"]);
   });
 
+  it("load Reports → Acquisition over visits on request, asking each breakdown for them", async () => {
+    const counts: (string | null)[] = [];
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/breakdown", ({ request }) => {
+        counts.push(new URL(request.url).searchParams.get("count"));
+        // Nothing returned: the mock's own handler answers.
+      }),
+    );
+
+    const pageviews = await getAcquisitionData(siteId, { range: "7d" });
+    const visits = await getAcquisitionData(siteId, { range: "7d" }, "visits");
+
+    // The default is left out, so a backend without `count` answers as before.
+    expect(counts).toEqual([...Array(6).fill(null), ...Array(6).fill("visits")]);
+    expect(pageviews.count).toBe("pageviews");
+    expect(pageviews.breakdowns.channel[0]!.visits).toBeUndefined();
+    expect(visits.count).toBe("visits");
+    expect(visits.breakdowns.channel.every((row) => row.visits !== undefined)).toBe(true);
+    expect(visits.breakdowns.channel.reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(100, 0);
+  });
+
   it("pass the filters to every stats request, the comparison's included", async () => {
     // GIVEN: the mock keeps the share of visitors a filter matches in its 30-day breakdown, here DE's 18.7%
     const all = await getDashboardData(siteId, { range: "7d" });

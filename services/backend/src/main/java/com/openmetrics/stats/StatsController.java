@@ -146,7 +146,13 @@ class StatsController implements StatsApi {
     }
 
     private record BreakdownKey(UUID siteId, String environment, StatsRange range,
-            com.openmetrics.stats.Dimension dimension, int limit, long offset, Filters filters) {
+            com.openmetrics.stats.Dimension dimension, int limit, long offset, Filters filters, boolean visits) {
+
+        BreakdownKey(final UUID siteId, final String environment, final StatsRange range,
+                final com.openmetrics.stats.Dimension dimension, final int limit, final long offset,
+                final Filters filters) {
+            this(siteId, environment, range, dimension, limit, offset, filters, false);
+        }
     }
 
     private record EventsKey(UUID siteId, String environment, StatsRange range, int limit, long offset,
@@ -625,14 +631,31 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsBreakdown> getStatsBreakdown(final Dimension dimension, final UUID siteId,
             final @Nullable String environment, final RangePreset range, final @Nullable LocalDate from,
-            final @Nullable LocalDate to, final @Nullable List<String> filter, final Integer limit,
-            final @Nullable String cursor) {
+            final @Nullable LocalDate to, final @Nullable List<String> filter, final String count,
+            final Integer limit, final @Nullable String cursor) {
         final ReadableSite site = readable(siteId);
+        final boolean visits = switch (count) {
+            case "pageviews" -> false;
+            case "visits" -> true;
+            default -> throw new ValidationFailedException(new FieldError("#/query/count", "invalid_format",
+                    "Send pageviews or visits."));
+        };
+        final com.openmetrics.stats.Dimension grouped = com.openmetrics.stats.Dimension.parse(dimension.getValue());
+        if (visits && !grouped.groupsVisits()) {
+            throw new ValidationFailedException(new FieldError("#/query/count", "out_of_range",
+                    "Visits are grouped only by channel, source, medium, campaign, term and content."));
+        }
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
         final Filters filters = Filters.parse(filter);
-        final com.openmetrics.stats.Dimension grouped = com.openmetrics.stats.Dimension.parse(dimension.getValue());
-        return ResponseEntity.ok(breakdown(site, name, resolved, grouped, limit, RowCursor.offset(cursor), filters));
+        final long offset = RowCursor.offset(cursor);
+        if (!visits) {
+            return ResponseEntity.ok(breakdown(site, name, resolved, grouped, limit, offset, filters));
+        }
+        final StatsRepository.Page<StatsRepository.Row> page = breakdowns.get(
+                new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset, filters, true),
+                key -> stats.visitBreakdown(site, name, resolved, grouped, limit, offset, filters));
+        return ResponseEntity.ok(breakdown(site, name, resolved, grouped, offset, page));
     }
 
     private StatsBreakdown breakdown(final ReadableSite site, final String name, final StatsRange resolved,
@@ -640,9 +663,16 @@ class StatsController implements StatsApi {
         final StatsRepository.Page<StatsRepository.Row> page = breakdowns.get(
                 new BreakdownKey(site.siteId(), name, resolved, grouped, limit, offset, filters),
                 key -> stats.breakdown(site, name, resolved, grouped, limit, offset, filters));
+        return breakdown(site, name, resolved, grouped, offset, page);
+    }
+
+    private StatsBreakdown breakdown(final ReadableSite site, final String name, final StatsRange resolved,
+            final com.openmetrics.stats.Dimension grouped, final long offset,
+            final StatsRepository.Page<StatsRepository.Row> page) {
         return new StatsBreakdown(site.siteId(), name, resolved(resolved), Dimension.fromValue(grouped.apiName()),
                 collected(site, grouped) ? null : Boolean.TRUE, page.rows().stream().map(row -> new BreakdownRow(
-                        row.value(), count(row.visitors()), count(row.pageviews()))).toList(),
+                        row.value(), count(row.visitors()), count(row.pageviews()),
+                        row.visits() == null ? null : count(row.visits()))).toList(),
                 RowCursor.next(offset, page.rows().size(), page.more()));
     }
 

@@ -180,6 +180,19 @@ export const compareParsers = {
 /** Reads `?compare=`, `?compare_from=` and `?compare_to=` from a page's `searchParams`. */
 export const loadCompareParams = createLoader(compareParsers);
 
+/** What Reports → Acquisition counts: pageviews by their own source, or visits by their first event's. */
+export const ACQUISITION_COUNTS = ["pageviews", "visits"] as const;
+
+export type AcquisitionCount = (typeof ACQUISITION_COUNTS)[number];
+
+/** `?count=`: Reports → Acquisition's count; changing it reloads the page's server data. */
+export const acquisitionCountParser = parseAsStringLiteral(ACQUISITION_COUNTS)
+  .withDefault("pageviews")
+  .withOptions({ shallow: false });
+
+/** Reads `?count=` from a page's `searchParams`. */
+export const loadAcquisitionCountParam = createLoader({ count: acquisitionCountParser });
+
 /** The comparison parameters of a stats request: none, a comparison, or a custom one with both dates. */
 export type CompareQuery =
   | Record<string, never>

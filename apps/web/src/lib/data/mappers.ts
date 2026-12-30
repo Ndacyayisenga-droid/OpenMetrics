@@ -222,9 +222,9 @@ export function toEventCounts(events: Schemas["StatsEvents"]): EventCount[] {
 }
 
 /** Each row's share of the metric summed over all returned rows, in percent. */
-function shares<T extends Schemas["BreakdownRow"]>(rows: readonly T[], metric: "visitors" | "pageviews") {
-  const total = rows.reduce((sum, row) => sum + row[metric], 0);
-  return rows.map((row) => ({ row, share: total ? (row[metric] / total) * 100 : 0 }));
+function shares<T extends Schemas["BreakdownRow"]>(rows: readonly T[], metric: "visitors" | "pageviews" | "visits") {
+  const total = rows.reduce((sum, row) => sum + (row[metric] ?? 0), 0);
+  return rows.map((row) => ({ row, share: total ? ((row[metric] ?? 0) / total) * 100 : 0 }));
 }
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -284,9 +284,17 @@ export function toValueShares(breakdown: Schemas["StatsBreakdown"], top = 5): Va
 
 /** The top `top` values by visitors (none included, as null), with their counts and share of the returned rows. */
 export function toBreakdownShares(breakdown: Schemas["StatsBreakdown"], top = 10): BreakdownShare[] {
-  return shares(breakdown.rows, "visitors")
+  // A breakdown of visits has visits in every row; their shares add up to 100 %, as visits are counted once.
+  const visits = breakdown.rows.some((row) => row.visits !== undefined);
+  return shares(breakdown.rows, visits ? "visits" : "visitors")
     .slice(0, top)
-    .map(({ row, share }) => ({ value: row.value, visitors: row.visitors, pageviews: row.pageviews, share: round1(share) }));
+    .map(({ row, share }) => ({
+      value: row.value,
+      visitors: row.visitors,
+      pageviews: row.pageviews,
+      ...(visits && { visits: row.visits ?? 0 }),
+      share: round1(share),
+    }));
 }
 
 /** The pages of the visits, with bounce rates in percent. */

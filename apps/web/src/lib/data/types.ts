@@ -85,6 +85,8 @@ export interface BreakdownShare {
   label?: string;
   visitors: number;
   pageviews: number;
+  /** For a breakdown of visits: the visits that started with the value; the share is then of the visits. */
+  visits?: number;
   share: number;
 }
 
@@ -97,6 +99,8 @@ export type AcquisitionDimension = (typeof ACQUISITION_DIMENSIONS)[number];
 export interface AcquisitionData {
   /** The resolved range; null without data (no site, or no stats API). */
   range: DashboardRange | null;
+  /** Pageviews grouped by their own channel and source, or visits by their first event's. */
+  count: "pageviews" | "visits";
   breakdowns: Record<AcquisitionDimension, BreakdownShare[]>;
 }
 

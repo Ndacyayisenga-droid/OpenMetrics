@@ -73,6 +73,17 @@ enum Dimension {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Whether visits can be grouped by this dimension ({@code count=visits}): the acquisition dimensions, whose
+     * expressions read only columns that {@code sessions} has too, with the values of a visit's first event.
+     */
+    boolean groupsVisits() {
+        return switch (this) {
+            case SOURCE, CHANNEL, MEDIUM, CAMPAIGN, TERM, CONTENT -> true;
+            default -> false;
+        };
+    }
+
     /** The name of this dimension's rollup in {@link RollupWindow}: its days built into {@code breakdowns_daily}. */
     String rollup() {
         return RollupWindow.BREAKDOWNS_DAILY + ":" + apiName();
