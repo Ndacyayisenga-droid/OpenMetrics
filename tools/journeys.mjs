@@ -11,7 +11,8 @@
 // 4. Stops the web app, the backend and the stub and removes the stack with its volumes. Their logs are in
 //    apps/web/journeys-logs/.
 //
-// No dependencies: Node.js built-ins only.
+// No dependencies: Node.js built-ins only. Runs on Windows too: commands go through the shell there (pnpm.cmd,
+// mvnw.cmd), and the children are stopped with `taskkill /t`, as tools/dev-all.mjs does.
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -51,8 +52,10 @@ function step(message) {
   console.log(`\n\x1b[1m▸ ${message}\x1b[0m`);
 }
 
+const windows = process.platform === "win32";
+
 function sh(command, args, options = {}) {
-  execFileSync(command, args, { stdio: "inherit", env: stackEnv, ...options });
+  execFileSync(command, args, { stdio: "inherit", env: stackEnv, shell: windows, ...options });
 }
 
 function portInUse(port) {
@@ -83,7 +86,7 @@ function start(name, command, args, options) {
   // The child writes to the file itself: the journeys run with execFileSync, which blocks this process, so output
   // piped through it would not reach the file until the end, and a full pipe would block the child.
   const log = openSync(join(logs, `${name}.log`), "w");
-  const child = spawn(command, args, { ...options, stdio: ["ignore", log, log], detached: true });
+  const child = spawn(command, args, { ...options, shell: windows, stdio: ["ignore", log, log], detached: !windows });
   closeSync(log);
   children.push(child);
   return child;
@@ -121,7 +124,7 @@ try {
 
   if (process.env.JOURNEYS_SKIP_BUILD !== "1") {
     step("Building the backend and the web app");
-    sh(join(root, "services", "backend", process.platform === "win32" ? "mvnw.cmd" : "mvnw"), ["-B", "-q", "package", "-DskipTests"], {
+    sh(join(root, "services", "backend", windows ? "mvnw.cmd" : "mvnw"), ["-B", "-q", "package", "-DskipTests"], {
       cwd: join(root, "services", "backend"),
     });
     sh("pnpm", ["--filter", "@openmetrics/web", "build"], { cwd: root });
@@ -224,8 +227,9 @@ try {
 } finally {
   for (const child of children) {
     try {
-      // The process group, so Next.js's workers stop too.
-      process.kill(-child.pid, "SIGTERM");
+      // The process group (on Windows the process tree), so Next.js's workers stop too.
+      if (windows) execFileSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
+      else process.kill(-child.pid, "SIGTERM");
     } catch {
       // Already gone.
     }
