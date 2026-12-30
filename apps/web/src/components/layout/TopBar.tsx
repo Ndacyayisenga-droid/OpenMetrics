@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { useQueryState } from "nuqs";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Globe, LogOut } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -57,7 +57,7 @@ export function TopBar({
   organizationId,
   notifications,
 }: {
-  user: Pick<CurrentUser, "fullName" | "email" | "initial">;
+  user: Pick<CurrentUser, "fullName" | "email" | "initial" | "picture">;
   sites: SiteOption[];
   /** The user's organizations, for the switcher. */
   organizations?: readonly Schemas["Organization"][];
@@ -134,6 +134,7 @@ export function TopBar({
             render={<Button variant="ghost" className="h-9 gap-2 rounded-full px-1 font-normal sm:pr-3" />}
           >
             <Avatar className="size-8" aria-hidden>
+              {user.picture && <AvatarImage src={user.picture} alt="" referrerPolicy="no-referrer" />}
               <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-sm text-white">
                 {user.initial}
               </AvatarFallback>

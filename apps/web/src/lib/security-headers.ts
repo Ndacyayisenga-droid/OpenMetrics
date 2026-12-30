@@ -13,6 +13,7 @@
  *   (`cacheComponents`): their static shells are built before any request, so they cannot carry a per-request nonce,
  *   and Next.js streams the rest of the page as inline scripts (ADR 020). Development adds `'unsafe-eval'`, which
  *   React uses there for error stacks.
+ * - Images: from this site, and the user's profile picture from the identity provider.
  * - Styles: inline styles are allowed. Charts and popovers position themselves with style attributes.
  * - Requests (fetch, server actions) only to this site; the browser never calls the backend directly. The one exception
  *   is the object storage, where Settings → Data uploads files to import with presigned links (`OBJECT_STORAGE_URL`).
@@ -24,12 +25,13 @@
  */
 export function contentSecurityPolicy(options: { development: boolean; issuer?: string; objectStorage?: string }): string {
   const formTargets = ["'self'", origin(options.issuer)].filter(Boolean).join(" ");
+  const imageSources = ["'self'", "data:", "blob:", origin(options.issuer)].filter(Boolean).join(" ");
   const requestTargets = ["'self'", origin(options.objectStorage)].filter(Boolean).join(" ");
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${options.development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src ${imageSources}`,
     "font-src 'self'",
     `connect-src ${requestTargets}`,
     "object-src 'none'",

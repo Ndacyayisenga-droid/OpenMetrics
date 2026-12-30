@@ -2,6 +2,8 @@
 
 Your password, passkeys and two-factor authentication are managed on your account page at the identity provider. Open it from **Settings → General → Password, passkeys and two-factor authentication**.
 
+Your profile picture is set there too. Open Metrics shows it in the account menu and in **Settings → General** from your next sign-in. Without one, it shows your initial.
+
 ## Require two-factor authentication
 
 Owners can require two-factor authentication for everyone in an organization:

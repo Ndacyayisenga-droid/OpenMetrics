@@ -14,6 +14,8 @@ export function jwtCallback({ token, account }: { token: JWT; account?: Account 
     sub: token.sub,
     name: token.name,
     email: token.email,
+    // The profile picture's address, for the avatar; only shown when the identity provider serves it (see picture.ts).
+    ...(token.picture ? { picture: token.picture } : {}),
     accessToken: account.access_token,
     refreshToken: account.refresh_token,
     idToken: account.id_token,
@@ -26,12 +28,12 @@ export function jwtCallback({ token, account }: { token: JWT; account?: Account 
 
 /**
  * The session pages and `/api/auth/session` see. Built from scratch, so no token can reach a page or
- * the browser by accident: name, email, expiry and a refresh error, nothing more.
+ * the browser by accident: name, email, the profile picture's address, expiry and a refresh error, nothing more.
  */
 export function sessionCallback({ session, token }: { session: Session; token: JWT }): Session {
   return {
     expires: session.expires,
-    user: { name: token.name ?? null, email: token.email ?? "" },
+    user: { name: token.name ?? null, email: token.email ?? "", ...(token.picture ? { image: token.picture } : {}) },
     ...(token.error ? { error: token.error } : {}),
   } as Session;
 }

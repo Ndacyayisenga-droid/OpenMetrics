@@ -7,11 +7,12 @@ import { operationExamples } from "@openmetrics/api-client";
 import { auth } from "@/auth";
 import { readSessionToken, requestProtocol } from "@/lib/auth/cookie";
 import { authMode } from "@/lib/auth/mode";
+import { providerPicture } from "@/lib/auth/picture";
 import { toCurrentUser } from "@/lib/data/mappers";
 import type { CurrentUser } from "@/lib/data/types";
 
 /**
- * The signed-in user, from the session (name and email of the identity provider's ID token). In
+ * The signed-in user, from the session (name, email and profile picture of the identity provider's ID token). In
  * fixture mode, the contract's example user. Cached per request.
  */
 export const getSessionUser = cache(async (): Promise<CurrentUser> => {
@@ -20,7 +21,9 @@ export const getSessionUser = cache(async (): Promise<CurrentUser> => {
   if (authMode() === "fixtures") return toCurrentUser(operationExamples.getMe.examples.user);
   const session = await auth();
   if (!session?.user?.email || session.error) redirect("/login");
-  return toCurrentUser({ display_name: session.user.name ?? null, email: session.user.email });
+  const user = toCurrentUser({ display_name: session.user.name ?? null, email: session.user.email });
+  const picture = providerPicture(session.user.image, process.env.AUTH_ZITADEL_ISSUER);
+  return picture ? { ...user, picture } : user;
 });
 
 /**
