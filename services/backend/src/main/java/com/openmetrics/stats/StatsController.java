@@ -155,6 +155,9 @@ class StatsController implements StatsApi {
     private record RealtimeKey(UUID siteId, String environment) {
     }
 
+    private record LiveKey(UUID siteId, String environment, Filters filters) {
+    }
+
     private record FunnelKey(UUID siteId, String environment, StatsRange range, List<FunnelRepository.Step> steps,
             Filters filters) {
     }
@@ -196,7 +199,7 @@ class StatsController implements StatsApi {
 
     private final Cache<RealtimeKey, Realtime> realtime = cache();
 
-    private final Cache<RealtimeKey, Live> live = Caffeine.newBuilder()
+    private final Cache<LiveKey, Live> live = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofSeconds(LIVE_CACHE_SECONDS)).maximumSize(10_000).build();
 
     private final Cache<FunnelKey, List<Long>> funnelVisits = cache();
@@ -653,16 +656,18 @@ class StatsController implements StatsApi {
     }
 
     @Override
-    public ResponseEntity<StatsLive> getStatsLive(final UUID siteId, final @Nullable String environment) {
+    public ResponseEntity<StatsLive> getStatsLive(final UUID siteId, final @Nullable String environment,
+            final @Nullable List<String> filter) {
         final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
-        final Live now = live.get(new RealtimeKey(site.siteId(), name), key -> {
+        final Filters filters = Filters.parse(filter);
+        final Live now = live.get(new LiveKey(site.siteId(), name, filters), key -> {
             final Instant asOf = clock.instant();
             final Instant first = firstRecentMinute(asOf);
             final Instant from = recentWindowStart(asOf);
-            return new Live(stats.realtime(site, name, asOf.minus(REALTIME_WINDOW), asOf), asOf,
-                    minutes(first, stats.liveMinutes(site, name, from, asOf)), stats.livePages(site, name, from, asOf),
-                    stats.liveSources(site, name, from, asOf));
+            return new Live(stats.realtime(site, name, asOf.minus(REALTIME_WINDOW), asOf, filters), asOf,
+                    minutes(first, stats.liveMinutes(site, name, from, asOf, filters)),
+                    stats.livePages(site, name, from, asOf, filters), stats.liveSources(site, name, from, asOf, filters));
         });
         return ResponseEntity.ok(new StatsLive(count(now.visitors()), StatsLive.WindowMinutesEnum.NUMBER_5,
                 StatsLive.RecentMinutesEnum.NUMBER_30, now.asOf().atOffset(ZoneOffset.UTC),

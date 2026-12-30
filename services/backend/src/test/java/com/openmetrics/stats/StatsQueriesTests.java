@@ -61,6 +61,27 @@ class StatsQueriesTests {
     }
 
     @Test
+    void shouldBindTheLiveActivitysFiltersAfterItsWindow() {
+        // GIVEN: a filter whose value would break out of a string literal
+        final Filters filters = Filters.parse(List.of("country:is:DE' OR 1=1 --"));
+        final Instant from = Instant.parse("2026-12-17T09:30:00Z");
+        final Instant to = Instant.parse("2026-12-17T10:00:00Z");
+
+        // WHEN
+        final List<StatsQueries.Query> queries = List.of(QUERIES.realtime(SITE, "production", from, to, filters),
+                QUERIES.liveMinutes(SITE, "production", from, to, filters),
+                QUERIES.livePages(SITE, "production", from, to, filters),
+                QUERIES.liveSources(SITE, "production", from, to, filters));
+
+        // THEN
+        for (final StatsQueries.Query query : queries) {
+            assertThat(query.sql()).as(query.sql()).doesNotContain("DE'")
+                    .contains("timestamp <= ? AND ifNull((nullIf(country_code, '')) = ?, 0)");
+            assertThat(query.parameters()).as(query.sql()).endsWith("2026-12-17 10:00:00.000", "DE' OR 1=1 --");
+        }
+    }
+
+    @Test
     void shouldReadTheRawEventsWithFiltersAndBindTheirValuesAfterTheRangesValues() {
         // GIVEN: every day of the range built, and a filter whose value would break out of a string literal
         final RollupWindow.Days built = new RollupWindow.Days(LocalDate.parse("2026-12-01"),

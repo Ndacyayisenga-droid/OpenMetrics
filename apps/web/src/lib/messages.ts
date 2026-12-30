@@ -344,8 +344,8 @@ export const messages = {
   "glossary.locations.shownOn": "Dashboard countries card, Reports → Locations",
   "glossary.filters.term": "Filters",
   "glossary.filters.definition":
-    "Narrow every number on a page to the events that match: each filter compares one dimension (page, referrer, source, channel, a UTM parameter, country, region, city, device, browser or operating system) with a value, using is, is not, contains or does not contain; contains ignores case. With several filters an event must match all of them. Pageviews, Visitors, Custom events and the breakdowns count the matching events, so the pageviews with a filter on a breakdown row equal that row’s pageviews; Visitors also counts the visitors whose matching events are custom events. Visits, Bounce rate, Visit duration, Views per visit and the entry and exit pages count the visits with at least one matching event, with all their events. Visitors now is not filtered. A saved segment keeps a combination of filters under a name for the whole team; applying it replaces the page's filters.",
-  "glossary.filters.shownOn": "Filter bar on the Dashboard, Events, Reports, Goals and Funnels",
+    "Narrow every number on a page to the events that match: each filter compares one dimension (page, referrer, source, channel, a UTM parameter, country, region, city, device, browser or operating system) with a value, using is, is not, contains or does not contain; contains ignores case. With several filters an event must match all of them. Pageviews, Visitors, Custom events and the breakdowns count the matching events, so the pageviews with a filter on a breakdown row equal that row’s pageviews; Visitors also counts the visitors whose matching events are custom events. Visits, Bounce rate, Visit duration, Views per visit and the entry and exit pages count the visits with at least one matching event, with all their events. Visitors now in the dashboard header is not filtered; on the Live page every number counts the matching events. A saved segment keeps a combination of filters under a name for the whole team; applying it replaces the page's filters.",
+  "glossary.filters.shownOn": "Filter bar on the Dashboard, Live, Events, Reports, Goals and Funnels",
   "glossary.comparison.term": "Comparison",
   "glossary.comparison.definition":
     "The change next to a number compares it with the same number for another period: by default the period of the same length just before the range, or the same dates a year earlier (29 February compared with 28 February), or a custom period. The change is the difference as a percentage of the earlier number; it is left out when the earlier number is 0 and the current one is not. For bounce rate, itself a percentage, the change is the difference in percentage points: 40 % to 42 % is +2.0 pp. The comparison is filtered like the range, and one that starts before the retention limit is cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour of the range against the first of the comparison.",
@@ -1596,7 +1596,7 @@ export const messages = {
   "filters.max": "Up to {max} filters at once.",
   "filters.filterBy": "Filter by {value}",
   "filters.note":
-    "Filters count the events that match. Visit metrics and pages count the visits with a matching event. Visitors now are not filtered.",
+    "Filters count the events that match. Visit metrics and pages count the visits with a matching event. Visitors now in the dashboard header are not filtered.",
   "filters.dimension.page": "Page",
   "filters.dimension.referrer": "Referrer",
   "filters.dimension.source": "Source",

@@ -410,7 +410,13 @@ class StatsRepository {
     /** The minutes after {@code from} up to {@code to} that have events, oldest first. */
     List<LiveMinute> liveMinutes(final ReadableSite site, final String environment, final Instant from,
             final Instant to) {
-        final StatsQueries.Query query = queries.liveMinutes(site, environment, from, to);
+        return liveMinutes(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The minutes with events matching the filters after {@code from} up to {@code to}, oldest first. */
+    List<LiveMinute> liveMinutes(final ReadableSite site, final String environment, final Instant from,
+            final Instant to, final Filters filters) {
+        final StatsQueries.Query query = queries.liveMinutes(site, environment, from, to, filters);
         return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new LiveMinute(
                 Instant.ofEpochSecond(row.getLong("minute")), row.getLong("pageviews"), row.getLong("visitors")),
                 query.parameters().toArray())));
@@ -418,14 +424,26 @@ class StatsRepository {
 
     /** The pages with the most visitors after {@code from} up to {@code to}, as rows of the page. */
     List<Row> livePages(final ReadableSite site, final String environment, final Instant from, final Instant to) {
-        final StatsQueries.Query query = queries.livePages(site, environment, from, to);
+        return livePages(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The pages with the most visitors among the pageviews matching the filters, as rows of the page. */
+    List<Row> livePages(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
+        final StatsQueries.Query query = queries.livePages(site, environment, from, to, filters);
         return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("page"),
                 row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray())));
     }
 
     /** The sources with the most visitors after {@code from} up to {@code to}, as rows without pageviews. */
     List<Row> liveSources(final ReadableSite site, final String environment, final Instant from, final Instant to) {
-        final StatsQueries.Query query = queries.liveSources(site, environment, from, to);
+        return liveSources(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The sources with the most visitors among the pageviews matching the filters, as rows without pageviews. */
+    List<Row> liveSources(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
+        final StatsQueries.Query query = queries.liveSources(site, environment, from, to, filters);
         return List.copyOf(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("source"),
                 row.getLong("visitors"), 0), query.parameters().toArray())));
     }
@@ -442,7 +460,13 @@ class StatsRepository {
 
     /** The distinct visitors with an event after {@code from} up to {@code to}. */
     long realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
-        final StatsQueries.Query query = queries.realtime(site, environment, from, to);
+        return realtime(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The distinct visitors with an event matching the filters after {@code from} up to {@code to}. */
+    long realtime(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
+        final StatsQueries.Query query = queries.realtime(site, environment, from, to, filters);
         return run(() -> clickHouse.queryForObject(query.sql(), Long.class, query.parameters().toArray()));
     }
 

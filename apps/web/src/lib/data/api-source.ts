@@ -200,10 +200,13 @@ export function createApiSource(client: ApiClient): DataSource {
         }),
       ),
 
-    getLive: (siteId, environment) =>
+    getLive: (siteId, environment, filter) =>
       callBackend(
         client.GET("/api/v1/sites/{site_id}/stats/live", {
-          params: { path: { site_id: siteId }, query: environment ? { environment } : {} },
+          params: {
+            path: { site_id: siteId },
+            query: { ...(environment ? { environment } : {}), ...(filter?.length ? { filter } : {}) },
+          },
         }),
       ),
 

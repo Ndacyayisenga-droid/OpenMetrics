@@ -31,3 +31,12 @@ test("opens the live page from the navigation and shows the live activity", asyn
   const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
+
+test("keeps the page's filters on the live page", async ({ page }) => {
+  await page.goto("/live?filter=page:is:/pricing");
+
+  await expect(page.getByRole("heading", { name: t("livePage.title"), level: 1 })).toBeVisible();
+  const filterBar = page.getByRole("group", { name: t("filters.title") });
+  await expect(filterBar.getByRole("button", { name: t("filters.remove", { filter: "Page is /pricing" }) })).toBeVisible();
+  await expect(page.getByRole("table", { name: t("livePage.minutes") }).locator("tbody tr")).toHaveCount(30);
+});
