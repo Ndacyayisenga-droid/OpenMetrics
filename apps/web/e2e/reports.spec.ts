@@ -39,7 +39,7 @@ test("shows visitors by channel, source and UTM parameter on the Acquisition tab
   await expect(page.getByRole("rowheader", { name: t("acquisition.none") })).toBeVisible();
 });
 
-test("shows visit metrics and the entry pages, exit pages and time on page on the Engagement tab", async ({ page }) => {
+test("shows visit metrics and the entry pages, exit pages, time on page and scroll depth on the Engagement tab", async ({ page }) => {
   await page.goto("/reports?range=7d");
   await openTab(page, t("reportsPage.tabEngagement"));
 
@@ -53,7 +53,8 @@ test("shows visit metrics and the entry pages, exit pages and time on page on th
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
   await page.getByRole("tab", { name: t("engagement.timeOnPage") }).click();
-  await expect(page.getByRole("row", { name: /^\/about / }).getByRole("cell")).toHaveText(["421", "–"]);
+  await expect(page.getByRole("row", { name: /^\/about / }).getByRole("cell")).toHaveText(["421", "–", "–"]);
+  await expect(page.getByRole("row", { name: /^\/blog / }).getByRole("cell").last()).toHaveText("82.0%");
 });
 
 test("shows countries, regions and cities with their precision on the Locations tab", async ({ page }) => {
