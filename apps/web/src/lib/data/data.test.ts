@@ -162,6 +162,7 @@ describe("the comparison of the dashboard, the Events page and Reports → Engag
 
     expect(data.comparedWith).toBe("the same dates a year earlier");
     expect(data.change).not.toBeNull();
+    expect(data.trend.every((point) => point.previousCustomEvents !== undefined)).toBe(true);
   });
 
   it("leaves out every change without a comparison", async () => {
@@ -178,6 +179,7 @@ describe("the comparison of the dashboard, the Events page and Reports → Engag
     expect(dashboard.stats.every((stat) => stat.change === null && stat.comparedWith === null)).toBe(true);
     expect(dashboard.traffic.every((point) => point.previous === undefined)).toBe(true);
     expect([events.change, events.comparedWith]).toEqual([null, null]);
+    expect(events.trend.every((point) => point.previousCustomEvents === undefined)).toBe(true);
     expect([engagement.visitDuration.change, engagement.bounceRate.change, engagement.viewsPerVisit.change]).toEqual([null, null, null]);
   });
 
@@ -373,7 +375,7 @@ describe("data functions on the mock source", () => {
     // The same total and change as the dashboard's Custom events card.
     expect([data.total, data.change]).toEqual([23_088, 21.5]);
     expect(data.trend).toHaveLength(30);
-    expect(data.trend[0]).toEqual({ date: "2026-12-02", customEvents: 381 });
+    expect(data.trend[0]).toEqual({ date: "2026-12-02", customEvents: 381, previousCustomEvents: 324 });
     expect(data.trend.reduce((sum, p) => sum + p.customEvents, 0)).toBe(data.total);
     expect(data.names.map((n) => [n.name, n.customEvents, n.visitors, n.share])).toEqual([
       ["signup", 8773, 8071, 38],

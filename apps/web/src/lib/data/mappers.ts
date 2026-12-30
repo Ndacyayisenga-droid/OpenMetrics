@@ -196,10 +196,17 @@ export function toTrafficPoints(series: Schemas["StatsTimeseries"]): TrafficPoin
   });
 }
 
+/** Custom events of each point, with the comparison's at the same position, if any. */
 export function toEventPoints(series: Schemas["StatsTimeseries"]): EventPoint[] {
-  return series.points.map((p) => {
+  const previous = series.comparison?.points ?? [];
+  return series.points.map((p, i) => {
     const { date, time } = pointTime(series, p.start);
-    return { date: time ? `${date}T${time}` : date, customEvents: p.custom_events ?? 0 };
+    const before = previous[i];
+    return {
+      date: time ? `${date}T${time}` : date,
+      customEvents: p.custom_events ?? 0,
+      ...(before && { previousCustomEvents: before.custom_events ?? 0 }),
+    };
   });
 }
 

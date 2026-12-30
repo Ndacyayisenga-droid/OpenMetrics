@@ -192,7 +192,12 @@ export async function getEventsData(
   try {
     results = await Promise.all([
       source.getAggregate(siteId, { ...range, ...compare, metrics: ["custom_events"] }),
-      source.getTimeseries(siteId, { ...range, interval: isSingleDay(range) ? "hour" : "day", metrics: ["custom_events"] }),
+      source.getTimeseries(siteId, {
+        ...range,
+        ...compare,
+        interval: isSingleDay(range) ? "hour" : "day",
+        metrics: ["custom_events"],
+      }),
       source.getEvents(siteId, { ...range, limit: BREAKDOWN_ROWS }),
     ]);
   } catch (error) {
