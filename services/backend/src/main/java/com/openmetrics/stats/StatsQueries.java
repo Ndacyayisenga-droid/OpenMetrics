@@ -328,32 +328,73 @@ final class StatsQueries {
     }
 
     /**
-     * One page of the pages of the visits that started in the range, from the raw events
-     * ({@link SessionsSql#pageviews}): {@code page}, {@code entries}, {@code bounces} (entries of visits whose only
+     * One page of the pages of the visits that started in the range, without a rollup: from the raw events (see
+     * {@link #pages(ReadableSite, String, StatsRange, PageSort, int, long, Filters, RollupWindow.Days)}).
+     */
+    Query pages(final ReadableSite site, final String environment, final StatsRange range, final PageSort sort,
+            final int limit, final long offset, final Filters filters) {
+        return pages(site, environment, range, sort, limit, offset, filters, null);
+    }
+
+    /**
+     * One page of the pages of the visits that started in the range: the built start dates from the table
+     * {@code pages_daily}, the others, such as today, from the raw events ({@link SessionsSql#pageviews}); with
+     * filters, all from the raw events. Its columns are {@code page}, {@code entries}, {@code bounces} (entries of visits whose only
      * event was that pageview), {@code exits}, {@code pageviews}, {@code timed_pageviews} (those followed by another
      * pageview of the visit), {@code time_ms} (the sum of their times to it), {@code page_visits} (the visits that
      * viewed the page), {@code scrolled_visits} (those with a {@code scroll_depth} event on it) and {@code depth_sum}
      * (the sum of the deepest depth of each visit on it), by the sort column descending, then
      * pageviews descending, then page. Reads one row more than {@code limit}, which tells whether there is a next page.
      * With filters, only the visits with an event that matches them.
+     *
+     * @param rollup the start dates built into {@code pages_daily}, or {@code null} for none
      */
     Query pages(final ReadableSite site, final String environment, final StatsRange range, final PageSort sort,
-            final int limit, final long offset, final Filters filters) {
+            final int limit, final long offset, final Filters filters, final RollupWindow.@Nullable Days rollup) {
         Objects.requireNonNull(sort, "sort must not be null");
         page(limit, offset);
-        final Query source = SessionsSql.pageviews(new SessionsSql.SiteEnvironment(site.siteId(), environment),
-                range.from(), range.to(), filters);
-        final List<Object> parameters = new ArrayList<>(source.parameters());
+        final SessionsSql.SiteEnvironment siteEnvironment = new SessionsSql.SiteEnvironment(site.siteId(),
+                environment);
+        final RollupWindow.@Nullable Days days = overlap(range, rollup, filters);
+        final String order = " GROUP BY page ORDER BY " + sort.column() + " DESC"
+                + (sort == PageSort.PAGEVIEWS ? "" : ", pageviews DESC") + ", page ASC LIMIT ? OFFSET ? " + settings;
+        final List<Object> parameters = new ArrayList<>();
+        final String sql;
+        if (days == null) {
+            final Query source = SessionsSql.pageviews(siteEnvironment, range.from(), range.to(), filters);
+            parameters.addAll(source.parameters());
+            sql = "SELECT page, " + SessionsSql.pageCounts("") + " FROM (" + source.sql() + ")" + order;
+        } else {
+            // The parts name their counts with a prefix: the outer sums named like the columns they sum would be
+            // read as aggregates of aggregates.
+            final List<String> parts = new ArrayList<>();
+            parts.add("SELECT page, " + SessionsSql.PAGE_COUNTS.stream().map(column -> column + " AS part_" + column)
+                    .collect(Collectors.joining(", "))
+                    + " FROM pages_daily WHERE site_id = ? AND environment = ? AND local_date BETWEEN ? AND ?");
+            parameters.addAll(List.of(site.siteId().toString(), environment, days.from().toString(),
+                    days.through().toString()));
+            // The built days are one unbroken range, so at most one part before and one after them is not built.
+            if (range.from().isBefore(days.from())) {
+                final Query before = SessionsSql.pageviews(siteEnvironment, range.from(), days.from().minusDays(1),
+                        Filters.NONE);
+                parts.add("SELECT page, " + SessionsSql.pageCounts("part_") + " FROM (" + before.sql()
+                        + ") GROUP BY page");
+                parameters.addAll(before.parameters());
+            }
+            if (range.to().isAfter(days.through())) {
+                final Query after = SessionsSql.pageviews(siteEnvironment, days.through().plusDays(1), range.to(),
+                        Filters.NONE);
+                parts.add("SELECT page, " + SessionsSql.pageCounts("part_") + " FROM (" + after.sql()
+                        + ") GROUP BY page");
+                parameters.addAll(after.parameters());
+            }
+            sql = "SELECT page, " + SessionsSql.PAGE_COUNTS.stream()
+                    .map(column -> "sum(part_" + column + ") AS " + column).collect(Collectors.joining(", "))
+                    + " FROM (" + String.join(" UNION ALL ", parts) + ")" + order;
+        }
         parameters.add(limit + 1);
         parameters.add(offset);
-        return new Query("SELECT page, sum(entry) AS entries, sum(bounce) AS bounces, sum(exit) AS exits,"
-                + " count() AS pageviews, count(time_to_next) AS timed_pageviews,"
-                + " sumIf(assumeNotNull(time_to_next), time_to_next IS NOT NULL) AS time_ms,"
-                + " sum(page_visit) AS page_visits, countIf(page_visit = 1 AND scroll_depth > 0) AS scrolled_visits,"
-                + " sumIf(scroll_depth, page_visit = 1) AS depth_sum FROM (" + source.sql()
-                + ") GROUP BY page ORDER BY " + sort.column() + " DESC"
-                + (sort == PageSort.PAGEVIEWS ? "" : ", pageviews DESC") + ", page ASC LIMIT ? OFFSET ? " + settings,
-                parameters);
+        return new Query(sql, parameters);
     }
 
     /**

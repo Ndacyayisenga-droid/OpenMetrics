@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * A site's rows in ClickHouse: the raw events, the daily rollup, the sessions and their staging tables. One
+ * A site's rows in ClickHouse: the raw events, the rollups and their staging tables. One
  * {@code DELETE} mutation per table covers every site of a run, because a mutation rewrites the table's data parts
  * (section 9.2: batched once a day). Mutations run in the background; the store is {@link #busy()} until ClickHouse has finished them
  * ({@code system.mutations}), and only then are the remaining rows counted.
@@ -32,7 +32,8 @@ class ClickHouseSiteData implements SiteDataStore {
 
     /** Every ClickHouse table with site data. A new table is added here in the migration's change (ADR 015). */
     static final List<String> TABLES = List.of("events", "events_daily", "events_daily_staging", "sessions",
-            "sessions_staging", "breakdowns_daily", "breakdowns_daily_staging", "ingest_diagnostics", "import_staging");
+            "sessions_staging", "pages_daily", "pages_daily_staging", "breakdowns_daily",
+            "breakdowns_daily_staging", "ingest_diagnostics", "import_staging");
 
     private final JdbcTemplate clickHouse;
 

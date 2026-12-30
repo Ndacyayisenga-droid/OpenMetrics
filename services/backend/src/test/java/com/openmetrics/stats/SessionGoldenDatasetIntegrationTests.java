@@ -83,7 +83,10 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
     /** The days of a case's dataset that the test builds; every case's requests are on day 0 or 1. */
     private static final int LAST_DAY = 1;
 
-    /** The start dates built into {@code sessions} by this test's rollup run of one case, and nothing else. */
+    /**
+     * The start dates built into {@code sessions} and {@code pages_daily} by this test's rollup runs of one case, and
+     * nothing else; both rollups build the same dates.
+     */
     private static final class BuiltDays extends RollupWindow {
 
         private RollupWindow.@Nullable Days days;
@@ -143,7 +146,7 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
     /** The event IDs sent, by case and the event's ID in the dataset. */
     private final Map<String, UUID> eventIds = new HashMap<>();
 
-    /** The repositories of each case: all raw, and the built days from {@code sessions}. */
+    /** The repositories of each case: all raw, and the built days from {@code sessions} and {@code pages_daily}. */
     private final Map<String, Map<String, StatsRepository>> sources = new HashMap<>();
 
     @BeforeAll
@@ -157,10 +160,14 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                 final BuiltDays built = new BuiltDays();
                 // The rollup's last buildable date is the case's last day, so it builds the days up to it.
                 final LocalDate last = golden.day().plusDays(LAST_DAY);
-                new SessionRollup(clickHouse, built, jobs, Clock.fixed(last.plusDays(2).atTime(12, 0)
-                        .toInstant(ZoneOffset.UTC), ZoneOffset.UTC)).build();
-                assertThat(built.current(RollupWindow.SESSIONS)).as("%s: built days", golden.name())
-                        .isEqualTo(new RollupWindow.Days(last.minusDays(DailyRollup.RECOMPUTED_DAYS - 1), last));
+                final Clock buildClock = Clock.fixed(last.plusDays(2).atTime(12, 0).toInstant(ZoneOffset.UTC),
+                        ZoneOffset.UTC);
+                new SessionRollup(clickHouse, built, jobs, buildClock).build();
+                new PageRollup(clickHouse, built, jobs, buildClock).build();
+                for (final String rollup : List.of(RollupWindow.SESSIONS, RollupWindow.PAGES)) {
+                    assertThat(built.current(rollup)).as("%s: built days of %s", golden.name(), rollup)
+                            .isEqualTo(new RollupWindow.Days(last.minusDays(DailyRollup.RECOMPUTED_DAYS - 1), last));
+                }
                 sources.put(golden.name(), Map.of("raw", StatsDataset.raw(clickHouse, limits),
                         "table", new StatsRepository(clickHouse, limits, built)));
             }
@@ -172,7 +179,7 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
     void deleteTheSites() {
         final JdbcTemplate events = new JdbcTemplate(clickHouse);
         for (final GoldenCase golden : cases.values()) {
-            for (final String table : List.of("events", "events_daily", "sessions")) {
+            for (final String table : List.of("events", "events_daily", "sessions", "pages_daily")) {
                 events.update("DELETE FROM " + table + " WHERE site_id = ?", golden.siteId().toString());
             }
             jdbc.update("DELETE FROM organizations WHERE id = ?", golden.organizationId());

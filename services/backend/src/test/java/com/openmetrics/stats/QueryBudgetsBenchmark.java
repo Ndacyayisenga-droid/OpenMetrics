@@ -84,6 +84,9 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
     private SessionRollup sessionRollup;
 
     @Autowired
+    private PageRollup pageRollup;
+
+    @Autowired
     private BreakdownRollup breakdownRollup;
 
     @Test
@@ -177,11 +180,13 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
         final LocalDate before = today.minusDays(30);
         window.built(RollupWindow.EVENTS_DAILY, before);
         window.built(RollupWindow.SESSIONS, before);
+        window.built(RollupWindow.PAGES, before);
         for (final Dimension dimension : Dimension.values()) {
             window.built(dimension.rollup(), before);
         }
         dailyRollup.build();
         sessionRollup.build();
+        pageRollup.build();
         breakdownRollup.build();
         LOG.info("Built the rollups in {} s", seconds(start));
     }

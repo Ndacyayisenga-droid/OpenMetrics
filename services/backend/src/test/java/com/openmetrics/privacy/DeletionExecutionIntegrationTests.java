@@ -178,6 +178,10 @@ class DeletionExecutionIntegrationTests extends AbstractIntegrationTest {
             clickHouse.update("INSERT INTO " + table + " (local_date, site_id, environment, dimension, value, visitors,"
                     + " pageviews) VALUES (today(), toUUID(?), 'production', 'page', '/', 1, 1)", site.toString());
         }
+        for (final String table : List.of("pages_daily", "pages_daily_staging")) {
+            clickHouse.update("INSERT INTO " + table + " (local_date, site_id, environment, page, entries, pageviews)"
+                    + " VALUES (today(), toUUID(?), 'production', '/', 1, 1)", site.toString());
+        }
         clickHouse.update("INSERT INTO ingest_diagnostics (id, site_id, environment, received_at, outcome, code,"
                 + " event_index, payload) VALUES (generateUUIDv4(), toUUID(?), 'production', now64(3), 'rejected',"
                 + " 'schema_violation', 0, '{}')", site.toString());

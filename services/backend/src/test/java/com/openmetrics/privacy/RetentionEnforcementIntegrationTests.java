@@ -210,6 +210,10 @@ class RetentionEnforcementIntegrationTests extends AbstractIntegrationTest {
                     + " pageviews) VALUES (toDate(?), toUUID(?), 'production', 'page', '/', 1, 1)",
                     date.toString(), site.toString());
         }
+        for (final String table : List.of("pages_daily", "pages_daily_staging")) {
+            clickHouse.update("INSERT INTO " + table + " (local_date, site_id, environment, page, entries, pageviews)"
+                    + " VALUES (toDate(?), toUUID(?), 'production', '/', 1, 1)", date.toString(), site.toString());
+        }
     }
 
     private long count(final String table, final UUID site, final String condition) {

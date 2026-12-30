@@ -278,7 +278,7 @@ class StatsRepository {
                 row.getLong("custom_events"), row.getLong("visitors")), query.parameters().toArray())), limit);
     }
 
-    /** One page of the pages of the visits that started in the range, from the raw events. */
+    /** One page of the pages of the visits that started in the range. */
     Page<PageRow> pages(final ReadableSite site, final String environment, final StatsRange range,
             final PageSort sort, final int limit, final long offset) {
         return pages(site, environment, range, sort, limit, offset, Filters.NONE);
@@ -287,7 +287,8 @@ class StatsRepository {
     /** One page of the pages of the visits that started in the range and have an event matching the filters. */
     Page<PageRow> pages(final ReadableSite site, final String environment, final StatsRange range,
             final PageSort sort, final int limit, final long offset, final Filters filters) {
-        final StatsQueries.Query query = queries.pages(site, environment, range, sort, limit, offset, filters);
+        final StatsQueries.Query query = queries.pages(site, environment, range, sort, limit, offset, filters,
+                rollup.current(RollupWindow.PAGES));
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new PageRow(row.getString("page"),
                 row.getLong("entries"), row.getLong("bounces"), row.getLong("exits"), row.getLong("pageviews"),
                 row.getLong("timed_pageviews"), row.getLong("time_ms"), row.getLong("page_visits"),
