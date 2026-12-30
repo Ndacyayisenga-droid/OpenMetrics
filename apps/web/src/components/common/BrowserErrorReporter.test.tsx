@@ -20,7 +20,8 @@ function reported() {
 }
 
 describe("BrowserErrorReporter", () => {
-  it("reports uncaught errors and unhandled rejections, until it is removed", () => {
+  it("reports uncaught errors and unhandled rejections, and stops listening when removed", () => {
+    const removed = vi.spyOn(window, "removeEventListener");
     const { unmount } = render(<BrowserErrorReporter />);
 
     window.dispatchEvent(new ErrorEvent("error", { error: new TypeError("broken"), message: "broken" }));
@@ -28,8 +29,11 @@ describe("BrowserErrorReporter", () => {
     Object.defineProperty(rejection, "reason", { value: new Error("rejected") });
     window.dispatchEvent(rejection);
     unmount();
-    window.dispatchEvent(new ErrorEvent("error", { error: new Error("after"), message: "after" }));
 
+    // An error event after the unmount would reach the test runner as an uncaught error, so the listeners' removal
+    // is checked instead.
+    expect(removed.mock.calls.map(([type]) => type)).toEqual(expect.arrayContaining(["error", "unhandledrejection"]));
+    removed.mockRestore();
     expect(reported()).toMatchObject([
       { source: "error", type: "TypeError", message: "broken" },
       { source: "unhandledrejection", type: "Error", message: "rejected" },
