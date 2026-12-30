@@ -175,6 +175,8 @@ export interface EventPoint {
   /** Local date, YYYY-MM-DD; for hourly points the local date and hour, YYYY-MM-DDTHH:mm. */
   date: string;
   customEvents: number;
+  /** The comparison's custom events at the same position, if there is a comparison and it has a point there. */
+  previousCustomEvents?: number;
 }
 
 /** A site in the site picker: its ID (the `site` URL parameter) and the name shown. */
