@@ -9,6 +9,8 @@ import { t } from "../src/lib/messages";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function seriousViolations(page: import("@playwright/test").Page) {
+  // A URL change re-renders the page, and Next.js can leave <title> empty for a moment: scan once it is back.
+  await expect(page).toHaveTitle(/\S/);
   const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 }
