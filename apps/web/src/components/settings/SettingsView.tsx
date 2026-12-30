@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { LanguageSettings } from "@/components/settings/language/LanguageSettings";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogSettings } from "@/components/settings/audit/AuditLogSettings";
 import { DataSettings } from "@/components/settings/data/DataSettings";
@@ -42,6 +42,8 @@ function AccountCard({ account }: { account: AccountProfile }) {
     <Panel title={t("settingsPage.account")}>
       <div className="flex flex-col items-start gap-5 py-2 sm:flex-row sm:items-center">
         <Avatar className="size-16">
+          {/* The name is right next to it, so the picture is decorative. */}
+          {account.picture && <AvatarImage src={account.picture} alt="" referrerPolicy="no-referrer" />}
           <AvatarFallback className="bg-linear-to-br from-violet-400 to-indigo-400 text-2xl text-white">
             {account.initial}
           </AvatarFallback>

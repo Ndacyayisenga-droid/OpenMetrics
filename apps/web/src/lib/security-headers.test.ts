@@ -22,6 +22,12 @@ describe("contentSecurityPolicy", () => {
     expect(policy["form-action"]).toBe("form-action 'self' https://auth.example.com");
   });
 
+  it("lets images come from this site and the identity provider's origin, for the profile picture", () => {
+    const policy = directives(contentSecurityPolicy({ development: false, issuer: "https://auth.example.com/oauth/v2" }));
+    expect(policy["img-src"]).toBe("img-src 'self' data: blob: https://auth.example.com");
+    expect(directives(contentSecurityPolicy({ development: false }))["img-src"]).toBe("img-src 'self' data: blob:");
+  });
+
   it("ignores a missing or malformed issuer", () => {
     expect(directives(contentSecurityPolicy({ development: false }))["form-action"]).toBe("form-action 'self'");
     expect(directives(contentSecurityPolicy({ development: false, issuer: "not a url" }))["form-action"]).toBe("form-action 'self'");

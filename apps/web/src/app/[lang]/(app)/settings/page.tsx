@@ -3,6 +3,7 @@ import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import type { SitePrivacySettings } from "@/components/settings/PrivacySettings";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { settingsTab } from "@/components/settings/tabs";
+import { getSessionUser } from "@/lib/auth/session";
 import { firstAuditPage } from "@/lib/data/audit-actions";
 import { getDataManagement } from "@/lib/data/data-management";
 import { getSecurity } from "@/lib/data/security";
@@ -26,13 +27,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[lang]/
   await initLocale();
   const { tab } = await searchParams;
   const site = await getCurrentSite((await loadSiteParam(searchParams)).site);
-  const [account, legal, organization, settings, data] = await Promise.all([
+  const [profile, sessionUser, legal, organization, settings, data] = await Promise.all([
     getAccountProfile(),
+    getSessionUser(),
     getLegal(),
     getCurrentOrganization(),
     site ? getSiteSettings(site.id) : undefined,
     site ? getDataManagement(site) : undefined,
   ]);
+  // The profile picture is the identity provider's, so it comes with the session, not with GET /api/v1/me.
+  const account = sessionUser.picture ? { ...profile, picture: sessionUser.picture } : profile;
   // Owners and admins change a site's settings (the API's `canManageSite`).
   const { canManageSite: canManage, canManageMembers, canEditAnalysis, canManageOrganization } = roleAccess(organization?.role);
   const current = organization && { id: organization.id, name: organization.name, canRename: canManageOrganization };

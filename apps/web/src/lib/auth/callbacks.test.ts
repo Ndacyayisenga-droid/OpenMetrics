@@ -13,13 +13,14 @@ const account = {
 } as Account;
 
 describe("jwtCallback", () => {
-  it("keeps the identity and the tokens at sign-in, and drops the picture", () => {
+  it("keeps the identity, the profile picture and the tokens at sign-in", () => {
     const token = jwtCallback({ token: { sub: "user-1", name: "Ada", email: "ada@example.com", picture: "https://x/p.png" }, account });
 
     expect(token).toEqual({
       sub: "user-1",
       name: "Ada",
       email: "ada@example.com",
+      picture: "https://x/p.png",
       accessToken: "access-token-value",
       refreshToken: "refresh-token-value",
       idToken: "id-token-value",
@@ -42,6 +43,10 @@ describe("jwtCallback", () => {
     expect(token.checkedAt).toBeGreaterThanOrEqual(now);
   });
 
+  it("leaves the picture out when the provider sends none", () => {
+    expect(jwtCallback({ token: { sub: "user-1", name: "Ada", email: "ada@example.com", picture: null }, account })).not.toHaveProperty("picture");
+  });
+
   it("leaves the token unchanged on later requests", () => {
     const token = { sub: "user-1", accessToken: "a", refreshToken: "r", expiresAt: 5 };
     expect(jwtCallback({ token })).toBe(token);
@@ -57,6 +62,12 @@ describe("sessionCallback", () => {
 
     expect(visible).toEqual({ expires: session.expires, user: { name: "Ada", email: "ada@example.com" } });
     expect(JSON.stringify(visible)).not.toMatch(/token-value|accessToken|refreshToken|idToken/);
+  });
+
+  it("shows the profile picture's address as the user's image", () => {
+    const visible = sessionCallback({ session, token: { ...token, picture: "https://auth.example.com/assets/v1/avatar" } });
+
+    expect(visible.user).toEqual({ name: "Ada", email: "ada@example.com", image: "https://auth.example.com/assets/v1/avatar" });
   });
 
   it("passes on a failed refresh", () => {

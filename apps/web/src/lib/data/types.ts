@@ -208,6 +208,8 @@ export interface CurrentUser {
   fullName: string;
   email: string;
   initial: string;
+  /** The profile picture at the identity provider, shown instead of the initial; absent when there is none. */
+  picture?: string;
 }
 
 /** The signed-in user on the Settings page (`GET /api/v1/me`). */

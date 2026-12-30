@@ -39,7 +39,7 @@ The web app is the BFF ([ADR 002](adr/002-nextjs-bff.md)): Auth.js signs users i
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Auth.js configuration | `apps/web/src/auth.ts` | Zitadel provider (`openid profile email offline_access`); keeps access, refresh and ID token in the cookie |
+| Auth.js configuration | `apps/web/src/auth.ts` | Zitadel provider (`openid profile email offline_access`); keeps access, refresh and ID token in the cookie, and the `picture` claim for the avatar (shown only when Zitadel serves it, `src/lib/auth/picture.ts`; the CSP allows images from the issuer's origin) |
 | Route protection and refresh | `apps/web/src/proxy.ts` | Sends signed-out users to `/login?callbackUrl=…`; refreshes the access token 60 s before it expires and stores the new cookie |
 | Sign-in page | `/login` (`app/(auth)/login`) | One button that starts the sign-in on Zitadel's hosted page; explains an expired session |
 | Sign-out | account menu in the top bar | Deletes the cookie, revokes the refresh token, and ends the Zitadel session (`end_session` with `id_token_hint`), then returns to `/login` |
