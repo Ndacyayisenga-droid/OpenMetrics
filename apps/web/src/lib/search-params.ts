@@ -31,8 +31,19 @@ export const loadEnvironmentParam = createLoader({ environment: environmentParse
 /** `?event=<name>`: the only event name the Event Explorer lists and streams; all names without it. */
 export const explorerEventParser = parseAsString.withOptions({ shallow: false });
 
-/** Reads the Event Explorer's `?event=` from its `searchParams`. */
-export const loadExplorerParams = createLoader({ event: explorerEventParser });
+/**
+ * The Event Explorer's other filters: `?path=`, `?country=`, `?property=` (`name:value`) and `?window=` (1h, 24h or
+ * 7d); src/lib/explorer-filters.ts checks them.
+ */
+export const explorerFilterParsers = {
+  path: parseAsString.withOptions({ shallow: false }),
+  country: parseAsString.withOptions({ shallow: false }),
+  property: parseAsString.withOptions({ shallow: false }),
+  window: parseAsString.withOptions({ shallow: false }),
+};
+
+/** Reads the Event Explorer's `?event=` and filters from its `searchParams`. */
+export const loadExplorerParams = createLoader({ event: explorerEventParser, ...explorerFilterParsers });
 
 /** The frameworks onboarding has a guide for (`?framework=`), in the picker's order. */
 export const FRAMEWORKS = ["html", "react", "next", "vue", "cms", "server"] as const;

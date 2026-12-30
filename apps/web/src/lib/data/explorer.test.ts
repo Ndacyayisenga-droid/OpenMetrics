@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { server } from "@/mocks/node";
 import { loadExplorerEvents, loadRejectedEvents } from "@/lib/data/explorer-actions";
 import { EXPLORER_PAGE_SIZE, getExplorerEvents, getRejectedEvents } from "@/lib/data/explorer";
+import { NO_FILTERS } from "@/lib/explorer-filters";
 
 const SITE = "0193b9f0-1a2b-7c3d-8e4f-5a6b7c8d9e01";
 
 describe("getExplorerEvents", () => {
   it("maps a page of the seeded events and its cursor", async () => {
     // WHEN
-    const page = await getExplorerEvents(SITE, { environment: null, eventName: null, cursor: null });
+    const page = await getExplorerEvents(SITE, { environment: null, eventName: null, filters: NO_FILTERS, cursor: null });
 
     // THEN
     expect(page.events).toHaveLength(EXPLORER_PAGE_SIZE);
@@ -27,7 +28,7 @@ describe("getExplorerEvents", () => {
     expect(page.events[3]).toMatchObject({ name: "purchase", revenue: { amount: "49.00", currency: "EUR" }, schemaVersion: 1 });
   });
 
-  it("sends the environment, name, cursor and page size as the contract names them", async () => {
+  it("sends the environment, name, filters, window, cursor and page size as the contract names them", async () => {
     // GIVEN
     let url: URL | undefined;
     server.use(
@@ -38,18 +39,27 @@ describe("getExplorerEvents", () => {
     );
 
     // WHEN
-    await getExplorerEvents(SITE, { environment: "staging", eventName: "signup", cursor: "abc" });
+    await getExplorerEvents(SITE, {
+      environment: "staging",
+      eventName: "signup",
+      filters: { path: "/pricing", country: "DE", property: "plan:pro", window: "24h" },
+      cursor: "abc",
+    });
 
     // THEN
     expect(Object.fromEntries(url!.searchParams)).toEqual({
       environment: "staging",
       event_name: "signup",
+      path: "/pricing",
+      country: "DE",
+      property: "plan:pro",
+      window: "24h",
       cursor: "abc",
       limit: String(EXPLORER_PAGE_SIZE),
     });
 
     // WHEN production, all names, first page
-    await getExplorerEvents(SITE, { environment: "production", eventName: null, cursor: null });
+    await getExplorerEvents(SITE, { environment: "production", eventName: null, filters: NO_FILTERS, cursor: null });
 
     // THEN
     expect(Object.fromEntries(url!.searchParams)).toEqual({ limit: String(EXPLORER_PAGE_SIZE) });
@@ -78,7 +88,7 @@ describe("getRejectedEvents", () => {
 describe("Explorer actions", () => {
   it("load further pages and keep only valid outcomes", async () => {
     // WHEN
-    const second = await loadExplorerEvents(SITE, "", "", String(EXPLORER_PAGE_SIZE));
+    const second = await loadExplorerEvents(SITE, "", "", NO_FILTERS, String(EXPLORER_PAGE_SIZE));
     const rejected = await loadRejectedEvents(SITE, null, "rejected", null);
     const anyOutcome = await loadRejectedEvents(SITE, null, "everything", null);
 
@@ -89,8 +99,19 @@ describe("Explorer actions", () => {
     expect(anyOutcome?.events).toHaveLength(2);
   });
 
+  it("filter the seeded events, dropping invalid filters", async () => {
+    // WHEN
+    const docs = await loadExplorerEvents(SITE, null, null, { path: "DOCS", country: null, property: null, window: "1h" }, null);
+    const invalid = await loadExplorerEvents(SITE, null, null, { path: null, country: "germany", property: "no-colon", window: "1y" as "7d" }, null);
+
+    // THEN
+    expect(docs?.events.length).toBeGreaterThan(0);
+    expect(docs?.events.every((event) => event.page.path.includes("/docs"))).toBe(true);
+    expect(invalid?.events).toHaveLength(EXPLORER_PAGE_SIZE);
+  });
+
   it("answer null when the backend refuses, for example another site", async () => {
-    expect(await loadExplorerEvents("0193b9f0-0000-7000-8000-000000000000", null, null, null)).toBeNull();
+    expect(await loadExplorerEvents("0193b9f0-0000-7000-8000-000000000000", null, null, NO_FILTERS, null)).toBeNull();
     expect(await loadRejectedEvents("0193b9f0-0000-7000-8000-000000000000", null, null, null)).toBeNull();
   });
 });

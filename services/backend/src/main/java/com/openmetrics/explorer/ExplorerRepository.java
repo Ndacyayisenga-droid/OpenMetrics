@@ -69,21 +69,19 @@ class ExplorerRepository {
      *
      * @param siteId the site
      * @param environment the environment
-     * @param eventName only events with this name, or {@code null}
+     * @param filter the filters the events must match
      * @param after the position of the last event of the previous page, or {@code null} for the first page
      * @param since the oldest receive time listed
      * @param limit the most events to return
      * @return the events
      */
-    List<StoredEvent> list(final UUID siteId, final String environment, final @Nullable String eventName,
+    List<StoredEvent> list(final UUID siteId, final String environment, final ExplorerFilter filter,
             final @Nullable ExplorerCursor after, final Instant since, final int limit) {
+        Objects.requireNonNull(filter, "filter must not be null");
         final StringBuilder sql = new StringBuilder(COLUMNS).append(" AND received_at >= fromUnixTimestamp64Milli(?)");
         final List<Object> arguments = new ArrayList<>(List.of(siteId.toString(), environment, since.toEpochMilli(),
                 since.toEpochMilli()));
-        if (eventName != null) {
-            sql.append(" AND name = ?");
-            arguments.add(eventName);
-        }
+        sql.append(filter.sql(arguments));
         if (after != null) {
             sql.append(" AND (received_at, event_id) < (fromUnixTimestamp64Milli(?), toUUID(?))");
             arguments.add(after.receivedAt().toEpochMilli());

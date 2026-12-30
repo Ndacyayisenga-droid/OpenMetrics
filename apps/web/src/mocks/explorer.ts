@@ -1,4 +1,6 @@
 import { operationExamples, type Schemas } from "@openmetrics/api-client";
+import { toExplorerEvent } from "@/lib/data/explorer-mappers";
+import { matchesFilters, toExplorerFilters } from "@/lib/explorer-filters";
 import type { SeedRequest } from "@/mocks/handlers";
 
 /**
@@ -69,15 +71,22 @@ const stored: Schemas["ExplorerEvent"][] = Array.from({ length: 60 }, (_, i) =>
   explorerEvent(i, new Date(NEWEST_STORED - i * 47_000), `0193f0a1-0000-7000-8000-${String(i + 1).padStart(12, "0")}`),
 );
 
-/** `listEvents` for the seeded site: the stored events of the environment and name, a page at a time. */
+/**
+ * `listEvents` for the seeded site: the stored events of the environment, name and filters, a page at a time. The
+ * window is left out: the seeded events all lie within the last hour of the seeded month.
+ */
 export function listExplorerEvents(siteId: string, environments: string[]) {
   return ({ params, query }: SeedRequest): Schemas["ExplorerEventPage"] | undefined => {
     const environment = query.get("environment") ?? "production";
     if (params.site_id !== siteId || !environments.includes(environment)) return undefined;
     const name = query.get("event_name");
+    const filters = toExplorerFilters({ path: query.get("path"), country: query.get("country"), property: query.get("property") });
     const limit = Number(query.get("limit") ?? 50);
     const start = Number(query.get("cursor") ?? 0);
-    const matching = environment === "production" ? stored.filter((event) => !name || event.name === name) : [];
+    const matching =
+      environment === "production"
+        ? stored.filter((event) => (!name || event.name === name) && matchesFilters(toExplorerEvent(event), filters))
+        : [];
     const page = matching.slice(start, start + limit);
     return { data: page, next_cursor: start + limit < matching.length ? String(start + limit) : null };
   };

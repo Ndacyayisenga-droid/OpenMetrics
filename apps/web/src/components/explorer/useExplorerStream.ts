@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Schemas } from "@openmetrics/api-client";
 import { toExplorerEvent } from "@/lib/data/explorer-mappers";
 import type { ExplorerEvent } from "@/lib/data/types";
+import { filterQuery, NO_FILTERS, type ExplorerFilters } from "@/lib/explorer-filters";
 
 /** How long to wait before opening the stream again after the server refused it (a limit, an outage). */
 export const STREAM_RETRY_MS = 30_000;
@@ -14,6 +15,8 @@ interface StreamOptions {
   siteId: string;
   environment: string | null;
   eventName: string | null;
+  /** The path, country and property filters. */
+  filters: ExplorerFilters;
   /** Called with each new event. */
   onEvent: (event: ExplorerEvent) => void;
   /** Called when the stream opens again after it was interrupted, so the caller can fill the gap. */
@@ -21,10 +24,11 @@ interface StreamOptions {
 }
 
 /** The stream's URL on this web server (src/app/(app)/explorer/stream/route.ts). */
-export function streamUrl(siteId: string, environment: string | null, eventName: string | null): string {
+export function streamUrl(siteId: string, environment: string | null, eventName: string | null, filters: ExplorerFilters = NO_FILTERS): string {
   const params = new URLSearchParams({ site: siteId });
   if (environment) params.set("environment", environment);
   if (eventName) params.set("event_name", eventName);
+  for (const [name, value] of Object.entries(filterQuery(filters, { window: false }))) params.set(name, value);
   return `/explorer/stream?${params}`;
 }
 
@@ -33,8 +37,9 @@ export function streamUrl(siteId: string, environment: string | null, eventName:
  * dropped connection or when the server ends the stream (every 10 minutes); when the server refuses it, the stream is
  * opened again after {@link STREAM_RETRY_MS}.
  */
-export function useExplorerStream({ siteId, environment, eventName, onEvent, onReconnect }: StreamOptions): StreamStatus {
+export function useExplorerStream({ siteId, environment, eventName, filters, onEvent, onReconnect }: StreamOptions): StreamStatus {
   const [status, setStatus] = useState<StreamStatus>("connecting");
+  const url = streamUrl(siteId, environment, eventName, filters);
   const handlers = useRef({ onEvent, onReconnect });
   useEffect(() => {
     handlers.current = { onEvent, onReconnect };
@@ -47,7 +52,7 @@ export function useExplorerStream({ siteId, environment, eventName, onEvent, onR
     let closed = false;
 
     const open = () => {
-      source = new EventSource(streamUrl(siteId, environment, eventName));
+      source = new EventSource(url);
       source.addEventListener("open", () => {
         if (opened) handlers.current.onReconnect?.();
         opened = true;
@@ -77,7 +82,7 @@ export function useExplorerStream({ siteId, environment, eventName, onEvent, onR
       clearTimeout(retry);
       source?.close();
     };
-  }, [siteId, environment, eventName]);
+  }, [url]);
 
   return status;
 }
