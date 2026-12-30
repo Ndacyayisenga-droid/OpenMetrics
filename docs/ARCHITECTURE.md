@@ -283,7 +283,7 @@ The prototype's stat cards must match the metric definitions in section 6:
 | Total Visitors | **Visitors** (sum of daily unique visitors; tooltip links to the glossary) | Unchanged |
 | Unique Visitors | **Average daily visitors** | Unchanged |
 | Pageviews | Pageviews | Unchanged |
-| Conversions | **Custom events** (count) | **Conversions** of all goals together once the site has goals, with a change against the comparison but no sparkline; Visits and Bounce rate added |
+| Conversions | **Custom events** (count) | **Conversions** of all goals together once the site has goals, with a change against the comparison but no sparkline; Visits and Bounce rate added, then Visit duration and Views per visit (no sparkline: the timeseries has neither), in two rows of four |
 
 ### 4.4 Page-to-API-to-phase map
 

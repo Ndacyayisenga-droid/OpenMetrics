@@ -10,14 +10,23 @@ import type { MessageKey } from "@/lib/messages";
 export type StatTone = "violet" | "blue" | "green" | "orange" | "cyan" | "pink";
 
 export interface StatMetric {
-  id: "visitors" | "visits" | "pageviews" | "bounceRate" | "avgDailyVisitors" | "customEvents" | "conversions";
+  id:
+    | "visitors"
+    | "visits"
+    | "pageviews"
+    | "bounceRate"
+    | "avgDailyVisitors"
+    | "customEvents"
+    | "conversions"
+    | "visitDuration"
+    | "viewsPerVisit";
   labelKey: MessageKey;
   /** The card's glossary entry, shown in its info popover (docs/metrics.md). */
   glossary: GlossaryId;
   /** The value; a percentage for `format: "percent"`; null when it has none (bounce rate without visits). */
   value: number | null;
-  /** How the value is shown: a count or average, or a percentage. */
-  format: "number" | "percent";
+  /** How the value is shown: a count or average, a percentage, or seconds as a duration ("2m 34s"). */
+  format: "number" | "percent" | "duration";
   /** Whether a fall is good news, as for bounce rate: the change is then coloured the other way round. */
   lowerIsBetter: boolean;
   /** Change against the comparison, in `changeUnit`; null without a comparison. */
@@ -27,7 +36,7 @@ export interface StatMetric {
   /** What the change compares with, for example "the previous period"; null without a comparison. */
   comparedWith: string | null;
   tone: StatTone;
-  /** The metric per day over the range, for the sparkline. */
+  /** The metric per day over the range, for the sparkline; empty for a metric without a timeseries. */
   trend: number[];
 }
 

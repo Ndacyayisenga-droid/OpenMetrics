@@ -193,7 +193,16 @@ describe("the dashboard's Conversions card", () => {
     const { stats } = await getDashboardData("site-goals-5");
 
     // THEN
-    expect(stats.map((stat) => stat.id)).toEqual(["visitors", "visits", "pageviews", "bounceRate", "avgDailyVisitors", "conversions"]);
+    expect(stats.map((stat) => stat.id)).toEqual([
+      "visitors",
+      "visits",
+      "pageviews",
+      "bounceRate",
+      "visitDuration",
+      "viewsPerVisit",
+      "avgDailyVisitors",
+      "conversions",
+    ]);
     expect(stats.at(-1)).toMatchObject({ labelKey: "stats.conversions", glossary: "conversions", value: 5, change: null, trend: [] });
   });
 

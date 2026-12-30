@@ -99,7 +99,7 @@ async function Dashboard({
         {site && <TrafficSpikeFlags siteId={site.id} environment={query.environment ?? null} spikes={spikes} />}
       </div>
 
-      <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 compact:gap-4">
+      <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 compact:gap-4">
         {data.stats.map((metric) => (
           <StatCard key={metric.id} metric={metric} />
         ))}

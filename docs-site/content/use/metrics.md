@@ -141,13 +141,13 @@ and neither is a visit without a pageview.
 Average time from the first to the last event of a visit, over the visits with more than one event. A visit with a
 single event has no duration and is left out.
 
-*Shown on:* Reports → Engagement
+*Shown on:* Dashboard card, Reports → Engagement
 
 ### Views per visit { #views-per-visit }
 
 Pageviews in visits ÷ visits.
 
-*Shown on:* Reports → Engagement
+*Shown on:* Dashboard card, Reports → Engagement
 
 ### Visitors now { #visitors-now }
 
