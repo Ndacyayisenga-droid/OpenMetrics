@@ -79,6 +79,20 @@ describe("reportExport", () => {
     ]);
   });
 
+  it("adds the visits of a breakdown of visits", () => {
+    const visits = {
+      ...data,
+      acquisition: {
+        ...emptyAcquisition,
+        count: "visits" as const,
+        breakdowns: { ...emptyAcquisition.breakdowns, channel: [{ value: "direct", visitors: 2, pageviews: 5, visits: 3, share: 100 }] },
+      },
+    };
+    expect(reportExport("acquisition", visits)?.rows).toEqual([
+      { dimension: "channel", value: "direct", label: "direct", visits: 3, visitors: 2, pageviews: 5, share: 100 },
+    ]);
+  });
+
   it("has no export for Custom and Email reports", () => {
     expect(reportExport("custom", data)).toBeNull();
     expect(reportExport("email", data)).toBeNull();

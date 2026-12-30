@@ -27,6 +27,7 @@ const breakdownRows = (dimension: string, rows: readonly BreakdownShare[]): Expo
     dimension,
     value: row.value ?? "",
     label: row.label ?? row.value ?? "",
+    ...(row.visits !== undefined && { visits: row.visits }),
     visitors: row.visitors,
     pageviews: row.pageviews,
     share: row.share,
