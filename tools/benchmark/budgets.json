@@ -13,6 +13,7 @@
       "breakdown_channel_30d": 150,
       "breakdown_country_30d": 170,
       "breakdown_device_30d": 135,
+      "pages_30d": 3620,
       "custom_events_30d": 135,
       "visitors_now": 25,
       "live_minutes": 25,
@@ -54,11 +55,6 @@
       "live_minutes": 25,
       "live_pages": 25,
       "live_sources": 25
-    }
-  },
-  "known": {
-    "large": {
-      "pages_30d": "issues.md entry 66: times out (5 s limit) at 10 million events a month"
     }
   }
 }
