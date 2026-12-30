@@ -17,6 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
@@ -280,6 +283,44 @@ class DataDeletionIntegrationTests extends AbstractIntegrationTest {
         assertThat(count("events", site, "mapContains(props_bool, 'total')")).as("the boolean").isZero();
         assertThat(count("events", site, "props_string['note'] = 'other'")).as("the other note").isOne();
         assertThat(count("events", site, "1")).as("events left").isEqualTo(2);
+    }
+
+    @Test
+    void shouldHideOnlyWhileNoOtherLightweightDeleteHoldsTheLock() throws Exception {
+        // GIVEN another instance's hiding job holds the lock of the lightweight deletes
+        final UUID site = site();
+        event(site, "production", first, "signup", Instant.now(), "props_string", "map('email', 'ada@example.com')");
+        final CountDownLatch locked = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final CompletableFuture<Void> holder = CompletableFuture.runAsync(() ->
+                new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                    jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", row -> { },
+                            DataDeletionHiding.DELETE_LOCK);
+                    locked.countDown();
+                    try {
+                        release.await(WAIT.toSeconds(), TimeUnit.SECONDS);
+                    } catch (final InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                    }
+                }));
+        assertThat(locked.await(10, TimeUnit.SECONDS)).as("the lock is held").isTrue();
+
+        // WHEN a deletion is requested
+        final DeletionRequest request = request(site, new DataCriteria(null, null, null, "signup", "email",
+                "ada@example.com"));
+
+        // THEN it waits for the lock: the event stays visible
+        Thread.sleep(3_000);
+        assertThat(requests.hidden(request.id())).as("hidden while the lock is held").isFalse();
+        assertThat(count("events", site, "1")).as("events while the lock is held").isOne();
+
+        // WHEN the other job releases the lock
+        release.countDown();
+        holder.get(10, TimeUnit.SECONDS);
+
+        // THEN the event is hidden
+        await("the event is hidden", () -> requests.hidden(request.id()));
+        assertThat(count("events", site, "1")).as("events after the lock is released").isZero();
     }
 
     @Test
