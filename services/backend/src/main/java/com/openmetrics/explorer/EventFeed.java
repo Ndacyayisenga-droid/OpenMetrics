@@ -103,7 +103,7 @@ class EventFeed implements SmartLifecycle {
     }
 
     /** One stream. */
-    private record Subscriber(UUID userId, @Nullable String eventName, Sink sink) {
+    private record Subscriber(UUID userId, ExplorerFilter filter, Sink sink) {
     }
 
     /** The poll state of a watched site and environment; read and changed by the poll thread only. */
@@ -130,19 +130,20 @@ class EventFeed implements SmartLifecycle {
     }
 
     /**
-     * Starts a stream of the new events of a site and environment.
+     * Starts a stream of the new events of a site and environment that match the filters.
      *
      * @param watched the user, site and environment
-     * @param eventName only events with this name, or {@code null}
+     * @param filter the filters the events must match
      * @param sink where the events go
      * @return a handle that ends the subscription; call it when the stream ends
      * @throws TooManyStreamsException if the user or this process has the most streams open
      */
-    Runnable subscribe(final ExplorerSites.Watched watched, final @Nullable String eventName, final Sink sink) {
+    Runnable subscribe(final ExplorerSites.Watched watched, final ExplorerFilter filter, final Sink sink) {
         Objects.requireNonNull(watched, "watched must not be null");
+        Objects.requireNonNull(filter, "filter must not be null");
         Objects.requireNonNull(sink, "sink must not be null");
         final Key key = new Key(watched.siteId(), watched.environment());
-        final Subscriber subscriber = new Subscriber(watched.userId(), eventName, sink);
+        final Subscriber subscriber = new Subscriber(watched.userId(), filter, sink);
         synchronized (lock) {
             if (!running || streams() >= properties.maxStreams()) {
                 throw new TooManyStreamsException(false);
@@ -214,7 +215,7 @@ class EventFeed implements SmartLifecycle {
                 watch.watermark = stored.receivedAt();
             }
             for (final Subscriber subscriber : watch.subscribers) {
-                if (subscriber.eventName() == null || subscriber.eventName().equals(event.name())) {
+                if (subscriber.filter().matches(event)) {
                     send(key, subscriber, sink -> sink.event(event));
                 }
             }

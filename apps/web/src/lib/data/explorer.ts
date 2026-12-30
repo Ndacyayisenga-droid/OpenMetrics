@@ -1,6 +1,7 @@
 import { toExplorerEvent, toRejectedEvent } from "@/lib/data/explorer-mappers";
 import { getDataSource } from "@/lib/data/source";
 import type { ExplorerEventPage, RejectedEvent, RejectedEventPage } from "@/lib/data/types";
+import { filterQuery, type ExplorerFilters } from "@/lib/explorer-filters";
 import { toEnvironmentQuery } from "@/lib/search-params";
 
 /** Events per page of the Explorer's lists. */
@@ -11,15 +12,18 @@ export interface ExplorerEventsRequest {
   environment: string | null;
   /** Only events with this name, or all when null. */
   eventName: string | null;
+  /** The other filters and the window. */
+  filters: ExplorerFilters;
   /** The `next_cursor` of the previous page, or null for the newest events. */
   cursor: string | null;
 }
 
-/** One page of the events of the last 7 days, newest first (`listEvents`). */
+/** One page of the events of the last 7 days (or the filters' window), newest first (`listEvents`). */
 export async function getExplorerEvents(siteId: string, request: ExplorerEventsRequest): Promise<ExplorerEventPage> {
   const page = await (await getDataSource()).listExplorerEvents(siteId, {
     ...toEnvironmentQuery(request.environment),
     ...(request.eventName ? { event_name: request.eventName } : {}),
+    ...filterQuery(request.filters, { window: true }),
     ...(request.cursor ? { cursor: request.cursor } : {}),
     limit: EXPLORER_PAGE_SIZE,
   });

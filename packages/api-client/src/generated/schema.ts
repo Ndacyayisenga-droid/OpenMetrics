@@ -1810,10 +1810,11 @@ export interface paths {
         };
         /**
          * List the latest raw events
-         * @description The events of one environment received in the last 7 days, newest first by the time
-         *     they were received, with their enrichment. Events that ingest rejected are not stored
-         *     and are listed by `listDiagnostics` instead. Bots are included and marked with
-         *     `is_bot`. A retried event that was stored twice is listed twice.
+         * @description The events of one environment received in the last 7 days (or the shorter `window`),
+         *     newest first by the time they were received, with their enrichment. Events that ingest
+         *     rejected are not stored and are listed by `listDiagnostics` instead. Bots are included
+         *     and marked with `is_bot`. A retried event that was stored twice is listed twice. With
+         *     several filters an event must match all of them.
          */
         get: operations["listEvents"];
         put?: never;
@@ -1845,7 +1846,8 @@ export interface paths {
          *     keep the connection open. The stream ends after 10 minutes, or when the server shuts
          *     down; reconnect then, and fill any gap with `listEvents`. Events are not replayed:
          *     `Last-Event-ID` is ignored. A user may have at most 5 streams open at a time
-         *     (`429 rate_limited` beyond).
+         *     (`429 rate_limited` beyond). The filters are those of `listEvents`, and an event must
+         *     match all of them.
          */
         get: operations["streamEvents"];
         put?: never;
@@ -5765,6 +5767,21 @@ export interface components {
          * @example signup
          */
         EventSchemaName: components["schemas"]["EventSchemaEventName"];
+        /**
+         * @description Only events whose page path contains this text, ignoring case.
+         * @example /pricing
+         */
+        ExplorerPath: string;
+        /**
+         * @description Only events from this country (ISO 3166-1 alpha-2 code, upper case).
+         * @example DE
+         */
+        ExplorerCountry: string;
+        /**
+         * @description Only events with a property of this value, as `name:value`: the dotted name before the first colon, the value after it. The value matches a string property equal to it, an array that contains it, a number property equal to it if it is a number, and a boolean property if it is `true` or `false`.
+         * @example plan:pro
+         */
+        ExplorerProperty: string;
         /** @description The `next_cursor` of the previous page. Omit it for the first page. */
         Cursor: string;
         /** @description Only what this environment sent; every environment if omitted. An environment the site does not have returns `404`. */
@@ -9420,6 +9437,23 @@ export interface operations {
                  * @example signup
                  */
                 event_name?: components["schemas"]["ExplorerEventName"];
+                /**
+                 * @description Only events whose page path contains this text, ignoring case.
+                 * @example /pricing
+                 */
+                path?: components["parameters"]["ExplorerPath"];
+                /**
+                 * @description Only events from this country (ISO 3166-1 alpha-2 code, upper case).
+                 * @example DE
+                 */
+                country?: components["parameters"]["ExplorerCountry"];
+                /**
+                 * @description Only events with a property of this value, as `name:value`: the dotted name before the first colon, the value after it. The value matches a string property equal to it, an array that contains it, a number property equal to it if it is a number, and a boolean property if it is `true` or `false`.
+                 * @example plan:pro
+                 */
+                property?: components["parameters"]["ExplorerProperty"];
+                /** @description How far back events are listed, by the time they were received. */
+                window?: "1h" | "24h" | "7d";
                 /** @description Maximum number of items on the page. */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `next_cursor` of the previous page. Omit it for the first page. */
@@ -9466,6 +9500,21 @@ export interface operations {
                  * @example signup
                  */
                 event_name?: components["schemas"]["ExplorerEventName"];
+                /**
+                 * @description Only events whose page path contains this text, ignoring case.
+                 * @example /pricing
+                 */
+                path?: components["parameters"]["ExplorerPath"];
+                /**
+                 * @description Only events from this country (ISO 3166-1 alpha-2 code, upper case).
+                 * @example DE
+                 */
+                country?: components["parameters"]["ExplorerCountry"];
+                /**
+                 * @description Only events with a property of this value, as `name:value`: the dotted name before the first colon, the value after it. The value matches a string property equal to it, an array that contains it, a number property equal to it if it is a number, and a boolean property if it is `true` or `false`.
+                 * @example plan:pro
+                 */
+                property?: components["parameters"]["ExplorerProperty"];
             };
             header?: never;
             path: {

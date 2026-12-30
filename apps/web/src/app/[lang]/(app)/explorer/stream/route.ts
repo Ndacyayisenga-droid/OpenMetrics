@@ -1,5 +1,6 @@
 import { backendUrl } from "@/lib/api/backend";
 import { getAccessToken } from "@/lib/auth/session";
+import { filterQuery } from "@/lib/explorer-filters";
 import { streamQuery } from "@/lib/explorer-stream";
 
 // The Explorer's live stream (docs/ARCHITECTURE.md, D1): the browser opens an EventSource here, and this route opens
@@ -34,6 +35,7 @@ export async function GET(request: Request): Promise<Response> {
   const upstream = new URL(`/api/v1/sites/${query.site}/events/stream`, backendUrl());
   if (query.environment) upstream.searchParams.set("environment", query.environment);
   if (query.eventName) upstream.searchParams.set("event_name", query.eventName);
+  for (const [name, value] of Object.entries(filterQuery(query.filters, { window: false }))) upstream.searchParams.set(name, value);
 
   let response: Response;
   try {

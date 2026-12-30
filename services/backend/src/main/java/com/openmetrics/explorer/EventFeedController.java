@@ -49,11 +49,17 @@ class EventFeedController {
             @Pattern(regexp = "^[a-z][a-z0-9_-]{0,31}$")
             @RequestParam(value = "environment", required = false) final @Nullable String environment,
             @Pattern(regexp = "^[A-Za-z0-9_.:-]+$") @Size(min = 1, max = 120)
-            @RequestParam(value = "event_name", required = false) final @Nullable String eventName)
+            @RequestParam(value = "event_name", required = false) final @Nullable String eventName,
+            @Size(min = 1, max = 2048) @RequestParam(value = "path", required = false) final @Nullable String path,
+            @Pattern(regexp = "^[A-Z]{2}$")
+            @RequestParam(value = "country", required = false) final @Nullable String country,
+            @Pattern(regexp = "^[^:]{1,255}:.+$") @Size(min = 3, max = 512)
+            @RequestParam(value = "property", required = false) final @Nullable String property)
             throws IOException {
         final ExplorerSites.Watched watched = sites.resolve(siteId, environment);
+        final ExplorerFilter filter = ExplorerFilter.of(eventName, path, country, property);
         final SseEmitter emitter = new SseEmitter(properties.streamTimeout().toMillis());
-        final Runnable unsubscribe = feed.subscribe(watched, eventName, new EmitterSink(emitter));
+        final Runnable unsubscribe = feed.subscribe(watched, filter, new EmitterSink(emitter));
         emitter.onCompletion(unsubscribe);
         emitter.onTimeout(() -> {
             unsubscribe.run();

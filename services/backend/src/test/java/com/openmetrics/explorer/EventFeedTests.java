@@ -59,7 +59,7 @@ class EventFeedTests {
         void sendsNewEventsOnceAlthoughPollsOverlap() {
             //GIVEN
             final RecordingSink sink = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), null, sink);
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, sink);
             final StoredEvent first = stored("pageview", START.plusMillis(500));
             repository.events.add(first);
             //WHEN
@@ -75,7 +75,7 @@ class EventFeedTests {
         @Test
         void looksBackByTheOverlapButNotBeforeWatchingStarted() {
             //GIVEN
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
             //WHEN
             feed.poll();
             clock.set(START.plusSeconds(60));
@@ -91,7 +91,7 @@ class EventFeedTests {
         void sendsEventsStoredLateWithinTheOverlap() {
             //GIVEN
             final RecordingSink sink = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), null, sink);
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, sink);
             repository.events.add(stored("pageview", START.plusSeconds(10)));
             feed.poll();
             //WHEN an event received earlier is stored after the poll
@@ -105,7 +105,7 @@ class EventFeedTests {
         @Test
         void doesNotLookBackAfterAFullPoll() {
             //GIVEN
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
             IntStream.range(0, EventFeed.POLL_LIMIT).forEach(index ->
                     repository.events.add(stored("pageview", START.plusMillis(index + 1))));
             //WHEN
@@ -122,8 +122,8 @@ class EventFeedTests {
             //GIVEN
             final RecordingSink signups = new RecordingSink();
             final RecordingSink all = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), "signup", signups);
-            feed.subscribe(watched(UUID.randomUUID(), "production"), null, all);
+            feed.subscribe(watched(USER, "production"), new ExplorerFilter("signup", null, null, null, null), signups);
+            feed.subscribe(watched(UUID.randomUUID(), "production"), ExplorerFilter.NONE, all);
             final StoredEvent signup = stored("signup", START.plusMillis(1));
             repository.events.add(stored("pageview", START.plusMillis(2)));
             repository.events.add(signup);
@@ -138,7 +138,7 @@ class EventFeedTests {
         @Test
         void asksForTheWatchedSiteAndEnvironment() {
             //GIVEN
-            feed.subscribe(watched(USER, "staging"), null, new RecordingSink());
+            feed.subscribe(watched(USER, "staging"), ExplorerFilter.NONE, new RecordingSink());
             //WHEN
             feed.poll();
             //THEN
@@ -149,7 +149,7 @@ class EventFeedTests {
         void keepsStreamsOpenWhenAPollFails() {
             //GIVEN
             final RecordingSink sink = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), null, sink);
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, sink);
             repository.failing = true;
             //WHEN
             feed.poll();
@@ -166,7 +166,7 @@ class EventFeedTests {
         void sendsAHeartbeatToIdleStreams() {
             //GIVEN
             final RecordingSink sink = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), null, sink);
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, sink);
             //WHEN
             clock.set(START.plusSeconds(3599));
             feed.poll();
@@ -182,7 +182,7 @@ class EventFeedTests {
         void eventsPostponeTheHeartbeat() {
             //GIVEN
             final RecordingSink sink = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), "signup", sink);
+            feed.subscribe(watched(USER, "production"), new ExplorerFilter("signup", null, null, null, null), sink);
             clock.set(START.plusSeconds(10));
             repository.events.add(stored("pageview", START.plusSeconds(9)));
             feed.poll();
@@ -200,10 +200,10 @@ class EventFeedTests {
         @Test
         void refusesMoreStreamsThanAUserMayOpen() {
             //GIVEN
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
-            feed.subscribe(watched(USER, "staging"), null, new RecordingSink());
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
+            feed.subscribe(watched(USER, "staging"), ExplorerFilter.NONE, new RecordingSink());
             //WHEN / THEN
-            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), null, new RecordingSink()))
+            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink()))
                     .isInstanceOfSatisfying(EventFeed.TooManyStreamsException.class,
                             exception -> assertThat(exception.perUser()).isTrue());
         }
@@ -211,11 +211,11 @@ class EventFeedTests {
         @Test
         void refusesMoreStreamsThanTheProcessKeeps() {
             //GIVEN
-            feed.subscribe(watched(UUID.randomUUID(), "production"), null, new RecordingSink());
-            feed.subscribe(watched(UUID.randomUUID(), "production"), null, new RecordingSink());
-            feed.subscribe(watched(UUID.randomUUID(), "production"), null, new RecordingSink());
+            feed.subscribe(watched(UUID.randomUUID(), "production"), ExplorerFilter.NONE, new RecordingSink());
+            feed.subscribe(watched(UUID.randomUUID(), "production"), ExplorerFilter.NONE, new RecordingSink());
+            feed.subscribe(watched(UUID.randomUUID(), "production"), ExplorerFilter.NONE, new RecordingSink());
             //WHEN / THEN
-            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), null, new RecordingSink()))
+            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink()))
                     .isInstanceOfSatisfying(EventFeed.TooManyStreamsException.class,
                             exception -> assertThat(exception.perUser()).isFalse());
         }
@@ -223,15 +223,15 @@ class EventFeedTests {
         @Test
         void unsubscribingFreesTheStreamOnce() {
             //GIVEN
-            final Runnable first = feed.subscribe(watched(USER, "production"), null, new RecordingSink());
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
+            final Runnable first = feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
             //WHEN
             first.run();
             first.run();
             //THEN
             assertThat(feed.streams()).isEqualTo(1);
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
-            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), null, new RecordingSink()))
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
+            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink()))
                     .as("running the handle twice frees only one stream")
                     .isInstanceOf(EventFeed.TooManyStreamsException.class);
         }
@@ -239,7 +239,7 @@ class EventFeedTests {
         @Test
         void stopsWatchingWhenTheLastStreamEnds() {
             //GIVEN
-            final Runnable unsubscribe = feed.subscribe(watched(USER, "production"), null, new RecordingSink());
+            final Runnable unsubscribe = feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
             //WHEN
             unsubscribe.run();
             feed.poll();
@@ -254,8 +254,8 @@ class EventFeedTests {
             final RecordingSink gone = new RecordingSink();
             gone.failing = true;
             final RecordingSink open = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), null, gone);
-            feed.subscribe(watched(UUID.randomUUID(), "production"), null, open);
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, gone);
+            feed.subscribe(watched(UUID.randomUUID(), "production"), ExplorerFilter.NONE, open);
             repository.events.add(stored("pageview", START.plusMillis(1)));
             //WHEN
             feed.poll();
@@ -263,22 +263,22 @@ class EventFeedTests {
             assertThat(gone.closed).isTrue();
             assertThat(open.events).hasSize(1);
             assertThat(feed.streams()).isEqualTo(1);
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
-            feed.subscribe(watched(USER, "production"), null, new RecordingSink());
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink());
         }
 
         @Test
         void stoppingClosesEveryStreamAndRefusesNewOnes() {
             //GIVEN
             final RecordingSink sink = new RecordingSink();
-            feed.subscribe(watched(USER, "production"), null, sink);
+            feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, sink);
             //WHEN
             feed.stop();
             //THEN
             assertThat(sink.closed).isTrue();
             assertThat(feed.streams()).isZero();
             assertThat(feed.isRunning()).isFalse();
-            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), null, new RecordingSink()))
+            assertThatThrownBy(() -> feed.subscribe(watched(USER, "production"), ExplorerFilter.NONE, new RecordingSink()))
                     .isInstanceOf(EventFeed.TooManyStreamsException.class);
         }
     }

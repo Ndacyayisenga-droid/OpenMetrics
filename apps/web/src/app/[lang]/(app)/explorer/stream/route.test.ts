@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const session = vi.hoisted(() => ({ token: "access-token" as string | null }));
 vi.mock("@/lib/auth/session", () => ({ getAccessToken: async () => session.token }));
 
+import { NO_FILTERS } from "@/lib/explorer-filters";
 import { streamQuery } from "@/lib/explorer-stream";
 import { GET } from "./route";
 
@@ -11,9 +12,13 @@ const request = (query: string, signal?: AbortSignal) => new Request(`http://web
 
 describe("streamQuery", () => {
   it.each([
-    [`site=${SITE}`, { site: SITE, environment: null, eventName: null }],
-    [`site=${SITE}&environment=staging&event_name=signup.done`, { site: SITE, environment: "staging", eventName: "signup.done" }],
-    [`site=${SITE}&environment=&event_name=`, { site: SITE, environment: null, eventName: null }],
+    [`site=${SITE}`, { site: SITE, environment: null, eventName: null, filters: NO_FILTERS }],
+    [`site=${SITE}&environment=staging&event_name=signup.done`, { site: SITE, environment: "staging", eventName: "signup.done", filters: NO_FILTERS }],
+    [`site=${SITE}&environment=&event_name=`, { site: SITE, environment: null, eventName: null, filters: NO_FILTERS }],
+    [
+      `site=${SITE}&path=%2Fdocs&country=DE&property=plan%3Apro`,
+      { site: SITE, environment: null, eventName: null, filters: { path: "/docs", country: "DE", property: "plan:pro", window: "7d" } },
+    ],
   ])("reads %s", (query, expected) => {
     expect(streamQuery(new URL(`http://web.test/?${query}`))).toEqual(expected);
   });
@@ -26,6 +31,8 @@ describe("streamQuery", () => {
     `site=${SITE}&environment=${"a".repeat(33)}`,
     `site=${SITE}&event_name=sign%20up`,
     `site=${SITE}&event_name=${"a".repeat(121)}`,
+    `site=${SITE}&country=Germany`,
+    `site=${SITE}&property=no-colon`,
   ])("refuses %s", (query) => {
     expect(streamQuery(new URL(`http://web.test/?${query}`))).toBeNull();
   });
@@ -55,11 +62,11 @@ describe("GET /explorer/stream", () => {
     fetchMock.mockResolvedValue(new Response(": connected\n\n", { headers: { "Content-Type": "text/event-stream" } }));
 
     // WHEN
-    const response = await GET(request(`site=${SITE}&environment=staging&event_name=signup`));
+    const response = await GET(request(`site=${SITE}&environment=staging&event_name=signup&country=DE`));
 
     // THEN
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe(`http://backend.test/api/v1/sites/${SITE}/events/stream?environment=staging&event_name=signup`);
+    expect(String(url)).toBe(`http://backend.test/api/v1/sites/${SITE}/events/stream?environment=staging&event_name=signup&country=DE`);
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer access-token");
     expect(new Headers(init?.headers).get("Accept")).toBe("text/event-stream");
     expect(init?.signal).toBeInstanceOf(AbortSignal);
