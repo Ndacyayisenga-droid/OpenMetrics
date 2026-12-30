@@ -70,6 +70,27 @@ test("filters by event name through the URL", async ({ page }) => {
   for (const name of await names.allTextContents()) expect(name).toBe("signup");
 });
 
+test("filters by country and property through the URL, and stays filtered while live", async ({ page }) => {
+  await page.goto("/explorer");
+  await page.getByRole("textbox", { name: t("explorerPage.filters.country") }).fill("fr");
+  await page.getByRole("textbox", { name: t("explorerPage.filters.property") }).fill("plan:team");
+  await page.getByRole("button", { name: t("explorerPage.filters.apply") }).click();
+
+  await expect(page).toHaveURL(/[?&]country=FR/);
+  await expect(page).toHaveURL(/[?&]property=plan%3Ateam/);
+  const locations = page.getByRole("table").locator("tbody tr td:nth-child(4)");
+  await expect(locations.first()).toHaveText("Lyon, FR");
+  await expect.poll(() => locations.count()).toBeGreaterThanOrEqual(10);
+  for (const location of await locations.allTextContents()) expect(location).toBe("Lyon, FR");
+
+  await page.getByRole("combobox", { name: t("explorerPage.filters.window") }).click();
+  await page.getByRole("option", { name: t("explorerPage.filters.window.1h") }).click();
+  await expect(page).toHaveURL(/[?&]window=1h/);
+  await expect(page.getByText(t("explorerPage.window.1h"))).toBeVisible();
+
+  expect(await seriousViolations(page)).toEqual([]);
+});
+
 test("shows the rejected and warned events with their reason", async ({ page }) => {
   await page.goto("/explorer");
   await page.getByRole("tab", { name: t("explorerPage.tabRejected") }).click();
