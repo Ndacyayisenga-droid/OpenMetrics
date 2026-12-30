@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiErrorMessages, parseApiErrorDigest } from "@/lib/api/errors";
 import { logout } from "@/lib/auth/actions";
+import { reportBrowserError } from "@/lib/browser-errors";
 import { t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +39,10 @@ export function RouteError({ error, retry }: RouteErrorProps) {
   const reference = apiError?.reference ?? digest;
 
   useEffect(() => {
-    // Replaced by the error-tracking service in Phase 1.
     console.error(error);
-  }, [error]);
+    // An error with a digest happened on the server, which has reported it (src/instrumentation.ts).
+    if (!digest) reportBrowserError(error, "boundary");
+  }, [error, digest]);
 
   return (
     <PageShell>

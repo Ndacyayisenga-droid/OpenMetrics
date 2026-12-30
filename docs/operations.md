@@ -10,13 +10,12 @@ The backend and the web app send their server errors to one Sentry-compatible pr
 
 - **Backend:** every log line at level ERROR, with its exception, goes to the project (`com.openmetrics.operations.ErrorTrackingAppender`). The events are tagged `service=backend`.
 - **Web app:** errors while rendering, in route handlers, server actions and the proxy go to the project (`onRequestError` in `apps/web/src/instrumentation.ts`, `src/lib/error-tracking.ts`). The events are tagged `service=web`.
+- **Dashboard browsers:** uncaught errors, unhandled promise rejections and errors caught by a page's error boundary in a signed-in user's browser are posted to the web app (`POST /client-errors`, `src/lib/browser-errors.ts`), which sends them on from the server, so the tracker never sees the user's address. The events are tagged `service=web-browser` and `source` (`error`, `unhandledrejection` or `boundary`). A page sends at most 5 reports, and the same error once; errors of server-rendered pages are already reported by the server and are not sent again.
 - **Alerts:** these are Prometheus rules emailed by Alertmanager (see "Alerts" below); they no longer go to error tracking.
 
-**What an event holds:** the message, the exception and its causes with stack frames, the environment, the release (the commit SHA of the image), the backend's request ID, and for the web app the route pattern (for example `/app/(app)/websites/[siteId]/settings`, never the path a person opened), the route type and the method. Email and IP addresses in messages become `[email]` and `[ip]`. An event never holds a user, request headers, cookies, a query string, the client address or the server's host name.
+**What an event holds:** the message, the exception and its causes with stack frames, the environment, the release (the commit SHA of the image), the backend's request ID, and for the web app the route pattern (for example `/app/(app)/websites/[siteId]/settings`, never the path a person opened), the route type and the method. Email and IP addresses in messages become `[email]` and `[ip]`. A browser event holds the error's type, scrubbed message and stack frames, each named by its script's path (`/_next/static/...`) without origin or query string. An event never holds a user, request headers, cookies, a query string, the page a person opened, a user agent, the client address or the server's host name.
 
-**Limits:** each process sends at most 30 events a minute; the rest stay in the logs only. Sending never blocks a request, and a tracker that is down costs one warning in the log.
-
-**Browser errors are not reported:** that would send dashboard users' addresses to the error tracker.
+**Limits:** each process sends at most 30 events a minute, browser errors included; the rest stay in the logs only (browser errors are dropped). Sending never blocks a request, and a tracker that is down costs one warning in the log.
 
 ### Setting it up
 

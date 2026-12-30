@@ -397,6 +397,42 @@ class StatsRepository {
         return List.copyOf(visits);
     }
 
+    /**
+     * The conversions of goals in the range, from the raw events in one query: the visits with an event that matches
+     * the filters and the goal, for goals counted by visits.
+     *
+     * @param goals the goals' conditions
+     * @return each goal's conversions, in the goals' order; empty without goals
+     */
+    List<Long> goalVisits(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters, final List<Filters.Condition> goals) {
+        return goals.isEmpty() ? List.of()
+                : goalCounts(queries.goalVisits(site, environment, range, filters, goals), goals.size());
+    }
+
+    /**
+     * The conversions of goals in the range, from the raw events in one query: the visitors (per day, as
+     * {@link Metric#VISITORS}) with an event that matches the filters and the goal, for goals counted by visitors.
+     *
+     * @param goals the goals' conditions
+     * @return each goal's conversions, in the goals' order; empty without goals
+     */
+    List<Long> goalVisitors(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters, final List<Filters.Condition> goals) {
+        return goals.isEmpty() ? List.of()
+                : goalCounts(queries.goalVisitors(site, environment, range, filters, goals), goals.size());
+    }
+
+    private List<Long> goalCounts(final StatsQueries.Query query, final int goals) {
+        return run(() -> clickHouse.queryForObject(query.sql(), (row, number) -> {
+            final List<Long> counts = new ArrayList<>();
+            for (int i = 0; i < goals; i++) {
+                counts.add(row.getLong("goal_" + i));
+            }
+            return List.copyOf(counts);
+        }, query.parameters().toArray()));
+    }
+
     /** The revenue of the range per local date, original currency and refund or not, with the rates to convert it. */
     List<RevenueReport.Row> revenue(final ReadableSite site, final String environment, final StatsRange range,
             final Filters filters) {

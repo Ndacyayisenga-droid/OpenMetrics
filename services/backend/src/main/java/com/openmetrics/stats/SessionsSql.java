@@ -95,6 +95,47 @@ final class SessionsSql {
     }
 
     /**
+     * The sessions that started on the given local dates and converted for each goal: one row with a column
+     * {@code goal_<i>} per goal, in order, counting the sessions with at least one event that matches the filters and
+     * the goal, as {@link #sessions(SiteEnvironment, LocalDate, LocalDate, Filters)} with
+     * {@link Filters#withGoal} counts them for one goal. One pass over the events for every goal.
+     *
+     * @param site the site and environment
+     * @param from the first start date
+     * @param through the last start date
+     * @param filters the filters, which the converting event must match too
+     * @param goals the goals' conditions; at least one
+     * @return the query, with its parameters
+     */
+    static StatsQueries.Query goalVisits(final SiteEnvironment site, final LocalDate from, final LocalDate through,
+            final Filters filters, final List<Filters.Condition> goals) {
+        Objects.requireNonNull(site, "site must not be null");
+        Objects.requireNonNull(filters, "filters must not be null");
+        if (goals.isEmpty()) {
+            throw new IllegalArgumentException("at least one goal");
+        }
+        // The flags come before the events' condition in the SQL text, so do their parameters.
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> flags = new ArrayList<>();
+        final List<String> sums = new ArrayList<>();
+        final List<String> counts = new ArrayList<>();
+        for (int i = 0; i < goals.size(); i++) {
+            final Filters converting = filters.withGoal(goals.get(i));
+            flags.add("toUInt8(" + converting.condition() + ") AS goal_match_" + i);
+            parameters.addAll(converting.parameters());
+            sums.add("sum(goal_match_" + i + ") AS goal_events_" + i);
+            counts.add("countIf(goal_events_" + i + " > 0) AS goal_" + i);
+        }
+        final String filter = filter(site, from, through, parameters);
+        final String sql = "SELECT " + String.join(", ", counts) + " FROM (SELECT"
+                + " argMin(local_date, " + FIRST + ") AS start_date, " + String.join(", ", sums)
+                + " FROM (SELECT *, " + String.join(", ", flags) + " FROM (" + sessionEvents(filter) + "))"
+                + " GROUP BY site_id, environment, visitor_id, session)"
+                + " WHERE start_date BETWEEN ? AND ?";
+        return new StatsQueries.Query(sql, parameters);
+    }
+
+    /**
      * The pageviews of the sessions that started on the given local dates, one row each: {@code start_date} of its
      * session, {@code site_id}, {@code environment}, {@code page} (the pathname), {@code entry} and {@code exit} (1 for the first and the last pageview of
      * the session, else 0), {@code bounce} (1 for the entry of a session whose only event is this pageview) and
