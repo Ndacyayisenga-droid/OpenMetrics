@@ -37,7 +37,14 @@ export default defineConfig({
     url: `http://localhost:${port}`,
     // Fixture sign-in even where apps/web/.env.local configures the identity provider.
     // The object storage of the contract's examples, where Settings → Data uploads files to import (e2e/data-settings.spec.ts).
-    env: { API_MOCKING: "enabled", AUTH_MOCKING: "enabled", TZ: "UTC", OBJECT_STORAGE_URL: "https://storage.example.com" },
+    // JSON log lines, as production and staging write them (src/lib/structured-logs.ts).
+    env: {
+      API_MOCKING: "enabled",
+      AUTH_MOCKING: "enabled",
+      TZ: "UTC",
+      OBJECT_STORAGE_URL: "https://storage.example.com",
+      LOG_FORMAT: "ecs",
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
