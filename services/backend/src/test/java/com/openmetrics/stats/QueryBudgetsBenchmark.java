@@ -118,7 +118,10 @@ class QueryBudgetsBenchmark extends AbstractIntegrationTest {
         // THEN
         final String heading = "Query budgets, %s (scale %s, %d runs)".formatted(today, scale, runs);
         Files.createDirectories(REPORT);
-        Files.writeString(REPORT.resolve("query-budgets.md"), QueryBudgets.markdown(results, heading, enforced));
+        final String report = QueryBudgets.markdown(results, heading, enforced);
+        Files.writeString(REPORT.resolve("query-budgets.md"), report);
+        // Also in the log, which keeps the durations where the job summary is not at hand.
+        LOG.info("{}", report);
         json.writeValue(REPORT.resolve("query-budgets.json").toFile(),
                 Map.of("date", today.toString(), "scale", scale, "runs", runs, "enforced", enforced, "results", results));
         if (enforced) {

@@ -107,7 +107,7 @@ generator's month of events (the sites above, at scale 0.1: 10 million events fo
 Testcontainers, builds `events_daily`, `sessions`, `pages_daily` and `breakdowns_daily` with the real jobs for every closed day, and
 runs the queries of the Dashboard, the Reports tabs and the Live page through `StatsRepository`, as the API sends
 them. Each query runs once as a warm-up and then `runs` times for the large, the medium and the small site; the
-benchmark records the p50 and p95 durations and fails if a p95 is over its budget in [budgets.json](budgets.json), if a
+benchmark records the p50 and p95 durations (in the report and in the log) and fails if a p95 is over its budget in [budgets.json](budgets.json), if a
 query fails (for example over the query limits of `StatsProperties`), or if a measured query has no budget.
 
 ```sh
