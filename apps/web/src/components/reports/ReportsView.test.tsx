@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ReportsView } from "@/components/reports/ReportsView";
 import { reportsTab } from "@/components/reports/tabs";
@@ -157,5 +158,33 @@ describe("Reports tabs", () => {
     // THEN
     expect(screen.getByRole("tab", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByDisplayValue("Visitors by country")).toBeInTheDocument();
+  });
+
+  it("exports the open tab's rows, and offers no export on the Custom tab", async () => {
+    const user = userEvent.setup();
+    const created: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      created.push(blob as Blob);
+      return "blob:x";
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderTabs({});
+
+    await user.click(screen.getByRole("tab", { name: t("reportsPage.tabAcquisition") }));
+    await user.click(screen.getByRole("button", { name: t("common.export") }));
+    await user.click(await screen.findByRole("menuitem", { name: t("common.exportCsv") }));
+
+    expect(await created[0]!.text()).toBe(
+      [
+        "dimension,value,label,visitors,pageviews,share",
+        '"channel","organic_search","organic_search","75","90","75"',
+        '"channel","direct","direct","25","30","25"',
+      ].join("\n"),
+    );
+
+    await user.click(screen.getByRole("tab", { name: t("reportsPage.tabCustom") }));
+    expect(screen.queryByRole("button", { name: t("common.export") })).not.toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });
