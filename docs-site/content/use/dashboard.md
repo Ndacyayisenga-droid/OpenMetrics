@@ -30,7 +30,7 @@ Save a combination of filters as a **segment** to reuse it with your team.
 | **Playground** | Compose test events, send them and see the answer, with the code that sends them. |
 | **Goals** | Your goals and their conversions. See [Goals and funnels](../track/goals-and-funnels.md). |
 | **Funnels** | Step-by-step journeys and where visitors drop off. |
-| **Reports** | Overview, Acquisition (channels, sources, campaigns), Engagement (entry and exit pages, time on page, scroll depth), Locations, Conversions (goals and revenue) and Custom reports. Export as CSV or JSON. |
+| **Reports** | Overview, Acquisition (channels, sources, campaigns), Engagement (entry and exit pages, time on page, scroll depth), Locations, Conversions (goals and revenue) and Custom reports. **Export** downloads the open tab's rows as CSV or JSON. |
 | **API & SDKs** | Your tracking snippet, packages, and API keys. |
 | **Billing & Usage** | Your plan and how many events you used. |
 | **Settings** | Your account, team and organization settings. |

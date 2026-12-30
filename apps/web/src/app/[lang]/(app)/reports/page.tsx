@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ExportMenu } from "@/components/common/ExportMenu";
 import { PageHeader, PageShell } from "@/components/common/PageHeader";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
@@ -97,7 +96,6 @@ async function Reports({
       <PageHeader
         title={t("reportsPage.title")}
         subtitle={acquisition.range ? rangeCaption(acquisition.range) : t("reportsPage.subtitle")}
-        actions={<ExportMenu rows={overview.traffic.map(({ date, visitors, pageviews }) => ({ date, visitors, pageviews }))} filename="open-metrics-traffic" />}
       />
       <FilterBar siteId={site?.id} segments={segments} />
       <ReportsView

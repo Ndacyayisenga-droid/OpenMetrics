@@ -17,6 +17,12 @@ updates:
     commit-message:
       prefix: chore(deps)
     groups:
+      # esbuild changes the built tracker, so its pull request also needs a tracker release
+      # (pnpm --filter @openmetrics/tracker release, packages/tracker/README.md): one pull request for every esbuild update,
+      # kept out of the large group so that group can merge without it.
+      esbuild:
+        patterns: [esbuild]
+        update-types: [major, minor, patch]
       npm-minor-and-patch:
         update-types: [minor, patch]
 
