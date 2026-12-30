@@ -2,7 +2,11 @@ import { getDataSource } from "@/lib/data/source";
 import { isMissingEndpoint } from "@/lib/data/missing-endpoint";
 import { refusedAsNull } from "@/lib/data/stats";
 import type { RevenueData } from "@/lib/data/types";
-import type { RangeQuery } from "@/lib/search-params";
+import { comparedWith, percentChange } from "@/lib/data/mappers";
+import type { CompareQuery, RangeQuery } from "@/lib/search-params";
+
+/** A comparison amount as a number, or undefined without a comparison. */
+const compared = (amount: string | undefined) => (amount === undefined ? undefined : Number(amount));
 
 /** No revenue: for an organization without sites, and while the backend has no revenue endpoint. */
 export const emptyRevenue: RevenueData = {
@@ -13,13 +17,18 @@ export const emptyRevenue: RevenueData = {
   rates: null,
   currencies: [],
   days: [],
+  change: { gross: null, refunds: null, net: null },
+  comparedWith: null,
 };
 
-/** The site's revenue in the range and the URL's filters, in its reporting currency (`stats/revenue`). */
-export async function getRevenueData(siteId: string, query: RangeQuery): Promise<RevenueData> {
+/**
+ * The site's revenue in the range and the URL's filters, in its reporting currency (`stats/revenue`), with each total's
+ * change against the comparison if any.
+ */
+export async function getRevenueData(siteId: string, query: RangeQuery, compare: CompareQuery = {}): Promise<RevenueData> {
   let revenue;
   try {
-    revenue = await (await getDataSource()).getRevenue(siteId, query);
+    revenue = await (await getDataSource()).getRevenue(siteId, { ...query, ...compare });
   } catch (error) {
     if (isMissingEndpoint(error)) return emptyRevenue;
     throw error;
@@ -40,11 +49,21 @@ export async function getRevenueData(siteId: string, query: RangeQuery): Promise
       unconvertedEvents: row.unconverted_events,
     })),
     days: revenue.days.map(({ date, gross, refunds, net }) => ({ date, gross, refunds, net })),
+    change: {
+      gross: percentChange(Number(revenue.gross), compared(revenue.comparison?.gross)),
+      refunds: percentChange(Number(revenue.refunds), compared(revenue.comparison?.refunds)),
+      net: percentChange(Number(revenue.net), compared(revenue.comparison?.net)),
+    },
+    comparedWith: comparedWith(compare.compare, revenue.comparison?.range),
   };
 }
 
 /** The revenue for the site and the URL's range: empty without a site, null for a range the stats API refuses. */
-export async function getRevenueForRange(site: { id: string } | undefined, query: RangeQuery): Promise<RevenueData | null> {
+export async function getRevenueForRange(
+  site: { id: string } | undefined,
+  query: RangeQuery,
+  compare: CompareQuery = {},
+): Promise<RevenueData | null> {
   if (!site) return emptyRevenue;
-  return refusedAsNull(() => getRevenueData(site.id, query));
+  return refusedAsNull(() => getRevenueData(site.id, query, compare));
 }

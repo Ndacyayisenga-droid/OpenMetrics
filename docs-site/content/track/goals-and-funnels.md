@@ -13,7 +13,8 @@ Create goals on the **Goals** page. A goal is reached by either:
 For each goal you choose whether to count **visits** or **visitors**.
 
 Once your website has goals, the dashboard shows a **Conversions** card with all goals together, and
-**Reports → Conversions** shows each goal.
+**Reports → Conversions** shows each goal. With a comparison chosen in the top bar, each goal's conversions and the
+Conversions card show their change against the earlier period.
 
 ## Funnels
 

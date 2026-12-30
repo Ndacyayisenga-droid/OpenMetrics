@@ -20,6 +20,7 @@ import com.openmetrics.api.model.EventRow;
 import com.openmetrics.api.model.FunnelStepResult;
 import com.openmetrics.api.model.FunnelStepType;
 import com.openmetrics.api.model.GoalConversions;
+import com.openmetrics.api.model.GoalConversionsCompared;
 import com.openmetrics.api.model.GoalCountBy;
 import com.openmetrics.api.model.GoalType;
 import com.openmetrics.api.model.LiveMinute;
@@ -42,12 +43,14 @@ import com.openmetrics.api.model.StatsAggregate;
 import com.openmetrics.api.model.StatsAggregateComparison;
 import com.openmetrics.api.model.StatsBreakdown;
 import com.openmetrics.api.model.StatsConversions;
+import com.openmetrics.api.model.StatsConversionsComparison;
 import com.openmetrics.api.model.StatsEvents;
 import com.openmetrics.api.model.StatsFunnel;
 import com.openmetrics.api.model.StatsLive;
 import com.openmetrics.api.model.StatsPages;
 import com.openmetrics.api.model.StatsRealtime;
 import com.openmetrics.api.model.StatsRevenue;
+import com.openmetrics.api.model.StatsRevenueComparison;
 import com.openmetrics.api.model.StatsTimeseries;
 import com.openmetrics.api.model.StatsTimeseriesComparison;
 import com.openmetrics.api.model.TimeseriesMetric;
@@ -300,7 +303,7 @@ class StatsController implements StatsApi {
             }
         }
         final @Nullable StatsConversions conversions = sections.contains(SharedSection.GOALS)
-                ? conversions(site, ENVIRONMENT, resolved, Filters.NONE) : null;
+                ? conversions(site, ENVIRONMENT, resolved, null, Filters.NONE) : null;
         final @Nullable Instant grantExpiresAt = opened.grantExpiresAt();
         return new SharedDashboard(opened.siteName(), sections, resolved(resolved), opened.grant(),
                 grantExpiresAt == null ? null : grantExpiresAt.atOffset(ZoneOffset.UTC), aggregate, timeseries, rows,
@@ -338,27 +341,47 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsConversions> getStatsConversions(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final @Nullable List<String> filter) {
+            final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
+            final @Nullable LocalDate compareTo) {
         final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
-        return ResponseEntity.ok(conversions(site, name, resolved, Filters.parse(filter)));
+        final @Nullable StatsRange comparison = comparison(site, resolved, compare, compareFrom, compareTo);
+        return ResponseEntity.ok(conversions(site, name, resolved, comparison, Filters.parse(filter)));
     }
 
     private StatsConversions conversions(final ReadableSite site, final String name, final StatsRange resolved,
-            final Filters filters) {
-        final List<GoalConversions> conversions = goals.list(site.siteId()).stream().map(goal -> {
-            final Metric metric = goal.definition().countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
-                    : Metric.VISITORS;
-            final long converted = number(totals(site, name, resolved, Set.of(metric),
-                    filters.withGoal(goal.definition().condition())).get(metric));
-            final long total = number(totals(site, name, resolved, Set.of(metric), filters).get(metric));
+            final @Nullable StatsRange comparison, final Filters filters) {
+        final List<GoalRepository.StoredGoal> stored = goals.list(site.siteId());
+        final List<GoalConversions> conversions = stored.stream().map(goal -> {
+            final Counted counted = goalConversions(site, name, resolved, goal, filters);
             return new GoalConversions(goal.id(), goal.definition().name(),
                     GoalType.fromValue(goal.definition().type().apiName()),
-                    GoalCountBy.fromValue(goal.definition().countBy().apiName()), converted, total,
-                    conversionRate(converted, total));
+                    GoalCountBy.fromValue(goal.definition().countBy().apiName()), counted.conversions(),
+                    counted.total(), conversionRate(counted.conversions(), counted.total()));
         }).toList();
-        return new StatsConversions(site.siteId(), name, resolved(resolved), conversions);
+        return new StatsConversions(site.siteId(), name, resolved(resolved), conversions,
+                comparison == null ? null : new StatsConversionsComparison(resolved(comparison),
+                        stored.stream().map(goal -> {
+                            final Counted counted = goalConversions(site, name, comparison, goal, filters);
+                            return new GoalConversionsCompared(goal.id(), counted.conversions(), counted.total(),
+                                    conversionRate(counted.conversions(), counted.total()));
+                        }).toList()));
+    }
+
+    /** A goal's conversions and their total: visits or visitors, as the goal counts. */
+    private record Counted(long conversions, long total) {
+    }
+
+    /** A goal's conversions and their total in a range. */
+    private Counted goalConversions(final ReadableSite site, final String name, final StatsRange range,
+            final GoalRepository.StoredGoal goal, final Filters filters) {
+        final Metric metric = goal.definition().countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
+                : Metric.VISITORS;
+        final long converted = number(totals(site, name, range, Set.of(metric),
+                filters.withGoal(goal.definition().condition())).get(metric));
+        final long total = number(totals(site, name, range, Set.of(metric), filters).get(metric));
+        return new Counted(converted, total);
     }
 
     @Override
@@ -391,15 +414,16 @@ class StatsController implements StatsApi {
     @Override
     public ResponseEntity<StatsRevenue> getStatsRevenue(final UUID siteId, final @Nullable String environment,
             final RangePreset range, final @Nullable LocalDate from, final @Nullable LocalDate to,
-            final @Nullable List<String> filter) {
+            final @Nullable List<String> filter, final @Nullable String compare, final @Nullable LocalDate compareFrom,
+            final @Nullable LocalDate compareTo) {
         final ReadableSite site = readable(siteId);
         final String name = environment(site, environment);
         final StatsRange resolved = range(site, range, from, to);
+        final @Nullable StatsRange comparison = comparison(site, resolved, compare, compareFrom, compareTo);
         final Filters filters = Filters.parse(filter);
-        final RevenueReport.Report report = revenue.get(
-                new RevenueKey(site.siteId(), name, site.reportingCurrency(), resolved, filters),
-                key -> RevenueReport.of(stats.revenue(site, name, resolved, filters), site.reportingCurrency(),
-                        resolved.from(), resolved.to()));
+        final RevenueReport.Report report = revenueReport(site, name, resolved, filters);
+        final RevenueReport.@Nullable Report compared = comparison == null ? null
+                : revenueReport(site, name, comparison, filters);
         final RevenueReport.@Nullable RatesUsed rates = report.rates();
         return ResponseEntity.ok(new StatsRevenue(site.siteId(), name, resolved(resolved),
                 ReportingCurrency.fromValue(site.reportingCurrency()), amount(report.total().gross()),
@@ -412,7 +436,18 @@ class StatsController implements StatsApi {
                         total.unconvertedEvents())).toList(),
                 report.days().entrySet().stream().map(day -> new RevenueDay(day.getKey(),
                         amount(day.getValue().gross()), amount(day.getValue().refunds()),
-                        amount(day.getValue().net()))).toList()));
+                        amount(day.getValue().net()))).toList(),
+                compared == null || comparison == null ? null : new StatsRevenueComparison(resolved(comparison),
+                        amount(compared.total().gross()), amount(compared.total().refunds()),
+                        amount(compared.total().net()), compared.revenueEvents(), compared.refundEvents())));
+    }
+
+    /** The revenue report of a range, from the cache for 10 seconds. */
+    private RevenueReport.Report revenueReport(final ReadableSite site, final String name, final StatsRange range,
+            final Filters filters) {
+        return revenue.get(new RevenueKey(site.siteId(), name, site.reportingCurrency(), range, filters),
+                key -> RevenueReport.of(stats.revenue(site, name, range, filters), site.reportingCurrency(),
+                        range.from(), range.to()));
     }
 
     private static String amount(final BigDecimal amount) {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   comparedWith,
   toBreakdownShares,
+  toConversionsMetric,
   percentChange,
   pointsChange,
   placeName,
@@ -196,6 +197,32 @@ describe("comparedWith", () => {
     expect(comparedWith("custom", resolved)).toBe("Nov 1 – Nov 30");
     expect(comparedWith(undefined, resolved)).toBeNull();
     expect(comparedWith("previous_period", undefined)).toBeNull();
+  });
+});
+
+describe("toConversionsMetric", () => {
+  const range = { preset: "30d", from: "2026-12-02", to: "2026-12-31", timezone: "UTC", days: 30 } as Schemas["StatsConversions"]["range"];
+  const site = { site_id: "site-1", environment: "production" };
+  const goal = (goal_id: string, conversions: number) => ({ goal_id, conversions, total: 10, conversion_rate: conversions / 10 });
+
+  it("sums the goals' conversions and compares the sum with the comparison range", () => {
+    const conversions = {
+      ...site,
+      range,
+      goals: [goal("g-1", 6), goal("g-2", 3)],
+      comparison: { range, goals: [goal("g-1", 4), goal("g-2", 2)] },
+    } as Schemas["StatsConversions"];
+
+    const metric = toConversionsMetric(conversions, "the previous period");
+
+    expect(metric).toMatchObject({ value: 9, change: 50, comparedWith: "the previous period" });
+  });
+
+  it("has no change without a comparison, and no card without goals", () => {
+    const conversions = { ...site, range, goals: [goal("g-1", 6)] } as Schemas["StatsConversions"];
+
+    expect(toConversionsMetric(conversions, "the previous period")).toMatchObject({ value: 6, change: null, comparedWith: null });
+    expect(toConversionsMetric({ ...site, range, goals: [] } as Schemas["StatsConversions"])).toBeNull();
   });
 });
 

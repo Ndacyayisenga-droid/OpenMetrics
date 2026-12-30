@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ChangeBadge } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
@@ -293,10 +294,13 @@ export function GoalsView({
   subtitle,
   filters,
   canEdit,
+  comparedWith = null,
 }: {
   siteId: string | null;
   goals: GoalRow[];
   subtitle: string;
+  /** What the conversions' changes compare with, as their tooltip; null without a comparison. */
+  comparedWith?: string | null;
   /** Whether the caller's role may change goals (`roleAccess().canEditAnalysis`). */
   canEdit: boolean;
   /** The filter bar: conversions follow the URL's filters. */
@@ -357,7 +361,14 @@ export function GoalsView({
                     <td className="px-2 py-3 text-muted-foreground">
                       {t(`goals.countBy.${goal.countBy}` satisfies MessageKey)}
                     </td>
-                    <td className="px-2 py-3 text-right tabular-nums">{formatNumber(goal.conversions)}</td>
+                    <td className="px-2 py-3 text-right tabular-nums">
+                      {formatNumber(goal.conversions)}
+                      {goal.change !== null && (
+                        <span className="ml-2 text-xs">
+                          <ChangeBadge value={goal.change} title={comparedWith ?? undefined} />
+                        </span>
+                      )}
+                    </td>
                     <td className="px-2 py-3">
                       <RateCell goal={goal} />
                     </td>

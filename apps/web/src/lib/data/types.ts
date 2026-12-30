@@ -346,6 +346,8 @@ export interface GoalRow {
   total: number;
   /** Conversion rate in percent with one decimal; null without visits. */
   rate: number | null;
+  /** Change of the conversions against the comparison, in percent; null without a comparison or from 0. */
+  change: number | null;
 }
 
 /** The Goals page and Reports → Conversions for one site and range. */
@@ -353,6 +355,8 @@ export interface GoalsData {
   /** The resolved range; null without data (no site, or no goals API). */
   range: DashboardRange | null;
   goals: GoalRow[];
+  /** What the changes compare with, for labels; null without a comparison. */
+  comparedWith: string | null;
 }
 
 /** Gross, refunds and net as decimal strings, as the stats API sends them (contracts/openapi.yaml, `Amount`). */
@@ -383,6 +387,10 @@ export interface RevenueData {
   currencies: RevenueCurrencyRow[];
   /** Each local date of the range, in the reporting currency. */
   days: ({ date: string } & RevenueAmounts)[];
+  /** Change of each total against the comparison, in percent; null each without a comparison or from 0. */
+  change: Record<keyof RevenueAmounts, number | null>;
+  /** What the changes compare with, for labels; null without a comparison. */
+  comparedWith: string | null;
 }
 
 /** What completes a funnel step (contracts/openapi.yaml, Funnels tag). */

@@ -283,7 +283,7 @@ The prototype's stat cards must match the metric definitions in section 6:
 | Total Visitors | **Visitors** (sum of daily unique visitors; tooltip links to the glossary) | Unchanged |
 | Unique Visitors | **Average daily visitors** | Unchanged |
 | Pageviews | Pageviews | Unchanged |
-| Conversions | **Custom events** (count) | **Conversions** of all goals together once the site has goals, without a change or sparkline; Visits and Bounce rate added |
+| Conversions | **Custom events** (count) | **Conversions** of all goals together once the site has goals, with a change against the comparison but no sparkline; Visits and Bounce rate added |
 
 ### 4.4 Page-to-API-to-phase map
 
@@ -297,7 +297,7 @@ The prototype's stat cards must match the metric definitions in section 6:
 | Settings → Audit log | `organizations/{id}/audit-log` | 4 | Owners and admins: the organization's audit records newest first, filtered by a group of actions and UTC dates, a page at a time; actions in words, with the action code. Viewers are told it is for owners and admins |
 | Settings → Sharing and `/share/{token}` | `sites/{id}/shared-links`, `public/shared-dashboards/*` | 4 | Owners and admins of the website chosen in the site selector: create a link with a name, the views it shares, an optional password and an optional expiry; the full link is shown once; list with password, expiry and last view; revoke after confirming. `/share/{token}` is public, not indexed and sends no referrer: the shared views only, a range menu of presets, a password form that keeps a 12-hour grant in a cookie for that page only, and notices for an unknown, revoked or expired link and for too many visits |
 | Reports | `stats/*` with filters and dimensions; `reports` CRUD, `stats/reports/{id}` and `stats/report-preview` for Custom; `report-schedules` CRUD for Email reports | 2 (tabs 1–4), 4 (Custom, Email reports) | `?tab=` opens a tab and `?report=` a custom report, as the links in report emails do. Email reports (`components/reports/EmailReports.tsx`) is for owners and admins only. The pages behind the email links, `/emails/confirm` and `/emails/unsubscribe`, are public (`src/proxy.ts`): they read the token from the fragment, take it out of the address bar, and call the backend without a session (`getPublicDataSource`) only when the button is pressed, so mail scanners that open links change nothing |
-| Goals | `goals` CRUD, `stats/conversions` | 2 | Conversions over time and compared with another period |
+| Goals | `goals` CRUD, `stats/conversions` | 2 | Conversions over time |
 | Funnels | `funnels` CRUD, `stats/funnels/{id}` | 2 | Funnels compared with another period or over time; steps that test event properties (issues.md) |
 | Events | `stats` by event name and property | 1 (counts), 3 (full) | Environment switcher |
 | Event Explorer | `events` query, `events/stream` (SSE), `diagnostics` | 3 | "Rejected" tab, enrichment details, schema link |
