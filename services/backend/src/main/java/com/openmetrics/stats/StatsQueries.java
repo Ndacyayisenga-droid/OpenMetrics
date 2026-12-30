@@ -399,8 +399,14 @@ final class StatsQueries {
      * {@code visitors}. The local dates of the two instants narrow the parts read.
      */
     Query realtime(final ReadableSite site, final String environment, final Instant from, final Instant to) {
-        return new Query("SELECT uniqExact(visitor_id) AS visitors FROM events WHERE " + FILTER + WINDOW + " "
-                + settings, window(site, environment, from, to));
+        return realtime(site, environment, from, to, Filters.NONE);
+    }
+
+    /** Visitors now, as {@link #realtime(ReadableSite, String, Instant, Instant)}, of the events matching the filters. */
+    Query realtime(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
+        return new Query("SELECT uniqExact(visitor_id) AS visitors FROM events WHERE " + FILTER + WINDOW
+                + filters.and() + " " + settings, window(site, environment, from, to, filters));
     }
 
     /**
@@ -408,9 +414,16 @@ final class StatsQueries {
      * that has events, the {@code pageviews} and the {@code visitors}. Minutes without events have no row.
      */
     Query liveMinutes(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return liveMinutes(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The live activity's minutes, of the events matching the filters. */
+    Query liveMinutes(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
         return new Query("SELECT toUnixTimestamp(toStartOfMinute(timestamp)) AS minute, uniqExactIf(event_id, name = 'pageview')"
                 + " AS pageviews, " + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER
-                + WINDOW + " GROUP BY minute ORDER BY minute " + settings, window(site, environment, from, to));
+                + WINDOW + filters.and() + " GROUP BY minute ORDER BY minute " + settings,
+                window(site, environment, from, to, filters));
     }
 
     /**
@@ -418,10 +431,16 @@ final class StatsQueries {
      * among the pageviews after {@code from} up to {@code to}, with their {@code pageviews}.
      */
     Query livePages(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return livePages(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The live activity's top pages, among the pageviews matching the filters. */
+    Query livePages(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
         return new Query("SELECT pathname AS page, " + Metric.VISITORS.expression() + " AS visitors,"
-                + " uniqExact(event_id) AS pageviews FROM events WHERE " + FILTER + WINDOW + " AND name = 'pageview'"
-                + " GROUP BY page ORDER BY visitors DESC, pageviews DESC, page ASC LIMIT " + LIVE_ROWS + " "
-                + settings, window(site, environment, from, to));
+                + " uniqExact(event_id) AS pageviews FROM events WHERE " + FILTER + WINDOW + filters.and()
+                + " AND name = 'pageview' GROUP BY page ORDER BY visitors DESC, pageviews DESC, page ASC LIMIT "
+                + LIVE_ROWS + " " + settings, window(site, environment, from, to, filters));
     }
 
     /**
@@ -429,13 +448,26 @@ final class StatsQueries {
      * null for direct traffic) with the most {@code visitors} among the pageviews after {@code from} up to {@code to}.
      */
     Query liveSources(final ReadableSite site, final String environment, final Instant from, final Instant to) {
+        return liveSources(site, environment, from, to, Filters.NONE);
+    }
+
+    /** The live activity's top sources, among the pageviews matching the filters. */
+    Query liveSources(final ReadableSite site, final String environment, final Instant from, final Instant to,
+            final Filters filters) {
         return new Query("SELECT toNullable(" + Dimension.SOURCE.expression() + ") AS source, "
-                + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER + WINDOW
+                + Metric.VISITORS.expression() + " AS visitors FROM events WHERE " + FILTER + WINDOW + filters.and()
                 + " AND name = 'pageview' GROUP BY source ORDER BY visitors DESC, source ASC NULLS FIRST LIMIT "
-                + LIVE_ROWS + " " + settings, window(site, environment, from, to));
+                + LIVE_ROWS + " " + settings, window(site, environment, from, to, filters));
     }
 
     /** The parameters of {@link #FILTER} and {@link #WINDOW}; the local dates of the two instants narrow the parts read. */
+    private static List<Object> window(final ReadableSite site, final String environment, final Instant from,
+            final Instant to, final Filters filters) {
+        final List<Object> parameters = new ArrayList<>(window(site, environment, from, to));
+        parameters.addAll(Objects.requireNonNull(filters, "filters must not be null").parameters());
+        return parameters;
+    }
+
     private static List<Object> window(final ReadableSite site, final String environment, final Instant from,
             final Instant to) {
         Objects.requireNonNull(site, "site must not be null");

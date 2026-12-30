@@ -907,8 +907,10 @@ export interface paths {
          * @description What is happening on the site now: visitors now (distinct visitors with an event in the
          *     last 5 minutes, as in `stats/realtime`), and for the last 30 minutes the pageviews and
          *     visitors of each minute, the top 10 pages and the top 10 sources by visitors. Bots and
-         *     repeated events are left out, as in every report. Filters do not apply. The result is
-         *     cached for up to 5 seconds; poll at most every 5 seconds.
+         *     repeated events are left out, as in every report. With filters, every number counts the
+         *     events that match them, as the breakdowns do: visitors now and each minute's visitors are
+         *     the visitors with a matching event, and the pages and sources count the matching
+         *     pageviews. The result is cached for up to 5 seconds; poll at most every 5 seconds.
          */
         get: operations["getStatsLive"];
         put?: never;
@@ -7633,6 +7635,15 @@ export interface operations {
             query?: {
                 /** @description The environment to report on; `production` if omitted. An environment the site does not have returns `404`. */
                 environment?: components["parameters"]["Environment"];
+                /**
+                 * @description A filter, `dimension:operator:value`; repeat for more, all of which must match. See the
+                 *     Stats tag for the dimensions, operators and what a filter counts.
+                 * @example [
+                 *       "country:is:DE",
+                 *       "page:contains:/docs"
+                 *     ]
+                 */
+                filter?: components["parameters"]["Filter"];
             };
             header?: never;
             path: {
