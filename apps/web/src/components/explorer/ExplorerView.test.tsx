@@ -4,7 +4,7 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/test
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExplorerView } from "@/components/explorer/ExplorerView";
 import { MAX_EVENTS, mergeEvents } from "@/components/explorer/ExplorerEvents";
-import { prettyPayload } from "@/components/explorer/RejectedEvents";
+import { mergeRejected, prettyPayload, REJECTED_REFRESH_MS } from "@/components/explorer/RejectedEvents";
 import { STREAM_RETRY_MS, streamUrl } from "@/components/explorer/useExplorerStream";
 import { toExplorerEvent } from "@/lib/data/explorer-mappers";
 import type { ExplorerEvent, ExplorerEventPage, RejectedEvent, RejectedEventPage } from "@/lib/data/types";
@@ -337,6 +337,33 @@ describe("Event Explorer rejected events", () => {
     await vi.waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2));
   });
 
+  it("adds new rejections at the top while the browser tab is visible", async () => {
+    // GIVEN: a rejection newer than the two shown
+    vi.useFakeTimers();
+    actions.loadRejectedEvents.mockResolvedValue({ events: [rejection(0, "rejected"), rejection(1, "rejected")], nextCursor: "c" });
+    renderExplorer();
+
+    // WHEN the tab is hidden
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    await act(() => vi.advanceTimersByTimeAsync(REJECTED_REFRESH_MS));
+
+    // THEN
+    expect(actions.loadRejectedEvents).not.toHaveBeenCalled();
+
+    // WHEN it is visible again
+    hidden.mockReturnValue(false);
+    await act(() => vi.advanceTimersByTimeAsync(REJECTED_REFRESH_MS));
+    vi.useRealTimers();
+    await userEvent.click(screen.getByRole("tab", { name: "Rejected" }));
+
+    // THEN: the newest page of the outcome shown, merged in
+    expect(actions.loadRejectedEvents).toHaveBeenCalledWith(SITE, null, null, null);
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("21:58:02");
+    hidden.mockRestore();
+  });
+
   it("says when nothing was rejected", async () => {
     // GIVEN
     renderExplorer({ rejected: { events: [], nextCursor: null } });
@@ -351,6 +378,11 @@ describe("Event Explorer rejected events", () => {
 });
 
 describe("helpers", () => {
+  it("merges rejections newest first, each once", () => {
+    const merged = mergeRejected([rejection(1, "rejected")], [rejection(1, "rejected"), rejection(2, "warned"), rejection(0, "warned")]);
+    expect(merged.map((entry) => entry.id.slice(-1))).toEqual(["0", "1", "2"]);
+  });
+
   it("merges events newest first, each once", () => {
     const merged = mergeEvents([event(0, 2), event(0, 1)], [event(0, 1), event(0, 3)]);
     expect(merged.map((e) => e.id)).toEqual([id(1), id(2), id(3)]);
