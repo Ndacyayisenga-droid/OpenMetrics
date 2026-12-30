@@ -9,6 +9,7 @@ import { Panel } from "@/components/common/Panel";
 import { AnnotationsMenu } from "@/components/dashboard/AnnotationsMenu";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { ChartAnnotation, TrafficPoint } from "@/lib/data/types";
+import { notesByPoint } from "@/lib/annotation-notes";
 import { formatCompact, formatNumber, formatShortDate, t } from "@/lib/messages";
 
 const chartConfig = {
@@ -43,23 +44,6 @@ function ticksOf(points: readonly ChartPoint[]): string[] {
 interface TooltipProps {
   active?: boolean;
   payload?: { payload: ChartPoint }[];
-}
-
-/**
- * The texts of the annotations at each point: a day's annotations on its point, or on its first hour for hourly points,
- * so each marks its day once.
- */
-function notesByPoint(points: readonly TrafficPoint[], annotations: readonly ChartAnnotation[]): Map<number, string[]> {
-  const notes = new Map<number, string[]>();
-  const firstOfDay = new Map<string, number>();
-  points.forEach((point, index) => {
-    if (!firstOfDay.has(point.date)) firstOfDay.set(point.date, index);
-  });
-  for (const annotation of annotations) {
-    const index = firstOfDay.get(annotation.date);
-    if (index !== undefined) notes.set(index, [...(notes.get(index) ?? []), annotation.text]);
-  }
-  return notes;
 }
 
 function TrafficTooltip({ active, payload }: TooltipProps) {

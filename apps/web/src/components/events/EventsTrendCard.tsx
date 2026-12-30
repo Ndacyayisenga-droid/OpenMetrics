@@ -3,7 +3,7 @@
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { niceTicks, TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
-import type { EventPoint } from "@/lib/data/types";
+import type { ChartAnnotation, EventPoint } from "@/lib/data/types";
 import { formatCompact, t } from "@/lib/messages";
 
 const current: TrendSeries = {
@@ -24,9 +24,15 @@ const previous: TrendSeries = {
 
 /**
  * Custom events per day, or per hour for a range of one day, in the site's timezone; with a comparison, a dashed line
- * gives the comparison's custom events at the same positions.
+ * gives the comparison's custom events at the same positions. The site's annotations mark their days.
  */
-export function EventsTrendCard({ data }: { data: readonly EventPoint[] }) {
+export function EventsTrendCard({
+  data,
+  annotations = [],
+}: {
+  data: readonly EventPoint[];
+  annotations?: readonly ChartAnnotation[];
+}) {
   const compared = data.some((p) => p.previousCustomEvents !== undefined);
   const series = compared ? [current, previous] : [current];
   return (
@@ -42,6 +48,7 @@ export function EventsTrendCard({ data }: { data: readonly EventPoint[] }) {
         yTicks={niceTicks(Math.max(0, ...data.flatMap((p) => [p.customEvents, p.previousCustomEvents ?? 0])))}
         yFormat={(v) => (v === 0 ? "0" : formatCompact(v).toLowerCase())}
         className="h-72"
+        annotations={annotations}
       />
     </Panel>
   );
