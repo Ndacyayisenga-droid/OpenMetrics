@@ -74,20 +74,20 @@ describe("LiveView", () => {
     await act(() => vi.advanceTimersByTimeAsync(LIVE_REFRESH_MS));
 
     // THEN
-    expect(actions.refreshLive).toHaveBeenCalledWith("s1", undefined);
+    expect(actions.refreshLive).toHaveBeenCalledWith("s1", undefined, undefined);
     expect(count()).toHaveTextContent("12");
   });
 
-  it("refreshes the chosen environment", async () => {
+  it("refreshes the chosen environment with the page's filters", async () => {
     // GIVEN
     actions.refreshLive.mockResolvedValue(live(3));
-    render(<LiveView siteId="s1" environment="staging" timezone="UTC" initial={live(1)} />);
+    render(<LiveView siteId="s1" environment="staging" filter={["page:is:/pricing"]} timezone="UTC" initial={live(1)} />);
 
     // WHEN
     await act(() => vi.advanceTimersByTimeAsync(LIVE_REFRESH_MS));
 
     // THEN
-    expect(actions.refreshLive).toHaveBeenCalledWith("s1", "staging");
+    expect(actions.refreshLive).toHaveBeenCalledWith("s1", "staging", ["page:is:/pricing"]);
   });
 
   it("says when nothing happened in the last 30 minutes", () => {

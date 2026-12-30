@@ -2609,14 +2609,17 @@ paths:
         What is happening on the site now: visitors now (distinct visitors with an event in the
         last 5 minutes, as in `stats/realtime`), and for the last 30 minutes the pageviews and
         visitors of each minute, the top 10 pages and the top 10 sources by visitors. Bots and
-        repeated events are left out, as in every report. Filters do not apply. The result is
-        cached for up to 5 seconds; poll at most every 5 seconds.
+        repeated events are left out, as in every report. With filters, every number counts the
+        events that match them, as the breakdowns do: visitors now and each minute's visitors are
+        the visitors with a matching event, and the pages and sources count the matching
+        pageviews. The result is cached for up to 5 seconds; poll at most every 5 seconds.
       x-required-role: viewer
       security:
         - userSession: []
         - apiKey: []
       parameters:
         - $ref: "#/components/parameters/Environment"
+        - $ref: "#/components/parameters/Filter"
       responses:
         "200":
           description: The live activity.

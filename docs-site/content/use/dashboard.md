@@ -21,7 +21,7 @@ Save a combination of filters as a **segment** to reuse it with your team.
 | Page | What it shows |
 | --- | --- |
 | **Dashboard** | The main numbers, traffic over time, countries, top pages, devices, and browsers and operating systems. |
-| **Live** | What is happening right now: visitors in the last 5 minutes and the last 30 minutes, minute by minute. |
+| **Live** | What is happening right now: visitors in the last 5 minutes and the last 30 minutes, minute by minute. Filters narrow it like the other pages. |
 | **Websites** | Your websites, whether they are receiving events, and their settings. |
 | **Events** | Your custom events, how often each was sent and by how many visitors, with their properties. |
 | **Event Explorer** | Every event as it arrives, and the events that were refused. See [Event quality](event-quality.md). |
