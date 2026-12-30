@@ -6,7 +6,12 @@ import type { Instrumentation } from "next";
  * contract (src/mocks/fetch.ts, chosen in src/lib/data/source.ts). The browser never calls the API
  * itself: pages load their data on the server (docs/ARCHITECTURE.md, section 5.7).
  */
-export function register() {
+export async function register() {
+  // LOG_FORMAT=ecs (production and staging): one JSON object per line, as the backend logs (src/lib/structured-logs.ts).
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.LOG_FORMAT === "ecs") {
+    const { installStructuredLogs } = await import("@/lib/structured-logs");
+    installStructuredLogs();
+  }
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.API_MOCKING === "enabled") {
     console.log("API mocking enabled: answering /api/v1 requests from the contract fixtures.");
   }

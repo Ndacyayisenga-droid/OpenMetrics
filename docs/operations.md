@@ -64,7 +64,7 @@ Every container logs to Docker's `json-file` driver, five files of 10 MB each.
 
 - **Backend:** one JSON object per line, in Elastic Common Schema (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`). The fields include `@timestamp`, `log.level`, `log.logger`, `message`, `service.name`, `request_id` (the ID the backend returns in `X-Request-Id` and in problem details) and, for errors, `error.type`, `error.message` and `error.stack_trace`. No client address is logged.
 - **Caddy:** JSON access log without client addresses or headers (docs/production.md, "Privacy at the proxy").
-- **Web app:** Next.js's plain text output.
+- **Web app:** with `LOG_FORMAT=ecs` (production and staging), one JSON object per line in the same schema: `@timestamp`, `log.level`, `log.logger` (`web`), `service.name` (`openmetrics-web`), `message` and, for a logged error, `error.type`, `error.message` and `error.stack_trace`. The lines Next.js prints while it starts, before the server's own code runs, stay plain text; filter them out with `jq -cR 'fromjson? // empty'`. The web app has no request IDs of its own. Without `LOG_FORMAT`, as in development, the output is Next.js's plain text.
 
 To find the log lines of a failed request from its `X-Request-Id`:
 

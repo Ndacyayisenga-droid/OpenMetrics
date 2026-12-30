@@ -42,6 +42,8 @@ services:
       ERROR_TRACKING_DSN: ${ERROR_TRACKING_DSN:-}
       ERROR_TRACKING_ENVIRONMENT: production
       ERROR_TRACKING_RELEASE: ${IMAGE_TAG}
+      # One JSON object per log line, as the backend logs (docs/operations.md, "Logs").
+      LOG_FORMAT: ecs
     networks:
       edge:
         aliases:
