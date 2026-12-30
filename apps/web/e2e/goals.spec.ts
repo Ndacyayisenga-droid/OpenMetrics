@@ -19,9 +19,9 @@ test("lists the goals with their conversions and conversion rate for the range",
   await expect(page.getByRole("row", { name: /Signup/ })).toContainText(t("goals.target.event", { name: "signup" }));
   await expect(page.getByRole("note")).toHaveCount(0);
 
-  // The range applies; a comparison does not exist for goals yet.
+  // The range and the comparison apply.
   await expect(page.getByRole("button", { name: new RegExp(`^${t("topbar.range")}:`) })).toBeVisible();
-  await expect(page.getByRole("button", { name: new RegExp(`^${t("compare.label")}:`) })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: new RegExp(`^${t("compare.label")}:`) })).toBeVisible();
 
   const axe = await new AxeBuilder({ page }).include("main").withTags(WCAG_TAGS).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
