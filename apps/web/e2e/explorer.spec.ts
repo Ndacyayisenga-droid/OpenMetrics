@@ -77,7 +77,7 @@ test("filters by country and property through the URL, and stays filtered while 
   await page.getByRole("button", { name: t("explorerPage.filters.apply") }).click();
 
   await expect(page).toHaveURL(/[?&]country=FR/);
-  await expect(page).toHaveURL(/[?&]property=plan%3Ateam/);
+  await expect(page).toHaveURL(/[?&]property=plan(:|%3A)team/);
   const locations = page.getByRole("table").locator("tbody tr td:nth-child(4)");
   await expect(locations.first()).toHaveText("Lyon, FR");
   await expect.poll(() => locations.count()).toBeGreaterThanOrEqual(10);
