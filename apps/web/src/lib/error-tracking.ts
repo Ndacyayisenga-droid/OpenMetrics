@@ -1,3 +1,5 @@
+import { BROWSER_LIMITS } from "@/lib/browser-errors";
+
 /**
  * Server errors of the web app, sent to the same Sentry-compatible project as the backend's (docs/operations.md,
  * "Error tracking"), from src/instrumentation.ts's onRequestError and from src/proxy.ts, whose errors Next.js does not
@@ -5,8 +7,11 @@
  *
  * An event holds the scrubbed error message, its cause chain with stack frames, the route pattern (for example
  * /app/(app)/websites/[siteId]/settings), the route type and the HTTP method. It never holds the request's path or
- * query string, headers, cookies, a user or an IP address (docs/ARCHITECTURE.md section 15.2). Browser errors are not
- * reported: that would send dashboard users' addresses to the error tracker.
+ * query string, headers, cookies, a user or an IP address (docs/ARCHITECTURE.md section 15.2).
+ *
+ * Browser errors of the dashboard come through this server (src/app/[lang]/(app)/client-errors/route.ts, sent by
+ * src/lib/browser-errors.ts): the browser posts the error's type, message and stack here, and the server sends the
+ * event, so the error tracker never sees the dashboard user's address. They share the rate limit with server errors.
  */
 
 /** Where envelopes go and the key that identifies the client. */
@@ -52,12 +57,67 @@ export function scrub(text: string): string {
     .replace(IPV4, "[ip]");
 }
 
+/** A browser error as the dashboard reports it (src/lib/browser-errors.ts). */
+export interface BrowserErrorReport {
+  /** What caught it: an uncaught error, an unhandled promise rejection, or an error boundary (RouteError). */
+  source: "error" | "unhandledrejection" | "boundary";
+  type: string;
+  message: string;
+  stack?: string;
+}
+
+const BROWSER_SOURCES = new Set<BrowserErrorReport["source"]>(["error", "unhandledrejection", "boundary"]);
+
+export { BROWSER_LIMITS };
+
+/** A browser report from a request body, or undefined when it is not one. */
+export function parseBrowserReport(body: unknown): BrowserErrorReport | undefined {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
+  const { source, type, message, stack } = body as Record<string, unknown>;
+  if (typeof source !== "string" || !BROWSER_SOURCES.has(source as BrowserErrorReport["source"])) return undefined;
+  if (typeof type !== "string" || type.length === 0 || type.length > BROWSER_LIMITS.type) return undefined;
+  if (typeof message !== "string" || message.length > BROWSER_LIMITS.message) return undefined;
+  if (stack !== undefined && (typeof stack !== "string" || stack.length > BROWSER_LIMITS.stack)) return undefined;
+  return { source: source as BrowserErrorReport["source"], type, message, ...(stack ? { stack } : {}) };
+}
+
 interface Frame {
   function: string;
   filename: string;
   lineno: number;
   colno: number;
   in_app: boolean;
+}
+
+/**
+ * The frames of a browser stack, oldest first: V8's `at fn (url:line:col)` and Firefox's and Safari's
+ * `fn@url:line:col`. A file is named by its path only, without the origin and the query string; frames of the
+ * dashboard's own scripts (/_next/) are in-app.
+ */
+function browserFrames(stack: string | undefined): Frame[] {
+  const parsed: Frame[] = [];
+  for (const line of (stack ?? "").split("\n").slice(0, MAX_FRAMES + 1)) {
+    const match = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/.exec(line) ?? /^\s*(.*?)@(.+?):(\d+):(\d+)$/.exec(line);
+    if (!match) continue;
+    const filename = pathOf(match[2]);
+    parsed.push({
+      function: match[1] || "?",
+      filename,
+      lineno: Number(match[3]),
+      colno: Number(match[4]),
+      in_app: filename.startsWith("/_next/"),
+    });
+  }
+  return parsed.slice(0, MAX_FRAMES).reverse();
+}
+
+/** A script URL's path, without origin, query string or fragment; anything that is not a URL is scrubbed. */
+function pathOf(file: string): string {
+  try {
+    return new URL(file).pathname;
+  } catch {
+    return scrub(file.split(/[?#]/)[0]);
+  }
 }
 
 /** The frames of a V8 stack, oldest first as Sentry expects. */
@@ -129,6 +189,35 @@ export function envelope(
   ].join("\n") + "\n";
 }
 
+/** The envelope of one browser error: its scrubbed message and frames, and what caught it. */
+export function browserEnvelope(
+  report: BrowserErrorReport,
+  env: Record<string, string | undefined>,
+  now: Date = new Date(),
+): string {
+  const eventId = crypto.randomUUID().replaceAll("-", "");
+  const message = scrub(report.message);
+  const event = {
+    event_id: eventId,
+    timestamp: now.toISOString(),
+    platform: "javascript",
+    level: "error",
+    logger: "browser",
+    environment: env.ERROR_TRACKING_ENVIRONMENT || "development",
+    ...(env.ERROR_TRACKING_RELEASE ? { release: env.ERROR_TRACKING_RELEASE } : {}),
+    message: { formatted: message },
+    exception: { values: [{ type: scrub(report.type), value: message, stacktrace: { frames: browserFrames(report.stack) } }] },
+    tags: { service: "web-browser", source: report.source },
+    sdk: { name: "openmetrics.web", version: "1" },
+  };
+  const payload = JSON.stringify(event);
+  return [
+    JSON.stringify({ event_id: eventId, sent_at: now.toISOString() }),
+    JSON.stringify({ type: "event", length: new TextEncoder().encode(payload).length }),
+    payload,
+  ].join("\n") + "\n";
+}
+
 const sent: number[] = [];
 
 /** Sends a server error, if error tracking is configured and the rate limit allows; never throws. */
@@ -138,6 +227,28 @@ export async function reportRequestError(
   context: RequestErrorContext,
   env: Record<string, string | undefined> = process.env,
   send: typeof fetch = fetch,
+): Promise<void> {
+  await sendEnvelope(() => envelope(error, request, context, env), env, send);
+}
+
+/** Sends a browser error, under the same conditions as {@link reportRequestError}; never throws. */
+export async function reportBrowserError(
+  report: BrowserErrorReport,
+  env: Record<string, string | undefined> = process.env,
+  send: typeof fetch = fetch,
+): Promise<void> {
+  await sendEnvelope(() => browserEnvelope(report, env), env, send);
+}
+
+/** Whether error tracking is configured. */
+export function errorTrackingEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return parseDsn(env.ERROR_TRACKING_DSN) !== undefined;
+}
+
+async function sendEnvelope(
+  body: () => string,
+  env: Record<string, string | undefined>,
+  send: typeof fetch,
 ): Promise<void> {
   const dsn = parseDsn(env.ERROR_TRACKING_DSN);
   if (!dsn) return;
@@ -152,7 +263,7 @@ export async function reportRequestError(
         "Content-Type": "application/x-sentry-envelope",
         "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=openmetrics.web/1, sentry_key=${dsn.publicKey}`,
       },
-      body: envelope(error, request, context, env),
+      body: body(),
       signal: AbortSignal.timeout(3_000),
     });
     if (!response.ok) console.warn(`Error tracking answered ${response.status}; the event was dropped.`);

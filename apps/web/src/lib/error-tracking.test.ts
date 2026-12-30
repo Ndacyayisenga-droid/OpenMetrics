@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  BROWSER_LIMITS,
+  browserEnvelope,
   envelope,
+  errorTrackingEnabled,
   MAX_EVENTS_PER_MINUTE,
+  parseBrowserReport,
   parseDsn,
+  reportBrowserError,
   reportRequestError,
   resetRateLimit,
   scrub,
@@ -123,5 +128,82 @@ describe("reportRequestError", () => {
       await reportRequestError(new Error(`e${i}`), { method: "GET" }, context, { ERROR_TRACKING_DSN: DSN }, send);
     }
     expect(send).toHaveBeenCalledTimes(MAX_EVENTS_PER_MINUTE);
+  });
+});
+
+describe("browser errors", () => {
+  const CHROME_STACK = [
+    "TypeError: Cannot read properties of undefined (reading 'rows')",
+    "    at render (https://app.example.com/_next/static/chunks/app/page-1a2b.js?v=3:12:345)",
+    "    at https://app.example.com/_next/static/chunks/framework.js:1:99",
+  ].join("\n");
+  const FIREFOX_STACK = "render@https://app.example.com/_next/static/chunks/page.js:12:345\n@https://cdn.example.org/x.js:1:2";
+
+  it("accepts a report with the fields the dashboard sends, and refuses anything else", () => {
+    const report = { source: "error", type: "TypeError", message: "broken", stack: CHROME_STACK };
+    expect(parseBrowserReport(report)).toEqual(report);
+    expect(parseBrowserReport({ ...report, stack: undefined, extra: "ignored" })).toEqual({ source: "error", type: "TypeError", message: "broken" });
+    for (const refused of [
+      null,
+      [],
+      "broken",
+      { ...report, source: "console" },
+      { ...report, type: "" },
+      { ...report, type: "T".repeat(BROWSER_LIMITS.type + 1) },
+      { ...report, message: 42 },
+      { ...report, message: "m".repeat(BROWSER_LIMITS.message + 1) },
+      { ...report, stack: "s".repeat(BROWSER_LIMITS.stack + 1) },
+    ]) {
+      expect(parseBrowserReport(refused)).toBeUndefined();
+    }
+  });
+
+  it("sends the scrubbed message and the frames by path, without origins or query strings", () => {
+    const body = browserEnvelope(
+      { source: "unhandledrejection", type: "TypeError", message: "No site for ada@example.com at 10.0.0.1", stack: CHROME_STACK },
+      { ERROR_TRACKING_ENVIRONMENT: "staging", ERROR_TRACKING_RELEASE: "abc123" },
+      new Date("2026-12-30T10:00:00Z"),
+    );
+    const { event, payload } = parsed(body);
+
+    expect(event).toMatchObject({
+      platform: "javascript",
+      logger: "browser",
+      environment: "staging",
+      release: "abc123",
+      message: { formatted: "No site for [email] at [ip]" },
+      tags: { service: "web-browser", source: "unhandledrejection" },
+    });
+    expect(event.exception.values[0].stacktrace.frames).toEqual([
+      { function: "?", filename: "/_next/static/chunks/framework.js", lineno: 1, colno: 99, in_app: true },
+      { function: "render", filename: "/_next/static/chunks/app/page-1a2b.js", lineno: 12, colno: 345, in_app: true },
+    ]);
+    expect(payload).not.toContain("app.example.com");
+    expect(payload).not.toContain("v=3");
+  });
+
+  it("reads Firefox and Safari stacks", () => {
+    const { event } = parsed(browserEnvelope({ source: "error", type: "Error", message: "x", stack: FIREFOX_STACK }, {}));
+
+    expect(event.exception.values[0].stacktrace.frames).toEqual([
+      { function: "?", filename: "/x.js", lineno: 1, colno: 2, in_app: false },
+      { function: "render", filename: "/_next/static/chunks/page.js", lineno: 12, colno: 345, in_app: true },
+    ]);
+  });
+
+  it("sends nothing without a DSN, and shares the rate limit with server errors", async () => {
+    const send = vi.fn(async () => new Response(null, { status: 200 }));
+    const report = { source: "error" as const, type: "Error", message: "x" };
+
+    await reportBrowserError(report, {}, send);
+    expect(send).not.toHaveBeenCalled();
+
+    for (let i = 0; i < MAX_EVENTS_PER_MINUTE; i++) {
+      await reportRequestError(new Error("server"), { method: "GET" }, context, { ERROR_TRACKING_DSN: DSN }, send);
+    }
+    await reportBrowserError(report, { ERROR_TRACKING_DSN: DSN }, send);
+    expect(send).toHaveBeenCalledTimes(MAX_EVENTS_PER_MINUTE);
+    expect(errorTrackingEnabled({ ERROR_TRACKING_DSN: DSN })).toBe(true);
+    expect(errorTrackingEnabled({})).toBe(false);
   });
 });
