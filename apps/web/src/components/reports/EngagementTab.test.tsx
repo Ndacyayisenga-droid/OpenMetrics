@@ -6,8 +6,8 @@ import { EngagementTab } from "@/components/reports/EngagementTab";
 import { emptyEngagement } from "@/lib/data/stats";
 import type { EngagementData, PageStats } from "@/lib/data/types";
 
-const home: PageStats = { page: "/", entries: 1200, bounceRate: 37.5, exits: 800, pageviews: 2400, timeOnPage: 47 };
-const docs: PageStats = { page: "/docs", entries: 0, bounceRate: null, exits: 900, pageviews: 1300, timeOnPage: null };
+const home: PageStats = { page: "/", entries: 1200, bounceRate: 37.5, exits: 800, pageviews: 2400, timeOnPage: 47, scrollDepth: 58 };
+const docs: PageStats = { page: "/docs", entries: 0, bounceRate: null, exits: 900, pageviews: 1300, timeOnPage: null, scrollDepth: null };
 
 const data: EngagementData = {
   range: { from: "2026-12-01", to: "2026-12-07", timezone: "UTC" },
@@ -54,8 +54,8 @@ describe("EngagementTab", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Time on page" }));
 
     // THEN
-    expect(cells("/")).toEqual(["2,400", "47s"]);
-    expect(cells("/docs")).toEqual(["1,300", "–"]);
+    expect(cells("/")).toEqual(["2,400", "47s", "58.0%"]);
+    expect(cells("/docs")).toEqual(["1,300", "–", "–"]);
   });
 
   it("shows dashes and no data without any", () => {

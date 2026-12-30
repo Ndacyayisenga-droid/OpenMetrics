@@ -56,7 +56,7 @@ of [Metrics explained](../use/metrics.md#exact-definitions).
 | `timeseries` | Metrics per day, or per hour for ranges of up to 7 days |
 | `breakdown` | Top pages, sources, countries, devices and more |
 | `events` | Custom events with their counts and properties |
-| `pages` | Pages with entries, exits and time on page |
+| `pages` | Pages with entries, exits, time on page and scroll depth |
 | `conversions` | Conversions of the website's goals |
 | `funnels/{funnel_id}` | A funnel's visits per step |
 | `reports/{report_id}` | A saved custom report's numbers, the same as `aggregate`, `timeseries` or `breakdown` give for its settings |

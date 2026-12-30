@@ -359,9 +359,9 @@ describe("data functions on the mock source", () => {
       { value: 41, change: 0, changeUnit: "points" },
       { value: 0.96, change: -17.9, changeUnit: "percent" },
     ]);
-    expect(data.pages.entries[0]).toEqual({ page: "/", entries: 2135, bounceRate: 42, exits: 1255, pageviews: 3086, timeOnPage: 42 });
+    expect(data.pages.entries[0]).toEqual({ page: "/", entries: 2135, bounceRate: 42, exits: 1255, pageviews: 3086, timeOnPage: 42, scrollDepth: 46 });
     expect(data.pages.entries.map((page) => page.page)).toEqual(["/", "/docs", "/pricing", "/blog", "/about"]);
-    expect(data.pages.pageviews.at(-1)).toMatchObject({ page: "/about", timeOnPage: null });
+    expect(data.pages.pageviews.at(-1)).toMatchObject({ page: "/about", timeOnPage: null, scrollDepth: null });
   });
 
   it("load the Events page: custom events in total, per day and by name", async () => {

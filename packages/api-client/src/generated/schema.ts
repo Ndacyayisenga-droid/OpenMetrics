@@ -836,7 +836,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get entry pages, exit pages and time on page
+         * Get entry pages, exit pages, time on page and scroll depth
          * @description Reports → Engagement: the pages of the visits that started in the range (see the metric
          *     glossary). For each page:
          *
@@ -845,7 +845,10 @@ export interface paths {
          *     - `exits`: visits whose last pageview was this page;
          *     - `pageviews`: pageviews of this page in those visits;
          *     - `time_on_page`: the average time in whole seconds from a pageview of this page to the
-         *       next pageview of the same visit, over the pageviews that have one; null if none has.
+         *       next pageview of the same visit, over the pageviews that have one; null if none has;
+         *     - `scroll_depth`: the average of the deepest `scroll_depth` each visit that viewed this
+         *       page reached on it, in percent (a visit without one counts as 0); null if no visit has
+         *       one, as on a site that does not track scroll depth.
          *
          *     A visit without a pageview has no entry or exit page. Rows are sorted by `sort`
          *     descending, then by pageviews descending, then by page.
@@ -5061,6 +5064,8 @@ export interface components {
             pageviews: number;
             /** @description Average seconds to the next pageview of the same visit; null if no pageview has one. */
             time_on_page: number | null;
+            /** @description Average of the deepest `scroll_depth` the visits that viewed this page reached on it, in whole percent; a visit without one on the page counts as 0. Null if no visit has a `scroll_depth` event on the page, as when the site does not track scroll depth (`data-scroll`). */
+            scroll_depth: number | null;
         };
         StatsRealtime: {
             /**

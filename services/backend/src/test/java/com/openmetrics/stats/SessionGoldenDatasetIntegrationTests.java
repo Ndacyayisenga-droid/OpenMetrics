@@ -450,7 +450,7 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         for (final JsonNode page : expected.values().get("pages")) {
             byEntries.add(new StatsRepository.PageRow(page.get("page").asString(), page.get("entries").asLong(),
                     page.get("bounces").asLong(), page.get("exits").asLong(), page.get("pageviews").asLong(),
-                    page.get("timed_pageviews").asLong(), page.get("time_ms").asLong()));
+                    page.get("timed_pageviews").asLong(), page.get("time_ms").asLong(), 0, 0, 0));
             rates.put(page.get("page").asString(), page);
         }
         // The dataset lists the pages in the default order; the others are its rows sorted as the contract says.
@@ -462,7 +462,8 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         wanted.put(PageSort.PAGEVIEWS, byEntries.stream().sorted(Comparator.comparingLong(
                 StatsRepository.PageRow::pageviews).reversed().thenComparing(StatsRepository.PageRow::page)).toList());
         sources.get(golden.name()).forEach((name, source) -> {
-            wanted.forEach((sort, rows) -> assertThat(source.pages(site(golden), ENVIRONMENT, resolved, sort, 100, 0))
+            wanted.forEach((sort, rows) -> assertThat(unscrolled(source.pages(site(golden), ENVIRONMENT, resolved,
+                    sort, 100, 0)))
                     .as("%s from %s by %s", range, name, sort).isEqualTo(new StatsRepository.Page<>(rows, false)));
             for (final StatsRepository.PageRow row : byEntries) {
                 final JsonNode page = rates.get(row.page());
@@ -472,10 +473,22 @@ class SessionGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
                         .isEqualTo(page.get("time_on_page_seconds").isNull() ? Optional.empty()
                                 : Optional.of(Duration.ofSeconds(page.get("time_on_page_seconds").asLong())));
             }
-            assertThat(source.pages(site(golden), ENVIRONMENT, resolved, PageSort.ENTRIES, 2, 1))
+            assertThat(unscrolled(source.pages(site(golden), ENVIRONMENT, resolved, PageSort.ENTRIES, 2, 1)))
                     .as("%s from %s: the second page of two rows", range, name)
                     .isEqualTo(new StatsRepository.Page<>(byEntries.subList(1, 3), byEntries.size() > 3));
         });
+    }
+
+    /**
+     * The rows without their scroll depth counts, which the dataset does not give: it has no scroll events, so every
+     * row has none, which the check below makes sure of.
+     */
+    private static StatsRepository.Page<StatsRepository.PageRow> unscrolled(
+            final StatsRepository.Page<StatsRepository.PageRow> page) {
+        assertThat(page.rows()).allSatisfy(row -> assertThat(row.scrollDepth()).isEmpty());
+        return new StatsRepository.Page<>(page.rows().stream().map(row -> new StatsRepository.PageRow(row.page(),
+                row.entries(), row.bounces(), row.exits(), row.pageviews(), row.timedPageviews(), row.timeMillis(),
+                0, 0, 0)).toList(), page.more());
     }
 
     /** What the dataset says about a session: all but the visitor's hash, which the test cannot know. */

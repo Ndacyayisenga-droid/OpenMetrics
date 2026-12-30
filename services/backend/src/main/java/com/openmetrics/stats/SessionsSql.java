@@ -92,6 +92,8 @@ final class SessionsSql {
      * session, {@code page} (the pathname), {@code entry} and {@code exit} (1 for the first and the last pageview of
      * the session, else 0), {@code bounce} (1 for the entry of a session whose only event is this pageview) and
      * {@code time_to_next}, the milliseconds to the next pageview of the session, {@code NULL} for its last pageview.
+     * {@code page_visit} is 1 for the first pageview of its page in the session, and {@code scroll_depth} the deepest
+     * {@code depth} of the session's {@code scroll_depth} events on that page, 0 without one.
      *
      * @param site the site and environment
      * @param from the first start date
@@ -107,18 +109,23 @@ final class SessionsSql {
         final String filter = filter(site, from, through, parameters);
         final String sql = "SELECT start_date, pathname AS page, toUInt8(position = 1) AS entry,"
                 + " toUInt8(position = visit_pageviews) AS exit, toUInt8(position = 1 AND visit_events = 1) AS bounce,"
-                + " dateDiff('millisecond', timestamp, next_at) AS time_to_next"
-                + " FROM (SELECT start_date, visit_events, pathname, timestamp,"
+                + " dateDiff('millisecond', timestamp, next_at) AS time_to_next,"
+                + " toUInt8(page_position = 1) AS page_visit, page_depth AS scroll_depth"
+                + " FROM (SELECT start_date, visit_events, pathname, timestamp, page_depth,"
                 + " row_number() OVER visit AS position, count() OVER visit AS visit_pageviews,"
-                + " leadInFrame(toNullable(timestamp)) OVER visit AS next_at"
+                + " leadInFrame(toNullable(timestamp)) OVER visit AS next_at, row_number() OVER page AS page_position"
                 + " FROM (SELECT site_id, environment, visitor_id, session, event_id, name, pathname, timestamp,"
-                + " argMin(local_date, " + FIRST + ") OVER whole AS start_date, count() OVER whole AS visit_events"
+                + " argMin(local_date, " + FIRST + ") OVER whole AS start_date, count() OVER whole AS visit_events,"
+                + " max(scroll_depth) OVER (PARTITION BY site_id, environment, visitor_id, session, pathname)"
+                + " AS page_depth"
                 + (filters.isEmpty() ? "" : ", countIf(" + filters.condition() + ") OVER whole AS matched")
                 + " FROM (" + sessionEvents(filter) + ")"
                 + " WINDOW whole AS (PARTITION BY site_id, environment, visitor_id, session))"
                 + " WHERE name = 'pageview'" + (filters.isEmpty() ? "" : " AND matched > 0")
                 + " WINDOW visit AS (PARTITION BY site_id, environment, visitor_id, session ORDER BY timestamp, event_id"
-                + " ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))"
+                + " ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),"
+                + " page AS (PARTITION BY site_id, environment, visitor_id, session, pathname"
+                + " ORDER BY timestamp, event_id))"
                 + " WHERE start_date BETWEEN ? AND ?";
         return new StatsQueries.Query(sql, parameters);
     }
@@ -212,7 +219,9 @@ final class SessionsSql {
                 + " CURRENT ROW), timestamp) > " + GAP_MINUTES * 60_000 + ", 1, 0) AS new_session"
                 + " FROM (SELECT site_id, environment, local_date, timestamp, event_id, name, visitor_id, hostname,"
                 + " pathname, referrer_host, referrer_path, channel, utm_source, utm_medium, utm_campaign, utm_term,"
-                + " utm_content, country_code, region, city, browser, os, device_type, revenue_amount FROM events"
+                + " utm_content, country_code, region, city, browser, os, device_type, revenue_amount,"
+                + " if(name = 'scroll_depth', least(greatest(props_number['depth'], 0), 100), 0) AS scroll_depth"
+                + " FROM events"
                 + " WHERE " + filter
                 + " ORDER BY site_id, environment, event_id, received_at LIMIT 1 BY site_id, environment, event_id))";
     }

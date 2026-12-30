@@ -123,6 +123,8 @@ export interface PageStats {
   pageviews: number;
   /** Average seconds to the next pageview of the visit; null if no pageview has one. */
   timeOnPage: number | null;
+  /** Average deepest scroll depth of the visits on the page, in percent; null without scroll data. */
+  scrollDepth: number | null;
 }
 
 /** How a change is given: relative, in percent, or for a rate as the difference in percentage points. */

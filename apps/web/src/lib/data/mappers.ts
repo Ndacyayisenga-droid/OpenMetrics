@@ -273,6 +273,7 @@ export function toPageStats(pages: Schemas["StatsPages"]): PageStats[] {
     exits: row.exits,
     pageviews: row.pageviews,
     timeOnPage: row.time_on_page,
+    scrollDepth: row.scroll_depth,
   }));
 }
 

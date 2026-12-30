@@ -33,6 +33,7 @@ Every number in Open Metrics, in plain words.
 | **Source** | The `utm_source` of the link, or else the website the visitor came from. |
 | **Entry and exit pages** | The first and last page of each visit. |
 | **Time on page** | The average time from opening a page to opening the next one. |
+| **Scroll depth** | How far down a page visits scrolled, on average, with `data-scroll`. |
 | **Countries, regions, cities** | Where visitors are, looked up from their IP address when the event arrives. The country is usually right; region and city are approximate. |
 
 ## Why "Visitors" and not "Unique visitors"
@@ -216,6 +217,16 @@ on past the end of the range.
 Average time from a pageview to the next pageview of the same visit, over the pageviews of this page that have one,
 rounded to the second. The last pageview of a visit has no time on page and is left out, so a page that visits usually
 end on can show no time.
+
+*Shown on:* Reports → Engagement
+
+### Scroll depth { #scroll-depth }
+
+Average of the deepest scroll depth that the visits which viewed this page reached on it, in percent: 25, 50, 75 or
+100 for the deepest quarter of the page seen, from the tracker's `scroll_depth` events (`data-scroll`). A visit with
+several pageviews of the page counts once, at its deepest. A visit without a `scroll_depth` event on the page counts as
+0, as it scrolled less than a quarter. Without any `scroll_depth` event on the page, for example when the site does not
+track scroll depth, there is no value.
 
 *Shown on:* Reports → Engagement
 

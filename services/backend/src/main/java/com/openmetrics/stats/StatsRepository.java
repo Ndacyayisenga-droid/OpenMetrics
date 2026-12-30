@@ -91,9 +91,22 @@ class StatsRepository {
      * @param pageviews the pageviews of this page in the visits
      * @param timedPageviews the pageviews followed by another pageview of their visit
      * @param timeMillis the sum of the times of those pageviews to the next pageview, in milliseconds
+     * @param pageVisits the visits that viewed this page
+     * @param scrolledVisits those of them with a {@code scroll_depth} event on this page
+     * @param depthSum the sum over those visits of the deepest scroll depth reached on this page, in percent
      */
     record PageRow(String page, long entries, long bounces, long exits, long pageviews, long timedPageviews,
-            long timeMillis) {
+            long timeMillis, long pageVisits, long scrolledVisits, long depthSum) {
+
+        /**
+         * The average of the deepest scroll depth each visit reached on this page, in whole percent. A visit without
+         * a {@code scroll_depth} event on the page counts as 0, as it scrolled less than a quarter. Empty if no visit
+         * has one: the site does not track scroll depth, at least not in the range.
+         */
+        Optional<Integer> scrollDepth() {
+            return scrolledVisits == 0 ? Optional.empty() : Optional.of(BigDecimal.valueOf(depthSum)
+                    .divide(BigDecimal.valueOf(pageVisits), 0, RoundingMode.HALF_UP).intValueExact());
+        }
 
         /** Bounces divided by entries, to three decimal places; empty without entries. */
         Optional<BigDecimal> bounceRate() {
@@ -277,7 +290,8 @@ class StatsRepository {
         final StatsQueries.Query query = queries.pages(site, environment, range, sort, limit, offset, filters);
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new PageRow(row.getString("page"),
                 row.getLong("entries"), row.getLong("bounces"), row.getLong("exits"), row.getLong("pageviews"),
-                row.getLong("timed_pageviews"), row.getLong("time_ms")), query.parameters().toArray())), limit);
+                row.getLong("timed_pageviews"), row.getLong("time_ms"), row.getLong("page_visits"),
+                row.getLong("scrolled_visits"), row.getLong("depth_sum")), query.parameters().toArray())), limit);
     }
 
     /**
