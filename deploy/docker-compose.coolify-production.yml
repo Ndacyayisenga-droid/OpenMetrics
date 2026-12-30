@@ -48,7 +48,7 @@ services:
     logging: *logging
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.12.3.7
+    image: clickhouse/clickhouse-server:26.12.4.14
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: openmetrics
