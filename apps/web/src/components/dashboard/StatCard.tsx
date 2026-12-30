@@ -1,4 +1,17 @@
-import { ArrowDown, ArrowUp, CalendarDays, Eye, FileText, LogOut, MousePointerClick, Route, Target, Users } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Eye,
+  FileText,
+  Layers,
+  LogOut,
+  MousePointerClick,
+  Route,
+  Target,
+  Timer,
+  Users,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Card } from "@/components/ui/card";
@@ -6,7 +19,7 @@ import { Sparkline } from "@/components/dashboard/Sparkline";
 import { tones } from "@/components/dashboard/tones";
 import type { StatMetric } from "@/lib/data/types";
 import { formatChange } from "@/lib/format-change";
-import { formatNumber, formatPercent, t } from "@/lib/messages";
+import { formatDuration, formatNumber, formatPercent, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const icons: Record<string, LucideIcon> = {
@@ -17,6 +30,8 @@ const icons: Record<string, LucideIcon> = {
   pageviews: FileText,
   customEvents: MousePointerClick,
   conversions: Target,
+  visitDuration: Timer,
+  viewsPerVisit: Layers,
 };
 
 export function StatCard({ metric }: { metric: StatMetric }) {
@@ -32,7 +47,13 @@ export function StatCard({ metric }: { metric: StatMetric }) {
   const bad = metric.lowerIsBetter ? delta > 0 : delta < 0;
   const label = t(metric.labelKey);
   const value =
-    metric.value == null ? "–" : metric.format === "percent" ? formatPercent(metric.value) : formatNumber(metric.value);
+    metric.value == null
+      ? "–"
+      : metric.format === "percent"
+        ? formatPercent(metric.value)
+        : metric.format === "duration"
+          ? formatDuration(metric.value)
+          : formatNumber(metric.value);
 
   return (
     <Card className="gap-3 px-6 pt-5 pb-4 compact:gap-2 compact:pt-4 compact:pb-3">

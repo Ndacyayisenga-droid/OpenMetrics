@@ -114,6 +114,8 @@ describe("dashboard stat cards", () => {
       "Visits",
       "Pageviews",
       "Bounce rate",
+      "Visit duration",
+      "Views per visit",
       "Average daily visitors",
       // The mock site has goals, so their conversions take the place of Custom events.
       "Conversions",
@@ -134,6 +136,8 @@ describe("dashboard stat cards", () => {
       "visits",
       "pageviews",
       "bounce-rate",
+      "visit-duration",
+      "views-per-visit",
       "average-daily-visitors",
       "conversions",
     ]);

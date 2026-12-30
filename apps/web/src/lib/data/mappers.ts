@@ -75,6 +75,9 @@ const statCards = [
   { id: "visits", metric: "visits", series: "visits", tone: "cyan", glossary: "visits" },
   { id: "pageviews", metric: "pageviews", series: "pageviews", tone: "green", glossary: "pageviews" },
   { id: "bounceRate", metric: "bounce_rate", series: "bounce_rate", tone: "pink", glossary: "bounce-rate" },
+  // The timeseries has no visit duration or views per visit, so these two cards have no sparkline.
+  { id: "visitDuration", metric: "visit_duration", series: null, tone: "violet", glossary: "visit-duration" },
+  { id: "viewsPerVisit", metric: "views_per_visit", series: null, tone: "cyan", glossary: "views-per-visit" },
   { id: "avgDailyVisitors", metric: "average_daily_visitors", series: "visitors", tone: "blue", glossary: "average-daily-visitors" },
   { id: "customEvents", metric: "custom_events", series: "custom_events", tone: "orange", glossary: "custom-events" },
 ] as const;
@@ -83,9 +86,11 @@ const statCards = [
 const asPercent = (share: number | null | undefined) => (share == null ? null : round1(share * 100));
 
 /**
- * The six dashboard cards, each with its change against the aggregate's comparison, if it has one, and the
+ * The eight dashboard cards, each with its change against the aggregate's comparison, if it has one, and the
  * sparkline: the metric per day (daily unique visitors for both visitor cards; for bounce rate 0 on a day without
- * visits). `comparedWith` says what the comparison is, for the change's label.
+ * visits; none for visit duration and views per visit). Visit duration is in seconds and views per visit has two
+ * decimals; both are null without visits that have them. `comparedWith` says what the comparison is, for the
+ * change's label.
  */
 export function toStatMetrics(
   current: Schemas["StatsAggregate"],
@@ -95,9 +100,13 @@ export function toStatMetrics(
   const comparison = current.comparison?.results;
   return statCards.map(({ id, metric, series: seriesMetric, tone, glossary }) => {
     const percent = metric === "bounce_rate";
+    // Averages over visits: none without visits, rather than 0.
+    const average = metric === "visit_duration" || metric === "views_per_visit";
     const read = (results: Schemas["AggregateResults"] | undefined) => {
       const value = results?.[metric]?.value;
-      return percent ? asPercent(value) : (value ?? 0);
+      if (percent) return asPercent(value);
+      if (average) return value == null ? null : Math.round(value * 100) / 100;
+      return value ?? 0;
     };
     const value = read(current.results);
     return {
@@ -105,17 +114,22 @@ export function toStatMetrics(
       labelKey: `stats.${id}`,
       glossary,
       value,
-      format: percent ? "percent" : "number",
+      format: percent ? "percent" : metric === "visit_duration" ? "duration" : "number",
       lowerIsBetter: percent,
       change: !comparison
         ? null
         : value == null
-          ? 0
+          ? average
+            ? null
+            : 0
           : (percent ? pointsChange : percentChange)(value, read(comparison) ?? undefined),
       changeUnit: percent ? "points" : "percent",
       comparedWith: comparison ? comparedWith : null,
       tone,
-      trend: series.points.map((p) => (percent ? (asPercent(p.bounce_rate) ?? 0) : (p[seriesMetric] ?? 0))),
+      trend:
+        seriesMetric === null
+          ? []
+          : series.points.map((p) => (percent ? (asPercent(p.bounce_rate) ?? 0) : (p[seriesMetric] ?? 0))),
     };
   });
 }
