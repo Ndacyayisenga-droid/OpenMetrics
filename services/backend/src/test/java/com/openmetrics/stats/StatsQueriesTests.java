@@ -82,6 +82,31 @@ class StatsQueriesTests {
     }
 
     @Test
+    void shouldCountTheConversionsOfEveryGoalInOneQueryAndBindTheGoalsValuesFirst() {
+        // GIVEN two goals and a filter
+        final Filters filters = Filters.parse(List.of("country:is:DE"));
+        final List<Filters.Condition> goals = List.of(
+                new Filters.Condition("name = 'pageview' AND pathname LIKE ?", List.of("/pricing%")),
+                new Filters.Condition("name = ?", List.of("signup")));
+
+        // WHEN
+        final StatsQueries.Query visitors = QUERIES.goalVisitors(SITE, "production", range("7d"), filters, goals);
+        final StatsQueries.Query visits = QUERIES.goalVisits(SITE, "production", range("7d"), filters, goals);
+
+        // THEN a column per goal; the goals' values come before the range's and the filter's
+        assertThat(visitors.sql()).contains("uniqExactIf(local_date, visitor_id, (name = 'pageview' AND pathname LIKE ?))"
+                + " AS goal_0", "AS goal_1").doesNotContain("events_daily", "/pricing");
+        assertThat(visitors.parameters()).containsExactly("/pricing%", "signup", SITE.siteId().toString(),
+                "production", "2026-12-11", "2026-12-17", "DE");
+        assertThat(visits.sql()).contains("countIf(goal_events_0 > 0) AS goal_0", "countIf(goal_events_1 > 0) AS goal_1",
+                "WHERE start_date BETWEEN ? AND ?").doesNotContain("FROM sessions ");
+        assertThat(visits.parameters()).containsExactly("DE", "/pricing%", "DE", "signup", SITE.siteId().toString(),
+                "production", "2026-12-10", "2026-12-18", "2026-12-11", "2026-12-17");
+        assertThatThrownBy(() -> QUERIES.goalVisits(SITE, "production", range("7d"), filters, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void shouldReadTheRawEventsWithFiltersAndBindTheirValuesAfterTheRangesValues() {
         // GIVEN: every day of the range built, and a filter whose value would break out of a string literal
         final RollupWindow.Days built = new RollupWindow.Days(LocalDate.parse("2026-12-01"),

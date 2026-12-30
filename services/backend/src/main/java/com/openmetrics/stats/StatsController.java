@@ -71,8 +71,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -169,6 +171,11 @@ class StatsController implements StatsApi {
             Filters filters) {
     }
 
+    /** The goals' definitions, in order: their conversions are counted in that order. */
+    private record ConversionsKey(UUID siteId, String environment, StatsRange range,
+            List<GoalRepository.Definition> goals, Filters filters) {
+    }
+
     private record Realtime(long visitors, Instant asOf) {
     }
 
@@ -208,6 +215,8 @@ class StatsController implements StatsApi {
     private final Cache<FunnelKey, List<Long>> funnelVisits = cache();
 
     private final Cache<RevenueKey, RevenueReport.Report> revenue = cache();
+
+    private final Cache<ConversionsKey, List<Long>> goalConversions = cache();
 
     @Autowired
     StatsController(final UserProfiles userProfiles, final SiteAccess siteAccess, final StatsRepository stats,
@@ -353,35 +362,72 @@ class StatsController implements StatsApi {
     private StatsConversions conversions(final ReadableSite site, final String name, final StatsRange resolved,
             final @Nullable StatsRange comparison, final Filters filters) {
         final List<GoalRepository.StoredGoal> stored = goals.list(site.siteId());
-        final List<GoalConversions> conversions = stored.stream().map(goal -> {
-            final Counted counted = goalConversions(site, name, resolved, goal, filters);
-            return new GoalConversions(goal.id(), goal.definition().name(),
+        final List<Counted> counted = goalConversions(site, name, resolved, stored, filters);
+        final List<GoalConversions> conversions = new ArrayList<>();
+        for (int i = 0; i < stored.size(); i++) {
+            final GoalRepository.StoredGoal goal = stored.get(i);
+            final Counted count = counted.get(i);
+            conversions.add(new GoalConversions(goal.id(), goal.definition().name(),
                     GoalType.fromValue(goal.definition().type().apiName()),
-                    GoalCountBy.fromValue(goal.definition().countBy().apiName()), counted.conversions(),
-                    counted.total(), conversionRate(counted.conversions(), counted.total()));
-        }).toList();
+                    GoalCountBy.fromValue(goal.definition().countBy().apiName()), count.conversions(),
+                    count.total(), conversionRate(count.conversions(), count.total())));
+        }
+        if (comparison == null) {
+            return new StatsConversions(site.siteId(), name, resolved(resolved), conversions, null);
+        }
+        final List<Counted> before = goalConversions(site, name, comparison, stored, filters);
+        final List<GoalConversionsCompared> compared = new ArrayList<>();
+        for (int i = 0; i < stored.size(); i++) {
+            final Counted count = before.get(i);
+            compared.add(new GoalConversionsCompared(stored.get(i).id(), count.conversions(), count.total(),
+                    conversionRate(count.conversions(), count.total())));
+        }
         return new StatsConversions(site.siteId(), name, resolved(resolved), conversions,
-                comparison == null ? null : new StatsConversionsComparison(resolved(comparison),
-                        stored.stream().map(goal -> {
-                            final Counted counted = goalConversions(site, name, comparison, goal, filters);
-                            return new GoalConversionsCompared(goal.id(), counted.conversions(), counted.total(),
-                                    conversionRate(counted.conversions(), counted.total()));
-                        }).toList()));
+                new StatsConversionsComparison(resolved(comparison), compared));
     }
 
     /** A goal's conversions and their total: visits or visitors, as the goal counts. */
     private record Counted(long conversions, long total) {
     }
 
-    /** A goal's conversions and their total in a range. */
-    private Counted goalConversions(final ReadableSite site, final String name, final StatsRange range,
-            final GoalRepository.StoredGoal goal, final Filters filters) {
-        final Metric metric = goal.definition().countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
-                : Metric.VISITORS;
-        final long converted = number(totals(site, name, range, Set.of(metric),
-                filters.withGoal(goal.definition().condition())).get(metric));
-        final long total = number(totals(site, name, range, Set.of(metric), filters).get(metric));
-        return new Counted(converted, total);
+    /**
+     * The goals' conversions and their totals in a range, in the goals' order: one query for the goals counted by
+     * visits and one for those counted by visitors, and the range's visits and visitors as the totals.
+     */
+    private List<Counted> goalConversions(final ReadableSite site, final String name, final StatsRange range,
+            final List<GoalRepository.StoredGoal> stored, final Filters filters) {
+        final List<GoalRepository.Definition> definitions = stored.stream().map(GoalRepository.StoredGoal::definition)
+                .toList();
+        final List<Long> converted = goalConversions.get(new ConversionsKey(site.siteId(), name, range, definitions,
+                filters), key -> countConversions(site, name, range, definitions, filters));
+        final Map<Metric, Long> totals = new EnumMap<>(Metric.class);
+        final List<Counted> counted = new ArrayList<>();
+        for (int i = 0; i < definitions.size(); i++) {
+            final Metric metric = definitions.get(i).countBy() == GoalRepository.CountBy.VISITS ? Metric.VISITS
+                    : Metric.VISITORS;
+            final long total = totals.computeIfAbsent(metric,
+                    asked -> number(totals(site, name, range, Set.of(asked), filters).get(asked)));
+            counted.add(new Counted(converted.get(i), total));
+        }
+        return List.copyOf(counted);
+    }
+
+    /** The goals' conversions in a range, in their order: the visits ones and the visitors ones in a query each. */
+    private List<Long> countConversions(final ReadableSite site, final String name, final StatsRange range,
+            final List<GoalRepository.Definition> definitions, final Filters filters) {
+        final List<Filters.Condition> byVisits = new ArrayList<>();
+        final List<Filters.Condition> byVisitors = new ArrayList<>();
+        for (final GoalRepository.Definition definition : definitions) {
+            (definition.countBy() == GoalRepository.CountBy.VISITS ? byVisits : byVisitors)
+                    .add(definition.condition());
+        }
+        final Iterator<Long> visits = stats.goalVisits(site, name, range, filters, byVisits).iterator();
+        final Iterator<Long> visitors = stats.goalVisitors(site, name, range, filters, byVisitors).iterator();
+        final List<Long> conversions = new ArrayList<>();
+        for (final GoalRepository.Definition definition : definitions) {
+            conversions.add(definition.countBy() == GoalRepository.CountBy.VISITS ? visits.next() : visitors.next());
+        }
+        return List.copyOf(conversions);
     }
 
     @Override
