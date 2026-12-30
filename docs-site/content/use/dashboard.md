@@ -38,7 +38,8 @@ Save a combination of filters as a **segment** to reuse it with your team.
 ## Annotations
 
 Mark a day on the traffic chart, for example "Newsletter sent" or "New pricing", with **Annotations** on the chart.
-Your team sees the same notes, so a jump in traffic explains itself.
+Your team sees the same notes, so a jump in traffic explains itself. The Events chart and the revenue chart in
+**Reports → Conversions** mark the same days.
 
 ## What the numbers mean
 

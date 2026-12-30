@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { InvalidRange, rangeCaption } from "@/components/common/StatsRange";
 import { EventBreakdown } from "@/components/events/EventBreakdown";
 import { EventsTrendCard } from "@/components/events/EventsTrendCard";
+import { getAnnotations } from "@/lib/data/annotations";
 import { getSegments } from "@/lib/data/segments";
 import { getCurrentSite } from "@/lib/data/sites";
 import { getEventsForRange } from "@/lib/data/stats";
@@ -64,7 +65,11 @@ async function Events({
 }) {
   const site = await getCurrentSite(selected);
   const query = forSite(requested, site);
-  const [data, segments] = await Promise.all([getEventsForRange(site, query, compare), getSegments(site?.id)]);
+  const [data, segments, annotations] = await Promise.all([
+    getEventsForRange(site, query, compare),
+    getSegments(site?.id),
+    getAnnotations(site?.id),
+  ]);
   if (!data) return <InvalidRange path="/events" selected={selected} />;
   const top = data.names[0];
 
@@ -111,7 +116,7 @@ async function Events({
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
-        <EventsTrendCard data={data.trend} />
+        <EventsTrendCard data={data.trend} annotations={annotations} />
         <EventBreakdown names={data.names} more={data.moreNames} />
       </section>
     </PageShell>

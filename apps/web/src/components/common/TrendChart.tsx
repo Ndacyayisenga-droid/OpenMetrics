@@ -1,11 +1,13 @@
 "use client";
 
 import { useId } from "react";
-import { ChartLine } from "lucide-react";
-import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
+import { ChartLine, Flag } from "lucide-react";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartDataTable } from "@/components/common/ChartDataTable";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { notesByPoint } from "@/lib/annotation-notes";
+import type { ChartAnnotation } from "@/lib/data/types";
 import { formatShortDate, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,8 @@ interface TrendChartProps<T extends { date: string }> {
   rightFormat?: (value: number) => string;
   defaultIndex?: number;
   className?: string;
+  /** The site's annotations: those in the range mark their day with a line, and are in the tooltip and the table. */
+  annotations?: readonly ChartAnnotation[];
 }
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
@@ -78,6 +82,7 @@ export function TrendChart<T extends { date: string }>({
   defaultIndex,
   className,
   label,
+  annotations = [],
 }: TrendChartProps<T>) {
   const uid = useId().replace(/:/g, "");
   if (data.length === 0) {
@@ -95,6 +100,7 @@ export function TrendChart<T extends { date: string }>({
   const last = data[data.length - 1]?.date;
   const ticks = data.filter((_, i) => i % 7 === 1).map((d) => d.date);
   const hasRight = series.some((s) => s.axis === "right");
+  const notes = notesByPoint(data, annotations);
 
   const format = (s: TrendSeries) => s.format ?? ((v: number) => v.toLocaleString("en-US"));
 
@@ -154,9 +160,16 @@ export function TrendChart<T extends { date: string }>({
             content={({ active, payload }) => {
               const point = payload?.[0]?.payload as Record<string, number | string> | undefined;
               if (!active || !point) return null;
+              const pointNotes = notes.get(data.findIndex((d) => d.date === point.date));
               return (
                 <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
                   <p className="mb-1 text-muted-foreground">{tooltipLabel(String(point.date))}</p>
+                  {pointNotes?.map((note, index) => (
+                    <p key={index} className="mb-1 flex max-w-64 items-start gap-2">
+                      <Flag className="mt-0.5 size-3 shrink-0 text-violet-600" aria-hidden />
+                      {note}
+                    </p>
+                  ))}
                   {series.filter((s) => point[s.key] !== undefined).map((s) => (
                     <p key={s.key} className="flex items-center gap-2">
                       <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
@@ -170,6 +183,17 @@ export function TrendChart<T extends { date: string }>({
               );
             }}
           />
+          {[...notes.keys()].map((index) => (
+            <ReferenceLine
+              key={`note-${data[index]!.date}`}
+              yAxisId="left"
+              x={data[index]!.date}
+              stroke="#7c3aed"
+              strokeDasharray="3 3"
+              strokeOpacity={0.7}
+              ifOverflow="extendDomain"
+            />
+          ))}
           {series.map((s) =>
             s.type === "line" ? (
               <Line
@@ -202,13 +226,14 @@ export function TrendChart<T extends { date: string }>({
       </ChartContainer>
       <ChartDataTable
         caption={label}
-        columns={[t("chart.date"), ...series.map((s) => s.label)]}
-        rows={data.map((point) => [
+        columns={[t("chart.date"), ...series.map((s) => s.label), ...(notes.size > 0 ? [t("annotations.column")] : [])]}
+        rows={data.map((point, index) => [
           tooltipLabel(point.date),
           ...series.map((s) => {
             const value = (point as Record<string, unknown>)[s.key];
             return value === undefined ? "–" : format(s)(Number(value));
           }),
+          ...(notes.size > 0 ? [notes.get(index)?.join("; ") ?? ""] : []),
         ])}
       />
     </>

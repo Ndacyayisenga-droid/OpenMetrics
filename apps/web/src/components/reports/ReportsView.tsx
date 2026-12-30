@@ -183,7 +183,7 @@ export function ReportsView({
 
       <TabsContent value="conversions" className="flex flex-col gap-5">
         <ConversionsTab data={conversions} />
-        <RevenuePanel data={revenue} />
+        <RevenuePanel data={revenue} annotations={annotations} />
       </TabsContent>
 
       <TabsContent value="custom">
