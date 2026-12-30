@@ -945,7 +945,8 @@ export interface paths {
          *     Filters narrow both numbers: the event that completes the goal must then also match the
          *     filters, and the total counts only the visits (or visitors) with an event that matches
          *     them. Conversions read the raw events, never rollups. A site without goals gets an empty
-         *     list.
+         *     list. With `compare`, `comparison` has the same numbers for the comparison range, per goal,
+         *     filtered the same way.
          */
         get: operations["getStatsConversions"];
         put?: never;
@@ -986,7 +987,9 @@ export interface paths {
          *     converted amounts; `currencies` lists the totals in every original currency and how many
          *     events were left out. Revenue figures are analytics, not accounting records.
          *
-         *     Filters narrow the events: an event with revenue counts only if it matches them.
+         *     Filters narrow the events: an event with revenue counts only if it matches them. With
+         *     `compare`, `comparison` has the totals of the comparison range, filtered and converted the
+         *     same way.
          */
         get: operations["getStatsRevenue"];
         put?: never;
@@ -3755,6 +3758,27 @@ export interface components {
             environment: components["schemas"]["EnvironmentName"];
             range: components["schemas"]["ResolvedRange"];
             goals: components["schemas"]["GoalConversions"][];
+            /** @description The comparison range's conversions, in the order of `goals`; present only with `compare`. */
+            comparison?: {
+                range: components["schemas"]["ResolvedRange"];
+                goals: components["schemas"]["GoalConversionsCompared"][];
+            };
+        };
+        /** @description The conversions of one goal in the comparison range. */
+        GoalConversionsCompared: {
+            goal_id: components["schemas"]["Id"];
+            /**
+             * Format: int64
+             * @description Visits (or visitors) of the comparison range that completed the goal.
+             */
+            conversions: number;
+            /**
+             * Format: int64
+             * @description All visits (or visitors) in the comparison range.
+             */
+            total: number;
+            /** @description Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0. */
+            conversion_rate: number | null;
         };
         /**
          * @description An amount of money as a decimal string, for example `"1234.50"`; negative for a net
@@ -3797,6 +3821,17 @@ export interface components {
             currencies: components["schemas"]["RevenueCurrencyTotal"][];
             /** @description Each local date of the range, oldest first, in the reporting currency. */
             days: components["schemas"]["RevenueDay"][];
+            /** @description The comparison range's totals in the reporting currency; present only with `compare`. */
+            comparison?: {
+                range: components["schemas"]["ResolvedRange"];
+                gross: components["schemas"]["Amount"];
+                refunds: components["schemas"]["Amount"];
+                net: components["schemas"]["Amount"];
+                /** Format: int64 */
+                revenue_events: number;
+                /** Format: int64 */
+                refund_events: number;
+            };
         };
         /**
          * @description The euro reference rates of the European Central Bank used for a revenue report: each
@@ -7692,6 +7727,21 @@ export interface operations {
                  *     ]
                  */
                 filter?: components["parameters"]["Filter"];
+                /**
+                 * @description Also return the numbers of a comparison range; see the Stats tag. With `custom`,
+                 *     `compare_from` and `compare_to` are required.
+                 */
+                compare?: components["parameters"]["Compare"];
+                /**
+                 * @description First local date of a `custom` comparison. Not allowed with other comparisons.
+                 * @example 2025-11-14
+                 */
+                compare_from?: components["parameters"]["CompareFrom"];
+                /**
+                 * @description Last local date of a `custom` comparison, included. Not allowed with other comparisons.
+                 * @example 2025-12-13
+                 */
+                compare_to?: components["parameters"]["CompareTo"];
             };
             header?: never;
             path: {
@@ -7751,6 +7801,21 @@ export interface operations {
                  *     ]
                  */
                 filter?: components["parameters"]["Filter"];
+                /**
+                 * @description Also return the numbers of a comparison range; see the Stats tag. With `custom`,
+                 *     `compare_from` and `compare_to` are required.
+                 */
+                compare?: components["parameters"]["Compare"];
+                /**
+                 * @description First local date of a `custom` comparison. Not allowed with other comparisons.
+                 * @example 2025-11-14
+                 */
+                compare_from?: components["parameters"]["CompareFrom"];
+                /**
+                 * @description Last local date of a `custom` comparison, included. Not allowed with other comparisons.
+                 * @example 2025-12-13
+                 */
+                compare_to?: components["parameters"]["CompareTo"];
             };
             header?: never;
             path: {

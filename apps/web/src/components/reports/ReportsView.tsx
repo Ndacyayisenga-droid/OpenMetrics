@@ -5,6 +5,7 @@ import { Target } from "lucide-react";
 import type { Schemas } from "@openmetrics/api-client";
 import { DonutChart } from "@/components/common/DonutChart";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ChangeBadge } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -64,6 +65,11 @@ function ConversionsTab({ data }: { data: GoalsData }) {
                 <p className="text-sm tabular-nums sm:text-right">
                   {formatNumber(goal.conversions)}{" "}
                   <span className="text-muted-foreground">{t("stats.conversions").toLowerCase()}</span>
+                  {goal.change !== null && (
+                    <span className="ml-2 text-xs">
+                      <ChangeBadge value={goal.change} title={data.comparedWith ?? undefined} />
+                    </span>
+                  )}
                 </p>
                 <RateCell goal={goal} />
               </li>

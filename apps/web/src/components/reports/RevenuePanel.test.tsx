@@ -21,6 +21,8 @@ const revenue: RevenueData = {
     { date: "2026-12-07", ...amounts("140.00", "0.00", "140.00") },
     { date: "2026-12-08", ...amounts("128.33", "24.00", "104.33") },
   ],
+  change: { gross: 10, refunds: null, net: -4.5 },
+  comparedWith: "the previous period",
 };
 
 describe("RevenuePanel", () => {
@@ -28,7 +30,8 @@ describe("RevenuePanel", () => {
     render(<RevenuePanel data={revenue} />);
 
     const terms = screen.getAllByRole("term").map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`);
-    expect(terms).toEqual(["Gross revenue €268.33", "Refunds €24.00", "Net revenue €244.33"]);
+    expect(terms).toEqual(["Gross revenue €268.33↑ 10.0%", "Refunds €24.00", "Net revenue €244.33↓ 4.5%"]);
+    expect(screen.getByText("↑ 10.0%")).toHaveAttribute("title", "the previous period");
     expect(screen.getByText("8 events with revenue, 2 refunds")).toBeInTheDocument();
   });
 

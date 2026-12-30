@@ -27,7 +27,8 @@ A negative amount on any other event counts as a refund too.
 
 **Reports → Conversions** shows gross revenue, refunds and net revenue (gross minus refunds) in your website's
 reporting currency, which you choose in the website's settings. Other currencies are converted with the European
-Central Bank's rate of that day, and the totals in each original currency are shown too.
+Central Bank's rate of that day, and the totals in each original currency are shown too. With a comparison chosen in
+the top bar, gross revenue, refunds and net revenue show their change against the earlier period.
 
 !!! note
     Revenue in Open Metrics is for analytics, not for your accounting.

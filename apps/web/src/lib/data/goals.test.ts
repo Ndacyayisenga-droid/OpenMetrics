@@ -65,14 +65,50 @@ describe("getGoalsData", () => {
     expect(query?.getAll("filter")).toEqual(["country:is:DE"]);
     expect(data).toEqual({
       range,
+      comparedWith: null,
       goals: [
-        { id: "g-1", name: "Pricing", type: "pageview", path: "/pricing*", eventName: null, countBy: "visits", conversions: 4, total: 10, rate: 40 },
-        { id: "g-2", name: "Signup", type: "event", path: null, eventName: "signup", countBy: "visitors", conversions: 1, total: 3, rate: 33.3 },
-        { id: "g-3", name: "Purchase", type: "revenue", path: null, eventName: "purchase", countBy: "visits", conversions: 0, total: 0, rate: null },
+        { id: "g-1", name: "Pricing", type: "pageview", path: "/pricing*", eventName: null, countBy: "visits", conversions: 4, total: 10, rate: 40, change: null },
+        { id: "g-2", name: "Signup", type: "event", path: null, eventName: "signup", countBy: "visitors", conversions: 1, total: 3, rate: 33.3, change: null },
+        { id: "g-3", name: "Purchase", type: "revenue", path: null, eventName: "purchase", countBy: "visits", conversions: 0, total: 0, rate: null, change: null },
         // Created between the two requests: listed, without conversions until the next load.
-        { id: "g-4", name: "Created just now", type: "event", path: null, eventName: "new", countBy: "visits", conversions: 0, total: 0, rate: null },
+        { id: "g-4", name: "Created just now", type: "event", path: null, eventName: "new", countBy: "visits", conversions: 0, total: 0, rate: null, change: null },
       ],
     });
+  });
+
+  it("compares each goal's conversions with the comparison range, and sends the comparison", async () => {
+    // GIVEN
+    let query: URLSearchParams | undefined;
+    server.use(
+      http.get("*/api/v1/sites/:site_id/goals", () =>
+        HttpResponse.json({ data: [goal("g-1", "Pricing", "pageview", { path: "/pricing" }), goal("g-2", "Signup", "event", { event_name: "signup" })] }),
+      ),
+      http.get("*/api/v1/sites/:site_id/stats/conversions", ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          range,
+          goals: [conversion("g-1", 6, 10, 0.6), conversion("g-2", 3, 10, 0.3)],
+          comparison: {
+            range: { ...range, from: "2026-11-02", to: "2026-12-01" },
+            goals: [
+              { goal_id: "g-1", conversions: 4, total: 10, conversion_rate: 0.4 },
+              { goal_id: "g-2", conversions: 0, total: 10, conversion_rate: 0 },
+            ],
+          },
+        });
+      }),
+    );
+
+    // WHEN
+    const data = await getGoalsData("site-goals-1", { range: "30d" }, { compare: "previous_period" });
+
+    // THEN: +50 % for Pricing; a rise from nothing has no percentage
+    expect(query?.get("compare")).toBe("previous_period");
+    expect(data.goals.map((row) => [row.name, row.change])).toEqual([
+      ["Pricing", 50],
+      ["Signup", null],
+    ]);
+    expect(data.comparedWith).toBe("the previous period");
   });
 
   it("has no goals while the backend lacks the goals API", async () => {

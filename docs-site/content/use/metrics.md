@@ -263,7 +263,7 @@ and the current one is not. For bounce rate, itself a percentage, the change is 
 cut at it. On the traffic chart a dashed line shows the visitors of the comparison point by point: the first day or hour
 of the range against the first of the comparison.
 
-*Shown on:* Comparison picker; changes on the Dashboard, Events, Reports → Overview and Reports → Engagement; dashed
+*Shown on:* Comparison picker; changes on the Dashboard, Events, Goals, Reports → Overview, Reports → Engagement and Reports → Conversions; dashed
 line on the traffic chart
 
 ### Conversions { #conversions }

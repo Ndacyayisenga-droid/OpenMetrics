@@ -35,8 +35,8 @@ const SITE_SETTINGS_RE = /^\/websites\/([^/]+)\/settings$/;
 
 /** Pages whose data depends on the selected date range. */
 const RANGE_PAGES = ["/", "/events", "/reports", "/goals", "/funnels"];
-/** Of those, the pages that compare with an earlier period; Goals and Funnels have none yet (issues.md). */
-const COMPARE_PAGES = ["/", "/events", "/reports"];
+/** Of those, the pages that compare with an earlier period; Funnels has none yet (issues.md). */
+const COMPARE_PAGES = ["/", "/events", "/reports", "/goals"];
 /** The pages that read the environment: those with a range, and Live. */
 const ENVIRONMENT_PAGES = [...RANGE_PAGES, "/live"];
 
