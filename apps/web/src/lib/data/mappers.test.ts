@@ -150,10 +150,19 @@ const compared = (current: Schemas["StatsAggregate"], previous: Schemas["StatsAg
 });
 
 describe("toStatMetrics", () => {
-  it("builds the six cards in order with change and daily trend", () => {
+  it("builds the eight cards in order with change and daily trend", () => {
     const cards = toStatMetrics(compared(aggregate(210, 400, 0.42), aggregate(200, 500, 0.4)), series, "the previous period");
 
-    expect(cards.map((c) => c.id)).toEqual(["visitors", "visits", "pageviews", "bounceRate", "avgDailyVisitors", "customEvents"]);
+    expect(cards.map((c) => c.id)).toEqual([
+      "visitors",
+      "visits",
+      "pageviews",
+      "bounceRate",
+      "visitDuration",
+      "viewsPerVisit",
+      "avgDailyVisitors",
+      "customEvents",
+    ]);
     expect(cards[0]).toMatchObject({
       value: 210,
       change: 5,
@@ -174,8 +183,24 @@ describe("toStatMetrics", () => {
       lowerIsBetter: true,
       trend: [41.7, 0],
     });
-    expect(cards[4]).toMatchObject({ value: 30, trend: [10, 20] });
-    expect(cards[5]).toMatchObject({ value: 0, change: 0, trend: [2, 0] });
+    // Visit duration in seconds and views per visit, without a sparkline: the timeseries has neither.
+    expect(cards[4]).toMatchObject({ value: 60, change: 0, format: "duration", lowerIsBetter: false, trend: [] });
+    expect(cards[5]).toMatchObject({ value: 1.5, change: 0, format: "number", trend: [] });
+    expect(cards[6]).toMatchObject({ value: 30, trend: [10, 20] });
+    expect(cards[7]).toMatchObject({ value: 0, change: 0, trend: [2, 0] });
+  });
+
+  it("shows no visit duration or views per visit without visits, and no change for them", () => {
+    const none = aggregate(0, 0, null);
+    none.results.visit_duration = { value: null };
+    none.results.views_per_visit = { value: null };
+
+    const cards = toStatMetrics(compared(none, aggregate(1, 1)), series);
+
+    expect(cards.filter((c) => c.id === "visitDuration" || c.id === "viewsPerVisit")).toMatchObject([
+      { value: null, change: null },
+      { value: null, change: null },
+    ]);
   });
 
   it("shows no bounce rate without visits", () => {

@@ -229,6 +229,8 @@ describe("data functions on the mock source", () => {
       ["visits", 605_105, 23.1],
       ["pageviews", 679_100, 21.5],
       ["bounceRate", 41, 0],
+      ["visitDuration", 154, 0],
+      ["viewsPerVisit", 1.12, -1.8],
       ["avgDailyVisitors", 16_136.1, 23.1],
       // The conversions of the example goals (6,420 + 1,290) replace Custom events; they have no change.
       ["conversions", 7_710, null],
