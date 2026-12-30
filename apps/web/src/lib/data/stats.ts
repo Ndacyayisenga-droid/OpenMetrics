@@ -32,7 +32,7 @@ import {
   type OverviewData,
   type PeriodValue,
 } from "@/lib/data/types";
-import { DEFAULT_COMPARE, DEFAULT_RANGE, isSingleDay, type CompareQuery, type RangeQuery } from "@/lib/search-params";
+import { DEFAULT_COMPARE, DEFAULT_RANGE, isSingleDay, type AcquisitionCount, type CompareQuery, type RangeQuery } from "@/lib/search-params";
 
 /** Number of rows fetched for the breakdown cards; shares are computed over these rows. */
 const BREAKDOWN_ROWS = 100;
@@ -231,6 +231,7 @@ export async function getEventsForRange(
 /** Reports → Acquisition with no data: for an organization without sites, and while the backend has no stats API. */
 export const emptyAcquisition: AcquisitionData = {
   range: null,
+  count: "pageviews",
   breakdowns: { channel: [], source: [], medium: [], campaign: [], term: [], content: [] },
 };
 
@@ -243,12 +244,21 @@ async function getBreakdowns<D extends Schemas["Dimension"]>(
   range: RangeQuery,
   dimensions: readonly D[],
   toShares: (breakdown: Schemas["StatsBreakdown"]) => BreakdownShare[],
+  count: AcquisitionCount = "pageviews",
 ): Promise<{ range: DashboardRange; breakdowns: Record<D, BreakdownShare[]>; notCollected: D[] } | null> {
   const source = await getDataSource();
   let results;
   try {
     results = await Promise.all(
-      dimensions.map((dimension) => source.getBreakdown(siteId, { ...range, dimension, limit: BREAKDOWN_ROWS })),
+      dimensions.map((dimension) =>
+        source.getBreakdown(siteId, {
+          ...range,
+          dimension,
+          limit: BREAKDOWN_ROWS,
+          // Only sent for visits, so a backend without `count` answers the default as before.
+          ...(count === "visits" && { count }),
+        }),
+      ),
     );
   } catch (error) {
     if (isMissingEndpoint(error)) return null;
@@ -266,20 +276,28 @@ async function getBreakdowns<D extends Schemas["Dimension"]>(
   };
 }
 
-/** Reports → Acquisition for one site and range: the top values of each acquisition dimension. */
-export async function getAcquisitionData(siteId: string, range: RangeQuery = { range: DEFAULT_RANGE }): Promise<AcquisitionData> {
-  const data = await getBreakdowns(siteId, range, ACQUISITION_DIMENSIONS, (breakdown) => toBreakdownShares(breakdown));
+/**
+ * Reports → Acquisition for one site and range: the top values of each acquisition dimension, over pageviews or over
+ * visits by their first event (`count`).
+ */
+export async function getAcquisitionData(
+  siteId: string,
+  range: RangeQuery = { range: DEFAULT_RANGE },
+  count: AcquisitionCount = "pageviews",
+): Promise<AcquisitionData> {
+  const data = await getBreakdowns(siteId, range, ACQUISITION_DIMENSIONS, (breakdown) => toBreakdownShares(breakdown), count);
   // Every acquisition dimension is always collected.
-  return data ? { range: data.range, breakdowns: data.breakdowns } : emptyAcquisition;
+  return data ? { range: data.range, count, breakdowns: data.breakdowns } : { ...emptyAcquisition, count };
 }
 
 /** Reports → Acquisition for the site and the URL's range: empty without a site, null for a range the API refuses. */
 export async function getAcquisitionForRange(
   site: { id: string } | undefined,
   range: RangeQuery,
+  count: AcquisitionCount = "pageviews",
 ): Promise<AcquisitionData | null> {
-  if (!site) return emptyAcquisition;
-  return refusedAsNull(() => getAcquisitionData(site.id, range));
+  if (!site) return { ...emptyAcquisition, count };
+  return refusedAsNull(() => getAcquisitionData(site.id, range, count));
 }
 
 /** Reports → Locations with no data: for an organization without sites, and while the backend has no stats API. */

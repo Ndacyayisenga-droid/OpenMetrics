@@ -2372,6 +2372,15 @@ paths:
         A site's location precision (`updateSitePrivacy`) can stop region and city from being
         stored. A breakdown by a dimension the site no longer collects has `not_collected: true`;
         its rows hold only events stored before the change.
+
+        With `count=visits` (only for `channel`, `source`, `medium`, `campaign`, `term` and
+        `content`), visits are grouped instead of pageviews: each visit that started in the range
+        counts once, under the value of its first event, so a visit that arrives from a search engine
+        and then opens more pages counts only under Organic search. Rows then also have `visits`,
+        `visitors` are the visitors of those visits (per day, as for the totals) and `pageviews` all
+        pageviews of those visits; rows are sorted by Visits, then Visitors, both descending, then by
+        value, and add up to the totals. With filters, a visit counts if one of its events matches
+        them.
       x-required-role: viewer
       security:
         - userSession: []
@@ -2389,6 +2398,17 @@ paths:
           schema:
             $ref: "#/components/schemas/Dimension"
           example: page
+        - name: count
+          in: query
+          required: false
+          description: |
+            What is grouped: `pageviews` (the default), or `visits` by the value of their first event,
+            for the acquisition dimensions only (see the description). Another dimension with `visits`
+            is refused with `validation_failed`.
+          schema:
+            type: string
+            enum: [pageviews, visits]
+            default: pageviews
         - $ref: "#/components/parameters/BreakdownLimit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -10986,6 +11006,11 @@ components:
           format: int64
           minimum: 0
         pageviews:
+          type: integer
+          format: int64
+          minimum: 0
+        visits:
+          description: With `count=visits`, the visits that started with this value; absent otherwise.
           type: integer
           format: int64
           minimum: 0

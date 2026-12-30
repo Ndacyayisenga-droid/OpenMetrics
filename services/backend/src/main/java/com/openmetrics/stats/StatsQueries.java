@@ -291,6 +291,32 @@ final class StatsQueries {
     }
 
     /**
+     * One page of a dimension's values over the visits that started in the range, each visit under the value of its
+     * first event ({@code count=visits}): {@code value}, {@code visits}, {@code visitors} (per day, as for the totals)
+     * and {@code pageviews} (all of the visits' pageviews), by visits, then visitors, both descending, then by value.
+     * Reads one row more than {@code limit}, which tells whether there is a next page.
+     *
+     * @param dimension a dimension that {@linkplain Dimension#groupsVisits() groups visits}
+     * @param rollup the start dates built into {@code sessions}, or {@code null} for none
+     */
+    Query visitBreakdown(final ReadableSite site, final String environment, final StatsRange range,
+            final Dimension dimension, final int limit, final long offset, final Filters filters,
+            final RollupWindow.@Nullable Days rollup) {
+        if (!dimension.groupsVisits()) {
+            throw new IllegalArgumentException("Visits are not grouped by " + dimension.apiName());
+        }
+        page(limit, offset);
+        final Query source = sessionSource(site, environment, range, filters, rollup);
+        final List<Object> parameters = new ArrayList<>(source.parameters());
+        parameters.add(limit + 1);
+        parameters.add(offset);
+        return new Query("SELECT toNullable(" + dimension.expression() + ") AS value, count() AS visits,"
+                + " uniqExact(start_date, visitor_id) AS visitors, sum(pageviews) AS pageviews FROM ("
+                + source.sql() + ") GROUP BY value ORDER BY visits DESC, visitors DESC, value ASC LIMIT ? OFFSET ? "
+                + settings, parameters);
+    }
+
+    /**
      * One page of the custom events by name: {@code name}, {@code custom_events} and {@code visitors}, by custom
      * events, then visitors, both descending, then by name. Reads one row more than {@code limit}, which tells
      * whether there is a next page.

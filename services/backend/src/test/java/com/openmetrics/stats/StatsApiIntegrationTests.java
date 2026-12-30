@@ -375,6 +375,28 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldGroupVisitsByTheSourceOfTheirFirstEvent() throws IOException, InterruptedException {
+        // WHEN
+        final JsonNode breakdown = ok("breakdown", custom(first, second) + "&dimension=source&count=visits");
+        final long visits = ok("aggregate", custom(first, second) + "&metrics=visits").get("results").get("visits")
+                .get("value").asLong();
+
+        // THEN: visitor 1's three visits (google.com; the site's own shop.example.com and none, both direct) and
+        // visitor 2's two (the newsletter, and the signup without a source), each once under its first event's source
+        final List<String> rows = new ArrayList<>();
+        long sum = 0;
+        for (final JsonNode row : breakdown.get("rows")) {
+            rows.add((row.get("value").isNull() ? "direct" : row.get("value").asString()) + " "
+                    + row(row, "visits", "visitors", "pageviews"));
+            sum += row.get("visits").asLong();
+        }
+        assertThat(rows).containsExactly("direct 3 3 2", "google.com 1 1 1", "newsletter 1 1 1");
+        assertThat(sum).as("the rows add up to the visits").isEqualTo(visits);
+        assertThat(ok("breakdown", custom(first, second) + "&dimension=source").get("rows").get(0).has("visits"))
+                .as("no visits when pageviews are grouped").isFalse();
+    }
+
+    @Test
     void shouldCountOnlyTheEventsThatMatchTheFilters() throws IOException, InterruptedException {
         // WHEN
         final JsonNode totals = ok("aggregate", custom(first, second) + "&filter=country:is:DE").get("results");
@@ -583,6 +605,8 @@ class StatsApiIntegrationTests extends AbstractIntegrationTest {
             breakdown  | range=7d                              | #/query/dimension | required
             breakdown  | dimension=postcode                    | #/query/dimension | invalid_format
             breakdown  | dimension=page&cursor=bm9wZQ          | #/query/cursor   | invalid_format
+            breakdown  | dimension=page&count=visits           | #/query/count    | out_of_range
+            breakdown  | dimension=source&count=sessions       | #/query/count    | invalid_format
             events     | cursor=bzo5OTk5OTk                    | #/query/cursor   | invalid_format
             events     | range=custom&from=2026-01-01          | #/query/to       | required
             pages      | sort=visitors                         | #/query/sort     | invalid_format

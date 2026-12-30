@@ -363,6 +363,15 @@ A site's location precision (`updateSitePrivacy`) can stop region and city from 
 stored. A breakdown by a dimension the site no longer collects has `not_collected: true`;
 its rows hold only events stored before the change.
 
+With `count=visits` (only for `channel`, `source`, `medium`, `campaign`, `term` and
+`content`), visits are grouped instead of pageviews: each visit that started in the range
+counts once, under the value of its first event, so a visit that arrives from a search engine
+and then opens more pages counts only under Organic search. Rows then also have `visits`,
+`visitors` are the visitors of those visits (per day, as for the totals) and `pageviews` all
+pageviews of those visits; rows are sorted by Visits, then Visitors, both descending, then by
+value, and add up to the totals. With filters, a visit counts if one of its events matches
+them.
+
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `site_id` | path | string (uuid) | yes | The site's ID. |
@@ -372,6 +381,7 @@ its rows hold only events stored before the change.
 | `to` | query | string (date) | no | Last local date of a `custom` range, included. Not allowed with other ranges. |
 | `filter` | query | array of string | no | A filter, `dimension:operator:value`; repeat for more, all of which must match. See [Stats](#stats) for the dimensions, operators and what a filter counts. |
 | `dimension` | query | one of `page`, `referrer`, `source`, `channel`, `medium`, `campaign`, `term`, `content`, `country`, `region`, `city`, `device`, `browser`, `os` | yes | The dimension to group by. |
+| `count` | query | one of `pageviews`, `visits` | no | What is grouped: `pageviews` (the default), or `visits` by the value of their first event, for the acquisition dimensions only (see the description). Another dimension with `visits` is refused with `validation_failed`. Default: `pageviews`. |
 | `limit` | query | integer | no | Maximum number of rows on the page. Default: `10`. |
 | `cursor` | query | string | no | The `next_cursor` of the previous page. Omit it for the first page. |
 
@@ -393,6 +403,7 @@ its rows hold only events stored before the change.
 | `rows[].value` | string or null | yes | The dimension value, or null for none or unknown (see `getStatsBreakdown`). |
 | `rows[].visitors` | integer (int64) | yes |  |
 | `rows[].pageviews` | integer (int64) | yes |  |
+| `rows[].visits` | integer (int64) | no | With `count=visits`, the visits that started with this value; absent otherwise. |
 | `next_cursor` | string or null | yes | Pass as `cursor` to get the next page; null on the last page. |
 
 Example (long lists shortened):
@@ -1169,6 +1180,7 @@ environment the site no longer has, answers `422 validation_failed` with a point
 | `breakdown.rows[].value` | string or null | yes | The dimension value, or null for none or unknown (see `getStatsBreakdown`). |
 | `breakdown.rows[].visitors` | integer (int64) | yes |  |
 | `breakdown.rows[].pageviews` | integer (int64) | yes |  |
+| `breakdown.rows[].visits` | integer (int64) | no | With `count=visits`, the visits that started with this value; absent otherwise. |
 | `breakdown.next_cursor` | string or null | yes | Pass as `cursor` to get the next page; null on the last page. |
 
 Example (long lists shortened):

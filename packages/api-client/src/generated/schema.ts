@@ -783,6 +783,15 @@ export interface paths {
          *     A site's location precision (`updateSitePrivacy`) can stop region and city from being
          *     stored. A breakdown by a dimension the site no longer collects has `not_collected: true`;
          *     its rows hold only events stored before the change.
+         *
+         *     With `count=visits` (only for `channel`, `source`, `medium`, `campaign`, `term` and
+         *     `content`), visits are grouped instead of pageviews: each visit that started in the range
+         *     counts once, under the value of its first event, so a visit that arrives from a search engine
+         *     and then opens more pages counts only under Organic search. Rows then also have `visits`,
+         *     `visitors` are the visitors of those visits (per day, as for the totals) and `pageviews` all
+         *     pageviews of those visits; rows are sorted by Visits, then Visitors, both descending, then by
+         *     value, and add up to the totals. With filters, a visit counts if one of its events matches
+         *     them.
          */
         get: operations["getStatsBreakdown"];
         put?: never;
@@ -5060,6 +5069,11 @@ export interface components {
             visitors: number;
             /** Format: int64 */
             pageviews: number;
+            /**
+             * Format: int64
+             * @description With `count=visits`, the visits that started with this value; absent otherwise.
+             */
+            visits?: number;
         };
         StatsEvents: {
             site_id: components["schemas"]["Id"];
@@ -7491,6 +7505,12 @@ export interface operations {
                  * @example page
                  */
                 dimension: components["schemas"]["Dimension"];
+                /**
+                 * @description What is grouped: `pageviews` (the default), or `visits` by the value of their first event,
+                 *     for the acquisition dimensions only (see the description). Another dimension with `visits`
+                 *     is refused with `validation_failed`.
+                 */
+                count?: "pageviews" | "visits";
                 /** @description Maximum number of rows on the page. */
                 limit?: components["parameters"]["BreakdownLimit"];
                 /** @description The `next_cursor` of the previous page. Omit it for the first page. */

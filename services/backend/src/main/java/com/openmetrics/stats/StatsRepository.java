@@ -67,8 +67,14 @@ class StatsRepository {
      * @param value the dimension's value, or {@code null} for none or unknown
      * @param visitors the visitors
      * @param pageviews the pageviews
+     * @param visits the visits, for a breakdown of visits; {@code null} for one of pageviews
      */
-    record Row(@Nullable String value, long visitors, long pageviews) {
+    record Row(@Nullable String value, long visitors, long pageviews, @Nullable Long visits) {
+
+        /** A row of a breakdown of pageviews. */
+        Row(final @Nullable String value, final long visitors, final long pageviews) {
+            this(value, visitors, pageviews, null);
+        }
     }
 
     /**
@@ -261,6 +267,19 @@ class StatsRepository {
                 filters, rollup.current(dimension.rollup()));
         return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
                 row.getLong("visitors"), row.getLong("pageviews")), query.parameters().toArray())), limit);
+    }
+
+    /**
+     * One page of a dimension's values over the visits that started in the range and have an event matching the
+     * filters, each under the value of its first event.
+     */
+    Page<Row> visitBreakdown(final ReadableSite site, final String environment, final StatsRange range,
+            final Dimension dimension, final int limit, final long offset, final Filters filters) {
+        final StatsQueries.Query query = queries.visitBreakdown(site, environment, range, dimension, limit, offset,
+                filters, rollup.current(RollupWindow.SESSIONS));
+        return Page.of(run(() -> clickHouse.query(query.sql(), (row, number) -> new Row(row.getString("value"),
+                row.getLong("visitors"), row.getLong("pageviews"), row.getLong("visits")),
+                query.parameters().toArray())), limit);
     }
 
     /** One page of the custom events by name. */

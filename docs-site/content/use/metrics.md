@@ -194,7 +194,9 @@ social if `utm_medium` names social media, or the referrer or `utm_source` is a 
 Pageviews and Visitors, as defined above, grouped by channel, source, UTM medium, UTM campaign, UTM term or UTM content
 and sorted by count. Source is `utm_source` if the URL had one, otherwise the referrer's hostname. Each pageview counts
 under its own channel and parameters: a visitor who arrives from a search engine and then opens two more pages appears
-under Organic search with one pageview and under Direct with two.
+under Organic search with one pageview and under Direct with two. With Count set to Visits, each visit counts once,
+under the channel and parameters of its first event, with its visitors and all its pageviews, so the rows add up to the
+visits.
 
 *Shown on:* Reports → Acquisition
 
