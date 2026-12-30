@@ -18,6 +18,7 @@ function stat(id: StatMetric["id"], labelKey: StatMetric["labelKey"], value: num
     format: "number",
     lowerIsBetter: false,
     change,
+    changeUnit: "percent",
     comparedWith: change === null ? null : "the previous period",
     tone: "violet",
     trend: [],

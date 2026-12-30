@@ -16,6 +16,7 @@ const metric: StatMetric = {
   format: "number",
   lowerIsBetter: false,
   change: 12.5,
+  changeUnit: "percent",
   comparedWith: "the previous period",
   tone: "violet",
   trend: [1, 2, 3, 4],
@@ -71,14 +72,16 @@ describe("StatCard", () => {
       format: "percent",
       lowerIsBetter: true,
       change: 3,
+      changeUnit: "points",
     };
     const { unmount } = render(<StatCard metric={bounceRate} />);
     expect(screen.getByText("41.2%")).toBeInTheDocument();
-    expect(screen.getByText("+3.0%")).toHaveClass("text-destructive");
+    // A rate changes in percentage points, and a rise is the bad news.
+    expect(screen.getByText("+3.0 pp")).toHaveClass("text-destructive");
     unmount();
 
     const fallen = render(<StatCard metric={{ ...bounceRate, change: -3 }} />);
-    expect(screen.getByText("−3.0%")).toHaveClass("text-success");
+    expect(screen.getByText("−3.0 pp")).toHaveClass("text-success");
     fallen.unmount();
 
     render(<StatCard metric={{ ...bounceRate, value: null, change: 0 }} />);

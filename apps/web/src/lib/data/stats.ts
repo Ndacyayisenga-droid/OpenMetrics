@@ -2,6 +2,7 @@ import { ApiError, type Schemas } from "@openmetrics/api-client";
 import {
   comparedWith,
   percentChange,
+  pointsChange,
   toBreakdownShares,
   toCountryShares,
   toDeviceShares,
@@ -300,9 +301,9 @@ export async function getLocationsForRange(
 /** Reports → Engagement with no data: for an organization without sites, and while the backend has no stats API. */
 export const emptyEngagement: EngagementData = {
   range: null,
-  visitDuration: { value: null, change: null },
-  bounceRate: { value: null, change: null },
-  viewsPerVisit: { value: null, change: null },
+  visitDuration: { value: null, change: null, changeUnit: "percent" },
+  bounceRate: { value: null, change: null, changeUnit: "points" },
+  viewsPerVisit: { value: null, change: null, changeUnit: "percent" },
   pages: { entries: [], exits: [], pageviews: [] },
 };
 
@@ -334,12 +335,19 @@ export async function getEngagementData(
   const value = (now: number | null | undefined, then: number | null | undefined, scale = 1): PeriodValue => ({
     value: now == null ? null : Math.round(now * scale * 100) / 100,
     change: now == null || then == null ? null : percentChange(now, then),
+    changeUnit: "percent",
+  });
+  // A rate's change is its difference in percentage points, not a relative change.
+  const rate = (now: number | null | undefined, then: number | null | undefined): PeriodValue => ({
+    value: now == null ? null : Math.round(now * 100 * 100) / 100,
+    change: now == null || then == null ? null : pointsChange(now * 100, then * 100),
+    changeUnit: "points",
   });
   const { from, to, timezone: zone } = current.range;
   return {
     range: { from, to, timezone: zone },
     visitDuration: value(current.results.visit_duration?.value, before?.visit_duration?.value),
-    bounceRate: value(current.results.bounce_rate?.value, before?.bounce_rate?.value, 100),
+    bounceRate: rate(current.results.bounce_rate?.value, before?.bounce_rate?.value),
     viewsPerVisit: value(current.results.views_per_visit?.value, before?.views_per_visit?.value),
     pages: Object.fromEntries(PAGE_SORTS.map((sort, i) => [sort, toPageStats(pages[i] as Schemas["StatsPages"])])) as EngagementData["pages"],
   };

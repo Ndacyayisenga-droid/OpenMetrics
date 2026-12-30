@@ -2,6 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import type { ChangeUnit } from "@/lib/data/types";
+import { formatChangeAmount } from "@/lib/format-change";
 
 interface MetricCardProps {
   icon: LucideIcon;
@@ -33,15 +35,17 @@ export function MetricCard({ icon: Icon, iconClassName, label, value, footer, in
 }
 
 /**
- * A change in percent with one decimal: "↑ 7.0%" in green, "↓ 3.0%" in red, "0.0%" in grey. With `lowerIsBetter`,
- * such as for a bounce rate, a rise is red and a fall green.
+ * A change with one decimal: "↑ 7.0%" in green, "↓ 3.0%" in red, "0.0%" in grey; a rate's change in percentage points,
+ * "↑ 2.0 pp". With `lowerIsBetter`, such as for a bounce rate, a rise is red and a fall green.
  */
 export function ChangeBadge({
   value,
+  unit = "percent",
   lowerIsBetter = false,
   title,
 }: {
   value: number;
+  unit?: ChangeUnit;
   lowerIsBetter?: boolean;
   /** What the change compares with, as a tooltip. */
   title?: string;
@@ -51,7 +55,7 @@ export function ChangeBadge({
   const tone = value === 0 ? "text-muted-foreground" : good ? "text-success" : "text-destructive";
   return (
     <span className={cn(tone, "tabular-nums")} title={title}>
-      {`${arrow}${Math.abs(value).toFixed(1)}%`}
+      {`${arrow}${formatChangeAmount(value, unit)}`}
     </span>
   );
 }
