@@ -370,20 +370,36 @@ class StatsController implements StatsApi {
             conversions.add(new GoalConversions(goal.id(), goal.definition().name(),
                     GoalType.fromValue(goal.definition().type().apiName()),
                     GoalCountBy.fromValue(goal.definition().countBy().apiName()), count.conversions(),
-                    count.total(), conversionRate(count.conversions(), count.total())));
+                    count.total(), conversionRate(count.conversions(), count.total()),
+                    goalRevenue(site, name, resolved, goal, filters)));
         }
+        final ReportingCurrency currency = ReportingCurrency.fromValue(site.reportingCurrency());
         if (comparison == null) {
-            return new StatsConversions(site.siteId(), name, resolved(resolved), conversions, null);
+            return new StatsConversions(site.siteId(), name, resolved(resolved), currency, conversions, null);
         }
         final List<Counted> before = goalConversions(site, name, comparison, stored, filters);
         final List<GoalConversionsCompared> compared = new ArrayList<>();
         for (int i = 0; i < stored.size(); i++) {
             final Counted count = before.get(i);
             compared.add(new GoalConversionsCompared(stored.get(i).id(), count.conversions(), count.total(),
-                    conversionRate(count.conversions(), count.total())));
+                    conversionRate(count.conversions(), count.total()),
+                    goalRevenue(site, name, comparison, stored.get(i), filters)));
         }
-        return new StatsConversions(site.siteId(), name, resolved(resolved), conversions,
+        return new StatsConversions(site.siteId(), name, resolved(resolved), currency, conversions,
                 new StatsConversionsComparison(resolved(comparison), compared));
+    }
+
+    /**
+     * A revenue goal's revenue in a range: the gross revenue, in the reporting currency, of the events that match the
+     * filters and the goal, as the revenue report converts it; {@code null} for other goals.
+     */
+    private @Nullable String goalRevenue(final ReadableSite site, final String name, final StatsRange range,
+            final GoalRepository.StoredGoal goal, final Filters filters) {
+        if (goal.definition().type() != GoalRepository.Type.REVENUE) {
+            return null;
+        }
+        return amount(revenueReport(site, name, range, filters.withGoal(goal.definition().condition())).total()
+                .gross());
     }
 
     /** A goal's conversions and their total: visits or visitors, as the goal counts. */

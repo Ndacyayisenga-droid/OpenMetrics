@@ -357,6 +357,10 @@ export interface GoalRow {
   rate: number | null;
   /** Change of the conversions against the comparison, in percent; null without a comparison or from 0. */
   change: number | null;
+  /** For a revenue goal, the gross revenue of the events that completed it, in the reporting currency; else null. */
+  revenue: string | null;
+  /** Change of the revenue against the comparison, in percent; null without a comparison, revenue or from 0. */
+  revenueChange: number | null;
 }
 
 /** The Goals page and Reports → Conversions for one site and range. */
@@ -366,6 +370,8 @@ export interface GoalsData {
   goals: GoalRow[];
   /** What the changes compare with, for labels; null without a comparison. */
   comparedWith: string | null;
+  /** The site's reporting currency, of the goals' revenue; null without data. */
+  currency: string | null;
 }
 
 /** Gross, refunds and net as decimal strings, as the stats API sends them (contracts/openapi.yaml, `Amount`). */

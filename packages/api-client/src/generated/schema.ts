@@ -3761,6 +3761,8 @@ export interface components {
             site_id: components["schemas"]["Id"];
             environment: components["schemas"]["EnvironmentName"];
             range: components["schemas"]["ResolvedRange"];
+            /** @description The site's reporting currency, in which the revenue goals' `revenue` is given. */
+            reporting_currency: components["schemas"]["ReportingCurrency"];
             goals: components["schemas"]["GoalConversions"][];
             /** @description The comparison range's conversions, in the order of `goals`; present only with `compare`. */
             comparison?: {
@@ -3783,6 +3785,11 @@ export interface components {
             total: number;
             /** @description Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0. */
             conversion_rate: number | null;
+            /**
+             * @description For a revenue goal, the revenue of the events that completed it (not refunds), in the
+             *     reporting currency, converted as `getStatsRevenue` converts it; null for other goals.
+             */
+            revenue: components["schemas"]["Amount"] | null;
         };
         /**
          * @description An amount of money as a decimal string, for example `"1234.50"`; negative for a net
@@ -3901,6 +3908,11 @@ export interface components {
             total: number;
             /** @description Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0. */
             conversion_rate: number | null;
+            /**
+             * @description For a revenue goal, the revenue of the events that completed it (not refunds), in the
+             *     reporting currency, converted as `getStatsRevenue` converts it; null for other goals.
+             */
+            revenue: components["schemas"]["Amount"] | null;
         };
         /**
          * @description 1 to 60 characters, not only spaces; leading and trailing spaces are removed.

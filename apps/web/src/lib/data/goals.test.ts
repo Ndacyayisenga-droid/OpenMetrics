@@ -21,7 +21,7 @@ const goal = (id: string, name: string, type: string, target: { path?: string; e
   updated_at: "2026-12-20T10:00:00Z",
 });
 
-const conversion = (goalId: string, conversions: number, total: number, rate: number | null) => ({
+const conversion = (goalId: string, conversions: number, total: number, rate: number | null, revenue: string | null = null) => ({
   goal_id: goalId,
   name: "ignored",
   type: "event",
@@ -29,6 +29,7 @@ const conversion = (goalId: string, conversions: number, total: number, rate: nu
   conversions,
   total,
   conversion_rate: rate,
+  revenue,
 });
 
 const range = { from: "2026-12-02", to: "2026-12-31", timezone: "Europe/Berlin" };
@@ -52,7 +53,8 @@ describe("getGoalsData", () => {
         query = new URL(request.url).searchParams;
         return HttpResponse.json({
           range,
-          goals: [conversion("g-2", 1, 3, 0.333), conversion("g-1", 4, 10, 0.4), conversion("g-3", 0, 0, null)],
+          reporting_currency: "EUR",
+          goals: [conversion("g-2", 1, 3, 0.333), conversion("g-1", 4, 10, 0.4), conversion("g-3", 2, 10, 0.2, "59.80")],
         });
       }),
     );
@@ -63,15 +65,17 @@ describe("getGoalsData", () => {
     // THEN
     expect(query?.get("range")).toBe("30d");
     expect(query?.getAll("filter")).toEqual(["country:is:DE"]);
+    const none = { revenue: null, revenueChange: null };
     expect(data).toEqual({
       range,
       comparedWith: null,
+      currency: "EUR",
       goals: [
-        { id: "g-1", name: "Pricing", type: "pageview", path: "/pricing*", eventName: null, countBy: "visits", conversions: 4, total: 10, rate: 40, change: null },
-        { id: "g-2", name: "Signup", type: "event", path: null, eventName: "signup", countBy: "visitors", conversions: 1, total: 3, rate: 33.3, change: null },
-        { id: "g-3", name: "Purchase", type: "revenue", path: null, eventName: "purchase", countBy: "visits", conversions: 0, total: 0, rate: null, change: null },
+        { id: "g-1", name: "Pricing", type: "pageview", path: "/pricing*", eventName: null, countBy: "visits", conversions: 4, total: 10, rate: 40, change: null, ...none },
+        { id: "g-2", name: "Signup", type: "event", path: null, eventName: "signup", countBy: "visitors", conversions: 1, total: 3, rate: 33.3, change: null, ...none },
+        { id: "g-3", name: "Purchase", type: "revenue", path: null, eventName: "purchase", countBy: "visits", conversions: 2, total: 10, rate: 20, change: null, revenue: "59.80", revenueChange: null },
         // Created between the two requests: listed, without conversions until the next load.
-        { id: "g-4", name: "Created just now", type: "event", path: null, eventName: "new", countBy: "visits", conversions: 0, total: 0, rate: null, change: null },
+        { id: "g-4", name: "Created just now", type: "event", path: null, eventName: "new", countBy: "visits", conversions: 0, total: 0, rate: null, change: null, ...none },
       ],
     });
   });
@@ -109,6 +113,41 @@ describe("getGoalsData", () => {
       ["Signup", null],
     ]);
     expect(data.comparedWith).toBe("the previous period");
+  });
+
+  it("compares a revenue goal's revenue with the comparison range", async () => {
+    // GIVEN a revenue goal with 30.00 before and 45.00 now, and one created between the two requests
+    server.use(
+      http.get("*/api/v1/sites/:site_id/goals", () =>
+        HttpResponse.json({
+          data: [
+            goal("g-1", "Purchase", "revenue", { event_name: "purchase" }),
+            goal("g-2", "Upgrade", "revenue", { event_name: "upgrade" }),
+          ],
+        }),
+      ),
+      http.get("*/api/v1/sites/:site_id/stats/conversions", () =>
+        HttpResponse.json({
+          range,
+          reporting_currency: "USD",
+          goals: [conversion("g-1", 3, 10, 0.3, "45.00")],
+          comparison: {
+            range: { ...range, from: "2026-11-02", to: "2026-12-01" },
+            goals: [{ goal_id: "g-1", conversions: 2, total: 10, conversion_rate: 0.2, revenue: "30.00" }],
+          },
+        }),
+      ),
+    );
+
+    // WHEN
+    const data = await getGoalsData("site-goals-1", { range: "30d" }, { compare: "previous_period" });
+
+    // THEN +50 %; the new goal has no revenue yet, and no change
+    expect(data.currency).toBe("USD");
+    expect(data.goals.map((row) => [row.name, row.revenue, row.revenueChange])).toEqual([
+      ["Purchase", "45.00", 50],
+      ["Upgrade", "0.00", null],
+    ]);
   });
 
   it("has no goals while the backend lacks the goals API", async () => {

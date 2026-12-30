@@ -18,6 +18,8 @@ const PRICING: GoalRow = {
   total: 48750,
   rate: 13.2,
   change: 12.5,
+  revenue: null,
+  revenueChange: null,
 };
 const SIGNUP: GoalRow = {
   id: "g-2",
@@ -30,6 +32,8 @@ const SIGNUP: GoalRow = {
   total: 0,
   rate: null,
   change: null,
+  revenue: null,
+  revenueChange: null,
 };
 
 const renderView = (goals: GoalRow[] = [PRICING, SIGNUP], siteId: string | null = "site-1", canEdit = true) =>
@@ -57,6 +61,30 @@ describe("GoalsView", () => {
     expect(within(signup).getByText("Visitor")).toBeInTheDocument();
     expect(within(signup).getByText("No visits")).toBeInTheDocument();
     expect(within(signup).queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("gives revenue goals' revenue in the reporting currency, in a column only with a revenue goal", () => {
+    const purchase: GoalRow = {
+      ...SIGNUP,
+      id: "g-3",
+      name: "Purchase",
+      type: "revenue",
+      eventName: "purchase",
+      revenue: "1234.50",
+      revenueChange: -20,
+    };
+    const { unmount } = render(
+      <GoalsView siteId="site-1" goals={[PRICING, purchase]} subtitle="Last 30 days" canEdit currency="EUR" />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Revenue" })).toBeInTheDocument();
+    const row = screen.getByRole("row", { name: /Purchase/ });
+    expect(within(row).getByText("€1,234.50")).toBeInTheDocument();
+    expect(within(row).getByText(/20/)).toBeInTheDocument();
+    unmount();
+
+    render(<GoalsView siteId="site-1" goals={[PRICING, SIGNUP]} subtitle="Last 30 days" canEdit currency="EUR" />);
+    expect(screen.queryByRole("columnheader", { name: "Revenue" })).not.toBeInTheDocument();
   });
 
   it("shows an empty state with its own button to create a goal", () => {

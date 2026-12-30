@@ -61,6 +61,7 @@ async function Goals({ selected, query: requested, compare }: { selected: string
         canEdit={roleAccess(organization?.role).canEditAnalysis}
         goals={data.goals}
         comparedWith={data.comparedWith}
+        currency={data.currency}
         subtitle={data.range ? rangeCaption(data.range) : t("goalsPage.subtitle")}
         filters={<FilterBar siteId={site?.id} segments={segments} />}
       />

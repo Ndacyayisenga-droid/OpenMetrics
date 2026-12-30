@@ -10,7 +10,7 @@ import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel, ViewAllLink } from "@/components/common/Panel";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { TrafficOverviewCard } from "@/components/dashboard/TrafficOverviewCard";
-import { goalTarget, RateCell } from "@/components/goals/GoalsView";
+import { goalTarget, RateCell, RevenueCell, revenueCurrency } from "@/components/goals/GoalsView";
 import { AcquisitionTab } from "@/components/reports/AcquisitionTab";
 import { channelSlices } from "@/components/reports/channels";
 import { CustomReports } from "@/components/reports/CustomReports";
@@ -35,10 +35,16 @@ import { cn } from "@/lib/utils";
 
 /** Reports → Conversions: each goal's conversions and conversion rate in the range, with the filters. */
 function ConversionsTab({ data }: { data: GoalsData }) {
+  const revenueIn = revenueCurrency(data.goals, data.currency);
   return (
     <Panel
       title={t("goalsPage.yourGoals")}
-      info={<MetricInfo ids={["conversions", "conversion-rate"]} label={t("reportsPage.tabConversions")} />}
+      info={
+        <MetricInfo
+          ids={revenueIn ? ["conversions", "conversion-rate", "revenue"] : ["conversions", "conversion-rate"]}
+          label={t("reportsPage.tabConversions")}
+        />
+      }
       action={data.goals.length > 0 && <ViewAllLink href="/goals" />}
     >
       {data.goals.length === 0 ? (
@@ -68,6 +74,14 @@ function ConversionsTab({ data }: { data: GoalsData }) {
                   {goal.change !== null && (
                     <span className="ml-2 text-xs">
                       <ChangeBadge value={goal.change} title={data.comparedWith ?? undefined} />
+                    </span>
+                  )}
+                  {revenueIn && goal.revenue !== null && (
+                    <span className="block text-muted-foreground">
+                      {t("goals.col.revenue")}{" "}
+                      <span className="text-foreground">
+                        <RevenueCell goal={goal} currency={revenueIn} comparedWith={data.comparedWith} />
+                      </span>
                     </span>
                   )}
                 </p>
