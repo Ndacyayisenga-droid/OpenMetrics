@@ -357,6 +357,39 @@ final class StatsQueries {
     }
 
     /**
+     * The conversions of goals counted by visits, in one pass over the raw events
+     * ({@link SessionsSql#goalVisits}): one row with a column {@code goal_<i>} per goal, in order.
+     */
+    Query goalVisits(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters, final List<Filters.Condition> goals) {
+        final Query source = SessionsSql.goalVisits(new SessionsSql.SiteEnvironment(site.siteId(), environment),
+                range.from(), range.to(), filters, goals);
+        return new Query(source.sql() + " " + settings, source.parameters());
+    }
+
+    /**
+     * The conversions of goals counted by visitors, in one pass over the raw events: one row with a column
+     * {@code goal_<i>} per goal, in order, with the visitors (distinct local date and visitor, as
+     * {@link Metric#VISITORS}) of the events that match the filters and the goal.
+     */
+    Query goalVisitors(final ReadableSite site, final String environment, final StatsRange range,
+            final Filters filters, final List<Filters.Condition> goals) {
+        if (goals.isEmpty()) {
+            throw new IllegalArgumentException("at least one goal");
+        }
+        // The columns come before the events' condition in the SQL text, so do their parameters.
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> columns = new ArrayList<>();
+        for (int i = 0; i < goals.size(); i++) {
+            columns.add("uniqExactIf(local_date, visitor_id, (" + goals.get(i).sql() + ")) AS goal_" + i);
+            parameters.addAll(goals.get(i).parameters());
+        }
+        parameters.addAll(filter(site, environment, range, filters));
+        return new Query("SELECT " + String.join(", ", columns) + " FROM events WHERE " + FILTER + filters.and() + " "
+                + settings, parameters);
+    }
+
+    /**
      * The funnel of the visits that started in the range, from the raw events ({@link SessionsSql#funnel}): one row
      * per {@code level} reached, with its {@code visits}.
      */
