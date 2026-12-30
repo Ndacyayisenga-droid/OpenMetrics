@@ -6,6 +6,7 @@ import { useQueryState } from "nuqs";
 import { EmptyState, InstallTrackingLink } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { EventDetails } from "@/components/explorer/EventDetails";
+import { ExplorerFilterBar } from "@/components/explorer/ExplorerFilterBar";
 import { useExplorerStream, type StreamStatus } from "@/components/explorer/useExplorerStream";
 import { usePageTransition } from "@/components/layout/PageTransition";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { loadExplorerEvents } from "@/lib/data/explorer-actions";
 import type { ExplorerEvent, ExplorerEventPage } from "@/lib/data/types";
+import { NO_FILTERS, type ExplorerFilters } from "@/lib/explorer-filters";
 import { formatDateTime, t } from "@/lib/messages";
 import { explorerEventParser } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
@@ -45,12 +47,14 @@ interface ExplorerEventsProps {
   siteId: string;
   environment: string | null;
   eventName: string | null;
+  /** The other filters of the list and stream, and the list's window. */
+  filters?: ExplorerFilters;
   timezone: string;
   initial: ExplorerEventPage;
 }
 
-/** The events of the environment: the stored ones of the last 7 days, and new ones as they arrive. */
-export function ExplorerEvents({ siteId, environment, eventName, timezone, initial }: ExplorerEventsProps) {
+/** The events of the environment that match the filters: the stored ones of the window, and new ones as they arrive. */
+export function ExplorerEvents({ siteId, environment, eventName, filters = NO_FILTERS, timezone, initial }: ExplorerEventsProps) {
   const [events, setEvents] = useState(initial.events);
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [paused, setPaused] = useState(false);
@@ -79,13 +83,14 @@ export function ExplorerEvents({ siteId, environment, eventName, timezone, initi
     siteId,
     environment,
     eventName,
+    filters,
     onEvent: (event) => {
       if (pausedRef.current) setWaiting((current) => mergeEvents([event], current));
       else add([event]);
     },
     // Events that arrived while the stream was interrupted are in the newest page.
     onReconnect: () => {
-      void loadExplorerEvents(siteId, environment, eventName, null).then((page) => {
+      void loadExplorerEvents(siteId, environment, eventName, filters, null).then((page) => {
         if (!page) return;
         if (pausedRef.current) setWaiting((current) => mergeEvents(page.events, current));
         else add(page.events);
@@ -102,7 +107,7 @@ export function ExplorerEvents({ siteId, environment, eventName, timezone, initi
   const loadOlder = async () => {
     if (!cursor) return;
     setLoading(true);
-    const page = await loadExplorerEvents(siteId, environment, eventName, cursor);
+    const page = await loadExplorerEvents(siteId, environment, eventName, filters, cursor);
     setLoading(false);
     setFailed(!page);
     if (!page) return;
@@ -173,12 +178,14 @@ export function ExplorerEvents({ siteId, environment, eventName, timezone, initi
         </Button>
       </div>
 
+      <ExplorerFilterBar filters={filters} />
+
       <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel
           title={t("explorerPage.tabEvents")}
           action={<span className="text-[13px] text-muted-foreground">{t("explorerPage.count", { count: rows.length })}</span>}
         >
-          <p className="mb-3 text-[13px] text-muted-foreground">{t("explorerPage.window")}</p>
+          <p className="mb-3 text-[13px] text-muted-foreground">{t(`explorerPage.window.${filters.window}`)}</p>
           <div className="overflow-x-auto rounded-lg border border-border">
             <Table>
               <TableHeader className="bg-muted/50">

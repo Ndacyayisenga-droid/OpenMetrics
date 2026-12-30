@@ -8,6 +8,7 @@ import { mergeRejected, prettyPayload, REJECTED_REFRESH_MS } from "@/components/
 import { STREAM_RETRY_MS, streamUrl } from "@/components/explorer/useExplorerStream";
 import { toExplorerEvent } from "@/lib/data/explorer-mappers";
 import type { ExplorerEvent, ExplorerEventPage, RejectedEvent, RejectedEventPage } from "@/lib/data/types";
+import { NO_FILTERS, type ExplorerFilters } from "@/lib/explorer-filters";
 import { explorerEvent } from "@/mocks/explorer";
 
 const actions = vi.hoisted(() => ({ loadExplorerEvents: vi.fn(), loadRejectedEvents: vi.fn() }));
@@ -80,6 +81,7 @@ function renderExplorer({
   rejected = { events: [rejection(1, "rejected"), rejection(2, "warned")], nextCursor: null } as RejectedEventPage,
   environment = null as string | null,
   eventName = null as string | null,
+  filters = NO_FILTERS as ExplorerFilters,
 } = {}) {
   const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
   render(
@@ -88,6 +90,7 @@ function renderExplorer({
         siteId={SITE}
         environment={environment}
         eventName={eventName}
+        filters={filters}
         timezone="UTC"
         initial={initial}
         rejected={rejected}
@@ -190,6 +193,58 @@ describe("Event Explorer events", () => {
     expect(pageTransition).toHaveBeenCalled();
   });
 
+  it("applies the path, country and property filters through the URL, and refuses invalid ones", async () => {
+    // GIVEN
+    const { onUrlUpdate } = renderExplorer();
+
+    // WHEN: an invalid country
+    await userEvent.type(screen.getByRole("textbox", { name: "Page path contains" }), "/pricing");
+    await userEvent.type(screen.getByRole("textbox", { name: "Country" }), "D");
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    // THEN
+    expect(screen.getByRole("alert")).toHaveTextContent("A country is a two-letter code");
+    expect(onUrlUpdate).not.toHaveBeenCalled();
+
+    // WHEN
+    await userEvent.type(screen.getByRole("textbox", { name: "Country" }), "e");
+    await userEvent.type(screen.getByRole("textbox", { name: "Property (name:value)" }), "plan:pro");
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    // THEN
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    const params = onUrlUpdate.mock.calls.at(-1)?.[0].searchParams;
+    expect([params?.get("path"), params?.get("country"), params?.get("property"), params?.get("window")]).toEqual([
+      "/pricing",
+      "DE",
+      "plan:pro",
+      null,
+    ]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("chooses the window, says it, and clears every filter", async () => {
+    // GIVEN
+    const { onUrlUpdate } = renderExplorer({ filters: { path: "/docs", country: null, property: null, window: "24h" } });
+    expect(screen.getByText(/Events received in the last 24 hours/)).toBeInTheDocument();
+
+    // WHEN
+    await userEvent.click(screen.getByRole("combobox", { name: "Received in" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Last hour" }));
+
+    // THEN
+    await vi.waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("window")).toBe("1h");
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("path")).toBe("/docs");
+
+    // WHEN
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    // THEN
+    await vi.waitFor(() => expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("path")).toBeNull());
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("window")).toBeNull();
+  });
+
   it("loads older events with the cursor and says when that fails", async () => {
     // GIVEN
     renderExplorer({ initial: { events: [event(0, 1)], nextCursor: "c1" } });
@@ -199,7 +254,7 @@ describe("Event Explorer events", () => {
     await userEvent.click(screen.getByRole("button", { name: "Load older events" }));
 
     // THEN
-    expect(actions.loadExplorerEvents).toHaveBeenLastCalledWith(SITE, null, null, "c1");
+    expect(actions.loadExplorerEvents).toHaveBeenLastCalledWith(SITE, null, null, NO_FILTERS, "c1");
     expect(screen.getByRole("alert")).toHaveTextContent("The events could not be loaded.");
 
     // WHEN
@@ -236,6 +291,14 @@ describe("Event Explorer live stream", () => {
     expect(eventRows()[0]).toHaveTextContent("search");
   });
 
+  it("streams with the path, country and property filters, not the window", () => {
+    // WHEN
+    renderExplorer({ filters: { path: "/docs", country: "DE", property: "plan:pro", window: "1h" } });
+
+    // THEN
+    expect(FakeEventSource.last.url).toBe(`/explorer/stream?site=${SITE}&path=%2Fdocs&country=DE&property=plan%3Apro`);
+  });
+
   it("holds new events while paused and shows them on resume", async () => {
     // GIVEN
     renderExplorer();
@@ -270,7 +333,7 @@ describe("Event Explorer live stream", () => {
     FakeEventSource.last.open();
 
     // THEN
-    expect(actions.loadExplorerEvents).toHaveBeenCalledWith(SITE, null, null, null);
+    expect(actions.loadExplorerEvents).toHaveBeenCalledWith(SITE, null, null, NO_FILTERS, null);
     await vi.waitFor(() => expect(eventRows()).toHaveLength(3));
     expect(eventRows()[0]).toHaveTextContent("search");
   });

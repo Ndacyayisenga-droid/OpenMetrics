@@ -58,7 +58,7 @@ export async function getDashboardData(
       source.getBreakdown(siteId, { ...range, dimension: "browser", limit: BREAKDOWN_ROWS }),
       source.getBreakdown(siteId, { ...range, dimension: "os", limit: BREAKDOWN_ROWS }),
       // Without the goals API the dashboard keeps its Custom events card.
-      source.getConversions(siteId, range).catch((error: unknown) => {
+      source.getConversions(siteId, { ...range, ...compare }).catch((error: unknown) => {
         if (isMissingEndpoint(error)) return null;
         throw error;
       }),
@@ -69,7 +69,7 @@ export async function getDashboardData(
   }
   const [current, series, countries, pages, devices, browsers, operatingSystems, conversions] = results;
   const stats = toStatMetrics(current, series, comparedWith(compare.compare, current.comparison?.range));
-  const conversionsCard = toConversionsMetric(conversions);
+  const conversionsCard = toConversionsMetric(conversions, comparedWith(compare.compare, conversions?.comparison?.range));
   const { from, to } = current.range;
 
   return {

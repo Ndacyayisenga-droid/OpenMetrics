@@ -17,6 +17,7 @@ const PRICING: GoalRow = {
   conversions: 6420,
   total: 48750,
   rate: 13.2,
+  change: 12.5,
 };
 const SIGNUP: GoalRow = {
   id: "g-2",
@@ -28,6 +29,7 @@ const SIGNUP: GoalRow = {
   conversions: 0,
   total: 0,
   rate: null,
+  change: null,
 };
 
 const renderView = (goals: GoalRow[] = [PRICING, SIGNUP], siteId: string | null = "site-1", canEdit = true) =>

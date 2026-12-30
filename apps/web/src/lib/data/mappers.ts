@@ -122,21 +122,25 @@ export function toStatMetrics(
 
 /**
  * The dashboard's Conversions card, which takes the Custom events card's place once the site has goals: the
- * conversions of all its goals together, without a change or a sparkline (the conversions API has neither a
- * comparison nor a timeseries). Null without goals, so the Custom events card stays.
+ * conversions of all its goals together, with the change of that sum against the comparison range but without a
+ * sparkline (the conversions API has no timeseries). Null without goals, so the Custom events card stays.
  */
-export function toConversionsMetric(conversions: Schemas["StatsConversions"] | null): StatMetric | null {
+export function toConversionsMetric(
+  conversions: Schemas["StatsConversions"] | null,
+  compared: string | null = null,
+): StatMetric | null {
   if (!conversions || conversions.goals.length === 0) return null;
+  const sum = (goals: readonly { conversions: number }[]) => goals.reduce((total, goal) => total + goal.conversions, 0);
   return {
     id: "conversions",
     labelKey: "stats.conversions",
     glossary: "conversions",
-    value: conversions.goals.reduce((sum, goal) => sum + goal.conversions, 0),
+    value: sum(conversions.goals),
     format: "number",
     lowerIsBetter: false,
-    change: null,
+    change: conversions.comparison ? percentChange(sum(conversions.goals), sum(conversions.comparison.goals)) : null,
     changeUnit: "percent",
-    comparedWith: null,
+    comparedWith: conversions.comparison ? compared : null,
     tone: "orange",
     trend: [],
   };

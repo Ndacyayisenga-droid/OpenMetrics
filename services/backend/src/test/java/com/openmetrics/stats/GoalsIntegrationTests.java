@@ -354,6 +354,34 @@ class GoalsIntegrationTests extends AbstractIntegrationTest {
         }
 
         @Test
+        void shouldCompareEachGoalWithTheComparisonRange() throws IOException, InterruptedException {
+            // GIVEN: the second day against the first; /pricing is visited once on each, in 5 and 2 visits
+            create(owner, goal("Pricing", "pageview", "/pricing", null, null));
+
+            // WHEN
+            final HttpResponse<String> response = send("GET", "/api/v1/sites/" + site + "/stats/conversions"
+                    + "?range=custom&from=" + second + "&to=" + second + "&compare=custom&compare_from=" + first
+                    + "&compare_to=" + first, owner, null);
+            final JsonNode plain = json(send("GET", "/api/v1/sites/" + site + "/stats/conversions?range=custom&from="
+                    + second + "&to=" + second, owner, null));
+
+            // THEN
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            final JsonNode conversions = json(response);
+            assertThat(rows(conversions)).as("the range").containsExactly("Pricing pageview visits 1/5 0.2");
+            final JsonNode comparison = conversions.get("comparison");
+            assertThat(comparison.get("range").get("from").asString()).as("comparison range")
+                    .isEqualTo(first.toString());
+            final JsonNode compared = comparison.get("goals").get(0);
+            assertThat(compared.get("goal_id").asString()).as("same goal")
+                    .isEqualTo(conversions.get("goals").get(0).get("goal_id").asString());
+            assertThat(List.of(compared.get("conversions").asLong(), compared.get("total").asLong()))
+                    .as("conversions/total of the first day").containsExactly(1L, 2L);
+            assertThat(compared.get("conversion_rate").decimalValue()).isEqualByComparingTo("0.5");
+            assertThat(plain.has("comparison")).as("no comparison without compare").isFalse();
+        }
+
+        @Test
         void shouldReportNoRateWithoutVisitsAndNoGoalsForASiteWithout() throws IOException, InterruptedException {
             // GIVEN
             final JsonNode none = conversions("");

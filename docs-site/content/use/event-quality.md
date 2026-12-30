@@ -6,8 +6,19 @@ with the ones it refused.
 ## Event Explorer
 
 The **Event Explorer** lists every event as it arrives: its name, page, properties, and what Open Metrics added
-(country, device, browser). Search and filter by event name, time and website, and open an event to see all its
-details.
+(country, device, browser). Open an event to see all its details.
+
+Narrow the list with filters, which apply to the stored events and to the new ones that stream in:
+
+| Filter | Matches |
+| --- | --- |
+| **Event name** | Events with this name. |
+| **Page path contains** | Events whose page path contains the text, ignoring case, for example `/pricing`. |
+| **Country** | Events from this country, as a two-letter code such as `DE`. |
+| **Property** | Events with a property of this value, written `name:value`, for example `plan:pro`. Numbers and `true` or `false` match number and yes/no properties; a value also matches a list that contains it. |
+| **Received in** | The last hour, the last 24 hours or the last 7 days. |
+
+With several filters an event must match all of them. The search box searches only the events already loaded.
 
 The **Rejected** tab lists the events that were refused, each with a **reason code**, the field that was wrong, and a
 plain explanation. New ones appear within about 10 seconds while the page is open. For example:

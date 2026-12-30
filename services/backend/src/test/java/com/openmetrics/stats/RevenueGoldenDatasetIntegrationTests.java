@@ -28,6 +28,7 @@ import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -183,6 +184,29 @@ class RevenueGoldenDatasetIntegrationTests extends AbstractIntegrationTest {
         final List<String> actual = new ArrayList<>();
         revenue.get("days").forEach(day -> actual.add(day.get("date").asString() + " " + amounts(day)));
         assertThat(actual).as("days").isEqualTo(days);
+    }
+
+    @Test
+    void shouldReportTheComparisonsTotalsTheSameWay() throws IOException, InterruptedException {
+        // GIVEN: the dataset's six days compared with themselves, and with the six days before, which have no revenue
+        final String range = "?range=custom&from=" + dayOne + "&to=" + dayOne.plusDays(5);
+
+        // WHEN
+        final JsonNode same = json(send("GET", "/api/v1/sites/" + site + "/stats/revenue" + range
+                + "&compare=custom&compare_from=" + dayOne + "&compare_to=" + dayOne.plusDays(5), null));
+        final JsonNode before = json(send("GET", "/api/v1/sites/" + site + "/stats/revenue" + range
+                + "&compare=previous_period", null));
+
+        // THEN
+        final JsonNode comparison = same.get("comparison");
+        assertThat(amounts(comparison)).as("the same totals").isEqualTo(amounts(same));
+        assertThat(List.of(comparison.get("revenue_events").asLong(), comparison.get("refund_events").asLong()))
+                .as("the same events").containsExactly(same.get("revenue_events").asLong(),
+                        same.get("refund_events").asLong());
+        assertThat(before.get("comparison").get("range").get("to").asString()).as("previous period")
+                .isEqualTo(dayOne.minusDays(1).toString());
+        assertThat(new BigDecimal(before.get("comparison").get("net").asString())).as("nothing before")
+                .isEqualByComparingTo("0");
     }
 
     private LocalDate day(final JsonNode node) {

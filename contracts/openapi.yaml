@@ -2669,7 +2669,8 @@ paths:
         Filters narrow both numbers: the event that completes the goal must then also match the
         filters, and the total counts only the visits (or visitors) with an event that matches
         them. Conversions read the raw events, never rollups. A site without goals gets an empty
-        list.
+        list. With `compare`, `comparison` has the same numbers for the comparison range, per goal,
+        filtered the same way.
       x-required-role: viewer
       security:
         - userSession: []
@@ -2680,6 +2681,9 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/Compare"
+        - $ref: "#/components/parameters/CompareFrom"
+        - $ref: "#/components/parameters/CompareTo"
       responses:
         "200":
           description: The conversions of each goal.
@@ -2733,7 +2737,9 @@ paths:
         converted amounts; `currencies` lists the totals in every original currency and how many
         events were left out. Revenue figures are analytics, not accounting records.
 
-        Filters narrow the events: an event with revenue counts only if it matches them.
+        Filters narrow the events: an event with revenue counts only if it matches them. With
+        `compare`, `comparison` has the totals of the comparison range, filtered and converted the
+        same way.
       x-required-role: viewer
       security:
         - userSession: []
@@ -2744,6 +2750,9 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/Compare"
+        - $ref: "#/components/parameters/CompareFrom"
+        - $ref: "#/components/parameters/CompareTo"
       responses:
         "200":
           description: The revenue of the range.
@@ -4627,10 +4636,11 @@ paths:
       tags: [Event Explorer]
       summary: List the latest raw events
       description: |
-        The events of one environment received in the last 7 days, newest first by the time
-        they were received, with their enrichment. Events that ingest rejected are not stored
-        and are listed by `listDiagnostics` instead. Bots are included and marked with
-        `is_bot`. A retried event that was stored twice is listed twice.
+        The events of one environment received in the last 7 days (or the shorter `window`),
+        newest first by the time they were received, with their enrichment. Events that ingest
+        rejected are not stored and are listed by `listDiagnostics` instead. Bots are included
+        and marked with `is_bot`. A retried event that was stored twice is listed twice. With
+        several filters an event must match all of them.
       x-required-role: viewer
       parameters:
         - $ref: "#/components/parameters/Environment"
@@ -4641,6 +4651,17 @@ paths:
           schema:
             $ref: "#/components/schemas/ExplorerEventName"
           example: signup
+        - $ref: "#/components/parameters/ExplorerPath"
+        - $ref: "#/components/parameters/ExplorerCountry"
+        - $ref: "#/components/parameters/ExplorerProperty"
+        - name: window
+          in: query
+          required: false
+          description: How far back events are listed, by the time they were received.
+          schema:
+            type: string
+            enum: ["1h", "24h", "7d"]
+            default: 7d
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -4685,7 +4706,8 @@ paths:
         keep the connection open. The stream ends after 10 minutes, or when the server shuts
         down; reconnect then, and fill any gap with `listEvents`. Events are not replayed:
         `Last-Event-ID` is ignored. A user may have at most 5 streams open at a time
-        (`429 rate_limited` beyond).
+        (`429 rate_limited` beyond). The filters are those of `listEvents`, and an event must
+        match all of them.
       x-required-role: viewer
       parameters:
         - $ref: "#/components/parameters/Environment"
@@ -4696,6 +4718,9 @@ paths:
           schema:
             $ref: "#/components/schemas/ExplorerEventName"
           example: signup
+        - $ref: "#/components/parameters/ExplorerPath"
+        - $ref: "#/components/parameters/ExplorerCountry"
+        - $ref: "#/components/parameters/ExplorerProperty"
       responses:
         "200":
           description: The stream of new events, open until the server ends it.
@@ -7620,6 +7645,39 @@ components:
       schema:
         $ref: "#/components/schemas/EventSchemaEventName"
       example: signup
+    ExplorerPath:
+      name: path
+      in: query
+      required: false
+      description: Only events whose page path contains this text, ignoring case.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2048
+      example: /pricing
+    ExplorerCountry:
+      name: country
+      in: query
+      required: false
+      description: Only events from this country (ISO 3166-1 alpha-2 code, upper case).
+      schema:
+        type: string
+        pattern: "^[A-Z]{2}$"
+      example: DE
+    ExplorerProperty:
+      name: property
+      in: query
+      required: false
+      description: >-
+        Only events with a property of this value, as `name:value`: the dotted name before the first colon, the value
+        after it. The value matches a string property equal to it, an array that contains it, a number property equal
+        to it if it is a number, and a boolean property if it is `true` or `false`.
+      schema:
+        type: string
+        minLength: 3
+        maxLength: 512
+        pattern: "^[^:]{1,255}:.+$"
+      example: "plan:pro"
     Cursor:
       name: cursor
       in: query
@@ -8715,6 +8773,41 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/GoalConversions"
+        comparison:
+          description: The comparison range's conversions, in the order of `goals`; present only with `compare`.
+          type: object
+          required: [range, goals]
+          properties:
+            range:
+              $ref: "#/components/schemas/ResolvedRange"
+            goals:
+              type: array
+              maxItems: 20
+              items:
+                $ref: "#/components/schemas/GoalConversionsCompared"
+
+    GoalConversionsCompared:
+      description: The conversions of one goal in the comparison range.
+      type: object
+      required: [goal_id, conversions, total, conversion_rate]
+      properties:
+        goal_id:
+          $ref: "#/components/schemas/Id"
+        conversions:
+          description: Visits (or visitors) of the comparison range that completed the goal.
+          type: integer
+          format: int64
+          minimum: 0
+        total:
+          description: All visits (or visitors) in the comparison range.
+          type: integer
+          format: int64
+          minimum: 0
+        conversion_rate:
+          description: Conversions ÷ total, from 0 to 1, rounded to three decimal places; null when total is 0.
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
 
     Amount:
       description: |
@@ -8779,6 +8872,27 @@ components:
           maxItems: 1000
           items:
             $ref: "#/components/schemas/RevenueDay"
+        comparison:
+          description: The comparison range's totals in the reporting currency; present only with `compare`.
+          type: object
+          required: [range, gross, refunds, net, revenue_events, refund_events]
+          properties:
+            range:
+              $ref: "#/components/schemas/ResolvedRange"
+            gross:
+              $ref: "#/components/schemas/Amount"
+            refunds:
+              $ref: "#/components/schemas/Amount"
+            net:
+              $ref: "#/components/schemas/Amount"
+            revenue_events:
+              type: integer
+              format: int64
+              minimum: 0
+            refund_events:
+              type: integer
+              format: int64
+              minimum: 0
 
     RevenueRates:
       description: |

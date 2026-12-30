@@ -2,6 +2,7 @@
 
 import { Coins } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ChangeBadge } from "@/components/common/MetricCard";
 import { MetricInfo } from "@/components/common/MetricInfo";
 import { Panel } from "@/components/common/Panel";
 import { niceTicks, TrendChart, TrendLegend, type TrendSeries } from "@/components/common/TrendChart";
@@ -38,7 +39,14 @@ export function RevenuePanel({ data }: { data: RevenueData }) {
         {(["gross", "refunds", "net"] as const).map((key) => (
           <div key={key} className="flex flex-col gap-1">
             <dt className="text-[13px] text-muted-foreground">{t(`revenue.${key}`)}</dt>
-            <dd className="text-2xl tabular-nums">{money(data.total[key])}</dd>
+            <dd className="flex items-baseline gap-2">
+              <span className="text-2xl tabular-nums">{money(data.total[key])}</span>
+              {data.change[key] !== null && (
+                <span className="text-xs">
+                  <ChangeBadge value={data.change[key]} lowerIsBetter={key === "refunds"} title={data.comparedWith ?? undefined} />
+                </span>
+              )}
+            </dd>
           </div>
         ))}
       </dl>

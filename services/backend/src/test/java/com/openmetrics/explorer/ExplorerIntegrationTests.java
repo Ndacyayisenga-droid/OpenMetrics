@@ -179,6 +179,55 @@ class ExplorerIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldListOnlyTheEventsOfTheWindowAndFilters() throws IOException, InterruptedException {
+        // GIVEN: events on several pages, countries and properties, one received two hours ago
+        final Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        final UUID pricing = enriched(now.minus(Duration.ofMinutes(1)), "/Pricing/Teams", "DE",
+                "map('plan', 'pro')", "map()", "map()", "map()");
+        final UUID docs = enriched(now.minus(Duration.ofMinutes(2)), "/docs", "FR", "map()",
+                "map('seats', toFloat64(5))", "map('trial', true)", "map('tags', ['a', 'b'])");
+        final UUID earlier = enriched(now.minus(Duration.ofHours(2)), "/pricing", "DE", "map()", "map()", "map()",
+                "map()");
+        final String events = "/api/v1/sites/" + site + "/events?";
+
+        // WHEN / THEN
+        assertThat(ids(json(get(events + "path=pricing", user)))).as("path, ignoring case")
+                .containsExactly(pricing.toString(), earlier.toString());
+        assertThat(ids(json(get(events + "path=pricing&window=1h", user)))).as("in the last hour")
+                .containsExactly(pricing.toString());
+        assertThat(ids(json(get(events + "window=24h", user)))).as("in the last day")
+                .containsExactly(pricing.toString(), docs.toString(), earlier.toString());
+        assertThat(ids(json(get(events + "country=FR", user)))).as("country").containsExactly(docs.toString());
+        assertThat(ids(json(get(events + "country=DE&property=plan:pro", user)))).as("string property")
+                .containsExactly(pricing.toString());
+        assertThat(ids(json(get(events + "property=seats:5.0", user)))).as("number property")
+                .containsExactly(docs.toString());
+        assertThat(ids(json(get(events + "property=trial:true", user)))).as("boolean property")
+                .containsExactly(docs.toString());
+        assertThat(ids(json(get(events + "property=tags:b", user)))).as("array property")
+                .containsExactly(docs.toString());
+        assertThat(ids(json(get(events + "property=plan:free", user)))).as("another value").isEmpty();
+        assertProblem(get(events + "window=30d", user), 422, "validation_failed");
+        assertProblem(get(events + "country=de", user), 422, "validation_failed");
+        assertProblem(get(events + "property=plan", user), 422, "validation_failed");
+    }
+
+    /** A pageview with a path, country and properties (ClickHouse map expressions), received at a time. */
+    private UUID enriched(final Instant received, final String path, final String country, final String strings,
+            final String numbers, final String booleans, final String arrays) {
+        final UUID id = eventId();
+        new JdbcTemplate(clickHouse).update("""
+                INSERT INTO events (site_id, environment, local_date, timestamp, received_at, event_id, name,
+                    pathname, country_code, props_string, props_number, props_bool, props_array)
+                SELECT toUUID(?), 'production', toDate(?), fromUnixTimestamp64Milli(?), fromUnixTimestamp64Milli(?),
+                    toUUID(?), 'pageview', ?, ?, %s, %s, %s, %s
+                """.formatted(strings, numbers, booleans, arrays), site.toString(),
+                received.atOffset(ZoneOffset.UTC).toLocalDate().toString(), received.toEpochMilli(),
+                received.toEpochMilli(), id.toString(), path, country);
+        return id;
+    }
+
+    @Test
     void shouldPageThroughEventsReceivedAtTheSameTimeAndWithEarlierLocalDates()
             throws IOException, InterruptedException {
         // GIVEN: three events received in the same millisecond, and one whose local date lies a day before its
@@ -224,6 +273,7 @@ class ExplorerIntegrationTests extends AbstractIntegrationTest {
         assertProblem(stream(other, "", user, line -> { }).join(), 404, "not_found");
         assertProblem(stream(site, "?event_name=no%20spaces", user, line -> { }).join(), 422,
                 "validation_failed");
+        assertProblem(stream(site, "?property=no-colon", user, line -> { }).join(), 422, "validation_failed");
     }
 
     @Test

@@ -55,7 +55,45 @@ describe("getRevenueData", () => {
         { date: "2026-12-07", ...amounts("175.00", "0.00", "175.00") },
         { date: "2026-12-08", ...amounts("156.00", "29.00", "127.00") },
       ],
+      change: { gross: null, refunds: null, net: null },
+      comparedWith: null,
     });
+  });
+
+  it("compares each total with the comparison range", async () => {
+    // GIVEN
+    let query: URLSearchParams | undefined;
+    server.use(
+      http.get("*/api/v1/sites/:site_id/stats/revenue", ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          site_id: "site-revenue-3",
+          environment: "production",
+          range: { preset: "7d", from: "2026-12-07", to: "2026-12-13", timezone: "Europe/Berlin", days: 7 },
+          reporting_currency: "EUR",
+          ...amounts("150.00", "0.00", "150.00"),
+          revenue_events: 3,
+          refund_events: 0,
+          rates: null,
+          currencies: [],
+          days: [],
+          comparison: {
+            range: { preset: "custom", from: "2026-11-30", to: "2026-12-06", timezone: "Europe/Berlin", days: 7 },
+            ...amounts("100.00", "10.00", "90.00"),
+            revenue_events: 2,
+            refund_events: 1,
+          },
+        });
+      }),
+    );
+
+    // WHEN
+    const data = await getRevenueData("site-revenue-3", { range: "7d" }, { compare: "previous_period" });
+
+    // THEN
+    expect(query?.get("compare")).toBe("previous_period");
+    expect(data.change).toEqual({ gross: 50, refunds: -100, net: 66.7 });
+    expect(data.comparedWith).toBe("the previous period");
   });
 
   it("has no rates when nothing needed converting", async () => {
