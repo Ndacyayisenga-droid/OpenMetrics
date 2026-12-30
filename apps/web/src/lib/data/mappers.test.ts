@@ -434,6 +434,18 @@ describe("toEventCounts and toEventPoints", () => {
     const hourly = { ...series, interval: "hour" as const, points: [{ start: "2026-12-13T09:00:00+01:00", custom_events: 4 }] };
     expect(toEventPoints(hourly)).toEqual([{ date: "2026-12-13T09:00", customEvents: 4 }]);
   });
+
+  it("add the comparison's custom events at the same position, where the comparison has a point", () => {
+    const compared = {
+      ...series,
+      comparison: { range, points: [{ start: "2026-12-05T00:00:00+01:00", custom_events: 5 }] },
+    } as Schemas["StatsTimeseries"];
+
+    expect(toEventPoints(compared)).toEqual([
+      { date: "2026-12-12", customEvents: 2, previousCustomEvents: 5 },
+      { date: "2026-12-13", customEvents: 0 },
+    ]);
+  });
 });
 
 const usage: Schemas["Usage"] = {

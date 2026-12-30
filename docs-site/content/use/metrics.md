@@ -265,7 +265,7 @@ cut at it. On the traffic chart a dashed line shows the visitors of the comparis
 of the range against the first of the comparison.
 
 *Shown on:* Comparison picker; changes on the Dashboard, Events, Goals, Reports → Overview, Reports → Engagement and Reports → Conversions; dashed
-line on the traffic chart
+line on the traffic chart and the Events chart
 
 ### Conversions { #conversions }
 

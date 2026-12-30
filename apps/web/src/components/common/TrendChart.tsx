@@ -45,12 +45,17 @@ export function niceTicks(max: number, count = 4): number[] {
   return Array.from({ length: count + 1 }, (_, i) => i * step);
 }
 
-export function TrendLegend({ series }: { series: Pick<TrendSeries, "key" | "label" | "color">[] }) {
+/** The series' names with their colors: a dot for an area, a dashed stroke for a line. */
+export function TrendLegend({ series }: { series: Pick<TrendSeries, "key" | "label" | "color" | "type">[] }) {
   return (
     <ul className="flex items-center gap-4 text-[13px] text-muted-foreground">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+          {s.type === "line" ? (
+            <span className="w-3 border-t-2 border-dashed" style={{ borderColor: s.color }} aria-hidden />
+          ) : (
+            <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+          )}
           {s.label}
         </li>
       ))}
@@ -60,7 +65,8 @@ export function TrendLegend({ series }: { series: Pick<TrendSeries, "key" | "lab
 
 /**
  * Time-series chart (areas and/or lines) with a light, consistent style. `date` is a local date, or a local date and
- * hour (YYYY-MM-DDTHH:mm) for hourly points.
+ * hour (YYYY-MM-DDTHH:mm) for hourly points. A point without a series' value (a comparison shorter than the range)
+ * leaves the series out of its tooltip and shows "–" in the data table.
  */
 export function TrendChart<T extends { date: string }>({
   data,
@@ -151,7 +157,7 @@ export function TrendChart<T extends { date: string }>({
               return (
                 <div className="rounded-lg border border-border bg-popover px-3 py-2 text-[13px] shadow-md">
                   <p className="mb-1 text-muted-foreground">{tooltipLabel(String(point.date))}</p>
-                  {series.map((s) => (
+                  {series.filter((s) => point[s.key] !== undefined).map((s) => (
                     <p key={s.key} className="flex items-center gap-2">
                       <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
                       {s.label}:{" "}
@@ -199,7 +205,10 @@ export function TrendChart<T extends { date: string }>({
         columns={[t("chart.date"), ...series.map((s) => s.label)]}
         rows={data.map((point) => [
           tooltipLabel(point.date),
-          ...series.map((s) => format(s)(Number((point as Record<string, unknown>)[s.key]))),
+          ...series.map((s) => {
+            const value = (point as Record<string, unknown>)[s.key];
+            return value === undefined ? "–" : format(s)(Number(value));
+          }),
         ])}
       />
     </>
