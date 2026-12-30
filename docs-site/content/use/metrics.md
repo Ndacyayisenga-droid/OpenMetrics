@@ -237,10 +237,11 @@ contains or does not contain; contains ignores case. With several filters an eve
 Visitors, Custom events and the breakdowns count the matching events, so the pageviews with a filter on a breakdown row
 equal that row's pageviews; Visitors also counts the visitors whose matching events are custom events. Visits, Bounce
 rate, Visit duration, Views per visit and the entry and exit pages count the visits with at least one matching event,
-with all their events. Visitors now is not filtered. A saved segment keeps a combination of filters under a name for the
-whole team; applying it replaces the page's filters.
+with all their events. Visitors now in the dashboard header is not filtered; on the Live page every number counts the
+matching events. A saved segment keeps a combination of filters under a name for the whole team; applying it replaces
+the page's filters.
 
-*Shown on:* Filter bar on the Dashboard, Events, Reports, Goals and Funnels
+*Shown on:* Filter bar on the Dashboard, Live, Events, Reports, Goals and Funnels
 
 ### Comparison { #comparison }
 

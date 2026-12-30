@@ -314,6 +314,31 @@ class StatsQueriesIntegrationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldReportOnlyTheMatchingEventsOfTheLiveActivity() {
+        // GIVEN: pageviews of / and /pricing from Google, and a pageview of / and a signup on / from no referrer
+        final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);
+        live(jdbc, 1, "10:01:00", "pageview", "/", "google.com", "", false, UUID.randomUUID());
+        live(jdbc, 1, "10:02:00", "pageview", "/pricing", "google.com", "", false, UUID.randomUUID());
+        live(jdbc, 2, "10:03:00", "pageview", "/", "", "", false, UUID.randomUUID());
+        live(jdbc, 3, "10:03:30", "signup", "/", "", "", false, UUID.randomUUID());
+        final Instant from = Instant.parse("2026-12-17T10:00:00Z");
+        final Instant to = Instant.parse("2026-12-17T10:05:00Z");
+        final Filters google = Filters.parse(List.of("source:is:google.com"));
+        final Filters home = Filters.parse(List.of("page:is:/"));
+
+        // WHEN / THEN: only the matching events count, as in the breakdowns
+        assertThat(stats.realtime(site, "production", from, to, google)).as("visitors from Google").isEqualTo(1);
+        assertThat(stats.realtime(site, "production", from, to, home)).as("visitors on /").isEqualTo(3);
+        assertThat(stats.livePages(site, "production", from, to, google)).as("pages from Google").containsExactly(
+                new StatsRepository.Row("/", 1, 1), new StatsRepository.Row("/pricing", 1, 1));
+        assertThat(stats.liveSources(site, "production", from, to, home)).as("sources of /").containsExactly(
+                new StatsRepository.Row(null, 1, 0), new StatsRepository.Row("google.com", 1, 0));
+        assertThat(stats.liveMinutes(site, "production", from, to, home)).as("minutes on /").containsExactly(
+                new StatsRepository.LiveMinute(Instant.parse("2026-12-17T10:01:00Z"), 1, 1),
+                new StatsRepository.LiveMinute(Instant.parse("2026-12-17T10:03:00Z"), 1, 2));
+    }
+
+    @Test
     void shouldListAtMostTenLivePagesAndSources() {
         // GIVEN: twelve pages from twelve sources
         final JdbcTemplate jdbc = new JdbcTemplate(clickHouse);

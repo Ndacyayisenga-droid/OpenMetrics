@@ -92,7 +92,7 @@ export interface DataSource {
   /** Visitors now in the environment, production if omitted. */
   getRealtime(siteId: string, environment?: string): Promise<Schemas["StatsRealtime"]>;
   /** Visitors now, and the pageviews per minute, top pages and top sources of the last 30 minutes. */
-  getLive(siteId: string, environment?: string): Promise<Schemas["StatsLive"]>;
+  getLive(siteId: string, environment?: string, filter?: string[]): Promise<Schemas["StatsLive"]>;
   /** The site's saved segments, sorted by name. */
   listSegments(siteId: string): Promise<Schemas["Segment"][]>;
   /** Saves a filter combination; the same `idempotencyKey` with the same input saves it once. */

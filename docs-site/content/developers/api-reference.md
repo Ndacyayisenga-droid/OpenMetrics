@@ -660,13 +660,16 @@ Errors:
 What is happening on the site now: visitors now (distinct visitors with an event in the
 last 5 minutes, as in `stats/realtime`), and for the last 30 minutes the pageviews and
 visitors of each minute, the top 10 pages and the top 10 sources by visitors. Bots and
-repeated events are left out, as in every report. Filters do not apply. The result is
-cached for up to 5 seconds; poll at most every 5 seconds.
+repeated events are left out, as in every report. With filters, every number counts the
+events that match them, as the breakdowns do: visitors now and each minute's visitors are
+the visitors with a matching event, and the pages and sources count the matching
+pageviews. The result is cached for up to 5 seconds; poll at most every 5 seconds.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `site_id` | path | string (uuid) | yes | The site's ID. |
 | `environment` | query | string | no | The environment to report on; `production` if omitted. An environment the site does not have returns `404`. |
+| `filter` | query | array of string | no | A filter, `dimension:operator:value`; repeat for more, all of which must match. See [Stats](#stats) for the dimensions, operators and what a filter counts. |
 
 **200**: The live activity.
 
