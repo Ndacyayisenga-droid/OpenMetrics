@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MousePointerClick, ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
@@ -15,6 +15,17 @@ import { formatDateTime, t } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const ALL = "all";
+
+/** How often the newest rejected and warned events are read again while the browser tab is visible. */
+export const REJECTED_REFRESH_MS = 10_000;
+
+/** Newest first by receive time, each entry once. */
+export function mergeRejected(newer: RejectedEvent[], older: RejectedEvent[]): RejectedEvent[] {
+  const seen = new Set<string>();
+  return [...newer, ...older]
+    .filter((entry) => !seen.has(entry.id) && seen.add(entry.id))
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.id.localeCompare(a.id));
+}
 type Outcome = RejectedEvent["outcome"] | typeof ALL;
 const outcomes: Outcome[] = [ALL, "rejected", "warned"];
 
@@ -30,9 +41,17 @@ interface RejectedEventsProps {
   initial: RejectedEventPage;
 }
 
-/** The events ingest rejected or stored with a warning (`listDiagnostics`), with the reason for each. */
+/**
+ * The events ingest rejected or stored with a warning (`listDiagnostics`), with the reason for each. Diagnostics are
+ * not streamed like events, so the newest page is read again every {@link REJECTED_REFRESH_MS} while the browser tab
+ * is visible, and new entries appear at the top.
+ */
 export function RejectedEvents({ siteId, environment, timezone, initial }: RejectedEventsProps) {
   const [outcome, setOutcome] = useState<Outcome>(ALL);
+  const outcomeRef = useRef(outcome);
+  useEffect(() => {
+    outcomeRef.current = outcome;
+  }, [outcome]);
   const [entries, setEntries] = useState(initial.events);
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [loading, setLoading] = useState(false);
@@ -48,6 +67,25 @@ export function RejectedEvents({ siteId, environment, timezone, initial }: Rejec
     setEntries((current) => (after ? [...current, ...page.events.filter((e) => !current.some((c) => c.id === e.id))] : page.events));
     setCursor(page.nextCursor);
   };
+
+  useEffect(() => {
+    let stopped = false;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const asked = outcomeRef.current;
+      const page = await loadRejectedEvents(siteId, environment, asked === ALL ? null : asked, null);
+      // An answer for an outcome no longer shown is dropped; the outcome's own load replaced the list.
+      if (stopped || !page || asked !== outcomeRef.current) return;
+      setEntries((current) => mergeRejected(page.events, current));
+    };
+    const timer = setInterval(refresh, REJECTED_REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [siteId, environment]);
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0] ?? null;
 

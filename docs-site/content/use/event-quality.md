@@ -10,7 +10,7 @@ The **Event Explorer** lists every event as it arrives: its name, page, properti
 details.
 
 The **Rejected** tab lists the events that were refused, each with a **reason code**, the field that was wrong, and a
-plain explanation. For example:
+plain explanation. New ones appear within about 10 seconds while the page is open. For example:
 
 ```text
 schema_violation at /events/0/properties/plan:
