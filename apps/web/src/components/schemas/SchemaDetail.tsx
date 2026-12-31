@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { schemaHref } from "@/components/schemas/links";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -54,10 +54,10 @@ export function SchemaDetail({ siteId, timezone, versions, version, canManage }:
         </Link>
         {canManage && (
           <div className="ml-auto flex gap-2">
-            <Button variant="outline" className="h-9 gap-2 font-normal" render={<Link href={schemaHref(`${base}/edit`, siteId)} />}>
+            <Link href={schemaHref(`${base}/edit`, siteId)} className={cn(buttonVariants({ variant: "outline" }), "h-9 gap-2 font-normal")}>
               <Pencil className="size-4" aria-hidden />
               {t("schemas.edit")}
-            </Button>
+            </Link>
             <DeleteSchema siteId={siteId} eventName={name} />
           </div>
         )}

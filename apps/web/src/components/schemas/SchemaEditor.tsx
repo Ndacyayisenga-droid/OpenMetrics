@@ -6,7 +6,8 @@ import Link from "next/link";
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { schemaHref } from "@/components/schemas/links";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -167,13 +168,12 @@ export function SchemaEditor({ siteId, existing, initial, notes = [] }: SchemaEd
         <Button type="submit" className={primaryBtn} disabled={pending}>
           {t("schemas.editor.save")}
         </Button>
-        <Button
-          variant="outline"
-          className="h-9 font-normal"
-          render={<Link href={schemaHref(existing ? `/schemas/${encodeURIComponent(existing)}` : "/schemas", siteId)} />}
+        <Link
+          href={schemaHref(existing ? `/schemas/${encodeURIComponent(existing)}` : "/schemas", siteId)}
+          className={cn(buttonVariants({ variant: "outline" }), "h-9 font-normal")}
         >
           {t("schemas.editor.cancel")}
-        </Button>
+        </Link>
       </div>
     </form>
   );
