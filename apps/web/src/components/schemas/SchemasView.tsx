@@ -6,7 +6,8 @@ import { FileJson, Plus } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Panel } from "@/components/common/Panel";
 import { schemaHref } from "@/components/schemas/links";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { setValidationMode } from "@/lib/data/schema-actions";
@@ -35,10 +36,13 @@ export function SchemasView({ siteId, timezone, schemas, unschematized, environm
           title={t("schemas.list")}
           action={
             canManage && (
-              <Button className="h-9 gap-2 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700" render={<Link href={schemaHref("/schemas/new", siteId)} />}>
+              <Link
+                href={schemaHref("/schemas/new", siteId)}
+                className={cn(buttonVariants(), "h-9 gap-2 bg-violet-600 px-3 font-normal text-white hover:bg-violet-700")}
+              >
                 <Plus className="size-4" aria-hidden />
                 {t("schemas.new")}
-              </Button>
+              </Link>
             )
           }
         >
@@ -112,14 +116,13 @@ export function SchemasView({ siteId, timezone, schemas, unschematized, environm
                     <TableCell className="py-3 text-muted-foreground tabular-nums">{formatDateTime(event.lastSeenAt, timezone)}</TableCell>
                     <TableCell className="py-2 text-right">
                       {canManage && (
-                        <Button
-                          variant="outline"
-                          className="h-8 font-normal"
+                        <Link
+                          href={schemaHref("/schemas/new", siteId, { event: event.eventName })}
+                          className={cn(buttonVariants({ variant: "outline" }), "h-8 font-normal")}
                           aria-label={t("schemas.createFromLabel", { name: event.eventName })}
-                          render={<Link href={schemaHref("/schemas/new", siteId, { event: event.eventName })} />}
                         >
                           {t("schemas.createFrom")}
-                        </Button>
+                        </Link>
                       )}
                     </TableCell>
                   </TableRow>

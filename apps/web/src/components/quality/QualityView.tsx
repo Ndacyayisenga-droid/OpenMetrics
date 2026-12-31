@@ -3,7 +3,7 @@ import { CircleCheck, CopyX, Database, OctagonX, ShieldCheck, TriangleAlert } fr
 import { EmptyState } from "@/components/common/EmptyState";
 import { MetricCard } from "@/components/common/MetricCard";
 import { Panel } from "@/components/common/Panel";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { receivedOf, shareOf } from "@/lib/data/quality";
 import type { DataQuality } from "@/lib/data/types";
@@ -55,15 +55,14 @@ export function QualityView({ siteId, environment, days, quality }: QualityViewP
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label={t("quality.rangeLabel")} className="flex gap-1 rounded-lg border border-border p-1">
           {QUALITY_DAYS.map((value) => (
-            <Button
+            <Link
               key={value}
-              variant="ghost"
-              className={cn("h-8 px-3 font-normal", String(days) === value && "bg-muted")}
+              href={qualityHref(siteId, environment, value)}
+              className={cn(buttonVariants({ variant: "ghost" }), "h-8 px-3 font-normal", String(days) === value && "bg-muted")}
               aria-current={String(days) === value ? "page" : undefined}
-              render={<Link href={qualityHref(siteId, environment, value)} />}
             >
               {t(`quality.days.${value}`)}
-            </Button>
+            </Link>
           ))}
         </nav>
         <p className="text-[13px] text-muted-foreground">{range}</p>

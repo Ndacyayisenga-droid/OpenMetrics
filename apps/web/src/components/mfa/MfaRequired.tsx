@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth/actions";
 import { selectOrganization } from "@/lib/data/organization-actions";
 import { t, type MessageKey } from "@/lib/messages";
@@ -50,14 +51,16 @@ export function MfaRequired({
         {organizationName ? t("mfaRequired.text", { organization: organizationName }) : t("mfaRequired.textGeneric")}
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button
-          render={<a href={accountManagementUrl} target="_blank" rel="noopener noreferrer" />}
-          className="h-9 bg-violet-600 font-normal text-white hover:bg-violet-700 hover:text-white"
+        <a
+          href={accountManagementUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(buttonVariants(), "h-9 bg-violet-600 font-normal text-white hover:bg-violet-700 hover:text-white")}
         >
           {t("mfaRequired.setUp")}
           <ExternalLink className="size-3.5" aria-hidden />
           <span className="sr-only">{t("common.opensInNewTab")}</span>
-        </Button>
+        </a>
         <Button variant="outline" className="h-9 font-normal" disabled={pending} onClick={() => router.push("/")}>
           {t("mfaRequired.continue")}
         </Button>
